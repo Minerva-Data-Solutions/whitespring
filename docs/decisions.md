@@ -710,14 +710,14 @@ factura del 17. Spec: [accounting-invoicing](../product/specs/accounting-invoici
 Encàrrec del propietari (2026-12-11): Projectes, Tasques, Avui, l'economia del projecte i Clients, amb maquetes de Claude
 criticades per Grok 4.7 i GPT 6.2 fins al 9/10 ([mapa](../product/plans/visual-redesign/map.md) ·
 [brief](../product/features/visual-redesign.md) · [spec](../product/specs/visual-redesign.md)); resultats a
-[verification](verification.md). Clients (OR-11, OR-12) espera que es fusioni la v0.37.0.
+[verification](verification.md). Clients (OR-11, OR-12) es va construir després de fusionar la v0.37.0.
 
 | Decisió | Estat | Gist |
 |---|---|---|
 | Vista visual ([01](../product/plans/visual-redesign/decisions/01-vista-visual-de-projectes-i-tasques.md)) | CONFIRMAT (propietari, 2026-12-11) | Projectes › «Línia de temps» i Tasques › «Equip»; avenç dins la barra (fetes / total sense cancel·lades, mai hores); revisor opcional; en revisió, la tasca és a la fila del revisor |
 | Avui en dues columnes ([02](../product/plans/visual-redesign/decisions/02-avui-en-dues-columnes.md)) | CONFIRMAT (propietari, 2026-12-11) | Tasques · Propers passos de la mateixa alçada, vençudes → avui → 14 dies per dia; objectius a tota l'amplada; setmana \| equip a baix |
 | Economia i risc ([03](../product/plans/visual-redesign/decisions/03-economia-i-risc-del-projecte.md)) | CONFIRMAT (propietari, 2026-12-11) | pressupost = hores × preu/h; preu heretat empresa → client → projecte; quatre senyals; una pestanya «Seguiment» |
-| Clients ([04](../product/plans/visual-redesign/decisions/04-clients-kanban-i-fitxa.md)) | CONFIRMAT (propietari, 2026-12-11) | Kanban amb proper pas, llista, propers passos i fitxa amb pestanyes; **pendent de construir** fins que es fusioni la v0.37.0 |
+| Clients ([04](../product/plans/visual-redesign/decisions/04-clients-kanban-i-fitxa.md)) | CONFIRMAT (propietari, 2026-12-11) | Kanban amb proper pas, llista, propers passos i fitxa amb pestanyes; construït (OR-11, OR-12) |
 | Mode del pressupost = tipus de contracte | INICIAL | «Per hores» (`hourly`, hores × preu del projecte), «Preu tancat» (`fixed_price`, import + límit intern d'hores), «Bossa d'hores» (`hour_bank`); passar d'hores a preu tancat canvia el tipus de contracte amb les regles de sempre |
 | Preus per hora amb historial | INICIAL | `hourly_prices`: un de l'empresa i un opcional per client, cadascun amb `valid_from`; un canvi val des d'avui, el mateix dia substitueix; moneda de la instal·lació |
 | Herència d'un sol cop | INICIAL | un projecte per hores o una bossa nous sense preu propi hereten client → empresa (`inherited_from`) des del seu inici; mai es recalcula; el Seguiment avisa del preu nou i ofereix «Aplica»; en una altra moneda no hereta res |
@@ -749,6 +749,19 @@ criticades per Grok 4.7 i GPT 6.2 fins al 9/10 ([mapa](../product/plans/visual-r
 | Preus amb versió | INICIAL | `PUT /hourly-prices/company` i `PUT /clients/{id}/hourly-price` demanen la `version` de l'àmbit (`GET /hourly-prices`); una de vella → `409 stale` |
 | Preus i canvi de moneda | INICIAL | un preu d'empresa o de client desat en una altra moneda (abans de canviar la de la instal·lació) compta com a cap preu: no s'hereta (tampoc per a un projecte en la moneda antiga), no es mostra i tornar-lo a posar és un preu nou |
 | Conflicte a «Canvia el pressupost» | INICIAL | un `409 stale` rellegeix el Seguiment i manté el que s'havia escrit |
+| «Desfés» des del seguiment del client | INICIAL | es desfà al servidor a partir de `audit_events` (`undoOf`): un canvi d'etapa torna a l'anterior, un pas fet o cancel·lat es reobre (la nota s'arxiva i el pas creat amb ell es cancel·la), una oferta enviada torna a idea i una de perduda al que era; només l'entrada viva més nova de cada recurs; si després hi ha hagut un altre canvi, `409 undo_stale` |
+| Què no es desfà | INICIAL | guanyar una oferta (ja ha creat un projecte), convertir un pas en tasca i sortir de «Perdut» (en tornar-hi es perdria el motiu); es corregeixen a mà |
+| Passos amb hora primer | INICIAL | dins un mateix dia, els passos amb hora van primer (per hora) i després els que no en tenen; val per a la targeta, la fitxa i Propers passos |
+| Comptador «Propers passos» | INICIAL | el ⚠ de la pestanya compta els passos vençuts de tot l'equip (`counts.overdueSteps`), no només els meus |
+| Comptadors del Kanban | INICIAL | «Endarrerits» i «Sense proper pas» es calculen després de la cerca, el responsable i el servei, i abans del filtre d'atenció; el valor d'una columna són les ofertes obertes (idea i enviada), només amb «Imports» |
+| Facturació a la fitxa | INICIAL | només amb la marca de comptabilitat (`canManageAccounting`), no amb «Imports» (regla confirmada d'AGENTS.md); per vèncer i vençut per moneda, de les factures emeses menys cobraments i rectificatives, amb l'estat de les llistes de factures |
+| Pla de cobrament de l'oferta | INICIAL | el del servei (plantilla) que qui mira pot veure, en %; amb «Imports» i un import estimat, l'import de cada part en cèntims exactes (l'última s'emporta l'arrodoniment) |
+| Avanç dels projectes a la fitxa | INICIAL | fetes / no cancel·lades, mai hores; només els projectes que qui mira veu i no arxivats |
+| Dia del pas | INICIAL | el camp de data és el nadiu del navegador amb el dia en català al costat; l'hora, un desplegable de 07:00 a 21:45 en quarts (i l'hora desada si no hi encaixa); sense dia no es pot planificar |
+| «Perdut» plegat | INICIAL | a l'escriptori la columna «Perdut» és un carril estret amb el nombre; obrir-la es recorda al navegador (`clients.lostOpen`) |
+| Etapa des de la capçalera | INICIAL | la fitxa canvia d'etapa amb «Canvia l'etapa» (el mateix diàleg de motiu que el Kanban); «Seguiment comercial» a Dades només porta responsable, origen i web. Posar «En pausa» ja no proposa una data per reprendre: es planifica un pas |
+| Accés al portal a Dades | INICIAL | es mostra a qui pot publicar (`canPublish`, els admins per defecte), que és el que demana el servidor |
+| Seguiment: la darrera entrada | INICIAL | la fitxa mostra l'entrada més nova del seguiment i «Mostra'n N més»; una reunió desada amb l'hora al minut pot quedar sota un canvi d'etapa del mateix minut |
 
 ## ADR
 

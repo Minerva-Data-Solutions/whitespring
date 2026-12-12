@@ -678,6 +678,12 @@ Spec: [visual-redesign](../product/specs/visual-redesign.md).
 - **Revisor:** ha de ser una persona o un agent interns (`400 invalid_user`); el canvi segueix els permisos d'editar la
   tasca.
 - **Avui:** `upcoming` i `stepDays` són de la persona que mira (les seves tasques visibles i els seus propers passos).
+- **Clients** (`GET /pipeline` amb `q` i `attention`, `GET /clients/{id}/overview`, `GET /clients/{id}/feed`,
+  `POST /clients/{id}/feed/{eventId}/undo`): persones i agents interns (un usuari de client, `403`). Els projectes de la
+  fitxa, el seu recompte i «Projecte per preparar» només inclouen els que qui mira veu (`projectVisible`); l'àrea
+  personal d'una altra persona mai, tampoc per a l'admin. Imports de les ofertes i del pla de cobrament només amb
+  «Imports»; la facturació (`billing`, `counts.overdueInvoices`) només amb la marca de comptabilitat. El seguiment no
+  porta cap import. «Desfés» és directe per a un agent (no mou diners ni publica) i queda auditat amb `undoOf`.
 - **Avisos:** marcar com a llegit amb ✓ o lliscant és la mateixa crida de sempre (`POST /me/notifications/read`), només
   per als avisos propis.
 - **Portal:** res d'això surt al portal; els usuaris de client reben 403 a totes aquestes rutes.

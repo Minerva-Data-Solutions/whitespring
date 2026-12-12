@@ -347,6 +347,13 @@ També: `user.assistant_notice_at` (avís acceptat), `api_tokens.assistant_threa
 | `tasks.after_task_id`, `lag_min_days`, `lag_max_days`, `parallel`, `payment_id` | La cadena i l'espera | FK composta `(after_task_id, project_id)` → `tasks` amb `ON DELETE SET NULL (after_task_id)`; checks `tasks_lag` (≥ 0, màxim amb mínim i ≥ mínim) i `tasks_after_self`; `payment_id` → `project_payments` `SET NULL` |
 | `project_payments` | El pla de cobrament del projecte | ordre, etiqueta, `percent numeric(6,3)`, moment, fase (`milestone_id` `SET NULL`), data prevista, `status` `pending` · `ready`, `ready_at`, `quote_milestone_id` → `quote_milestones` `SET NULL`; esborrat amb el projecte |
 
+### Clients redissenyats (v0.38.0, sense migració)
+
+Cap taula ni columna nova. El seguiment de la fitxa (`GET /clients/{id}/feed`) barreja `client_activities` amb les
+entrades d'`audit_events` del client (`client.stage`, `next_step.done`, `next_step.cancel`, `next_step.convert`,
+`planned_project.status`); «Desfés» n'afegeix una amb `undoOf` (l'id de l'entrada desfeta) i, per a un pas,
+`next_step.reopen`. `next_step.done` desa a `next` l'id del pas creat amb ell, per poder-lo cancel·lar en desfer.
+
 ## Restriccions fora de Drizzle
 
 | Migració | Restricció |

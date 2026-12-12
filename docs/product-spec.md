@@ -164,6 +164,33 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
 - Res de la zona comercial surt al portal ni a cap usuari de client.
 - Spec: [clients-pipeline](../product/specs/clients-pipeline.md).
 
+### Clients redissenyats (v0.38.0)
+- **Tres vistes** a Clients (`?view=kanban|list|steps`, es recorda): **Kanban**, **Llista** i **Propers passos**, amb
+  cerca, «Tots / Els meus», «Endarrerits N», «Sense proper pas N» (comptadors del servidor, després de la cerca, el
+  responsable i el servei), filtre de servei i «Més» (inactius, CSV).
+- **Kanban:** cada targeta diu el proper pas: si és vençut o d'avui és un botó que el completa allà mateix; si no n'hi ha
+  i l'etapa n'espera un, «Planifica'n un»; un client perdut diu el motiu. «Projecte per preparar» quan una oferta
+  guanyada té el projecte per preparar. Peu amb el responsable, els dies a l'etapa i les ofertes obertes. Capçalera de
+  columna amb el nombre de clients i d'ofertes obertes i, amb «Imports», el valor obert per moneda. «Perdut» plegat a
+  l'escriptori. A menys de 768 px, una etapa cada cop amb el paginador «‹ Potencial 3 · 1 de 6 ›». Arrossegar només amb
+  ratolí; «Mou a» (menú) és l'alternativa de teclat i tàctil.
+- **Llista:** taula (blocs al telèfon) amb l'etapa com a menú «Mou a», el proper pas, el responsable i els dies.
+- **Propers passos:** els de l'equip o els meus, agrupats pel servidor (`group`: endarrerits, avui, aquesta setmana, la
+  setmana vinent, més endavant), els que tenen hora primer dins el dia; «Completa…» i «···» (edita, converteix en tasca,
+  cancel·la).
+- **Fitxa del client:** capçalera amb el responsable, el primer contacte, el camí d'etapes amb els dies a l'actual,
+  «Canvia l'etapa» i el proper pas («Completa…», «Més», «N passos més») o «Planifica'n un». Pestanyes (`?tab=`):
+  **Comercial** (ofertes en tres piles —«Per preparar», «Obertes», «Tancades»— amb el pla de cobrament del servei en %
+  i, amb «Imports», en euros; «Passos següents»; «Seguiment» amb Reunió / Trucada / Nota / Correu, la darrera entrada i
+  «Mostra'n N més»), **Projectes** (avanç fetes / no cancel·lades, entrega, oferta d'origen, servei, documents del
+  client per revisar), **Facturació** (només amb la marca de comptabilitat: per vèncer i vençut per moneda, i els
+  pressupostos i factures) i **Dades** (contactes, dades i facturació, seguiment comercial, enllaços, accés al portal).
+  Tot surt de `GET /clients/{id}/overview`.
+- **Desfés:** moure d'etapa, completar o cancel·lar un pas, i enviar o perdre una oferta tenen «Desfés» al toast i a
+  l'entrada del seguiment (`GET /clients/{id}/feed`, `POST /clients/{id}/feed/{eventId}/undo`) mentre res no ho hagi
+  canviat després (`409 undo_stale`). Guanyar una oferta, convertir un pas en tasca i sortir de «Perdut» no es desfan.
+- Spec: [visual-redesign](../product/specs/visual-redesign.md) (OR-11, OR-12).
+
 ### Llista ràpida i objectius (v0.11.0)
 - **Llista ràpida** a Avui: coses petites per dia que no han de penjar d'un projecte, **privades** (ningú més les veu, tampoc l'administració; sí els assistents que la persona connecta). S'afegeixen amb una línia i Retorn (o amb «Detalls…», un diàleg amb el dia, la nota, els enllaços i la repetició; v0.33.1); tenen dia opcional, nota (Markdown) i enllaç opcional a un client, un projecte o un objectiu. El que no s'ha fet passa sol a avui amb «arrossegat N dies»; als 5 dies va a «Arrossegats per revisar» («Reprograma»: un dia, sense dia o esborrar). Avui desplegat, els 7 dies següents, «més endavant» i «sense dia» plegats; es reordena arrossegant o amb Alt+↑↓ i es mou de dia, s'edita o s'esborra des del menú «Accions» de cada fila. A Avui hi són tots els oberts del dia (v0.33.1: la llista es desplaça dins la seva targeta, amb «Més a sota» quan n'hi ha més, i el que s'acaba d'afegir es mostra ressaltat) i els fets del dia plegats. Els fets queden ratllats i es consulten a «Fets» (amb exportació pròpia en CSV i JSON). S'esborren de debò.
 - **Repeticions:** cada dia, dies laborables, cada setmana (dies triats), cada mes, trimestre o any, «cada N». Una sola oberta alhora: la següent substitueix la no feta, que queda com a «no feta». Editar pot aplicar-se a les següents; es poden aturar.

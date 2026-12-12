@@ -65,8 +65,9 @@ En construcció: **v0.38.0, redisseny visual** ([mapa](../product/plans/visual-r
 l'empresa i dels clients que hereten els projectes nous; risc amb quatre senyals («Avís» i «En risc») i «Ho sé…» amb nota
 opcional; una pestanya «Seguiment» al projecte amb comptador, acumulat setmanal i «Canvia el pressupost»; revisor
 opcional a les tasques; Projectes › «Línia de temps»; Tasques › «Equip»; Avui en dues columnes; marcar un avís com a
-llegit amb ✓ o lliscant. Tot per API i MCP. Clients (Kanban i fitxa) espera que es fusioni la v0.37.0. Migració
-additiva 0055. No publicada.
+llegit amb ✓ o lliscant; Clients amb Kanban (proper pas a cada targeta, paginador al telèfon), llista, propers passos
+per dia i una fitxa amb pestanyes, el camí d'etapes i «Desfés». Tot per API i MCP. Migració additiva 0058. No
+publicada.
 
 Publicada el 2026-12-07: la v0.30.0 ([changelog](../product/v0.30.0/changelog.md)), la salut dels projectes: cartera amb motius, reconeixements, avisos i llindars. Publicada el 2026-12-07: la v0.33.0 ([changelog](../product/v0.33.0/changelog.md)), tot amb el teclat: lletres i ⌘K que actuen sobre la tasca, llistes amb fila activa i canvis en bloc (també per API), desfer i `?`. Publicades el 2026-12-07: la v0.31.1 ([changelog](../product/v0.31.1/changelog.md)), amb la versió a Configuració, i la v0.31.0 ([changelog](../product/v0.31.0/changelog.md)), el nou Avui. Publicada el 2026-12-04: la v0.28.1 ([changelog](../product/v0.28.1/changelog.md)), amb la instal·lació de Minerva a `whitespring.minerva-ds.com` i whitespring.app com a web del producte. Publicada el 2026-12-03: la v0.28.0 ([changelog](../product/v0.28.0/changelog.md)). Publicades el 2026-12-02: la v0.27.1 ([changelog](../product/v0.27.1/changelog.md)), la v0.27.0 ([changelog](../product/v0.27.0/changelog.md)), la v0.26.0 ([changelog](../product/v0.26.0/changelog.md)), la v0.25.1 ([changelog](../product/v0.25.1/changelog.md)), la v0.24.0 ([changelog](../product/v0.24.0/changelog.md)) i la v0.25.0
 ([changelog](../product/v0.25.0/changelog.md)); de la v0.25.0 falten les proves en dispositius reals
