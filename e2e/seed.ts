@@ -205,8 +205,9 @@ const bosc = await saveClient(adm, { name: 'Bosc Arquitectes', locale: 'ca', sta
 await moveStage(adm, bosc.id, { stage: 'lost', lostReason: 'competitor', version: (await getCard(adm, bosc.id)).version })
 
 // v0.11.0 llista ràpida i objectius: the admin's list has today's items (one with a note and links), one carried over,
-// one waiting for a decision, tomorrow's, one with no day, a done one and a weekday repetition; goals: a repeating
-// company counter, a company goal broken down into items, a personal one and last week's, to close.
+// one waiting for a decision, tomorrow's, one with no day, a done one and a daily repetition (not weekdays: it must be
+// on Avui on weekends too); goals: a repeating company counter, a company goal broken down into items, a personal one
+// and last week's, to close.
 const { createItem, completeItem } = await import('../server/services/quick-list/items')
 const { createGoal, countGoal } = await import('../server/services/goals/goals')
 const thisMonday = mondayOf(today)
@@ -223,7 +224,7 @@ await createItem(adm, { title: 'Comprar tòner', day: addDays(today, 1) })
 await createItem(adm, { title: 'Idea: butlletí mensual' })
 const sent = await createItem(adm, { title: 'Enviar l\'acta del kick-off', day: today })
 await completeItem(adm, sent.id, { version: sent.version })
-await createItem(adm, { title: 'Mirar la bústia compartida', day: today, repeat: { freq: 'weekdays', interval: 1 } })
+await createItem(adm, { title: 'Mirar la bústia compartida', day: today, repeat: { freq: 'daily', interval: 1 } })
 await createItem(mia, { title: 'Preparar les fotos', day: today, goalId: launch.id })
 
 // v0.17.0 month close: last month, «Beta Serveis» has 3 h of support at 55 €/h, a fixed-price project to decide and a
