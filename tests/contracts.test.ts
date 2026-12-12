@@ -15,6 +15,7 @@ import { changeBudget, getProjectTracking } from '../server/services/tracking'
 import { getProjectsTimeline } from '../server/services/timeline'
 import { getTaskTeam } from '../server/services/task-team'
 import { clientFeed, undoEvent } from '../server/services/pipeline/feed'
+import { getClientOverview } from '../server/services/pipeline/client-overview'
 import { feedStatus } from '../server/services/calendar'
 import { inviteClientUser, listClientAccess, portalMe } from '../server/services/client-access'
 import { addExternalRef, createProject, getProject, listProjects, saveMilestone, updateProject } from '../server/services/projects'
@@ -417,6 +418,7 @@ beforeAll(async () => {
   // v0.38.0: the client's feed, and «Desfés» on its newest entry (the step completed above).
   const feed = r('getClientFeed', await clientFeed(admin, client.id)) as { items: { id: string, type: string, event?: { undo: boolean } }[] }
   r('undoClientFeedEntry', await undoEvent(admin, client.id, feed.items.find(i => i.event?.undo)!.id))
+  r('getClientOverview', await getClientOverview(admin, client.id))
   const goal = r('createGoal', await createGoal(admin, { scope: 'company', period: 'month', startsOn: '2026-11-01', title: 'Tres clients', description: '**Nous**', measure: 'counter', target: 3, repeats: true })) as { id: string, version: number }
   const goal2 = r('updateGoal', await updateGoal(admin, goal.id, { title: 'Trobar tres clients', version: goal.version })) as { version: number }
   r('countGoal', await countGoal(admin, goal.id, { delta: 1 }))

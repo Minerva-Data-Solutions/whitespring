@@ -1785,3 +1785,33 @@ export const ThemePreview = z.object({
   source: z.enum(['whitespring', 'daisyui']).optional(), ignored: z.array(ThemeIgnoredKey).optional(),
 }).meta({ id: 'ThemePreview', description: 'preview: nothing was saved' })
 export const ThemeExport = z.object({ format: z.literal('whitespring-theme/1'), name: z.string(), base: z.enum(THEME_BASES), colors: ThemeOwnColors }).meta({ id: 'ThemeExport' })
+
+/** v0.38.0 visual-redesign OR-12: the client record's header and tabs, derived on the server. */
+export const ClientOverview = z.object({
+  id, name: z.string(), status: z.enum(['active', 'inactive']), stage: ClientStage, stageChangedAt: dt, daysInStage: z.number().int(),
+  lostReason: n(LostReason), lostNote: n(z.string()), version: z.number().int(),
+  salesOwner: n(z.object({ id: uid, name: z.string() })),
+  contact: n(z.object({ name: z.string(), role: n(z.string()), phone: n(z.string()), email: n(z.string()) })).meta({ description: 'The first contact added' }),
+  path: z.array(z.object({ stage: ClientStage, state: z.enum(['done', 'current', 'todo']) })).meta({ description: 'prospect → active, done up to the current stage; on hold or lost: only that one' }),
+  steps: z.array(NextStep).meta({ description: 'Open next steps, by day (timed ones first): the first is «Proper pas»' }),
+  counts: z.object({
+    openOffers: z.number().int(), toPrepare: z.number().int(), projects: z.number().int().meta({ description: 'Not archived projects the caller can see' }),
+    overdueInvoices: z.number().int().optional().meta({ description: 'Accounting flag only' }),
+  }),
+  offers: z.array(PlannedProject.extend({
+    stack: z.enum(['to_prepare', 'open', 'closed']).meta({ description: 'to_prepare: won, its project still to be prepared · open: idea or sent · closed: the rest of won, and lost' }),
+    plan: z.array(z.object({ label: z.string(), percent: percent3, moment: z.enum(PAYMENT_MOMENTS), amount: money.optional().meta({ description: 'Finance permission and an estimated amount only; exact cents, the last share takes the rounding' }) }))
+      .meta({ description: 'The payment plan of its service (template), if the caller can see it' }),
+    project: n(z.object({ id, name: z.string(), status: z.enum(PROJECT_STATUSES), needsPreparation: z.boolean(), payments: z.object({ received: z.number().int(), total: z.number().int() }) }))
+      .meta({ description: 'The project it became, if the caller can see it' }),
+  })).meta({ description: 'Not archived offers: to_prepare, then open (sent first), then closed' }),
+  projects: z.array(z.object({
+    id, name: z.string(), status: z.enum(PROJECT_STATUSES), startDate: n(date), dueDate: n(date), needsPreparation: z.boolean(),
+    tasks: z.object({ done: z.number().int(), total: z.number().int() }).meta({ description: 'Done of the not cancelled tasks (never hours)' }),
+    docsToReview: z.number().int().meta({ description: 'Documents the client uploaded still to review' }),
+    offer: n(z.object({ id, name: z.string() })), service: n(z.object({ id, name: z.string() })),
+  })),
+  billing: z.array(z.object({
+    currency: z.string(), due: money, dueCount: z.number().int(), nextDueDate: n(date), overdue: money, overdueCount: z.number().int(), oldestOverdueDate: n(date),
+  })).optional().meta({ description: 'Accounting flag only: what the issued invoices still owe, per currency (not due yet · overdue)' }),
+}).meta({ id: 'ClientOverview' })
