@@ -3,7 +3,7 @@
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { getDb } from '../server/database'
-import { clientActivities, clientNextSteps } from '../server/database/schema'
+import { clientAccounts, clientActivities, clientNextSteps } from '../server/database/schema'
 import { createArea } from '../server/services/areas'
 import { saveClient } from '../server/services/clients'
 import { createActivity, updateActivity } from '../server/services/pipeline/activities'
@@ -166,5 +166,31 @@ describe('OR-12 the client feed', () => {
     expect(edited).toMatchObject({ version: s.version + 1, dueDate: '2026-12-15' })
     await updateStep(admin, s.id, { version: edited.version, title: 'Trucar al Pere' })
     await expectFail(updateStep(admin, s.id, { version: edited.version, dueDate: '2026-12-14' }), 409, 'stale')
+  })
+
+  it('the note of a step done travels with its entry as an activity: its author can still correct or archive it', async () => {
+    const { admin, ana, forn } = await setup()
+    const s = await createStep(admin, forn.id, { title: 'Trucar', dueDate: '2026-12-14' })
+    await completeStep(admin, s.id, { version: s.version, note: 'Ha dit que no' })
+    const [entry] = (await clientFeed(admin, forn.id)).items
+    expect(entry).toMatchObject({ event: { note: 'Ha dit que no', noteActivity: { kind: 'note', body: 'Ha dit que no', canEdit: true } } })
+    expect((await clientFeed(ana, forn.id)).items[0]).toMatchObject({ event: { noteActivity: { canEdit: false } } })
+    const a = (entry as { event: { noteActivity: { id: string, version: number } } }).event.noteActivity
+    await updateActivity(admin, a.id, { version: a.version, body: 'Ha dit que sí' })
+    expect((await clientFeed(admin, forn.id)).items[0]).toMatchObject({ event: { note: 'Ha dit que sí', undo: false } })
+    expect((await getStep(admin, s.id)).status).toBe('done') // correcting the note keeps the step done
+  })
+
+  it('«Desfés» a stage move gives the stage back its own date: the days in it are not reset', async () => {
+    const { admin, forn } = await setup()
+    const since = new Date(Date.now() - 20 * 86_400_000)
+    const m = await moveStage(admin, forn.id, { stage: 'talking', version: 1 })
+    await getDb().update(clientAccounts).set({ stageChangedAt: since }).where(eq(clientAccounts.id, forn.id))
+    await moveStage(admin, forn.id, { stage: 'active', version: m.version })
+    const [entry] = (await clientFeed(admin, forn.id)).items
+    await undoEvent(admin, forn.id, entry!.id)
+    const [c] = await getDb().select().from(clientAccounts).where(eq(clientAccounts.id, forn.id))
+    expect(c).toMatchObject({ stage: 'talking' })
+    expect(c!.stageChangedAt.getTime()).toBe(since.getTime())
   })
 })

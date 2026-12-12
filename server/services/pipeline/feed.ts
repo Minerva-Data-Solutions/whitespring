@@ -17,7 +17,7 @@ export type FeedAction = 'stage' | 'step_done' | 'step_cancelled' | 'step_conver
 // `next_step.reopen` is only read to know which step events were undone.
 const ACTIONS = ['client.stage', 'next_step.done', 'next_step.cancel', 'next_step.convert', 'next_step.reopen', 'planned_project.status'] as const
 
-interface Changes { from?: string, to?: string, reason?: string, withNote?: boolean, next?: string, undoOf?: string, taskId?: string }
+interface Changes { from?: string, to?: string, reason?: string, withNote?: boolean, next?: string, undoOf?: string, taskId?: string, since?: string }
 type EventRow = { id: string, action: string, resourceId: string, changes: unknown, at: Date, actorId: string | null, actorName: string | null }
 
 async function requireClient(db: DbOrTx, id: string) {
@@ -124,6 +124,8 @@ export async function clientFeed(actor: Actor, clientId: string, f: { limit?: nu
         action, resourceId: r.resourceId, from: c.from ?? null, to: c.to ?? null, reason: c.reason ?? null,
         title: step?.title ?? offer?.name ?? null, note: note?.body ?? (action === 'stage' && c.to === 'lost' && client.stage === 'lost' ? client.lostNote : action === 'offer_lost' ? offer?.lostNote ?? null : null),
         undo: undoable(r) && allowed(r),
+        // The step's note as the activity it is: its author (or an admin) can still correct or archive it.
+        noteActivity: note ?? null,
       },
     }
   })
@@ -159,7 +161,8 @@ export async function undoEvent(actor: Actor, clientId: string, eventId: string)
     const hit = (rows: unknown[]) => { if (!rows.length) fail(409, 'undo_stale') }
     switch (actionOf(r!)) {
       case 'stage': {
-        hit(await tx.update(clientAccounts).set({ stage: c.from as typeof client.stage, stageChangedAt: now, lostReason: null, lostNote: null, version: sql`${clientAccounts.version} + 1`, updatedAt: now })
+        // The stage comes back with the date it began (moves audited before v0.38.0 have none: now).
+        hit(await tx.update(clientAccounts).set({ stage: c.from as typeof client.stage, stageChangedAt: c.since ? new Date(c.since) : now, lostReason: null, lostNote: null, version: sql`${clientAccounts.version} + 1`, updatedAt: now })
           .where(and(eq(clientAccounts.id, clientId), eq(clientAccounts.version, client.version))).returning({ id: clientAccounts.id }))
         await audit(tx, actor, 'client.stage', 'client', clientId, { from: c.to, to: c.from, undoOf: r!.id })
         await emitStageChanged(tx, actor, client, c.from!, null)

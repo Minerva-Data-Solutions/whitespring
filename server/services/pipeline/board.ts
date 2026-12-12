@@ -133,7 +133,8 @@ export async function moveStage(actor: Actor, id: string, input: StageMove) {
       version: sql`${clientAccounts.version} + 1`, updatedAt: new Date(),
     }).where(and(eq(clientAccounts.id, id), eq(clientAccounts.version, input.version))).returning({ id: clientAccounts.id })
     if (!u) fail(409, 'stale')
-    await audit(tx, actor, 'client.stage', 'client', id, { from: c.stage, to: input.stage, ...(input.stage === 'lost' ? { reason: input.lostReason, withNote: !!input.lostNote?.trim() } : {}) })
+    // `since`: when the stage it leaves began, so «Desfés» (feed.ts) gives it back its own date.
+    await audit(tx, actor, 'client.stage', 'client', id, { from: c.stage, to: input.stage, ...(input.stage !== c.stage ? { since: c.stageChangedAt.toISOString() } : {}), ...(input.stage === 'lost' ? { reason: input.lostReason, withNote: !!input.lostNote?.trim() } : {}) })
     if (input.stage !== c.stage) await emitStageChanged(tx, actor, c, input.stage, input.stage === 'lost' ? input.lostReason! : null)
     if (input.nextStep) await insertStep(tx, actor, id, input.nextStep)
   })

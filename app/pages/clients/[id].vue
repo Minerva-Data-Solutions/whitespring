@@ -45,7 +45,8 @@ const movable = computed(() => (o.value ? { id, name: o.value.name, stage: o.val
 const day = (d: string) => formatDay(d, locale.value, today.value)
 const when = (s: Step) => [day(s.dueDate), s.dueTime].filter(Boolean).join(' · ')
 const next = computed(() => o.value?.steps[0] ?? null)
-const rest = computed(() => o.value?.steps.slice(1) ?? [])
+// A lost client's header shows the reason, not a step: then every open step is listed here.
+const rest = computed(() => (o.value?.stage === 'lost' ? o.value.steps : o.value?.steps.slice(1)) ?? [])
 const ref_ = (s: Step): StepRef => ({ id: s.id, clientId: id, clientName: o.value!.name, title: s.title, assigneeId: s.assigneeId, dueDate: s.dueDate, dueTime: s.dueTime, version: s.version })
 const who = computed(() => ({ id, name: o.value?.name ?? '' }))
 async function toOthers() {
@@ -140,7 +141,7 @@ async function removeContact(cid: string) {
         </div>
       </div>
 
-      <section class="rounded-box border border-(--edge) bg-base-100 p-4 flex flex-col gap-1.5" :class="{ 'border-l-4 border-l-[var(--late)]': next && next.dueDate < today }" aria-labelledby="h-next">
+      <section class="rounded-box border border-(--edge) bg-base-100 p-4 flex flex-col gap-1.5" :class="{ 'border-l-4 border-l-[var(--late)]': o.stage !== 'lost' && next && next.dueDate < today }" aria-labelledby="h-next">
         <template v-if="o.stage === 'lost'">
           <p id="h-next" class="text-meta font-semibold muted">{{ t('crm.rec.lostOn', { day: day(o.stageChangedAt.slice(0, 10)) }) }}</p>
           <p v-if="o.lostReason" class="font-bold">{{ t('crm.reason', { reason: t(`pipeline.reason.${o.lostReason}`) }) }}</p>

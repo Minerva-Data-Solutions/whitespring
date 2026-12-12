@@ -65,6 +65,8 @@ const sentQuoteOf = (p: Planned) => quotesOf(p).find(q => q.status === 'sent')
 const winTemplate = ref<TemplateChoice>({ templateId: '', startDate: '', roles: {} })
 const lose = reactive({ reason: '', note: '' })
 const offerMove = ref(false)
+/** Closed offers whose «Document de la proposta» was opened (fetched only then). */
+const docsOpen = reactive(new Set<string>())
 
 const minutes = (h: string) => (h.trim() === '' ? null : Math.round(Number(h.replace(',', '.')) * 60))
 const hoursOf = (m: number | null) => (m == null ? '' : String(Math.round((m / 60) * 100) / 100))
@@ -250,6 +252,11 @@ const open = (p: Planned) => p.status === 'idea' || p.status === 'sent'
           </div>
           <NuxtLink v-if="p.project" :to="`/projects/${p.project.id}`" class="btn btn-sm" :aria-label="`${t('planned.openProject')}: ${p.name}`">{{ t('planned.openProject') }}<AppIcon name="right" :size="14" /></NuxtLink>
           <button v-else-if="p.status === 'lost'" type="button" class="btn btn-ghost btn-sm" @click="archive(p)" :aria-label="`${t('planned.archive')}: ${p.name}`">{{ t('planned.archive') }}</button>
+          <!-- The proposal's document stays reachable once the offer is closed; loaded only when opened. -->
+          <details class="basis-full text-sm" @toggle="e => { if ((e.target as HTMLDetailsElement).open) docsOpen.add(p.id) }">
+            <summary class="cursor-pointer muted">{{ t('planned.document.title') }}<span class="sr-only">: {{ p.name }}</span></summary>
+            <PlannedDocument v-if="docsOpen.has(p.id)" :planned-id="p.id" :name="p.name" :can-link="accounting" />
+          </details>
         </li>
       </ul>
     </template>

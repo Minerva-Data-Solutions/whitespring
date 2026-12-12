@@ -5,7 +5,7 @@
 // that kind; an event the server can still revert has «Desfés».
 interface Person { id: string, name: string }
 interface Activity { id: string, kind: 'meeting' | 'call' | 'note' | 'email', occurredAt: string, subject: string | null, body: string, bodyHtml: string, emailDirection: 'received' | 'sent' | null, users: Person[], contacts: Person[], authorName: string, authorKind: string, canEdit: boolean, version: number }
-interface Event { action: string, resourceId: string, from: string | null, to: string | null, reason: string | null, title: string | null, note: string | null, undo: boolean }
+interface Event { action: string, resourceId: string, from: string | null, to: string | null, reason: string | null, title: string | null, note: string | null, undo: boolean, noteActivity: Activity | null }
 type Item = { type: 'activity', id: string, at: string, authorName: string, activity: Activity } | { type: 'event', id: string, at: string, authorName: string | null, event: Event }
 
 const props = defineProps<{ clientId: string, contacts: Person[], reloadClient: () => Promise<unknown> }>()
@@ -153,9 +153,18 @@ async function archive(a: Activity) {
           <span class="mt-0.5 size-7 shrink-0 rounded-full border border-(--edge) grid place-items-center bg-base-200" aria-hidden="true"><AppIcon :name="it.type === 'event' ? ICON[it.event.action as keyof typeof ICON] ?? 'swap' : KIND_ICON[it.activity.kind]" :size="14" /></span>
           <div v-if="it.type === 'event'" class="flex flex-col gap-0.5 min-w-0 flex-1">
             <p class="text-sm"><span class="font-semibold">{{ said(it.event) }}</span></p>
-            <p v-if="it.event.note" class="text-sm border-l-2 border-(--line) pl-2 whitespace-pre-line">{{ it.event.note }}</p>
+            <!-- A step's note is an activity of its own: its author (or an admin) corrects or archives it here. -->
+            <form v-if="it.event.noteActivity && editing.id === it.event.noteActivity.id" class="flex flex-col gap-2" v-submit="() => saveEdit(it.event.noteActivity!)">
+              <label class="form-control"><span class="label">{{ t('activity.body') }}</span><textarea v-model="editing.body" required rows="3" class="textarea textarea-sm w-full" /></label>
+              <div class="flex gap-2"><button class="btn btn-primary btn-sm">{{ t('common.save') }}</button><button type="button" class="btn btn-ghost btn-sm" @click="editing.id = ''">{{ t('common.cancel') }}</button></div>
+            </form>
+            <p v-else-if="it.event.note" class="text-sm border-l-2 border-(--line) pl-2 whitespace-pre-line">{{ it.event.note }}</p>
             <p class="text-meta muted flex flex-wrap items-center gap-x-2">{{ fmt(it.at) }}<template v-if="it.authorName"> · {{ it.authorName }}</template>
               <button v-if="it.event.undo" type="button" class="link font-semibold" :aria-label="`${t('crm.undo')}: ${said(it.event)}`" @click="undo(it)">{{ t('crm.undo') }}</button>
+              <template v-if="it.event.noteActivity?.canEdit && editing.id !== it.event.noteActivity.id">
+                <button type="button" class="link" :aria-label="`${t('common.edit')}: ${t('activity.kind.note')} · ${said(it.event)}`" @click="startEdit(it.event.noteActivity)">{{ t('common.edit') }}</button>
+                <button type="button" class="link" :aria-label="`${t('activity.archive')}: ${t('activity.kind.note')} · ${said(it.event)}`" @click="archive(it.event.noteActivity)">{{ t('activity.archive') }}</button>
+              </template>
             </p>
           </div>
           <article v-else-if="it.type === 'activity'" :aria-labelledby="`act-${it.activity.id}`" class="flex flex-col gap-1 min-w-0 flex-1">

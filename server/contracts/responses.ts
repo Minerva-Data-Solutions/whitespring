@@ -1525,6 +1525,7 @@ export const ClientFeedEvent = z.object({
   title: n(z.string()).meta({ description: 'The step\'s title or the offer\'s name' }),
   note: n(z.string()).meta({ description: 'The note a step was done with, or the lost note (still the current one)' }),
   undo: z.boolean().meta({ description: '«Desfés» can revert it now (undoClientFeedEntry)' }),
+  noteActivity: n(ClientActivity).meta({ description: 'A step done with a note: that note, with `canEdit` and `version` to correct (updateClientActivity) or archive it' }),
 }).meta({ id: 'ClientFeedEvent' })
 export const ClientFeed = z.object({
   total: z.number().int(),

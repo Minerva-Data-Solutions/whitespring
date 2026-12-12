@@ -191,7 +191,11 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
   canviat després, ni tan sols la nota o el pas creat amb ell, i encara que passi alhora (`409 undo_stale`). El toast
   desfà exactament el canvi que s'acaba de fer, mai el d'una altra persona. Un pas fet amb la nota d'una altra persona
   només el desfà l'autor de la nota o un admin (`403`), com arxivar-la. Al xat de l'assistent, «Desfés» queda pendent
-  de confirmar. Guanyar una oferta, convertir un pas en tasca i sortir de «Perdut» no es desfan.
+  de confirmar. Desfer un canvi d'etapa torna l'etapa amb la seva data d'inici (els dies no tornen a zero). Guanyar una
+  oferta, convertir un pas en tasca i sortir de «Perdut» no es desfan.
+- **Seguiment i fitxa:** la nota d'un pas fet surt dins la seva entrada i qui la pot editar (l'autor o un admin) la
+  corregeix o l'arxiva allà mateix sense reobrir el pas. Un client perdut mostra el motiu a la capçalera i tots els passos
+  oberts a «Passos següents». Les ofertes tancades conserven el «Document de la proposta» desplegable.
 - Spec: [visual-redesign](../product/specs/visual-redesign.md) (OR-11, OR-12).
 
 ### Llista ràpida i objectius (v0.11.0)

@@ -62,10 +62,12 @@ describe('client board (clients-pipeline OR-1)', () => {
     const [row] = await getDb().select().from(clientAccounts).where(eq(clientAccounts.id, c.id))
     expect(row).toMatchObject({ lostReason: null, lostNote: null })
     const trail = await getDb().select().from(auditEvents).where(and(eq(auditEvents.resourceId, c.id), eq(auditEvents.action, 'client.stage'))).orderBy(auditEvents.at)
+    // `since` (v0.38.0): when the stage left began, for «Desfés».
+    const since = expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/)
     expect(trail.map(a => a.changes)).toEqual([
-      { from: 'prospect', to: 'talking' },
-      { from: 'talking', to: 'lost', reason: 'competitor', withNote: true },
-      { from: 'lost', to: 'talking' },
+      { from: 'prospect', to: 'talking', since },
+      { from: 'talking', to: 'lost', reason: 'competitor', withNote: true, since },
+      { from: 'lost', to: 'talking', since },
     ])
   })
 
