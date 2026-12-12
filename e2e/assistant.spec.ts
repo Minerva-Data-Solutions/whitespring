@@ -14,7 +14,8 @@ test.beforeAll(async ({ baseURL }) => {
 })
 
 async function openOnAcme(page: Page) {
-  await page.goto('/clients')
+  // The list: on a phone the Kanban shows one stage at a time (v0.38.0), and Acme may be in another one.
+  await page.goto('/clients?view=list')
   await page.waitForLoadState('networkidle')
   await hydrated(page)
   await page.getByRole('link', { name: 'Acme Fictícia' }).first().click()

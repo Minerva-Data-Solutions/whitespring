@@ -75,8 +75,11 @@ test('pipeline, keyboard only: move a client, log a meeting with a next step, ma
   const timeline = page.locator('section', { has: page.getByRole('heading', { name: 'Seguiment' }) })
   // «Activitat» shows the latest entry: the meeting (its time is to the minute) may sit under the stage move just made.
   const more = timeline.getByRole('button', { name: /^Mostra'n/ })
+  const meeting = timeline.getByRole('heading', { name: 'Reunió: Visita al taller' }).first()
+  // Wait for the feed to reload after saving (before it, there is neither): then open the rest if the meeting is in it.
+  await expect(more.or(meeting).first()).toBeVisible()
   if (await more.isVisible()) await more.click()
-  await expect(timeline.getByRole('heading', { name: 'Reunió: Visita al taller' }).first()).toBeVisible()
+  await expect(meeting).toBeVisible()
   // The new step is the record's next one (header) or one of «Passos següents».
   await expect(page.getByText(title).first()).toBeVisible()
 

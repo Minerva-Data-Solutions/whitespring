@@ -40,8 +40,10 @@ test('projects open on the timeline; «Llista» is remembered and every name is 
   const timeline = page.locator('[data-timeline]')
   await expect(timeline).toBeVisible()
   await expect(page.getByRole('button', { name: 'Línia de temps' })).toHaveAttribute('aria-pressed', 'true')
-  const row = timeline.locator('li[data-project]').filter({ hasText: 'Web Acme' })
-  await expect(row.getByRole('link', { name: 'Web Acme' })).toHaveAttribute('href', /\/projects\/[0-9a-f-]+/)
+  // Exact names: other specs add projects such as «Web Acme assistant».
+  const webLink = page.getByRole('link', { name: 'Web Acme', exact: true })
+  const row = timeline.locator('li[data-project]').filter({ has: webLink })
+  await expect(row.locator(webLink)).toHaveAttribute('href', /\/projects\/[0-9a-f-]+/)
   await expect(row.getByRole('link', { name: 'Acme Fictícia' })).toHaveAttribute('href', /\/clients\/[0-9a-f-]+/)
   // Unfolding a row lists its open tasks without leaving the page.
   await row.getByRole('button', { name: /Web Acme/ }).first().click()
