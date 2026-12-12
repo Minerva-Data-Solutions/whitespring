@@ -6,7 +6,7 @@ import { and, asc, eq, isNull, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
 import { budgetRevisions, projectHourlyRates, projects, tasks, timeEntries, user, workAreas } from '../database/schema'
 import { costCents, fromCents, toCents } from '../../shared/utils/money'
-import { addDays } from '../../shared/utils/tz'
+import { addDays, mondayOf } from '../../shared/utils/tz'
 import type { Actor } from './access/actor'
 import { projectVisible } from './access/scope'
 import { audit } from './audit'
@@ -23,11 +23,6 @@ import { getSettings } from './settings'
 export const TRACKING_WEEKS = 26
 
 const minutes = (seconds: number) => Math.floor(seconds / 60)
-/** Monday of the civil date's ISO week. */
-function weekStart(date: string) {
-  const d = new Date(`${date}T00:00:00Z`)
-  return addDays(date, -((d.getUTCDay() + 6) % 7))
-}
 /** Price × hours, in cents, exact. */
 const amountFor = (hourlyAmount: string, budgetMinutes: number) => fromCents(costCents(toCents(hourlyAmount), budgetMinutes * 60))
 
@@ -85,10 +80,10 @@ export async function getProjectTracking(actor: Actor, projectId: string) {
   // Weekly accumulation from the project's first week (start, first session or creation) to this week.
   const firstDay = [p.startDate, weekly.map(w => w.day).sort()[0], civilDate(timezone, p.createdAt)].filter((d): d is string => !!d && d <= today).sort()[0] ?? today
   const perWeek = new Map<string, number>()
-  for (const w of weekly) perWeek.set(weekStart(w.day), (perWeek.get(weekStart(w.day)) ?? 0) + w.seconds)
+  for (const w of weekly) perWeek.set(mondayOf(w.day), (perWeek.get(mondayOf(w.day)) ?? 0) + w.seconds)
   const weeks: { weekStart: string, minutes: number, cumulativeMinutes: number }[] = []
   let acc = 0
-  for (let w = weekStart(firstDay); w <= weekStart(today); w = addDays(w, 7)) {
+  for (let w = mondayOf(firstDay); w <= mondayOf(today); w = addDays(w, 7)) {
     const s = perWeek.get(w) ?? 0
     acc += s
     weeks.push({ weekStart: w, minutes: minutes(s), cumulativeMinutes: minutes(acc) })

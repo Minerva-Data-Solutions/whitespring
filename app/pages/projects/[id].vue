@@ -351,7 +351,6 @@ onMounted(() => window.addEventListener('beforeunload', onUnload))
 onBeforeUnmount(() => window.removeEventListener('beforeunload', onUnload))
 
 const pct = (x: number | null | undefined) => (x == null ? '—' : `${Math.round(x * 100)} %`)
-const amount = computed(() => (project.value?.budget.current as { agreedAmount?: string | null } | null)?.agreedAmount)
 const projectOpen = computed(() => !!project.value && !['completed', 'archived'].includes(project.value.status))
 const financeLinks = computed(() => ({
   sessions: `/projects/${id}?tab=tracking&sessions=unvalued`, unpriced: `/projects/${id}?tab=tracking&sessions=unpriced`, rates: '/settings?tab=rates', price: `/projects/${id}?tab=settings`,
@@ -400,10 +399,6 @@ const financeLinks = computed(() => ({
               <span class="badge badge-sm badge-error gap-1 group-hover:underline">{{ t('projects.blockedCount', { n: summary.tasks.blocked }, summary.tasks.blocked) }}<span class="sr-only">: {{ t('projectView.showBlocked', summary.tasks.blocked) }}</span><AppIcon name="right" :size="12" /></span>
             </a>
           </dd>
-          <template v-if="summary.estimatedRemainingMinutes != null">
-            <dt class="sr-only">{{ t('summary.remaining') }}</dt>
-            <dd class="muted num max-sm:min-h-9 inline-flex items-center">· {{ t('projectView.remainingShort', { h: formatMinutes(summary.estimatedRemainingMinutes) }) }}</dd>
-          </template>
           <!-- Phones: an arrow at the line's end (named, and titled, «Detall de les hores»). -->
           <dd v-if="tab !== 'tracking'" class="max-sm:ml-auto max-sm:-mr-2">
             <NuxtLink :to="{ query: { ...route.query, tab: 'tracking' } }" class="link link-hover font-medium inline-flex items-center justify-center min-h-6 max-sm:size-9" :title="t('projectView.hoursDetail')">
@@ -511,9 +506,9 @@ const financeLinks = computed(() => ({
 
         <template v-else-if="tab === 'tracking'">
           <ProjectTracking :key="`tracking-${project.version}`" :project-id="id" @changed="reloadAll" />
-          <ProjectHours
-            v-if="summary" sessions-only class="max-w-4xl" :project="project" :summary="summary" :agreed-amount="amount" :can-finance="!!me?.canViewFinance"
-            :sessions-filter="route.query.sessions === 'unvalued' || route.query.sessions === 'unpriced' ? route.query.sessions : route.query.sessions === 'open' ? 'all' : null" @changed="reloadAll"
+          <ProjectSessions
+            class="max-w-4xl" :project="project" :can-finance="!!me?.canViewFinance"
+            :sessions-filter="route.query.sessions === 'unvalued' || route.query.sessions === 'unpriced' ? route.query.sessions : route.query.sessions === 'open' ? 'all' : null"
           />
         </template>
 
