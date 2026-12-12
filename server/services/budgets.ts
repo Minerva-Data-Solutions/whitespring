@@ -1,8 +1,8 @@
 // Budget revisions (v0.3.0, P9). Revision 1 is the initial budget and is never edited once a revision exists; every
 // later change appends a row with a reason. Agreed amounts and reasons are financial context: finance permission only.
-import { asc, desc, eq, sql, and } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, isNull, lte, or, sql } from 'drizzle-orm'
 import { getDb } from '../database'
-import { budgetRevisions, projects, user } from '../database/schema'
+import { budgetRevisions, projectHourlyRates, projects, user } from '../database/schema'
 import type { Actor } from './access/actor'
 import { audit } from './audit'
 import { fail } from './errors'
@@ -31,16 +31,24 @@ export async function reviseBudget(actor: Actor, projectId: string, input: Budge
     await requireVisibleProject(actor, projectId, tx)
     // Same optimistic version as the project, so a revision never races a project edit or another revision.
     const [bumped] = await tx.update(projects).set({ version: sql`${projects.version} + 1`, updatedAt: new Date() })
-      .where(and(eq(projects.id, projectId), eq(projects.version, input.version))).returning({ id: projects.id })
+      .where(and(eq(projects.id, projectId), eq(projects.version, input.version))).returning({ id: projects.id, contractType: projects.contractType })
     if (!bumped) fail(409, 'stale')
     const [current] = await tx.select().from(budgetRevisions).where(eq(budgetRevisions.projectId, projectId))
       .orderBy(desc(budgetRevisions.revision)).limit(1)
+    const effectiveDate = input.effectiveDate ?? civilDate(settings.timezone)
+    // Per hores the revision keeps the price in force on its date (visual-redesign 03), as «Canvia el pressupost» does.
+    const [rate] = bumped.contractType === 'hourly'
+      ? await tx.select({ hourlyAmount: projectHourlyRates.hourlyAmount }).from(projectHourlyRates)
+        .where(and(eq(projectHourlyRates.projectId, projectId), lte(projectHourlyRates.validFrom, effectiveDate),
+          or(isNull(projectHourlyRates.validTo), gte(projectHourlyRates.validTo, effectiveDate))))
+      : []
     const [row] = await tx.insert(budgetRevisions).values({
       projectId,
       revision: (current?.revision ?? 0) + 1,
+      hourlyAmount: rate?.hourlyAmount ?? null,
       agreedAmount: input.agreedAmount === undefined ? current?.agreedAmount ?? null : input.agreedAmount,
       budgetMinutes: input.budgetMinutes === undefined ? current?.budgetMinutes ?? null : input.budgetMinutes,
-      effectiveDate: input.effectiveDate ?? civilDate(settings.timezone),
+      effectiveDate,
       reason,
       createdBy: actor.userId,
     }).returning()

@@ -22,7 +22,7 @@ const ahead = computed(() => {
       <NuxtLink :to="{ path: '/clients', query: { view: 'steps', who: 'me' } }" class="link text-xs">{{ t('today.stepsAll') }}</NuxtLink>
     </div>
     <p v-if="!steps.length" class="muted text-sm mt-2">{{ t('nextStep.noneMine') }}</p>
-    <template v-for="g in [{ key: 'late', items: late, n: Math.max(late.length, lateTotal) }, { key: 'today', items: now, n: now.length }]" :key="g.key">
+    <template v-for="g in [{ key: 'late', items: late, n: Math.max(late.length, lateTotal) }, { key: 'today', items: now, n: Math.max(now.length, total - lateTotal - aheadTotal) }]" :key="g.key">
       <div v-if="g.items.length" class="mt-2">
         <h3 class="text-sm font-bold inline-flex items-center gap-1.5" :class="g.key === 'late' ? 'text-[var(--late)]' : ''">
           <AppIcon v-if="g.key === 'late'" name="warn" :size="14" />{{ t(`today.ahead.steps_${g.key}`) }} <span class="num font-normal muted">· {{ g.n }}</span>

@@ -759,7 +759,7 @@ export const routes = {
     budgetMinutes: minutes.nullable().meta({ description: 'Hours budget (per hores) or internal limit (preu tancat); null = none' }),
     hourlyAmount: money.optional().meta({ description: 'Per hores: the price from today (today\'s sessions included). Omitted = keep the one in force; a price is never removed here' }),
     agreedAmount: money.nullable().optional().meta({ description: 'Preu tancat and hour banks: the agreed amount. Ignored per hores (computed)' }),
-    reason: z.string().trim().max(500).nullish().meta({ description: 'Required once the project has sessions' }),
+    reason: z.string().trim().max(500).nullish().meta({ description: 'Required once the project has sessions; before that ignored (the budget in force is corrected, no revision to explain)' }),
   }), response: R.BudgetChanged, errors: ['stale', 'finance_forbidden', 'reason_required', 'not_hourly', 'period_locked'] }),
   listBudgetRevisions: op({ method: 'get', path: '/projects/{id}/budget-revisions', tag: 'Projects', auth: 'any', summary: 'Budget history, oldest first (amounts and reasons only with finance permission)', params: P.id, response: z.array(R.BudgetRevision)}),
   reviseBudget: op({ method: 'post', path: '/projects/{id}/budget-revisions', tag: 'Projects', auth: 'any', approval: 'finance', idempotencyKey: true, summary: 'Revise the budget: appends a revision and keeps the initial one (finance permission, audited)', params: P.id, body: z.object({

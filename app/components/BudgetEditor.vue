@@ -68,7 +68,7 @@ async function save() {
         ...(isBank.value ? { agreedAmount: amount.value } : { mode: form.mode }),
         // «Mantén» sends no price: a price changed meanwhile elsewhere (Preus per període) is never put back.
         ...(form.mode === 'hourly' && !isBank.value ? (price.value && form.price !== 'keep' ? { hourlyAmount: price.value } : {}) : { agreedAmount: amount.value }),
-        reason: form.reason.trim() || null,
+        reason: needsReason.value ? form.reason.trim() || null : null,
       },
     })
     toasts.success(r.unchanged ? t('tracking.editor.unchanged') : t('common.saved'))
@@ -117,11 +117,13 @@ onMounted(() => document.getElementById(`${uid}-hours`)?.focus())
       <template v-if="unchanged">{{ t('tracking.editor.same') }}</template>
       <template v-else-if="form.mode === 'hourly' && !isBank">{{ amount ? t('tracking.editor.computed', { amount: money(amount, tr.currency) }) : t('tracking.editor.noAmount') }}</template>
     </p>
-    <label class="form-control">
-      <span class="label">{{ needsReason ? t('tracking.editor.reason') : t('tracking.editor.reasonOptional') }}</span>
-      <textarea v-model="form.reason" maxlength="500" rows="2" class="textarea textarea-sm w-full" :required="needsReason" :aria-describedby="`${uid}-reason-help`" />
-      <span :id="`${uid}-reason-help`" class="text-meta muted mt-1">{{ needsReason ? t('tracking.editor.reasonHelp', { n: nextRevision }) : t('tracking.editor.freeHelp') }}</span>
+    <!-- Before the first session the budget in force is corrected and there is no revision to explain: no reason field. -->
+    <label v-if="needsReason" class="form-control">
+      <span class="label">{{ t('tracking.editor.reason') }}</span>
+      <textarea v-model="form.reason" maxlength="500" rows="2" class="textarea textarea-sm w-full" required :aria-describedby="`${uid}-reason-help`" />
+      <span :id="`${uid}-reason-help`" class="text-meta muted mt-1">{{ t('tracking.editor.reasonHelp', { n: nextRevision }) }}</span>
     </label>
+    <p v-else class="text-meta muted">{{ t('tracking.editor.freeHelp') }}</p>
     <div class="flex flex-wrap gap-2">
       <button class="btn btn-primary btn-sm" :disabled="!canSave || saving">{{ needsReason ? t('tracking.editor.saveRevision', { n: nextRevision }) : t('common.save') }}</button>
       <button type="button" class="btn btn-ghost btn-sm" @click="emit('cancel')">{{ t('common.cancel') }}</button>

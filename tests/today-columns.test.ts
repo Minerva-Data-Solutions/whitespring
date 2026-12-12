@@ -49,6 +49,8 @@ describe('Avui in two columns (visual-redesign OR-8, B11)', () => {
     const t = await getToday(ana)
     expect(t.stepDays.map(s => s.title).slice(-2)).toEqual(['Avui', 'Demà'])
     expect(t.stepDays).toHaveLength(52) // 50 of the late ones, then today's and the coming days
-    expect(t.summary).toMatchObject({ stepDaysTotal: 54, stepDaysAheadTotal: 1, upcomingTotal: 0 })
+    expect(t.summary).toMatchObject({ stepDaysTotal: 54, stepDaysAheadTotal: 1, upcomingTotal: 0, stepsOverdue: 52 })
+    // Today's count, as the column works it out: total − late − ahead.
+    expect(t.summary.stepDaysTotal - t.summary.stepsOverdue - t.summary.stepDaysAheadTotal).toBe(1)
   })
 })

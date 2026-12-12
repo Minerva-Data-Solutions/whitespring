@@ -5781,7 +5781,6 @@
       "computed": "Import: {amount} (hores × preu).",
       "noAmount": "Sense preu o sense hores no hi ha import.",
       "reason": "Motiu",
-      "reasonOptional": "Motiu (opcional)",
       "reasonHelp": "El projecte ja té hores: es desa com a revisió {n} i el pressupost d'abans es conserva.",
       "freeHelp": "Encara no hi ha hores: es corregeix el pressupost vigent.",
       "saveRevision": "Desa la revisió {n}",

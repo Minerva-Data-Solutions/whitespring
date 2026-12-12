@@ -34,9 +34,12 @@ async function latest(db: DbOrTx, clientId: string | null, date: string) {
 
 /**
  * The price a project of `clientId` inherits on `date`: the client's own, else the company's, else none. Only in the
- * installation currency (a project in another currency inherits nothing: unknown, never converted).
+ * installation currency (a project in another currency, or a price set before the installation currency changed, gives
+ * nothing: unknown, never converted).
  */
 export async function inheritedPrice(db: DbOrTx, clientId: string | null, date: string, currency: string): Promise<InheritedPrice | null> {
+  // Prices are the installation currency's: one set before it changed counts as none, even for a project in that old one.
+  if (currency !== (await getSettings(db)).currency) return null
   const own = clientId ? await latest(db, clientId, date) : null
   if (own?.hourlyAmount != null && own.currency === currency) return { hourlyAmount: own.hourlyAmount, source: 'client' }
   const company = await latest(db, null, date)

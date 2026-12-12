@@ -103,7 +103,7 @@ export async function getProjectTracking(actor: Actor, projectId: string) {
   const history = revisions.map(r => ({
     revision: r.revision, budgetMinutes: r.budgetMinutes, effectiveDate: r.effectiveDate, createdAt: r.createdAt.toISOString(),
     createdByName: r.createdByName, current: r === current,
-    ...(finance ? { agreedAmount: r.agreedAmount, hourlyAmount: r.hourlyAmount ?? (p.contractType === 'fixed_price' ? null : priceOn(prices, r.effectiveDate)?.hourlyAmount ?? null), reason: r.reason === 'initial' ? null : r.reason } : {}),
+    ...(finance ? { agreedAmount: r.agreedAmount, hourlyAmount: r.hourlyAmount ?? (p.contractType === 'hour_bank' ? priceOn(prices, r.effectiveDate)?.hourlyAmount ?? null : null), reason: r.reason === 'initial' ? null : r.reason } : {}),
   }))
   // Without finance, consecutive versions with the same hours say nothing new: only the newest of each run stays.
   const visibleHistory = finance ? history : history.filter((h, i) => i === history.length - 1 || history[i + 1]!.budgetMinutes !== h.budgetMinutes)
@@ -153,7 +153,7 @@ export interface BudgetChange {
   hourlyAmount?: string
   /** Preu tancat (and hour banks): the agreed amount. Per hores: computed, never sent. */
   agreedAmount?: string | null
-  /** Required once the project has sessions (a new revision); before that the revision in force is corrected. */
+  /** Required once the project has sessions (a new revision); before that ignored: the revision in force is corrected. */
   reason?: string | null
 }
 

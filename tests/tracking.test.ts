@@ -169,6 +169,16 @@ describe('changing the budget (visual-redesign OR-3, B7)', () => {
     expect((await getProjectTracking(fin, p.id)).history.map(h => [h.revision, h.hourlyAmount])).toEqual([[1, '48.00'], [2, '55.00']])
   })
 
+  it('a revision made without a price never shows a price set later; the older endpoint keeps the price too', async () => {
+    const { ana, fin, area } = await setup()
+    const p = await createProject(fin, { areaId: area.id, name: 'Web', contractType: 'hourly', budgetMinutes: 50 * 60, startDate: await today() })
+    const t = await createTask(ana, p.id, { title: 'A' })
+    await minutesOn(ana.userId, t.id, 60)
+    await changeBudget(fin, p.id, { version: await version(p.id), budgetMinutes: 50 * 60, hourlyAmount: '50.00', reason: 'Preu' })
+    await reviseBudget(fin, p.id, { version: await version(p.id), budgetMinutes: 60 * 60, reason: 'Més hores' })
+    expect((await getProjectTracking(fin, p.id)).history.map(h => [h.revision, h.hourlyAmount])).toEqual([[1, null], [2, '50.00'], [3, '50.00']])
+  })
+
   it('switching the contract type is refused with a closed month that holds a monthly amount, even without sessions', async () => {
     const { fin, area } = await setup()
     const d = await today()

@@ -98,6 +98,9 @@ describe('hourly prices (visual-redesign OR-1)', () => {
     expect((await getDb().select().from(hourlyPrices).where(isNull(hourlyPrices.clientId))).map(r => r.currency)).toEqual(['USD'])
     const p = await createProject(admin, { areaId: area.id, name: 'Web', contractType: 'hourly', clientId: forn.id, currency: 'USD' })
     expect((await rates(p.id)).map(r => [r.hourlyAmount, r.inheritedFrom])).toEqual([['50.00', 'company']])
+    // A project still in the old currency inherits the old prices neither (they count as none).
+    const eur = await createProject(admin, { areaId: area.id, name: 'Web EUR', contractType: 'hourly', clientId: forn.id, currency: 'EUR' })
+    expect(await rates(eur.id)).toEqual([])
   })
 
   it('needs the finance permission', async () => {

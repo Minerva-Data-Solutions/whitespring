@@ -701,11 +701,12 @@ criticades per Grok 4.7 i GPT 6.2 fins al 9/10 ([mapa](../product/plans/visual-r
 | Preu nou des d'avui | INICIAL | «Canvia el pressupost» canvia el preu des d'avui, sessions d'avui incloses (els preus són per dia civil); els dies anteriors conserven el seu; mai toca un mes tancat (`409 period_locked`); cada revisió desa el preu amb què es va fer (`budget_revisions.hourly_amount`); aquí mai es treu un preu |
 | Imports iguals en cèntims | INICIAL | «48», «48.0» i «48.00» són el mateix preu o import: cap revisió nova ni `reason_required` |
 | Heretar no demana aprovació | INICIAL | crear un projecte per hores o una bossa que hereta el preu del client o de l'empresa no és `approval: finance` per a un agent ni demana economia: no tria cap import, el preu ja el va posar (o aprovar) qui té economia; un import explícit sí que ho demana, com sempre |
+| Sense motiu abans de la primera sessió | INICIAL | sense sessions, «Canvia el pressupost» no ofereix motiu i l'API l'ignora: es corregeix la revisió vigent i no hi ha cap revisió nova a explicar |
 | «Mantén» no envia preu | INICIAL | l'editor només envia `hourlyAmount` si el preu canvia; omès = el vigent, de manera que un preu canviat mentrestant a «Preus per període» no es torna enrere |
 | Plantilla sense preu | INICIAL | `amounts.hourlyAmount: null` explícit en instanciar una plantilla vol dir cap preu: tampoc s'hereta |
 | Mostres d'Avui | INICIAL | `stepDays` porta fins a 50 passos vençuts, els d'avui i fins a 50 dels dies que vénen, per separat (els vençuts mai empenyen fora els d'avui); `summary.upcomingTotal`, `stepDaysTotal` i `stepDaysAheadTotal` diuen quants n'hi ha en total i el peu compta també els que no han vingut |
 | Preus amb versió | INICIAL | `PUT /hourly-prices/company` i `PUT /clients/{id}/hourly-price` demanen la `version` de l'àmbit (`GET /hourly-prices`); una de vella → `409 stale` |
-| Preus i canvi de moneda | INICIAL | un preu d'empresa o de client desat en una altra moneda (abans de canviar la de la instal·lació) compta com a cap preu: no s'hereta, no es mostra i tornar-lo a posar és un preu nou |
+| Preus i canvi de moneda | INICIAL | un preu d'empresa o de client desat en una altra moneda (abans de canviar la de la instal·lació) compta com a cap preu: no s'hereta (tampoc per a un projecte en la moneda antiga), no es mostra i tornar-lo a posar és un preu nou |
 | Conflicte a «Canvia el pressupost» | INICIAL | un `409 stale` rellegeix el Seguiment i manté el que s'havia escrit |
 
 ## ADR
