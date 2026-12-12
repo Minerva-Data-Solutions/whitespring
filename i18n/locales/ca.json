@@ -2731,6 +2731,7 @@
     }
   },
   "errors": {
+    "undo_stale": "Això ja no es pot desfer: després hi ha hagut un altre canvi. Torna a carregar la fitxa.",
     "invalid_amount": "L'import no és vàlid: escriu-lo amb xifres i, si cal, dos decimals després d'una coma o un punt (2400 o 48,50).",
     "task_closed": "Aquesta tasca ja està tancada: no es pot moure.",
     "dependency_cycle": "Aquesta tasca acabaria anant després d'ella mateixa: tria una altra tasca de la qual depengui.",

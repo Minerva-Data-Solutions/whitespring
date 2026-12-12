@@ -4,7 +4,7 @@
 import { and, asc, eq, gte, inArray, lte, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../../database'
 import { clientAccounts, clientActivities, clientNextSteps, projects, tasks, user } from '../../database/schema'
-import { toZoned } from '../../../shared/utils/tz'
+import { addDays, dayCount, mondayOf, toZoned } from '../../../shared/utils/tz'
 import { requireInternalUser, type Actor } from '../access/actor'
 import { audit } from '../audit'
 import { emitEvent, taskEventData } from '../automations/events'
@@ -29,6 +29,20 @@ export async function localNow(now = new Date()) {
 export const stepState = (dueDate: string, today: string) => dueDate < today ? 'overdue' as const : dueDate === today ? 'today' as const : 'upcoming' as const
 
 /**
+ * Where a step goes in the team list (visual-redesign OR-11): overdue · today · the rest of this week (to Sunday) · next
+ * week (Monday to Sunday) · later. Weeks run Monday to Sunday.
+ */
+export function stepGroup(dueDate: string, today: string) {
+  if (dueDate < today) return 'overdue' as const
+  if (dueDate === today) return 'today' as const
+  const nextMonday = addDays(mondayOf(today), 7)
+  if (dueDate < nextMonday) return 'this_week' as const
+  return dueDate < addDays(nextMonday, 7) ? 'next_week' as const : 'later' as const
+}
+/** Same day: steps with a time first, by time, then those without (one order everywhere: list, record and board). */
+const dayOrder = sql`${clientNextSteps.dueTime} asc nulls last`
+
+/**
  * Insert a step inside the caller's transaction (from the record, a meeting's «what now?», closing another step or
  * pausing a client). The assignee defaults to the client's sales owner, else the actor if a person.
  */
@@ -48,14 +62,17 @@ export async function insertStep(tx: DbOrTx, actor: Actor, clientId: string, inp
 }
 
 const select = (db: DbOrTx) => db.select({
-  id: clientNextSteps.id, clientId: clientNextSteps.clientId, clientName: clientAccounts.name, title: clientNextSteps.title,
+  id: clientNextSteps.id, clientId: clientNextSteps.clientId, clientName: clientAccounts.name, clientStage: clientAccounts.stage, title: clientNextSteps.title,
   assigneeId: clientNextSteps.assigneeId, assigneeName: user.name, dueDate: clientNextSteps.dueDate, dueTime: clientNextSteps.dueTime,
   status: clientNextSteps.status, doneAt: clientNextSteps.doneAt, activityId: clientNextSteps.activityId, taskId: clientNextSteps.taskId,
   cancelReason: clientNextSteps.cancelReason, version: clientNextSteps.version, createdAt: clientNextSteps.createdAt, updatedAt: clientNextSteps.updatedAt,
 }).from(clientNextSteps).innerJoin(clientAccounts, eq(clientAccounts.id, clientNextSteps.clientId)).innerJoin(user, eq(user.id, clientNextSteps.assigneeId))
 
 type Row = Awaited<ReturnType<ReturnType<typeof select>['where']>>[number]
-const view = (r: Row, today: string) => ({ ...r, state: r.status === 'open' ? stepState(r.dueDate, today) : null })
+const view = (r: Row, today: string) => ({
+  ...r, state: r.status === 'open' ? stepState(r.dueDate, today) : null, group: r.status === 'open' ? stepGroup(r.dueDate, today) : null,
+  daysLate: r.status === 'open' && r.dueDate < today ? dayCount(r.dueDate, today) - 1 : 0,
+})
 
 export interface StepFilter { assigneeId?: string, clientId?: string, from?: string, to?: string, status?: ('open' | 'done' | 'cancelled')[], limit?: number }
 
@@ -69,7 +86,7 @@ export async function listSteps(actor: Actor, f: StepFilter = {}) {
     f.clientId ? eq(clientNextSteps.clientId, f.clientId) : undefined,
     f.from ? gte(clientNextSteps.dueDate, f.from) : undefined,
     f.to ? lte(clientNextSteps.dueDate, f.to) : undefined,
-  )).orderBy(asc(clientNextSteps.dueDate), sql`${clientNextSteps.dueTime} asc nulls first`, asc(clientNextSteps.createdAt)).limit(Math.min(f.limit ?? 200, 500))
+  )).orderBy(asc(clientNextSteps.dueDate), dayOrder, asc(clientNextSteps.createdAt)).limit(Math.min(f.limit ?? 200, 500))
   return rows.map(r => view(r, today))
 }
 
@@ -88,7 +105,7 @@ export async function nearestSteps(clientIds: string[]) {
   const rows = await getDb().selectDistinctOn([clientNextSteps.clientId], {
     clientId: clientNextSteps.clientId, id: clientNextSteps.id, title: clientNextSteps.title, dueDate: clientNextSteps.dueDate, dueTime: clientNextSteps.dueTime,
   }).from(clientNextSteps).where(and(inArray(clientNextSteps.clientId, clientIds), eq(clientNextSteps.status, 'open')))
-    .orderBy(clientNextSteps.clientId, asc(clientNextSteps.dueDate), sql`${clientNextSteps.dueTime} asc nulls first`, asc(clientNextSteps.createdAt))
+    .orderBy(clientNextSteps.clientId, asc(clientNextSteps.dueDate), dayOrder, asc(clientNextSteps.createdAt))
   return new Map(rows.map(r => [r.clientId, { id: r.id, title: r.title, dueDate: r.dueDate, dueTime: r.dueTime, state: stepState(r.dueDate, today) }]))
 }
 
@@ -156,8 +173,10 @@ export async function completeStep(actor: Actor, id: string, input: { version: n
     const [u] = await tx.update(clientNextSteps).set({ status: 'done', doneAt: new Date(), doneBy: actor.userId, activityId, version: sql`${clientNextSteps.version} + 1`, updatedAt: new Date() })
       .where(and(eq(clientNextSteps.id, id), eq(clientNextSteps.version, input.version), eq(clientNextSteps.status, 'open'))).returning({ id: clientNextSteps.id })
     if (!u) fail(409, 'stale')
-    await audit(tx, actor, 'next_step.done', 'client_next_step', id, { withNote: !!activityId })
-    return input.next ? insertStep(tx, actor, s.clientId, input.next) : null
+    const next = input.next ? await insertStep(tx, actor, s.clientId, input.next) : null
+    // `next`: the step created with it, so «Desfés» (feed.ts) takes both back (v0.38.0).
+    await audit(tx, actor, 'next_step.done', 'client_next_step', id, { withNote: !!activityId, ...(next ? { next } : {}) })
+    return next
   })
   return { step: await getStep(actor, id), next: nextId ? await getStep(actor, nextId) : null }
 }

@@ -883,8 +883,10 @@ export const Attention = z.object({
 
 export const NextStepState = z.enum(['overdue', 'today', 'upcoming']).meta({ description: 'Against today in the installation time zone' })
 export const NextStep = z.object({
-  id, clientId: id, clientName: z.string(), title: z.string(), assigneeId: uid, assigneeName: z.string(), dueDate: date,
+  id, clientId: id, clientName: z.string(), clientStage: ClientStage.meta({ description: 'The client\'s stage now (v0.38.0)' }), title: z.string(), assigneeId: uid, assigneeName: z.string(), dueDate: date,
   dueTime: n(z.string()).meta({ description: 'Local HH:MM in the installation time zone' }), status: z.enum(['open', 'done', 'cancelled']), state: n(NextStepState),
+  group: n(z.enum(['overdue', 'today', 'this_week', 'next_week', 'later'])).meta({ description: 'Open steps only (v0.38.0): overdue, today, the rest of this week (to Sunday), next week (Monday to Sunday) or later' }),
+  daysLate: z.number().int().meta({ description: 'Days past its date, for an open overdue step; 0 otherwise (v0.38.0)' }),
   doneAt: n(dt).meta({ description: 'When it was done or cancelled' }), activityId: n(id), taskId: n(id), cancelReason: n(z.string()), version: z.number().int(), ...stamps,
 }).meta({ id: 'NextStep' })
 
@@ -1493,9 +1495,18 @@ export const PipelineCard = z.object({
   openProjects: z.number().int().meta({ description: 'Open projects of the client that the caller can see' }), version: z.number().int(),
   nextStep: n(z.object({ id, title: z.string(), dueDate: date, dueTime: n(z.string()), state: NextStepState })).meta({ description: 'The nearest open next step' }),
   openPlanned: z.number().int().meta({ description: 'Open planned projects (idea, sent)' }), plannedValue: PipelineValue.optional(),
+  toPrepare: z.array(z.object({ projectId: id, offerName: z.string() })).meta({ description: 'Won offers whose project (visible to the caller) still has to be prepared: «Projecte per preparar» (v0.38.0)' }),
 }).meta({ id: 'PipelineCard' })
 export const PipelineBoard = z.object({
-  stages: z.array(z.object({ stage: ClientStage, count: z.number().int(), clients: z.array(PipelineCard), value: PipelineValue.optional() })),
+  stages: z.array(z.object({
+    stage: ClientStage, count: z.number().int(), clients: z.array(PipelineCard), value: PipelineValue.optional(),
+    openOffers: z.number().int().meta({ description: 'Open offers (idea, sent) of the column\'s clients; a count, never an amount (v0.38.0)' }),
+  })),
+  counts: z.object({
+    overdue: z.number().int().meta({ description: 'Clients whose nearest next step is overdue' }),
+    withoutStep: z.number().int().meta({ description: 'Clients in prospect, talking, proposal_sent or active without an open step' }),
+    overdueSteps: z.number().int().meta({ description: 'Open overdue next steps of the whole team' }),
+  }).meta({ description: 'v0.38.0: after the search, owner and service filters, before `attention`' }),
 }).meta({ id: 'PipelineBoard' })
 
 export const ActivityKind = z.enum(['meeting', 'call', 'note', 'email'])
@@ -1507,6 +1518,21 @@ export const ClientActivity = z.object({
   authorId: uid, authorName: z.string(), authorKind: z.enum(['person', 'agent']),
   archivedAt: n(dt), version: z.number().int(), canEdit: z.boolean().meta({ description: 'The caller is its author or an admin, and it is not archived' }), ...stamps,
 }).meta({ id: 'ClientActivity' })
+export const ClientFeedEvent = z.object({
+  action: z.enum(['stage', 'step_done', 'step_cancelled', 'step_converted', 'offer_sent', 'offer_won', 'offer_lost']),
+  resourceId: z.string().meta({ description: 'The client (stage), the next step or the offer' }),
+  from: n(z.string()), to: n(z.string()), reason: n(LostReason).meta({ description: 'Lost: the reason from the short list' }),
+  title: n(z.string()).meta({ description: 'The step\'s title or the offer\'s name' }),
+  note: n(z.string()).meta({ description: 'The note a step was done with, or the lost note (still the current one)' }),
+  undo: z.boolean().meta({ description: '«Desfés» can revert it now (undoClientFeedEntry)' }),
+}).meta({ id: 'ClientFeedEvent' })
+export const ClientFeed = z.object({
+  total: z.number().int(),
+  items: z.array(z.discriminatedUnion('type', [
+    z.object({ type: z.literal('activity'), id, at: dt, authorId: uid, authorName: z.string(), activity: ClientActivity }),
+    z.object({ type: z.literal('event'), id, at: dt, authorId: n(uid), authorName: n(z.string()), event: ClientFeedEvent }),
+  ])),
+}).meta({ id: 'ClientFeed', description: 'v0.38.0: a client\'s activity, newest first' })
 export const StageChange = z.object({ at: dt, from: n(ClientStage), to: n(ClientStage), reason: n(LostReason), actorName: n(z.string()) }).meta({ id: 'StageChange' })
 
 // block-editor 04: descriptions with an agent.

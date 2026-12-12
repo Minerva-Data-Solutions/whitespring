@@ -297,7 +297,7 @@ export function sumValues(items: { estimatedAmount: string | null, currency: str
 /** Open planned projects (idea, sent) of these clients, for the board. */
 export async function openPlannedFor(clientIds: string[]) {
   if (!clientIds.length) return []
-  return getDb().select({ clientId: plannedProjects.clientId, estimatedAmount: plannedProjects.estimatedAmount, currency: plannedProjects.currency })
+  return getDb().select({ clientId: plannedProjects.clientId, estimatedAmount: plannedProjects.estimatedAmount, currency: plannedProjects.currency, templateId: plannedProjects.templateId })
     .from(plannedProjects).where(and(inArray(plannedProjects.clientId, clientIds), inArray(plannedProjects.status, ['idea', 'sent']), isNull(plannedProjects.archivedAt)))
 }
 
