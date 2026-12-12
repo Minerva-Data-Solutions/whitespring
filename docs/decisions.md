@@ -597,6 +597,9 @@ INICIALS les va prendre el lead la nit del 2026-12-11 amb l'autonomia que el pro
 | Una cadena, un canvi alhora | INICIAL (jutge, 2026-12-12) | bloqueig consultiu per projecte (`project-lock.ts`) abans d'escriure la tasca quan canvien dependència, mare, fase o estat: dues dependències alhora no fan un cicle i dues tasques tancades alhora no deixen un cobrament pendent |
 | Subtasca dins la cadena | INICIAL (jutge, 2026-12-12) | una tasca amb predecessora o amb seguidores no pot passar a subtasca (`400 invalid_relation`); cal treure-li abans la dependència |
 | Preparar més tard amb el servei canviat | INICIAL (jutge, 2026-12-12) | els cobraments es troben per etiqueta i moment, no per posició; l'espera d'un cobrament que el projecte no té es deixa fora amb l'avís `payment_wait_omitted` |
+| Marge fix | INICIAL (jutge, ronda 2) | sense màxim = fix: reprogramar posa exactament el mínim i una data a mà més tardana avisa `lag_exceeded` (com ja ho llegia la UI) |
+| Guanyar i acceptar, per a agents | INICIAL (jutge, ronda 2) | la proposta demana `finance` i `accounting` (`approvalAlso`); una oferta amb servei amb imports és proposta `finance` (abans una promesa sense `await` ho deixava passar) |
+| Resposta de preparar | INICIAL (jutge, ronda 2) | esquema propi `ProjectPrepared` (la vista prèvia no porta contracte ni imports: el projecte ja els té) |
 | Acceptar el pressupost i guanyar | INICIAL (jutge, 2026-12-12) | el diàleg d'acceptar demana la data d'arrencada si l'oferta té servei (`plannedProject.withService` a la resposta del pressupost) |
 | Avís `payment_ready` | INICIAL | a les persones amb la marca de comptabilitat que veuen el projecte; no va per push per defecte |
 | Guanyar sense preparar | INICIAL | esborrany amb fases i cobraments i `needs_preparation`; `POST /projects/{id}/prepare` una sola vegada (`409 already_prepared`); atenció `prepare_project` a Avui des de 14 dies abans de l'inici |

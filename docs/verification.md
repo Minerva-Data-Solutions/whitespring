@@ -20,6 +20,8 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | `calendar-pull.test.ts` | el treballador de calendari agafa les feines en ordre de venciment (`update … returning` no en garantia cap): `initial_publish` ja no torna a encuar un `publish_block` acabat; 6 execucions seguides de les proves de calendari | en verd (26/26 × 6) |
 | Jutge, ronda 1 (Codex): avís de cobrament només a qui veu el projecte; cicles i cobraments amb dues escriptures alhora; subtasca dins la cadena; tancar l'última subtasca; preparar més tard amb el servei canviat; reprogramar amb `expectedChanges` (`409 stale`); acceptar el pressupost demana la data | 9 proves noves a `tests/offer-chain.test.ts` i `tests/offer-win.test.ts`, que fallen sense les correccions | en verd (18/18) |
 | Tota la suite (després de la ronda 1) | `bun run test` | 136 fitxers, 1399 correctes, 2 omeses, 0 fallades |
+| Jutge, ronda 2 (Codex): aprovació `finance` d'una oferta amb servei amb imports (promesa sense `await`); proposta de guanyar i acceptar amb `accounting` i `finance`; marge fix exacte en reprogramar; esquema `ProjectPrepared` per a la vista prèvia de preparar | `tests/pipeline-agents.test.ts`, `tests/offer-schedule.test.ts`, `tests/contracts.test.ts` (ara també comprova la resposta amb `preview`), que fallen sense les correccions | en verd |
+| Tota la suite (després de la ronda 2) | `bun run test` | 136 fitxers, 1401 correctes, 2 omeses, 0 fallades |
 | e2e completa | `bun run build && bun run test:e2e` | PENDENT |
 
 ## v0.36.6 — cerca ràpida (⌘K)

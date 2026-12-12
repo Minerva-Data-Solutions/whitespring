@@ -90,6 +90,17 @@ describe('OR-1 rescheduleChain', () => {
     // e is closed (it does not move); f follows e, which kept its date: nothing to do.
   })
 
+  it('a fixed lag (no maximum) is exact even when the follower was moved further by hand', () => {
+    const fixed = [
+      { key: 'a', afterKey: null, lagMinDays: null, lagMaxDays: null, dueDate: '2027-01-04', closed: false },
+      { key: 'b', afterKey: 'a', lagMinDays: 2, lagMaxDays: null, dueDate: '2027-01-15', closed: false }, // 9 working days after a, by hand
+    ]
+    expect(rescheduleChain(fixed, 'a', '2027-01-05', cal)).toEqual([
+      { key: 'a', from: '2027-01-04', to: '2027-01-05' },
+      { key: 'b', from: '2027-01-15', to: '2027-01-08' }, // Tuesday + 2 working days (the holiday skipped)
+    ])
+  })
+
   it('a range that no longer fits is clamped to the nearest limit; without a new date only the followers move', () => {
     const late = tasks.map(t => (t.key === 'b' ? { ...t, dueDate: '2027-02-15' } : t))
     expect(rescheduleChain(late, 'a', null, cal)).toEqual([

@@ -140,6 +140,8 @@ import { makeUser, resetDb } from './helpers'
 type Op = keyof Routes
 const PDF = Buffer.from('%PDF-1.7\n%%EOF\n')
 const results = new Map<Op, unknown>()
+/** More answers of an operation already in `results` (another shape of the same route, e.g. a `preview`). */
+const moreResults: [Op, unknown][] = []
 let admin: Actor
 
 /** Strip-free check: parse, then compare with the original so extra fields fail too. */
@@ -797,7 +799,7 @@ beforeAll(async () => {
   const offer = r('createPlannedProject', await createPlanned(admin, client.id, { name: 'Formació', templateId: example.id })) as { id: string, version: number }
   const wonOffer = r('winPlannedProject', await winPlanned(admin, offer.id, { version: offer.version, areaId: area.id, startDate: '2027-02-01' })) as { projectId: string }
   r('getProjectOrigin', await getOrigin(admin, wonOffer.projectId))
-  r('prepareProject', await prepareProject(admin, wonOffer.projectId, { roles: {}, preview: true }))
+  moreResults.push(['prepareProject', await prepareProject(admin, wonOffer.projectId, { roles: {}, preview: true })])
   r('prepareProject', await prepareProject(admin, wonOffer.projectId, { roles: {} }))
   const chain = r('getProjectChain', await getChain(admin, wonOffer.projectId)) as { tasks: { id: string, dueDate: string | null }[] }
   const first = chain.tasks.find(x => x.dueDate)!
@@ -893,7 +895,7 @@ describe('M4 response schemas match the services', () => {
   })
 
   it('each service result parses against its contract without undocumented fields', () => {
-    const failures = [...results].map(([op, v]) => conforms(op, v)).filter(Boolean)
+    const failures = [...results, ...moreResults].map(([op, v]) => conforms(op, v)).filter(Boolean)
     expect(failures).toEqual([])
   })
 })

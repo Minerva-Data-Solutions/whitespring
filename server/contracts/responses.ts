@@ -1600,6 +1600,15 @@ export const ProjectFromTemplate = z.object({
   })),
   warnings: z.array(TemplateWarning),
 }).meta({ id: 'ProjectFromTemplate' })
+export const ProjectPrepared = z.object({
+  project: n(ProjectDetail).meta({ description: 'The project, prepared (null with `preview`)' }),
+  preview: n(z.object({
+    milestones: z.array(PlanPhase),
+    tasks: z.array(PlanTask),
+    payments: z.array(PlanPayment).meta({ description: 'The payment plan, with the phase or the expected date' }),
+  })).meta({ description: 'What would be created (only with `preview`); the project keeps its contract and amounts' }),
+  warnings: z.array(TemplateWarning),
+}).meta({ id: 'ProjectPrepared' })
 export const ProjectPaymentView = z.object({
   id, label: z.string(), percent: percent3, moment: z.enum(PAYMENT_MOMENTS), milestoneId: n(id).meta({ description: 'phase_end: the phase' }),
   dueDate: n(date).meta({ description: 'date: the expected day' }), received: z.boolean().meta({ description: 'Its invoice is issued and paid in full' }),

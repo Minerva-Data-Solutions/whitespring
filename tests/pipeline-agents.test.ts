@@ -21,6 +21,8 @@ import { createActivity } from '../server/services/pipeline/activities'
 import { moveStage, updateSales } from '../server/services/pipeline/board'
 import { completeStep, createStep } from '../server/services/pipeline/next-steps'
 import { createPlanned, listPlanned, losePlanned, sendPlanned, updatePlanned } from '../server/services/pipeline/planned-projects'
+import { exampleTemplate } from '../server/services/templates/example'
+import { createTemplate } from '../server/services/templates/templates'
 import { fromZoned } from '../shared/utils/tz'
 import { makeUser, resetDb } from './helpers'
 
@@ -69,6 +71,17 @@ describe('pipeline for agents and automations (clients-pipeline OR-5)', () => {
     expect((await listPlanned(admin, acme.id)).find(x => x.id === plain.id)!.estimatedAmount).toBe('2500.00')
     const win = await createProposal(agent, { title: 'Guanyada', reason: 'El client ha dit que sí', operations: [{ operation: 'winPlannedProject', params: { id: priced.id }, body: { version: priced.version, areaId: '00000000-0000-4000-8000-000000000000' } }] })
     expect(win.required).toEqual(['finance'])
+  })
+
+  it('v0.37.0: winning an offer whose service has prices is a finance proposal; also accepting its quote needs accounting too', async () => {
+    const { admin, agent, acme } = await setup()
+    const priced = await createTemplate(admin, { ...exampleTemplate(), name: 'Formació amb preu', agreedAmount: '1200' })
+    const offer = await createPlanned(admin, acme.id, { name: 'Curs', templateId: priced.id })
+    expect(await needsApprovalFor(routes.winPlannedProject, agent, { id: offer.id }, { version: 1, startDate: '2027-01-04' })).toBe(true)
+    const win = await createProposal(agent, { title: 'Guanyada', reason: 'Sí', operations: [{ operation: 'winPlannedProject', params: { id: offer.id }, body: { version: offer.version, areaId: '00000000-0000-4000-8000-000000000000', startDate: '2027-01-04' } }] })
+    expect(win.required).toEqual(['finance'])
+    const both = await createProposal(agent, { title: 'Guanyada i acceptada', reason: 'Sí', operations: [{ operation: 'winPlannedProject', params: { id: offer.id }, body: { version: offer.version, areaId: '00000000-0000-4000-8000-000000000000', startDate: '2027-01-04', acceptQuote: { id: '00000000-0000-4000-8000-000000000001', version: 1 } } }] })
+    expect(both.required).toEqual(['accounting', 'finance'])
   })
 
   it('«client lost → notify»: an installation rule on client.stage_changed, with the sales owner and readable values', async () => {

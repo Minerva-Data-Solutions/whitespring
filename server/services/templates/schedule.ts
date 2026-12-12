@@ -45,8 +45,9 @@ export function chainOrder<T extends { key: string, afterKey: string | null }>(t
 export function dateWarnings(due: string, predDue: string | null, lag: { lagMinDays: number | null, lagMaxDays: number | null }, cal: Workdays): SchedWarning[] {
   const out: SchedWarning[] = []
   if (predDue && lag.lagMinDays != null) {
+    // No maximum = a fixed lag: exactly the minimum.
     if (due < cal.add(predDue, lag.lagMinDays)) out.push('lag_too_short')
-    else if (lag.lagMaxDays != null && due > cal.add(predDue, lag.lagMaxDays)) out.push('lag_exceeded')
+    else if (due > cal.add(predDue, lag.lagMaxDays ?? lag.lagMinDays)) out.push('lag_exceeded')
   }
   if (cal.known && cal.next(due) !== due) out.push('non_working_day')
   return out
@@ -111,9 +112,10 @@ export function rescheduleChain(tasks: ChainTask[], rootKey: string, newDate: st
       const sOld = s.dueDate
       if (s.closed || s.lagMinDays == null || !pNew) continue
       const d = pOld && sOld ? signed(pOld, sOld) : null
-      const fits = d != null && d >= s.lagMinDays && (s.lagMaxDays == null || d <= s.lagMaxDays)
+      const max = s.lagMaxDays ?? s.lagMinDays // no maximum = a fixed lag: exactly the minimum
+      const fits = d != null && d >= s.lagMinDays && d <= max
       if (fits && pNew === pOld) continue
-      const target = fits ? cal.add(pNew, d!) : d != null && s.lagMaxDays != null && d > s.lagMaxDays ? cal.add(pNew, s.lagMaxDays) : cal.add(pNew, s.lagMinDays)
+      const target = fits ? cal.add(pNew, d!) : d != null && d > max ? cal.add(pNew, max) : cal.add(pNew, s.lagMinDays)
       if (target === sOld) continue
       now.set(s.key, target)
       changes.push({ key: s.key, from: sOld, to: target })

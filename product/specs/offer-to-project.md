@@ -48,7 +48,7 @@ Decisions de spec, INICIALS (2026-12-11, preses pel lead amb l'autonomia que el 
   amb data.
 - **Reprogramar** (`POST /projects/{id}/reschedule`): opcionalment mou la tasca a `dueDate` i recalcula les següents
   (totes les descendents per `after`, en ordre). Una tasca tancada no es mou però les seves següents es calculen des del
-  seu venciment. Fix: exactament el mínim. Rang: es manté la distància anterior (en laborables) si hi cap; si no,
+  seu venciment. Fix (sense màxim, o màxim = mínim): exactament el mínim, també si la següent s'havia mogut més enllà a mà (i una data a mà més tardana avisa `lag_exceeded`). Rang: es manté la distància anterior (en laborables) si hi cap; si no,
   s'ajusta al límit més proper. Obert: no es mou. Sense `preview` aplica tot en una transacció (`Idempotency-Key`,
   auditat `task.reschedule`); amb `expectedChanges` (els `changes` de la vista prèvia) refusa amb `409 stale` i els
   canvis nous si el càlcul ja no dona el mateix (algú ha tocat la cadena entremig): la UI els torna a ensenyar. «N» = quantes tasques canviaria la crida sense `dueDate`; `GET /projects/{id}/chain` la

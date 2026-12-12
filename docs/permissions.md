@@ -619,7 +619,9 @@ Spec: [offer-to-project](../product/specs/offer-to-project.md).
   persones amb la marca que veuen el projecte. Res d'això surt al portal.
 - **Guanyar:** igual que abans (`approval: 'finance'` per a agents si hi ha imports, també els del contracte del servei);
   `acceptQuote` demana la marca de comptabilitat (`403 accounting_forbidden`) i fa que guanyar sigui una proposta per a un
-  agent. **Preparar, cadena i reprogramar:** qui veu el projecte (persones i agents, directe: no toca imports ni el
+  agent que ha d'aprovar algú amb permís financer **i** marca de comptabilitat (`required: ['accounting', 'finance']`,
+  `approvalAlso` al contracte). Una oferta amb servei amb imports també és proposta `finance` per a un agent.
+  **Preparar, cadena i reprogramar:** qui veu el projecte (persones i agents, directe: no toca imports ni el
   client); reprogramar i preparar accepten `Idempotency-Key` i queden a l'auditoria (`project.prepare`,
   `task.reschedule`). Treure l'espera d'una tasca queda a l'auditoria (`task.payment_wait_lifted`).
 - **Origen:** qui veu el projecte; els pressupostos només amb la marca de comptabilitat.

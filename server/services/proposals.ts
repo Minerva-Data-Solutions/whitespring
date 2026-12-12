@@ -44,7 +44,7 @@ function proposable(c: Contract) {
 }
 
 /** Validate one operation against its contract; returns what it requires. */
-async function checkOperation(op: ProposalOperation, step: number): Promise<{ contract: Contract, required: Permission | null }> {
+async function checkOperation(op: ProposalOperation, step: number): Promise<{ contract: Contract, required: Permission[] }> {
   const c = contractOf(op.operation)
   if (!c || !proposable(c)) fail(400, 'operation_not_allowed', { step, operation: op.operation })
   const issues: { path: string, code: string }[] = []
@@ -60,7 +60,9 @@ async function checkOperation(op: ProposalOperation, step: number): Promise<{ co
   check('query', c!.query, op.query)
   check('body', c!.body, op.body)
   if (issues.length) fail(400, 'operation_invalid', { step, issues })
-  return { contract: c!, required: await isOutward(c!, op.params, op.body) ? c!.approval! : null }
+  if (!(await isOutward(c!, op.params, op.body))) return { contract: c!, required: [] }
+  const also = c!.approvalAlso?.(op.body)
+  return { contract: c!, required: [c!.approval!, ...(also ? [also] : [])] }
 }
 
 /** The project an operation touches, from its path (null for installation-wide routes such as cost rates). */
@@ -108,7 +110,7 @@ async function touchedProjects(db: DbOrTx, actor: Actor, ops: ProposalOperation[
 export async function createProposal(actor: Actor, input: ProposalInput, key?: string) {
   requireInternal(actor)
   const ops = input.operations.map(o => ({ operation: o.operation, ...(o.params ? { params: o.params } : {}), ...(o.query ? { query: o.query } : {}), ...(o.body !== undefined ? { body: o.body } : {}) }))
-  const required = [...new Set((await Promise.all(ops.map((o, i) => checkOperation(o, i)))).map(r => r.required).filter(Boolean) as Permission[])].sort()
+  const required = [...new Set((await Promise.all(ops.map((o, i) => checkOperation(o, i)))).flatMap(r => r.required))].sort()
   const db = getDb()
   const touched = await touchedProjects(db, actor, ops)
   const created = await onceByKey(actor.userId, key, 'proposals.create', async (tx) => {
