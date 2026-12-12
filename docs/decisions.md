@@ -574,7 +574,7 @@ CONFIRMADES pel propietari el 2026-12-07 («Tot per defecte»), a partir d'una c
 | Text gran | INICIAL | consultes de contenidor en rem; el gràfic mostra 12, 6 o 3 mesos segons l'amplada útil, amb el rang visible |
 | Sense moviment de caixa | INICIAL | «Flux de caixa» sempre a dalt; un període sense cap moviment ho diu en una línia, sense dibuixar zeros |
 
-## De l'oferta al projecte (v0.37.0, en construcció)
+## De l'oferta al projecte (v0.37.0, publicada)
 
 Mapa [offer-to-project](../product/plans/offer-to-project/map.md), brief [offer-to-project](../product/features/offer-to-project.md),
 spec [offer-to-project](../product/specs/offer-to-project.md); resultats a [verification](verification.md). Les
