@@ -8,5 +8,5 @@ Kanban amb el proper pas, llista, propers passos per dia i una fitxa amb pestany
 |---|---|---|---|
 | `visual-redesign` | [mapa](../plans/visual-redesign/map.md) | [brief](../features/visual-redesign.md) | [spec](../specs/visual-redesign.md) |
 
-**Estat:** construïda a la branca `feature/v0.38.0-visual-redesign` (OR-1 a OR-12, amb la v0.37.0 fusionada); pendent
-de la suite e2e completa i de publicar. Canvis: [changelog](changelog.md).
+**Estat:** publicada el 2026-12-12: fusionada a `main` (PR #29, 2ce9eba), etiquetada v0.38.0 a GitHub i a Gitea i
+desplegada a Dokploy (traspàs nocturn del propietari). Canvis: [changelog](changelog.md).

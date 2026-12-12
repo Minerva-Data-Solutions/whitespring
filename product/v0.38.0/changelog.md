@@ -1,9 +1,8 @@
 # Changelog — v0.38.0
 
-Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **construïda, pendent de publicar** (branca
-`feature/v0.38.0-visual-redesign`; falta la suite e2e completa, que fa el coordinador).
+Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **publicada** (PR #29, desplegada el 2026-12-12).
 
-## [0.38.0] — Unreleased
+## [0.38.0] — 2026-12-12
 
 ### Added
 

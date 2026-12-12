@@ -705,7 +705,7 @@ factura del 17. Spec: [accounting-invoicing](../product/specs/accounting-invoici
 | Sèrie amb reinici anual | INICIAL | continua refusant un any anterior a l'últim numerat (`409 date_before_last`): tornar enrere reiniciaria el comptador i en reutilitzaria els números |
 | Pressupostos | — | ja no tenien la regla de la data; només la del reinici anual, que es manté |
 
-## Redisseny visual (v0.38.0, en construcció)
+## Redisseny visual (v0.38.0, publicada)
 
 Encàrrec del propietari (2026-12-11): Projectes, Tasques, Avui, l'economia del projecte i Clients, amb maquetes de Claude
 criticades per Grok 4.7 i GPT 6.2 fins al 9/10 ([mapa](../product/plans/visual-redesign/map.md) ·

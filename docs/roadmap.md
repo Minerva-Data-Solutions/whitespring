@@ -28,6 +28,7 @@ Què s'ha publicat, què ve ara i què queda per més endavant. El comportament 
 | v0.17.0 | 2026-11-23 | Tancament del mes a Economia: què s'ha de facturar per client, tancar-ho perquè no canviï, marcar-ho enviat i exportar-ho en CSV, sense emetre factures |
 | v0.18.0 | 2026-11-23 | Bosses d'hores: hores mensuals per una quota, sobrants un mes, hores de més al preu per hora, avisos al 80 i al 100 %, i tot sol al tancament del mes |
 | v0.19.0 | 2026-11-24 | Previsió de capacitat: jornada, festius i absències, i una vista «Capacitat» a Planificació amb les hores disponibles contra les compromeses per persona i setmana |
+| v0.38.0 | 2026-12-12 | Redisseny visual: preus per hora heretats, risc i «Seguiment» al projecte, «Línia de temps» i «Equip», Avui en dues columnes, avisos amb ✓ i lliscant, i Clients amb Kanban, propers passos i fitxa |
 | v0.37.0 | 2026-12-12 | De l'oferta al projecte: plantilles de servei amb fases, tasques encadenades i pla de cobrament; «Prepara el projecte» en guanyar una oferta; cadena viva al projecte amb reprogramar i cobraments a punt per facturar |
 | v0.36.5 | 2026-12-11 | Menú lateral «Fitxa de pàgina»: la pàgina actual és una fitxa del color de la pàgina amb vora de tinta i ombra recta, també a la barra del mòbil |
 | v0.36.4 | 2026-12-10 | Factures amb qualsevol data: emetre ja no exigeix una data igual o posterior a l'última de la sèrie; la numeració segueix consecutiva en l'ordre d'emissió |
@@ -60,14 +61,14 @@ Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-En construcció: **v0.38.0, redisseny visual** ([mapa](../product/plans/visual-redesign/map.md) ·
+Publicada el 2026-12-12: **v0.38.0, redisseny visual** ([mapa](../product/plans/visual-redesign/map.md) ·
 [brief](../product/features/visual-redesign.md) · [spec](../product/specs/visual-redesign.md)): preus per hora de
 l'empresa i dels clients que hereten els projectes nous; risc amb quatre senyals («Avís» i «En risc») i «Ho sé…» amb nota
 opcional; una pestanya «Seguiment» al projecte amb comptador, acumulat setmanal i «Canvia el pressupost»; revisor
 opcional a les tasques; Projectes › «Línia de temps»; Tasques › «Equip»; Avui en dues columnes; marcar un avís com a
 llegit amb ✓ o lliscant; Clients amb Kanban (proper pas a cada targeta, paginador al telèfon), llista, propers passos
-per dia i una fitxa amb pestanyes, el camí d'etapes i «Desfés». Tot per API i MCP. Migració additiva 0058. No
-publicada.
+per dia i una fitxa amb pestanyes, el camí d'etapes i «Desfés». Tot per API i MCP. Migració additiva 0058
+([changelog](../product/v0.38.0/changelog.md)).
 
 Publicada el 2026-12-07: la v0.30.0 ([changelog](../product/v0.30.0/changelog.md)), la salut dels projectes: cartera amb motius, reconeixements, avisos i llindars. Publicada el 2026-12-07: la v0.33.0 ([changelog](../product/v0.33.0/changelog.md)), tot amb el teclat: lletres i ⌘K que actuen sobre la tasca, llistes amb fila activa i canvis en bloc (també per API), desfer i `?`. Publicades el 2026-12-07: la v0.31.1 ([changelog](../product/v0.31.1/changelog.md)), amb la versió a Configuració, i la v0.31.0 ([changelog](../product/v0.31.0/changelog.md)), el nou Avui. Publicada el 2026-12-04: la v0.28.1 ([changelog](../product/v0.28.1/changelog.md)), amb la instal·lació de Minerva a `whitespring.minerva-ds.com` i whitespring.app com a web del producte. Publicada el 2026-12-03: la v0.28.0 ([changelog](../product/v0.28.0/changelog.md)). Publicades el 2026-12-02: la v0.27.1 ([changelog](../product/v0.27.1/changelog.md)), la v0.27.0 ([changelog](../product/v0.27.0/changelog.md)), la v0.26.0 ([changelog](../product/v0.26.0/changelog.md)), la v0.25.1 ([changelog](../product/v0.25.1/changelog.md)), la v0.24.0 ([changelog](../product/v0.24.0/changelog.md)) i la v0.25.0
 ([changelog](../product/v0.25.0/changelog.md)); de la v0.25.0 falten les proves en dispositius reals

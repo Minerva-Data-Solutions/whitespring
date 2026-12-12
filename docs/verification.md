@@ -2,7 +2,7 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.38.0 — redisseny visual (construïda i verificada, pendent de publicar)
+## v0.38.0 — redisseny visual (publicada 2026-12-12)
 
 | Canvi | Prova | Resultat |
 |---|---|---|
@@ -43,6 +43,7 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | Jutge de Clients i de la fusió, ronda 3 | 4 troballes (3 P1, 1 P2), totes corregides. `tests/client-feed.test.ts`: la nota d'un pas fet arriba dins l'entrada com a activitat (`noteActivity`, amb `canEdit` i `version`): l'autor la corregeix sense reobrir el pas (i després «Desfés» ja no s'ofereix), una altra persona no la pot editar; desfer un canvi d'etapa torna la data d'inici de l'etapa (l'auditoria del moviment porta `since`; `tests/pipeline.test.ts` adaptada). UI: «Passos següents» d'un client perdut llista tots els passos oberts (la capçalera mostra el motiu, no el primer pas); les ofertes tancades tenen el «Document de la proposta» en un desplegable que es carrega en obrir-lo. Revisió de la ronda 2: correcta | en verd |
 | E2E sencera | Build de producció a `0e4d9da` (després de les tres rondes del jutge), BD `whitespring_e2e_v038` amb seed nou a cada meitat (2026-12-12). Axe (`desktop-light`, `desktop-dark`, `mobile-light`, `mobile-dark`): 1.079 correctes, 40 omeses, cap fallada (34 min). La resta de projectes: 344 correctes, 8 omeses, 8 fallades (18 min), totes de les proves i cap de l'app: `connection` i `connection-mobile` omplien l'estimació restant (`#remaining-hours`), que ja no és al Seguiment (ara l'editor del pressupost); `assistant-mobile` (3) obria Acme des del Kanban, que al telèfon mostra una etapa cada cop (ara des de la Llista); `keyboard-pipeline` mirava «Mostra'n N més» abans que el seguiment es rellegís (ara l'espera); `visual-redesign` i `visual-redesign-mobile` trobaven també «Web Acme assistant», el projecte que crea `assistant` (ara noms exactes). Tornades a passar amb seed nou: `keyboard-pipeline*`, `assistant*`, `connection*` (25 correctes) i `assistant` + `visual-redesign*` en aquest ordre (14 correctes). En total: 1.423 correctes a la primera, 8 corregides a les proves i tornades a passar, 48 omeses | en verd |
 | Suite final | `bun run test` (BD `whitespring_test_v038`): 146 fitxers, 1.450 correctes, 2 omeses, 1 fallada que no era de l'app: `treasury-accounts` busca imports al text de l'auditoria i l'UUID aleatori de la societat contenia «-75» (ara se'n treuen els ids). A `5fa8768`: 146 fitxers, 1.451 correctes, 2 omeses, cap fallada; `bun run typecheck` net | en verd |
+| Desplegament (2026-12-12) | `main` a 2ce9eba (PR #29; etiqueta `v0.38.0` a `origin` i `minerva`), desplegat a Dokploy dins el traspàs nocturn del propietari (ordre a les 05:18 UTC, rutes noves servides 90 s després; migració 0058 només additiva). Després `/`, `/login`, `GET /health` i `GET /ready` responen, `/api/v1/openapi.json` porta `/clients/{id}/overview` i `app.minervaly.com` 200 | fet |
 
 ## v0.37.0 — de l'oferta al projecte (publicada 2026-12-12)
 
