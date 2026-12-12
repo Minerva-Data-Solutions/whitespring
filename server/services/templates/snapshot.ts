@@ -5,7 +5,7 @@
 import { and, asc, desc, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb } from '../../database'
-import { budgetRevisions, hourBankTerms, milestones, projectHourlyRates, tasks, user } from '../../database/schema'
+import { budgetRevisions, hourBankTerms, milestones, projectHourlyRates, projectPayments, tasks, user } from '../../database/schema'
 import { requireInternal, type Actor } from '../access/actor'
 import { EVENTS } from '../automations/catalog'
 import { listRules } from '../automations/rules'
@@ -97,10 +97,11 @@ export async function saveAsTemplate(actor: Actor, projectId: string, raw: SaveA
   const input = SaveAsTemplateBody.parse(raw)
   const db = getDb()
   const p = await requireVisibleProject(actor, projectId)
-  const [ms, ts] = await Promise.all([
+  const [ms, ts, pays] = await Promise.all([
     db.select().from(milestones).where(eq(milestones.projectId, p.id)).orderBy(asc(milestones.position), asc(milestones.dueDate), asc(milestones.createdAt)),
     db.select().from(tasks).where(and(eq(tasks.projectId, p.id), inArray(tasks.status, ['pending', 'ready', 'in_progress', 'blocked', 'in_review', 'done'])))
       .orderBy(asc(tasks.createdAt), asc(tasks.id)),
+    db.select().from(projectPayments).where(eq(projectPayments.projectId, p.id)).orderBy(asc(projectPayments.position)),
   ])
   // Days count from the start date, or from the first date of the project if it has none.
   const dates = [...ms.map(m => m.dueDate), ...ts.map(t => t.dueDate)].filter((d): d is string => !!d).sort()
@@ -132,10 +133,15 @@ export async function saveAsTemplate(actor: Actor, projectId: string, raw: SaveA
   const ordered = [...parents.flatMap(t => [t, ...children.filter(c => c.parentId === t.id)])].slice(0, MAX_TASKS)
   ordered.forEach((t, i) => keys.set(t.id, `t${i + 1}`))
   const mKeys = new Map(ms.slice(0, MAX_MILESTONES).map((m, i) => [m.id, `m${i + 1}`]))
+  // v0.37.0: the chain (a top-level task after another top-level task that is copied too), parallel and payment waits.
+  const payKeys = new Map(pays.slice(0, 20).map((x, i) => [x.id, `p${i + 1}`]))
   const templateTasks: NonNullable<TemplateInput['tasks']> = ordered.map((t) => {
     const role = t.assigneeId ? roleOf(t.assigneeId) : null
     if (role) roles.add(role)
+    const after = !t.parentId && t.afterTaskId && parents.some(x => x.id === t.afterTaskId) ? keys.get(t.afterTaskId) ?? null : null
     return {
+      afterKey: after, lagMinDays: after ? t.lagMinDays : null, lagMaxDays: after ? t.lagMaxDays : null, parallel: t.parallel,
+      paymentKey: t.paymentId ? payKeys.get(t.paymentId) ?? null : null,
       key: keys.get(t.id)!, parentKey: t.parentId ? keys.get(t.parentId) ?? null : null, milestoneKey: t.milestoneId ? mKeys.get(t.milestoneId) ?? null : null,
       title: t.title, description: input.include.descriptions ? t.description : null, priority: t.priority, estimateMinutes: t.estimateMinutes,
       dueOffsetDays: daysBetween(origin, t.dueDate), role,
@@ -147,7 +153,13 @@ export async function saveAsTemplate(actor: Actor, projectId: string, raw: SaveA
   const out: TemplateInput = {
     name: input.name, description: input.include.descriptions ? p.description : null,
     roles: [...roles], tasks: templateTasks, automations,
-    milestones: ms.slice(0, MAX_MILESTONES).map(m => ({ key: mKeys.get(m.id)!, title: m.title, offsetDays: daysBetween(origin, m.dueDate) })),
+    milestones: ms.slice(0, MAX_MILESTONES).map(m => ({ key: mKeys.get(m.id)!, title: m.title, offsetDays: daysBetween(origin, m.dueDate), tone: m.tone })),
+    // The payment plan (percentages are not amounts). A phase left out turns its share into «at the end of the project».
+    payments: pays.slice(0, 20).map(x => {
+      const phase = x.milestoneId ? mKeys.get(x.milestoneId) ?? null : null
+      const moment = x.moment === 'phase_end' && !phase ? 'project_end' as const : x.moment
+      return { key: payKeys.get(x.id)!, label: x.label, percent: x.percent, moment, milestoneKey: moment === 'phase_end' ? phase : null, offsetDays: moment === 'date' ? daysBetween(origin, x.dueDate) ?? 0 : null }
+    }),
   }
 
   if (input.include.budget) {

@@ -574,6 +574,47 @@ CONFIRMADES pel propietari el 2026-12-07 («Tot per defecte»), a partir d'una c
 | Text gran | INICIAL | consultes de contenidor en rem; el gràfic mostra 12, 6 o 3 mesos segons l'amplada útil, amb el rang visible |
 | Sense moviment de caixa | INICIAL | «Flux de caixa» sempre a dalt; un període sense cap moviment ho diu en una línia, sense dibuixar zeros |
 
+## De l'oferta al projecte (v0.37.0, en construcció)
+
+Mapa [offer-to-project](../product/plans/offer-to-project/map.md), brief [offer-to-project](../product/features/offer-to-project.md),
+spec [offer-to-project](../product/specs/offer-to-project.md); resultats a [verification](verification.md). Les
+INICIALS les va prendre el lead la nit del 2026-12-11 amb l'autonomia que el propietari va donar per a la versió.
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| Servei = plantilla, triat a l'oferta | CONFIRMAT (propietari, 2026-12-11) | [01](../product/plans/offer-to-project/decisions/01-ofertes-plantilles-i-projectes-en-eines-comparables.md), [02](../product/plans/offer-to-project/decisions/02-que-es-una-oferta-i-com-es-diu.md): «Oferta» a la UI, `planned-projects` a l'API |
+| Fases, «després de», pla en %, línies | CONFIRMAT (propietari, 2026-12-11) | [03](../product/plans/offer-to-project/decisions/03-que-afegeix-una-plantilla-de-servei.md) |
+| Dependències reals i reprogramar amb vista prèvia | CONFIRMAT (propietari, 2026-12-11) | [04](../product/plans/offer-to-project/decisions/04-dependencies-entre-tasques-al-projecte.md) |
+| «Prepara el projecte», tot o res, actiu amb data | CONFIRMAT (propietari, 2026-12-11) | [05](../product/plans/offer-to-project/decisions/05-prepara-el-projecte-en-guanyar.md) |
+| Cobraments a punt per facturar, l'espera no bloqueja | CONFIRMAT (propietari, 2026-12-11) | [06](../product/plans/offer-to-project/decisions/06-cobraments-i-execucio.md) |
+| Tot per API, MCP i assistent amb `preview` | CONFIRMAT (propietari, 2026-12-11) | [07](../product/plans/offer-to-project/decisions/07-api-agents-i-abast.md) |
+| Cadena vertical, casella del pressupost desmarcada | CONFIRMAT (propietari, 2026-12-11) | [08](../product/plans/offer-to-project/decisions/08-prototip-del-flux.md) |
+| Una predecessora per tasca | INICIAL | final → inici, només tasques de primer nivell del mateix projecte; un cicle és `400 dependency_cycle` |
+| Càlcul de dates | INICIAL | una funció pura (`templates/schedule.ts`): venciment de l'anterior + mínim en dies laborables (0 = el mateix dia); marge obert o anterior sense data = «per programar»; una data a mà es conserva i avisa (`lag_too_short`, `lag_exceeded`, `non_working_day`) |
+| Data d'una fase | INICIAL | el seu dia propi (com a la v0.23.0) i, si no en té, la de la seva última tasca amb data |
+| Reprogramar | INICIAL | fix = exacte; rang = conserva la distància si encara hi cap, si no el límit més proper; tancades i marges oberts no es mouen; aplicar refà el càlcul dins la transacció i, amb `expectedChanges` (la UI sempre els envia), `409 stale` si no dona el mateix que la vista prèvia |
+| Cobraments del projecte | INICIAL | es copien en crear el projecte; `on_win` a punt en néixer; `phase_end`/`project_end` a punt quan no queden tasques obertes (≥ 1 feta; les subtasques compten i tancar-ne l'última també ho comprova); `date` queda pendent; mai tornen enrere sols; s'enllacen per posició amb les fites del pressupost acceptat si en té les mateixes |
+| Una cadena, un canvi alhora | INICIAL (jutge, 2026-12-12) | bloqueig consultiu per projecte (`project-lock.ts`) abans d'escriure la tasca quan canvien dependència, mare, fase o estat: dues dependències alhora no fan un cicle i dues tasques tancades alhora no deixen un cobrament pendent |
+| Subtasca dins la cadena | INICIAL (jutge, 2026-12-12) | una tasca amb predecessora o amb seguidores no pot passar a subtasca (`400 invalid_relation`); cal treure-li abans la dependència |
+| Preparar més tard amb el servei canviat | INICIAL (jutge, 2026-12-12) | els cobraments es troben per etiqueta i moment, no per posició; l'espera d'un cobrament que el projecte no té es deixa fora amb l'avís `payment_wait_omitted` |
+| Marge fix | INICIAL (jutge, ronda 2) | sense màxim = fix: reprogramar posa exactament el mínim i una data a mà més tardana avisa `lag_exceeded` (com ja ho llegia la UI) |
+| Guanyar i acceptar, per a agents | INICIAL (jutge, ronda 2) | la proposta demana `finance` i `accounting` (`approvalAlso`); una oferta amb servei amb imports és proposta `finance` (abans una promesa sense `await` ho deixava passar) |
+| Resposta de preparar | INICIAL (jutge, ronda 2) | esquema propi `ProjectPrepared` (la vista prèvia no porta contracte ni imports: el projecte ja els té) |
+| Vista prèvia abans de guanyar | INICIAL (jutge, ronda 3) | `POST /planned-projects/{id}/plan`: la mateixa comprovació que guanyar (el servei de l'oferta, encara que la persona no el vegi o s'hagi arxivat); abans la pantalla cridava `instantiate`, que ho refusava |
+| Preus del servei en una altra moneda | INICIAL (jutge, ronda 3) | un pressupost «des del servei» en una moneda diferent de la de la plantilla refusa (`400 currency_mismatch`) en lloc de reinterpretar els preus; sense conversió |
+| Festius i dates a mà | INICIAL (jutge, ronda 3) | el calendari es carrega des de la data a mà més antiga si és anterior a l'inici; crear una tasca amb predecessora o mare també pren el bloqueig de la cadena |
+| Acceptar el pressupost i guanyar | INICIAL (jutge, 2026-12-12) | el diàleg d'acceptar demana la data d'arrencada si l'oferta té servei (`plannedProject.withService` a la resposta del pressupost) |
+| Avís `payment_ready` | INICIAL | a les persones amb la marca de comptabilitat que veuen el projecte; no va per push per defecte |
+| Guanyar sense preparar | INICIAL | esborrany amb fases i cobraments i `needs_preparation`; `POST /projects/{id}/prepare` una sola vegada (`409 already_prepared`); atenció `prepare_project` a Avui des de 14 dies abans de l'inici |
+| Servei que qui guanya no veu | INICIAL | guanyar i preparar més tard funcionen igual (el servei es va comprovar en triar-lo); la vista prèvia amb edicions demana veure la plantilla |
+| Línies de pressupost de la plantilla | INICIAL | només amb la marca de comptabilitat (omeses = es conserven); són un esborrany, cap aprovació |
+| L'exemple «Formació» | INICIAL | `POST /project-templates/example` crea una plantilla privada; mai a la base de dades de producció ni a l'arrencada (substitueix crear-la a producció) |
+| Tipus de Nitro | INICIAL | `GET /projects/{id}/origin` i `/chain` queden fora dels tipus de `$fetch` (com `/projects/health`): un camí tipat més superava la profunditat de TypeScript |
+| On es prepara | INICIAL | `/planned-projects/{id}/prepare` (oferta guanyada ara, amb client, àrea, responsable i data a la URL) i `/projects/{id}/prepare` (projecte guanyat sense preparar); la mateixa pantalla (`PrepareChain`) amb dues maneres de crear |
+| Editar la cadena abans de crear | INICIAL | treure una tasca fa que la següent segueixi l'anterior amb el seu marge (i se'n van les subtasques); afegir-ne una la posa just després, el mateix dia (marge 0, fix); passar un marge a «rang» proposa mínim + 2 dies; «Desfés» en lloc de confirmacions (50 passos) |
+| Avisos del pla a la preparació | INICIAL | es mostren els del servidor que hi apliquen (rol sense persona, sense jornada, dates mogudes a laborable, automatitzacions omeses); els d'imports de la plantilla no, perquè mana el pressupost de l'oferta |
+| Noms dels tons de fase | INICIAL | Cel, Sàlvia, Sorra, Rosa, Lila i Turquesa: cal que el propietari els vegi |
+
 ## Colors i moviment (camí ràpid, v0.36.1, publicada)
 
 Encàrrec del propietari (2026-12-08): millorar Dracula i el flux de color de tota l'app amb un panell de tres expertes en

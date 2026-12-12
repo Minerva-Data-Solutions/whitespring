@@ -1,5 +1,5 @@
 {
-  "id": "614275da-ff6c-4dde-8628-00c9baacffad",
+  "id": "7516ad3b-c64f-4691-b8b7-d38a702e7802",
   "prevId": "99e68048-425e-4f3b-9b7b-3c8e903ac259",
   "version": "7",
   "dialect": "postgresql",
@@ -2393,12 +2393,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "hourly_amount": {
-          "name": "hourly_amount",
-          "type": "numeric(12, 2)",
-          "primaryKey": false,
-          "notNull": false
-        },
         "effective_date": {
           "name": "effective_date",
           "type": "date",
@@ -2988,6 +2982,12 @@
           "notNull": true,
           "default": 0
         },
+        "tone": {
+          "name": "tone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "shared_with_client": {
           "name": "shared_with_client",
           "type": "boolean",
@@ -3115,6 +3115,163 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.project_payments": {
+      "name": "project_payments",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "percent": {
+          "name": "percent",
+          "type": "numeric(6, 3)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "moment": {
+          "name": "moment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "milestone_id": {
+          "name": "milestone_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "due_date": {
+          "name": "due_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "ready_at": {
+          "name": "ready_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "quote_milestone_id": {
+          "name": "quote_milestone_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "project_payments_project": {
+          "name": "project_payments_project",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "position",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "project_payments_project_id_projects_id_fk": {
+          "name": "project_payments_project_id_projects_id_fk",
+          "tableFrom": "project_payments",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "project_payments_milestone_id_milestones_id_fk": {
+          "name": "project_payments_milestone_id_milestones_id_fk",
+          "tableFrom": "project_payments",
+          "tableTo": "milestones",
+          "columnsFrom": [
+            "milestone_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "project_payments_percent": {
+          "name": "project_payments_percent",
+          "value": "\"project_payments\".\"percent\" > 0 and \"project_payments\".\"percent\" <= 100"
+        },
+        "project_payments_moment": {
+          "name": "project_payments_moment",
+          "value": "\"project_payments\".\"moment\" in ('on_win', 'phase_end', 'project_end', 'date')"
+        },
+        "project_payments_status": {
+          "name": "project_payments_status",
+          "value": "\"project_payments\".\"status\" in ('pending', 'ready') and (\"project_payments\".\"status\" = 'ready') = (\"project_payments\".\"ready_at\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.projects": {
       "name": "projects",
       "schema": "",
@@ -3232,6 +3389,13 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "needs_preparation": {
+          "name": "needs_preparation",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "client_objective": {
           "name": "client_objective",
@@ -3454,12 +3618,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "reviewer_id": {
-          "name": "reviewer_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "estimate_minutes": {
           "name": "estimate_minutes",
           "type": "integer",
@@ -3484,6 +3642,37 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "after_task_id": {
+          "name": "after_task_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lag_min_days": {
+          "name": "lag_min_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lag_max_days": {
+          "name": "lag_max_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "parallel": {
+          "name": "parallel",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "payment_id": {
+          "name": "payment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "version": {
           "name": "version",
@@ -3537,21 +3726,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "tasks_reviewer_idx": {
-          "name": "tasks_reviewer_idx",
-          "columns": [
-            {
-              "expression": "reviewer_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -3581,25 +3755,25 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "tasks_reviewer_id_user_id_fk": {
-          "name": "tasks_reviewer_id_user_id_fk",
-          "tableFrom": "tasks",
-          "tableTo": "user",
-          "columnsFrom": [
-            "reviewer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
         "tasks_goal_id_goals_id_fk": {
           "name": "tasks_goal_id_goals_id_fk",
           "tableFrom": "tasks",
           "tableTo": "goals",
           "columnsFrom": [
             "goal_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "tasks_payment_id_project_payments_id_fk": {
+          "name": "tasks_payment_id_project_payments_id_fk",
+          "tableFrom": "tasks",
+          "tableTo": "project_payments",
+          "columnsFrom": [
+            "payment_id"
           ],
           "columnsTo": [
             "id"
@@ -3635,7 +3809,16 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "tasks_lag": {
+          "name": "tasks_lag",
+          "value": "coalesce(\"tasks\".\"lag_min_days\", 0) >= 0 and (\"tasks\".\"lag_max_days\" is null or (\"tasks\".\"lag_min_days\" is not null and \"tasks\".\"lag_max_days\" >= \"tasks\".\"lag_min_days\"))"
+        },
+        "tasks_after_self": {
+          "name": "tasks_after_self",
+          "value": "\"tasks\".\"after_task_id\" is null or \"tasks\".\"after_task_id\" <> \"tasks\".\"id\""
+        }
+      },
       "isRLSEnabled": false
     },
     "public.calendar_feeds": {
@@ -4508,122 +4691,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.hourly_prices": {
-      "name": "hourly_prices",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "client_id": {
-          "name": "client_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "hourly_amount": {
-          "name": "hourly_amount",
-          "type": "numeric(12, 2)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "currency": {
-          "name": "currency",
-          "type": "char(3)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "valid_from": {
-          "name": "valid_from",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "hourly_prices_client_id_client_accounts_id_fk": {
-          "name": "hourly_prices_client_id_client_accounts_id_fk",
-          "tableFrom": "hourly_prices",
-          "tableTo": "client_accounts",
-          "columnsFrom": [
-            "client_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "hourly_prices_created_by_user_id_fk": {
-          "name": "hourly_prices_created_by_user_id_fk",
-          "tableFrom": "hourly_prices",
-          "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "hourly_prices_scope_day": {
-          "name": "hourly_prices_scope_day",
-          "nullsNotDistinct": true,
-          "columns": [
-            "client_id",
-            "valid_from"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "hourly_prices_positive": {
-          "name": "hourly_prices_positive",
-          "value": "\"hourly_prices\".\"hourly_amount\" is null or \"hourly_prices\".\"hourly_amount\" >= 0"
-        },
-        "hourly_prices_company_amount": {
-          "name": "hourly_prices_company_amount",
-          "value": "\"hourly_prices\".\"client_id\" is not null or \"hourly_prices\".\"hourly_amount\" is not null"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.month_close_fixed_amounts": {
       "name": "month_close_fixed_amounts",
       "schema": "",
@@ -5127,12 +5194,6 @@
         "valid_to": {
           "name": "valid_to",
           "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "inherited_from": {
-          "name": "inherited_from",
-          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -10104,6 +10165,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "template_id": {
+          "name": "template_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "archived_at": {
           "name": "archived_at",
           "type": "timestamp with time zone",
@@ -10181,6 +10248,19 @@
           "tableTo": "projects",
           "columnsFrom": [
             "project_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "planned_projects_template_id_project_templates_id_fk": {
+          "name": "planned_projects_template_id_project_templates_id_fk",
+          "tableFrom": "planned_projects",
+          "tableTo": "project_templates",
+          "columnsFrom": [
+            "template_id"
           ],
           "columnsTo": [
             "id"
@@ -12481,6 +12561,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "tone": {
+          "name": "tone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "position": {
           "name": "position",
           "type": "integer",
@@ -12530,6 +12616,112 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.project_template_payments": {
+      "name": "project_template_payments",
+      "schema": "",
+      "columns": {
+        "template_id": {
+          "name": "template_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "percent": {
+          "name": "percent",
+          "type": "numeric(6, 3)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "moment": {
+          "name": "moment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "milestone_key": {
+          "name": "milestone_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "offset_days": {
+          "name": "offset_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "project_template_payments_key": {
+          "name": "project_template_payments_key",
+          "columns": [
+            {
+              "expression": "template_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "project_template_payments_template_id_project_templates_id_fk": {
+          "name": "project_template_payments_template_id_project_templates_id_fk",
+          "tableFrom": "project_template_payments",
+          "tableTo": "project_templates",
+          "columnsFrom": [
+            "template_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "project_template_payments_percent": {
+          "name": "project_template_payments_percent",
+          "value": "\"project_template_payments\".\"percent\" > 0 and \"project_template_payments\".\"percent\" <= 100"
+        },
+        "project_template_payments_moment": {
+          "name": "project_template_payments_moment",
+          "value": "\"project_template_payments\".\"moment\" in ('on_win', 'phase_end', 'project_end', 'date') and (\"project_template_payments\".\"moment\" = 'phase_end') = (\"project_template_payments\".\"milestone_key\" is not null) and (\"project_template_payments\".\"moment\" = 'date') = (\"project_template_payments\".\"offset_days\" is not null)"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.project_template_tasks": {
@@ -12597,6 +12789,37 @@
           "primaryKey": false,
           "notNull": false
         },
+        "after_key": {
+          "name": "after_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lag_min_days": {
+          "name": "lag_min_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lag_max_days": {
+          "name": "lag_max_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "parallel": {
+          "name": "parallel",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "payment_key": {
+          "name": "payment_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "position": {
           "name": "position",
           "type": "integer",
@@ -12645,7 +12868,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "project_template_tasks_lag": {
+          "name": "project_template_tasks_lag",
+          "value": "coalesce(\"project_template_tasks\".\"lag_min_days\", 0) >= 0 and (\"project_template_tasks\".\"lag_max_days\" is null or (\"project_template_tasks\".\"lag_min_days\" is not null and \"project_template_tasks\".\"lag_max_days\" >= \"project_template_tasks\".\"lag_min_days\"))"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.project_templates": {
@@ -12751,6 +12979,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::text[]"
+        },
+        "quote_lines": {
+          "name": "quote_lines",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         },
         "version": {
           "name": "version",
@@ -17919,7 +18153,7 @@
           "name": "reason",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "until": {
           "name": "until",

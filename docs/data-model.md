@@ -1,6 +1,6 @@
 # Model de dades
 
-Esquema vigent de PostgreSQL (migracions 0000–0056). La font és el codi: `server/database/schema/<domini>.ts` (Drizzle) i, per al que Drizzle no expressa, les migracions SQL de `server/database/migrations/`. Aquest document en descriu la intenció i les regles; si hi ha diferències, mana l'esquema i cal corregir aquest document.
+Esquema vigent de PostgreSQL (migracions 0000–0058). La font és el codi: `server/database/schema/<domini>.ts` (Drizzle) i, per al que Drizzle no expressa, les migracions SQL de `server/database/migrations/`. Aquest document en descriu la intenció i les regles; si hi ha diferències, mana l'esquema i cal corregir aquest document.
 
 ## Convencions
 
@@ -65,10 +65,10 @@ Migració additiva: només afegeix columnes nul·lables i dues taules.
 | `summary_dismissals` | Resums de període tancats a Avui (v0.11.0) | persona, període i inici (clau primària); res més. També `quick_items.task_id` (la tasca en què s'ha convertit, `set null`) (migració 0034) |
 | `projects` | Projecte dins d'una àrea, amb client i societat opcionals | estat intern (`draft`…`archived`) independent de l'estat per al client; `fixed_price` \| `hourly` amb increment de facturació 1/6/15/30 min (check); seguiment publicat (`published_*`) separat de l'esborrany. `description_format` com a `tasks` (v0.12.0) |
 
-| `budget_revisions` | Pressupost inicial i revisions (import i/o minuts). `hourly_amount` (v0.38.0, migració 0056, `numeric(12,2)`, nul·la): per hores, el preu per hora amb què es va fer la revisió (així dues revisions del mateix dia conserven cadascuna el seu); la migració omple una sola vegada les revisions dels projectes per hores amb el preu del projecte en la seva data; nul = sense preu (mai s'hi posa un preu posterior), o un altre contracte (en una bossa d'hores el Seguiment mostra el preu del projecte en la data de la revisió) | numerades per projecte, mai sobreescrites |
+| `budget_revisions` | Pressupost inicial i revisions (import i/o minuts). `hourly_amount` (v0.38.0, migració 0058, `numeric(12,2)`, nul·la): per hores, el preu per hora amb què es va fer la revisió (així dues revisions del mateix dia conserven cadascuna el seu); la migració omple una sola vegada les revisions dels projectes per hores amb el preu del projecte en la seva data; nul = sense preu (mai s'hi posa un preu posterior), o un altre contracte (en una bossa d'hores el Seguiment mostra el preu del projecte en la data de la revisió) | numerades per projecte, mai sobreescrites |
 | `project_members` | Membres d'un projecte | |
 | `milestones` | Fites | `shared_with_client` és una publicació (permís i auditoria) |
-| `tasks` | Tasques i subtasques | fita i pare del mateix projecte (FK compostes; la de fita amb `SET NULL (milestone_id)` a la migració 0001). `description_format` (`plain` · `markdown`, v0.12.0): com es pinta la descripció; les d'abans de la v0.12.0 són `plain`, i el que s'escriu és `markdown`. `status_changed_at` (v0.30.0, migració 0053, `timestamptz not null`): quan va canviar l'estat per última vegada (el servei de tasques el posa només si l'estat canvia de debò); les existents van rebre `updated_at`. `reviewer_id` (v0.38.0, migració 0056, nul·la, FK → `user`, índex `tasks_reviewer_idx`): el revisor opcional, una persona o un agent interns (ho comprova el servei) |
+| `tasks` | Tasques i subtasques | fita i pare del mateix projecte (FK compostes; la de fita amb `SET NULL (milestone_id)` a la migració 0001). `description_format` (`plain` · `markdown`, v0.12.0): com es pinta la descripció; les d'abans de la v0.12.0 són `plain`, i el que s'escriu és `markdown`. `status_changed_at` (v0.30.0, migració 0053, `timestamptz not null`): quan va canviar l'estat per última vegada (el servei de tasques el posa només si l'estat canvia de debò); les existents van rebre `updated_at`. `reviewer_id` (v0.38.0, migració 0058, nul·la, FK → `user`, índex `tasks_reviewer_idx`): el revisor opcional, una persona o un agent interns (ho comprova el servei) |
 | `external_refs` | Enllaços a Notion, Akaunting o altres | només URL, cap integració |
 | `import_keys` | Clau externa de cada fila importada per CSV | reimportar no duplica ni actualitza |
 
@@ -84,6 +84,12 @@ Migració additiva: només afegeix columnes nul·lables i dues taules.
 Les tres taules filles s'esborren amb la plantilla (`cascade`), però una plantilla no s'esborra mai: s'arxiva. Desar-la
 substitueix les files filles senceres dins d'una transacció. `projects.template_id`: de quina plantilla ve un projecte,
 només informació (sense FK ni sincronització).
+
+**Plantilles de servei (v0.37.0, migracions 0056–0057):** `project_templates.quote_lines` (jsonb, línies de
+pressupost; només amb la marca de comptabilitat); `project_template_milestones.tone` (un dels sis tons, check);
+`project_template_tasks.after_key`, `lag_min_days`, `lag_max_days` (≥ 0, màxim ≥ mínim), `parallel`, `payment_key`;
+taula `project_template_payments` (`key`, etiqueta, `percent numeric(6,3)` > 0, `moment` `on_win` · `phase_end` ·
+`project_end` · `date`, `milestone_key`, `offset_days`, ordre; esborrat amb la plantilla).
 
 ### Planificació i temps (`time.ts`)
 
@@ -108,7 +114,7 @@ Migracions additives: tres taules noves i columnes amb valor per defecte (`tasks
 `instance_settings.health_thresholds` i `instance_settings.version`). Només es desa la **lectura d'equip** (mai senyals
 d'economia); la de cada persona es calcula en llegir.
 
-Des de la v0.38.0 l'enum de senyals del codi (`HEALTH_SIGNALS`; a la BD és text sense check, la migració 0056 no el toca) inclou `hours_budget`;
+Des de la v0.38.0 l'enum de senyals del codi (`HEALTH_SIGNALS`; a la BD és text sense check, la migració 0058 no el toca) inclou `hours_budget`;
 `budget_ahead`, `cost_incomplete` i `hour_bank_exhausted` ja no es generen, però es mantenen a l'enum perquè l'historial
 (`project_health_changes`) i els reconeixements antics els poden portar.
 
@@ -139,8 +145,8 @@ les tries que l'apuntaven i torna la instal·lació a `auto` si era el seu (vege
 | Taula | Què guarda | Regles |
 |---|---|---|
 | `cost_rates` | Cost intern per hora, general (`user_id` null) o per persona, per períodes | períodes sense solapament (`EXCLUDE`, migració 0004); un canvi obre un període nou, mai recalcula l'històric |
-| `project_hourly_rates` | Preu per hora d'un projecte `hourly`, per períodes | sense solapament (`EXCLUDE`, migració 0013). `inherited_from` (v0.38.0, migració 0056, `company` \| `client`, nul·la): d'on va sortir el primer preu quan el projecte es va crear sense preu propi; nul = posat a mà (també quan després es canvia des de «Canvia el pressupost») |
-| `hourly_prices` (v0.38.0, migració 0056) | Preu per hora que hereten els projectes nous: el de l'empresa (`client_id` nul) i, opcional, un per client (`client_id` → `client_accounts`); `hourly_amount numeric(12,2)`, `currency` (la de la instal·lació en desar), `valid_from` (date), `version` (puja quan es substitueix el preu del mateix dia; la versió d'un àmbit és la suma de les seves files i serveix per a `409 stale`), `created_by` | únic (`client_id`, `valid_from`) amb `NULLS NOT DISTINCT` (un preu per àmbit i dia: el mateix dia es substitueix); `hourly_amount` ≥ 0 o nul, i nul només en una fila de client (= torna al de l'empresa) (checks `hourly_prices_positive`, `hourly_prices_company_amount`); el preu d'una data és la fila amb el `valid_from` més gran ≤ data, i si és d'una altra moneda (la de la instal·lació ha canviat) compta com a cap preu (mai es converteix ni es reetiqueta); mai s'aplica a un projecte existent |
+| `project_hourly_rates` | Preu per hora d'un projecte `hourly`, per períodes | sense solapament (`EXCLUDE`, migració 0013). `inherited_from` (v0.38.0, migració 0058, `company` \| `client`, nul·la): d'on va sortir el primer preu quan el projecte es va crear sense preu propi; nul = posat a mà (també quan després es canvia des de «Canvia el pressupost») |
+| `hourly_prices` (v0.38.0, migració 0058) | Preu per hora que hereten els projectes nous: el de l'empresa (`client_id` nul) i, opcional, un per client (`client_id` → `client_accounts`); `hourly_amount numeric(12,2)`, `currency` (la de la instal·lació en desar), `valid_from` (date), `version` (puja quan es substitueix el preu del mateix dia; la versió d'un àmbit és la suma de les seves files i serveix per a `409 stale`), `created_by` | únic (`client_id`, `valid_from`) amb `NULLS NOT DISTINCT` (un preu per àmbit i dia: el mateix dia es substitueix); `hourly_amount` ≥ 0 o nul, i nul només en una fila de client (= torna al de l'empresa) (checks `hourly_prices_positive`, `hourly_prices_company_amount`); el preu d'una data és la fila amb el `valid_from` més gran ≤ data, i si és d'una altra moneda (la de la instal·lació ha canviat) compta com a cap preu (mai es converteix ni es reetiqueta); mai s'aplica a un projecte existent |
 | `direct_costs` | Costos directes d'un projecte | en la moneda del projecte; retirar = `deleted_at`, fora de les sumes però conservat; `rebillable` (v0.17.0): es passa al client i entra al tancament del seu mes; `expense_id` (v0.27.0, migració 0048, FK a `expenses`): el cost ve d'una despesa i només el toca el servei de despeses (`409 managed_by_expense` des del projecte); com a màxim una fila viva per despesa (índex únic parcial `direct_costs_expense`: `expense_id` no nul i `deleted_at` nul) |
 | `month_closes` (v0.17.0, migració 0038) | Un mes tancat per a un client × societat emissora × moneda: total, qui i quan, els instants que cobria i el fus amb què es va tancar (`starts_at`, `ends_at`, `timezone`), i «enviat» amb la referència externa opcional | un per grup i mes (`UNIQUE NULLS NOT DISTINCT`); un esborrany no té fila; reobrir esborra la fila (l'auditoria en guarda els totals). `invoice_id` (v0.26.0, migració 0054): la factura més recent feta des del tancament, en qualsevol estat (`ON DELETE SET NULL`); emetre-la marca el tancament «enviat» amb el número com a `external_ref` |
 | `month_close_lines` | Les línies congelades d'un tancament: hores a un preu, l'import del mes de preu tancat, un cost repercutible, la quota d'una bossa d'hores amb el seu saldo (`bank`, v0.18.0) | s'esborren amb el tancament; mentre existeixen, les sessions, els costos i els preus del mes no es poden canviar (`409 period_locked`) |
@@ -330,6 +336,16 @@ També: `user.assistant_notice_at` (avís acceptat), `api_tokens.assistant_threa
 | `calendar_event_links` | Bloc ↔ esdeveniment al calendari «Whitespring» | `published_version` evita l'eco |
 | `calendar_busy` | Intervals ocupats llegits dels calendaris | **cap text**: ni títol ni assistents; `tentative` |
 | `calendar_jobs` | Cua de sincronització sobre PostgreSQL | `SKIP LOCKED`, reintents amb espera; mai bloqueja una acció de l'usuari |
+
+### De l'oferta al projecte (v0.37.0, migracions 0056–0057)
+
+| Taula / columna | Què guarda | Regles |
+|---|---|---|
+| `planned_projects.template_id` | El servei de l'oferta | FK a `project_templates` |
+| `projects.needs_preparation` | «Prepara el projecte» pendent | `boolean`, per defecte `false` |
+| `milestones.tone` | To de la fase | un dels sis tons o nul (= per posició), check |
+| `tasks.after_task_id`, `lag_min_days`, `lag_max_days`, `parallel`, `payment_id` | La cadena i l'espera | FK composta `(after_task_id, project_id)` → `tasks` amb `ON DELETE SET NULL (after_task_id)`; checks `tasks_lag` (≥ 0, màxim amb mínim i ≥ mínim) i `tasks_after_self`; `payment_id` → `project_payments` `SET NULL` |
+| `project_payments` | El pla de cobrament del projecte | ordre, etiqueta, `percent numeric(6,3)`, moment, fase (`milestone_id` `SET NULL`), data prevista, `status` `pending` · `ready`, `ready_at`, `quote_milestone_id` → `quote_milestones` `SET NULL`; esborrat amb el projecte |
 
 ## Restriccions fora de Drizzle
 

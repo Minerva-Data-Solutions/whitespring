@@ -53,11 +53,12 @@ const canAutomate = computed(() => me.value?.kind === 'person' && (me.value?.rol
 
 // ---- navigation: six sections, three of them with views inside (ui-review projectes ronda 1). The address names the
 // view (`?tab=<view>`), so it can be linked to and «back»/«forward» return to it; without one, the view used last.
-type Leaf = 'tasks' | 'board' | 'milestones' | 'updates' | 'deliverables' | 'requests' | 'clientDocs' | 'portal' | 'tracking' | 'automations' | 'settings'
+type Leaf = 'tasks' | 'board' | 'milestones' | 'chain' | 'updates' | 'deliverables' | 'requests' | 'clientDocs' | 'portal' | 'tracking' | 'automations' | 'settings'
 type Group = 'work' | 'milestones' | 'client' | 'tracking' | 'automations' | 'settings'
 const groups = computed<{ key: Group, leaves: Leaf[] }[]>(() => [
   { key: 'work', leaves: ['tasks', 'board'] },
-  { key: 'milestones', leaves: ['milestones'] },
+  // v0.37.0: a project from a service also has its chain (dependencies, «per programar», payments).
+  { key: 'milestones', leaves: ['milestones', ...(project.value?.templateId ? ['chain' as const] : [])] },
   { key: 'client', leaves: ['updates', 'deliverables', ...(project.value?.client ? ['requests' as const, 'clientDocs' as const] : []), ...(me.value?.canPublish ? ['portal' as const] : [])] },
   { key: 'tracking', leaves: ['tracking'] },
   ...(canAutomate.value ? [{ key: 'automations' as const, leaves: ['automations' as const] }] : []),
@@ -379,6 +380,10 @@ const financeLinks = computed(() => ({
     </PageHeader>
     <HealthBand :key="`health-${project.version}`" ref="band" :project-id="id" :can-manage="canAutomate" @changed="refreshHealth(false)" />
 
+    <p v-if="project.needsPreparation" class="flex flex-wrap items-center gap-3 text-sm rounded-field border border-(--edge) bg-[var(--tone-sand)] px-3 py-2" role="status">
+      <span>{{ t('projectChain.needsPreparation') }}</span>
+      <NuxtLink :to="`/projects/${id}/prepare`" class="btn btn-xs btn-primary">{{ t('offer.prepareNow') }}</NuxtLink>
+    </p>
     <!-- At a glance, two short lines: «64 h de 120 h · 53 %» with its bar, then open work. The detail is one click away
          («Resum»), at the end of the second line (on phones an arrow, so the line stays one line). -->
     <section v-if="summaryError" class="border-y border-[var(--line)] py-2" :aria-label="t('projects.glance')"><LoadError compact @retry="refreshSummary()" /></section>
@@ -500,6 +505,7 @@ const financeLinks = computed(() => ({
         </template>
 
         <ProjectMilestones v-else-if="tab === 'milestones'" :project-id="id" :milestones="project.milestones" :can-publish="!!me?.canPublish" @changed="refresh()" />
+        <ProjectChain v-else-if="tab === 'chain'" :project-id="id" @changed="reloadAll" />
 
         <ProjectUpdates v-else-if="tab === 'updates'" :project-id="id" :can-publish="!!me?.canPublish" :portal-enabled="project.portalEnabled" />
         <ProjectDeliverables v-else-if="tab === 'deliverables'" :project-id="id" :can-publish="!!me?.canPublish" :portal-enabled="project.portalEnabled" />
@@ -508,6 +514,7 @@ const financeLinks = computed(() => ({
         <ProjectPortalCard v-else-if="tab === 'portal'" :project-id="id" :version="project.version" :portal="project.portal" :eligible="!!project.client && project.area.kind === 'business'" @changed="reloadAll" />
 
         <template v-else-if="tab === 'tracking'">
+          <ProjectOrigin v-if="project.templateId" :key="`origin-${project.version}`" class="mb-4 sm:mb-5" :project-id="id" />
           <ProjectTracking :key="`tracking-${project.version}`" :project-id="id" @changed="reloadAll" />
           <ProjectSessions
             class="max-w-4xl" :project="project" :can-finance="!!me?.canViewFinance"

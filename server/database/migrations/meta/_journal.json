@@ -397,8 +397,22 @@
     {
       "idx": 56,
       "version": "7",
-      "when": 1797035382194,
-      "tag": "0056_visual_redesign",
+      "when": 1797027357828,
+      "tag": "0056_offer_to_project",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1797027366010,
+      "tag": "0057_offer_to_project_constraints",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1797038777900,
+      "tag": "0058_visual_redesign",
       "breakpoints": true
     }
   ]

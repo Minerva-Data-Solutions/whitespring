@@ -15,6 +15,8 @@ export interface Workdays {
   next: (date: string) => string
   /** Working days after `from` up to `to` inclusive (project-health: how many working days a request or a task waits). */
   after: (from: string, to: string) => number
+  /** The `n`-th working day after `date` (v0.37.0, lags between tasks); 0 = `date` itself. */
+  add: (date: string, n: number) => string
 }
 
 /** A count never walks further than this (ten years). */
@@ -47,6 +49,14 @@ export function workdaysFrom(company: ScheduleRow[], holidayDates: Set<string>):
       let n = 0
       for (let d = addDays(from, 1), i = 0; d <= to && i < MAX_COUNT; d = addDays(d, 1), i++) if (working(d)) n++
       return n
+    },
+    add(date, n) {
+      let d = date
+      for (let left = n, i = 0; left > 0 && i < MAX_COUNT; i++) {
+        d = addDays(d, 1)
+        if (working(d)) left--
+      }
+      return d
     },
   }
 }

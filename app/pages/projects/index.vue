@@ -90,6 +90,20 @@ watch(() => route.query.template, (v) => {
   choice.value = { ...choice.value, templateId: v }
   nextTick(() => document.getElementById('new-project')?.scrollIntoView({ block: 'nearest' }))
 })
+// «Afegeix l'exemple: Formació» (v0.37.0): the server writes the example service; a retry with the same key never doubles it.
+const addingExample = ref(false)
+let exampleKey = newKey()
+async function addExample() {
+  if (addingExample.value) return
+  addingExample.value = true
+  try {
+    const r = await $fetch<{ id: string }>('/api/v1/project-templates/example' as string, { method: 'POST', headers: { 'Idempotency-Key': exampleKey } })
+    exampleKey = newKey()
+    await navigateTo(`/projects/templates/${r.id}`)
+  }
+  catch (e) { toasts.error(e); exampleKey = newKey() }
+  finally { addingExample.value = false }
+}
 async function createFromTemplate() {
   try {
     const r = await $fetch<{ project: { id: string } }>(`/api/v1/project-templates/${choice.value.templateId}/instantiate` as string, {
@@ -121,7 +135,12 @@ async function createFromTemplate() {
         {{ k === 'projects' ? t('projectTemplates.projectsTab') : k === 'portfolio' ? t('health.portfolio.tab') : t('projectTemplates.tab') }}
       </button>
     </div>
-    <div v-if="tab === 'templates'" id="projects-panel-templates" role="tabpanel" aria-labelledby="projects-tab-templates">
+    <div v-if="tab === 'templates'" id="projects-panel-templates" role="tabpanel" aria-labelledby="projects-tab-templates" class="flex flex-col gap-4 sm:gap-6">
+      <!-- A ready-made service to look at and change (v0.37.0): a new private template of mine, opened at once. -->
+      <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 text-sm">
+        <p id="example-template-help" class="muted flex-1">{{ t('projectTemplates.service.exampleHelp') }}</p>
+        <button type="button" class="btn btn-sm gap-2 self-start sm:self-auto" :disabled="addingExample" aria-describedby="example-template-help" @click="addExample"><AppIcon name="plus" :size="16" />{{ t('projectTemplates.service.exampleAdd') }}</button>
+      </div>
       <TemplateList v-model:show-new="showNewTemplate" />
     </div>
     <div v-else-if="tab === 'portfolio'" id="projects-panel-portfolio" role="tabpanel" aria-labelledby="projects-tab-portfolio">

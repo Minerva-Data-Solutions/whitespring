@@ -1,6 +1,7 @@
 // Clients, projects, milestones, tasks and external references.
 import { sql } from 'drizzle-orm'
-import { bigint, boolean, char, check, date, foreignKey, index, integer, numeric, pgTable, primaryKey, text, unique, uuid } from 'drizzle-orm/pg-core'
+import { bigint, boolean, char, check, date, foreignKey, index, integer, numeric, pgTable, primaryKey, text, unique, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
+import { PAYMENT_MOMENTS, PAYMENT_STATUSES, PHASE_TONES } from '../../../shared/utils/offer'
 import { user } from './auth'
 import { goals } from './goals'
 import { stamps, ts } from './columns'
@@ -98,6 +99,8 @@ export const projects = pgTable('projects', {
   portalEnabled: boolean('portal_enabled').notNull().default(false),
   /** The template it was created from (v0.23.0): information only, the project never follows the template. */
   templateId: uuid('template_id'),
+  /** Won from an offer without preparing it yet (v0.37.0): phases and payments, no tasks; «Prepara el projecte» pending. */
+  needsPreparation: boolean('needs_preparation').notNull().default(false),
   // Client-facing follow-up (v0.3.0). Drafts are private; the portal only reads the published copy (author + date).
   clientObjective: text('client_objective'),
   clientStatus: text('client_status', { enum: CLIENT_STATUSES }),
@@ -139,6 +142,8 @@ export const milestones = pgTable('milestones', {
   dueDate: date('due_date', { mode: 'string' }),
   status: text('status', { enum: ['open', 'done'] }).notNull().default('open'),
   position: integer('position').notNull().default(0),
+  /** Phase colour (v0.37.0, `--tone-*`); null = the tone of its position. */
+  tone: text('tone', { enum: PHASE_TONES }),
   /** Shown in the client portal. Sharing is a publication act (publish permission, audited). */
   sharedWithClient: boolean('shared_with_client').notNull().default(false),
   ...stamps(),
@@ -166,16 +171,55 @@ export const tasks = pgTable('tasks', {
   goalId: uuid('goal_id').references(() => goals.id, { onDelete: 'set null' }),
   /** When `status` last changed (project-health: blocked since when). Set by the task service. */
   statusChangedAt: ts('status_changed_at').notNull().defaultNow(),
+  // v0.37.0 (offer-to-project 04): due after another task of the same project (finish → start), `lag_min_days` up to
+  // `lag_max_days` working days later; a null minimum is an open lag («per programar»). The composite FK
+  // (after_task_id, project_id) → tasks ON DELETE SET NULL (after_task_id) lives in a custom migration.
+  afterTaskId: uuid('after_task_id'),
+  lagMinDays: integer('lag_min_days'),
+  lagMaxDays: integer('lag_max_days'),
+  /** Runs in parallel: its planned blocks never conflict in Today with those of another parallel task. */
+  parallel: boolean('parallel').notNull().default(false),
+  /** Waits for this payment of the project (it warns, never blocks). */
+  paymentId: uuid('payment_id').references((): AnyPgColumn => projectPayments.id, { onDelete: 'set null' }),
   version: integer('version').notNull().default(1),
   ...stamps(),
 }, (t) => [
   unique('tasks_id_project').on(t.id, t.projectId),
+  check('tasks_lag', sql`coalesce(${t.lagMinDays}, 0) >= 0 and (${t.lagMaxDays} is null or (${t.lagMinDays} is not null and ${t.lagMaxDays} >= ${t.lagMinDays}))`),
+  check('tasks_after_self', sql`${t.afterTaskId} is null or ${t.afterTaskId} <> ${t.id}`),
   // Milestone and parent must belong to the same project (composite FKs).
   // Composite FK (milestone_id, project_id) → milestones ON DELETE SET NULL (milestone_id) lives in the custom migration.
   foreignKey({ columns: [t.parentId, t.projectId], foreignColumns: [t.id, t.projectId] }),
   index('tasks_project_idx').on(t.projectId),
   index('tasks_assignee_idx').on(t.assigneeId),
   index('tasks_reviewer_idx').on(t.reviewerId),
+])
+
+/**
+ * The payment plan of a project (v0.37.0, offer-to-project 06): copied from its service when the project is created.
+ * Internal people see label, share and moment; amounts and invoices only through the linked quote milestone, with the
+ * accounting flag. `ready` = «a punt per facturar»: nothing is ever invoiced by itself.
+ */
+export const projectPayments = pgTable('project_payments', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  position: integer('position').notNull(),
+  label: text('label').notNull(),
+  percent: numeric('percent', { precision: 6, scale: 3 }).notNull(),
+  moment: text('moment', { enum: PAYMENT_MOMENTS }).notNull(),
+  milestoneId: uuid('milestone_id').references(() => milestones.id, { onDelete: 'set null' }),
+  /** `date`: when it is expected. */
+  dueDate: date('due_date', { mode: 'string' }),
+  status: text('status', { enum: PAYMENT_STATUSES }).notNull().default('pending'),
+  readyAt: ts('ready_at'),
+  /** The quote's billing milestone it is invoiced through (accounting); null = no quote yet. */
+  quoteMilestoneId: uuid('quote_milestone_id'),
+  ...stamps(),
+}, t => [
+  index('project_payments_project').on(t.projectId, t.position),
+  check('project_payments_percent', sql`${t.percent} > 0 and ${t.percent} <= 100`),
+  check('project_payments_moment', sql`${t.moment} in ('on_win', 'phase_end', 'project_end', 'date')`),
+  check('project_payments_status', sql`${t.status} in ('pending', 'ready') and (${t.status} = 'ready') = (${t.readyAt} is not null)`),
 ])
 
 export const externalRefs = pgTable('external_refs', {

@@ -10,7 +10,10 @@ const askedView = useRoute().query.view
 useLinkFilters(() => { if (askedView === 'steps') view.value = 'steps' })
 const mine = usePersistedRef('clients.mine', false)
 const inactive = usePersistedRef('clients.inactive', false)
-const { data, refresh, error } = await useFetch('/api/v1/pipeline', { query: computed(() => ({ ownerId: mine.value ? me.value?.id : undefined, includeInactive: inactive.value ? 'true' : undefined })) })
+// v0.37.0: only the clients with an open offer of a service.
+const service = ref('')
+const { data: services } = await useFetch<{ id: string, name: string, archived: boolean }[]>('/api/v1/project-templates', { default: () => [] })
+const { data, refresh, error } = await useFetch('/api/v1/pipeline', { query: computed(() => ({ ownerId: mine.value ? me.value?.id : undefined, includeInactive: inactive.value ? 'true' : undefined, templateId: service.value || undefined })) })
 const showNew = ref(false)
 const form = reactive({ name: '', email: '' })
 
@@ -51,6 +54,9 @@ async function create() {
       <label class="input input-sm w-full sm:w-72"><AppIcon name="search" :size="16" /><span class="sr-only">{{ t('common.search') }}</span><input v-model="q" type="search" :placeholder="t('common.search')"></label>
       <label class="flex items-center gap-2 text-sm"><input v-model="mine" type="checkbox" class="checkbox checkbox-sm"> {{ t('pipeline.mine') }}</label>
       <label class="flex items-center gap-2 text-sm"><input v-model="inactive" type="checkbox" class="checkbox checkbox-sm"> {{ t('pipeline.showInactive') }}</label>
+      <label v-if="services.length" class="flex items-center gap-2 text-sm"><span class="sr-only">{{ t('offer.filterLabel') }}</span>
+        <select v-model="service" class="select select-sm w-auto" :aria-label="t('offer.filterLabel')"><option value="">{{ t('offer.filterAll') }}</option><option v-for="s in services.filter(x => !x.archived)" :key="s.id" :value="s.id">{{ s.name }}</option></select>
+      </label>
       <a href="/api/v1/exports/pipeline.csv" class="btn btn-ghost btn-sm gap-2" download><AppIcon name="download" :size="16" />CSV</a>
       </template>
     </div>

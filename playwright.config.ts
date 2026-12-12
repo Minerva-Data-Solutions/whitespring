@@ -152,6 +152,9 @@ export default defineConfig({
     { name: 'visual-redesign-mobile', testMatch: /visual-redesign\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.99' } } },
     { name: 'notifications', testMatch: /notifications\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.96' } } },
     { name: 'notifications-mobile', testMatch: /notifications\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.97' } } },
+    // offer-to-project (v0.37.0): an offer with a service, «Prepara el projecte», preparing later and the project's chain.
+    { name: 'offer-to-project', testMatch: /offer-to-project\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.98' } } },
+    { name: 'offer-to-project-mobile', testMatch: /offer-to-project\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.99' } } },
   ],
   webServer: [
     {

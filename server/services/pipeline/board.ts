@@ -1,8 +1,8 @@
 // Light CRM board (v0.10.0, clients-pipeline 02/03): every client by stage, moving between stages, and the sales
 // fields of the client record. Internal only (people and agents): a client user never reaches any of it.
-import { and, asc, eq, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../../database'
-import { clientAccounts, projects, user } from '../../database/schema'
+import { clientAccounts, plannedProjects, projects, user } from '../../database/schema'
 import { CLIENT_SOURCES, CLIENT_STAGES, LOST_REASONS } from '../../database/schema/work'
 import { requireInternalUser, type Actor } from '../access/actor'
 import { projectVisible } from '../access/scope'
@@ -55,9 +55,15 @@ async function decorate(actor: Actor, rows: CardRow[]) {
 const strip = <T extends { _planned: unknown }>({ _planned, ...card }: T) => card
 
 /** The kanban: the six stages in order, each with its clients (oldest in the stage first) and, with the finance permission, its value. */
-export async function getBoard(actor: Actor, f: { ownerId?: string, includeInactive?: boolean } = {}) {
+export async function getBoard(actor: Actor, f: { ownerId?: string, includeInactive?: boolean, templateId?: string } = {}) {
   requireInternal(actor)
-  const all = await decorate(actor, await cards(actor, f))
+  let all = await decorate(actor, await cards(actor, f))
+  // v0.37.0: only clients with an open offer of this service.
+  if (f.templateId) {
+    const ids = new Set((await getDb().select({ c: plannedProjects.clientId }).from(plannedProjects)
+      .where(and(eq(plannedProjects.templateId, f.templateId), inArray(plannedProjects.status, ['idea', 'sent']), isNull(plannedProjects.archivedAt)))).map(r => r.c))
+    all = all.filter(c => ids.has(c.id))
+  }
   return {
     stages: CLIENT_STAGES.map((stage) => {
       const clients = all.filter(r => r.stage === stage)

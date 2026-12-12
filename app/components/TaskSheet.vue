@@ -20,6 +20,7 @@ import type { TaskRef } from '~/composables/useTaskKeys'
 interface Sheet {
   id: string, projectId: string, projectName: string, title: string, description: string | null, descriptionHtml: string | null, descriptionFormat: 'plain' | 'markdown', status: string, priority: string,
   assigneeId: string | null, reviewerId?: string | null, estimateMinutes: number | null, dueDate: string | null, milestoneId: string | null, goalId: string | null, version: number,
+  paymentId?: string | null, parallel?: boolean,
   subtasks: { id: string, title: string, status: string }[], loggedMinutes: number, overEstimate: boolean,
   upcomingBlocks: { id: string, userId: string, userName: string, startsAt: string, endsAt: string }[], openSuggestions: number, openRequests: number
 }
@@ -602,6 +603,7 @@ const moreSummary = computed(() => {
     s.goalId && `${t('taskSheet.goal')}: ${goalOptions.value.find(g => g.id === s.goalId)?.title ?? '…'}`,
     s.reviewerId && `${t('tasks.reviewer')}: ${users.value?.find(u => u.id === s.reviewerId)?.name ?? '…'}`,
     s.estimateMinutes != null && `${t('taskSheet.estimateShort')}: ${formatMinutes(s.estimateMinutes)}`,
+    s.paymentId && t('taskSheet.paymentWait'),
   ].filter(Boolean)
   return parts.length ? parts.join(' · ') : t('taskSheet.moreEmpty')
 })
@@ -700,6 +702,12 @@ const moreSummary = computed(() => {
                   <p v-if="estInvalid" :id="`${uid}-est-err`" class="text-meta text-error mt-1 flex items-start gap-1"><AppIcon name="warn" :size="14" />{{ t('taskSheet.estimateInvalid') }}</p>
                 </div>
               </div>
+              <!-- v0.37.0: a task may wait for a payment of the project; it can start anyway, and lifting the wait is audited. -->
+              <p v-if="task.paymentId" class="flex flex-wrap items-center gap-2 text-sm pt-2">
+                <span class="badge badge-sm badge-warning">{{ t('taskSheet.paymentWait') }}</span>
+                <span class="muted">{{ t('taskSheet.paymentWaitHelp') }}</span>
+                <button type="button" class="btn btn-ghost btn-xs" @click="patch({ paymentId: null })">{{ t('taskSheet.liftWait') }}</button>
+              </p>
             </details>
           </div>
 
