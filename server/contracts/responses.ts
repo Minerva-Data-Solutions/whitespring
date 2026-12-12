@@ -1493,7 +1493,7 @@ export const PipelineCard = z.object({
   id, name: z.string(), status: z.enum(['active', 'inactive']), stage: ClientStage, stageChangedAt: dt, daysInStage: z.number().int(),
   lostReason: n(LostReason), salesOwnerId: n(uid), salesOwnerName: n(z.string()),
   openProjects: z.number().int().meta({ description: 'Open projects of the client that the caller can see' }), version: z.number().int(),
-  nextStep: n(z.object({ id, title: z.string(), dueDate: date, dueTime: n(z.string()), state: NextStepState })).meta({ description: 'The nearest open next step' }),
+  nextStep: n(z.object({ id, title: z.string(), dueDate: date, dueTime: n(z.string()), assigneeId: uid, version: z.number().int(), state: NextStepState })).meta({ description: 'The nearest open next step (timed ones first within a day)' }),
   openPlanned: z.number().int().meta({ description: 'Open planned projects (idea, sent)' }), plannedValue: PipelineValue.optional(),
   toPrepare: z.array(z.object({ projectId: id, offerName: z.string() })).meta({ description: 'Won offers whose project (visible to the caller) still has to be prepared: «Projecte per preparar» (v0.38.0)' }),
 }).meta({ id: 'PipelineCard' })

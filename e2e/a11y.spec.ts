@@ -193,10 +193,14 @@ const VIEWS: View[] = [
   { name: 'proposal-rule', role: 'admin', path: `/proposals/${state.ruleProposalId}` },
   // v0.10.0 clients i pipeline: the board with amounts (admin) and without (member), the list, the team's next steps,
   // the lost dialog, the client record with its timeline and every form on it.
-  { name: 'clients-member', role: 'member', path: '/clients' },
-  { name: 'clients-list', role: 'admin', path: '/clients', open: 'Llista' },
-  { name: 'clients-steps', role: 'admin', path: '/clients', open: 'Propers passos' },
-  { name: 'clients-lost-dialog', role: 'admin', path: '/clients', open: '~Mou… Fusteria Prova', then: 'Perdut' },
+  { name: 'clients-member', role: 'member', path: '/clients?view=kanban' },
+  { name: 'clients-more', role: 'admin', path: '/clients?view=kanban', open: 'Més' },
+  { name: 'clients-list', role: 'admin', path: '/clients?view=list' },
+  { name: 'clients-steps', role: 'admin', path: '/clients?view=steps' },
+  { name: 'clients-lost-dialog', role: 'admin', path: '/clients?view=list', open: "~canvia l'etapa de Fusteria Prova", act: async (page) => {
+    await page.getByRole('menuitemradio', { name: 'Perdut…' }).click()
+    await page.getByRole('dialog', { name: /Fusteria Prova/ }).waitFor()
+  } },
   { name: 'client-record', role: 'admin', path: `/clients/${state.clientId}` },
   { name: 'client-record-member', role: 'member', path: `/clients/${state.clientId}` },
   { name: 'client-activity-form', role: 'admin', path: `/clients/${state.clientId}`, open: 'Registra' },

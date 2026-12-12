@@ -1,4 +1,4 @@
-// A19 keyboard walk for the light CRM (clients-pipeline OR-6): move a client with «Mou…», log a meeting with its next
+// A19 keyboard walk for the light CRM (clients-pipeline OR-6, visual-redesign OR-11): move a client from the list's stage menu, log a meeting with its next
 // step, and mark the step done with a note — keyboard only, with visible focus. Runs at desktop width and 375 px.
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
@@ -38,17 +38,19 @@ test('pipeline, keyboard only: move a client, log a meeting with a next step, ma
   // The desktop and phone runs share the fixture: move Fusteria one stage on from wherever it is.
   const now = (await (await page.request.get(`/api/v1/clients/${state.fusteriaId}`)).json()) as { stage: string }
   const from = STAGES[now.stage]!
-  const to = now.stage === 'prospect' ? 'En conversa' : 'Proposta enviada'
+  const to = now.stage === 'talking' ? 'Proposta enviada' : 'En conversa'
 
-  await open(page, '/clients')
-  await tabTo(page, el => el.text === 'Mou… Fusteria Prova')
+  // The list (every stage at once, at any width): the stage button is «Mou a», a menu the arrows walk.
+  await open(page, '/clients?view=list')
+  await tabTo(page, el => el.text === `${from}: canvia l'etapa de Fusteria Prova`)
   await expectVisibleFocus(page)
   await page.keyboard.press('Enter')
-  await tabTo(page, el => el.text === to, 10)
+  for (let i = 0; i < 8 && (await focused(page)).text !== to; i++) await page.keyboard.press('ArrowDown')
+  expect((await focused(page)).text).toBe(to)
   await expectVisibleFocus(page)
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('status').filter({ hasText: `Fusteria Prova: de ${from} a ${to}.` })).toBeAttached()
-  await expect.poll(() => page.evaluate(() => document.activeElement?.id ?? '')).toBe(`card-${state.fusteriaId}`)
+  await expect(page.getByRole('status').filter({ hasText: `Fusteria Prova: de ${from} a ${to}.` }).first()).toBeAttached()
+  await expect.poll(() => page.evaluate(() => document.activeElement?.id ?? '')).toBe(`move-${state.fusteriaId}-button`)
 
   // A meeting with «and now what?»: the next step is due the day after tomorrow.
   const title = `Enviar pressupost ${test.info().project.name}`

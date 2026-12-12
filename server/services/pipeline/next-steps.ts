@@ -100,13 +100,14 @@ export async function getStep(actor: Actor, id: string) {
 
 /** The nearest open step of each client, for the board's cards. */
 export async function nearestSteps(clientIds: string[]) {
-  if (!clientIds.length) return new Map<string, { id: string, title: string, dueDate: string, dueTime: string | null, state: ReturnType<typeof stepState> }>()
+  if (!clientIds.length) return new Map<string, { id: string, title: string, dueDate: string, dueTime: string | null, assigneeId: string, version: number, state: ReturnType<typeof stepState> }>()
   const { date: today } = await localNow()
   const rows = await getDb().selectDistinctOn([clientNextSteps.clientId], {
     clientId: clientNextSteps.clientId, id: clientNextSteps.id, title: clientNextSteps.title, dueDate: clientNextSteps.dueDate, dueTime: clientNextSteps.dueTime,
+    assigneeId: clientNextSteps.assigneeId, version: clientNextSteps.version,
   }).from(clientNextSteps).where(and(inArray(clientNextSteps.clientId, clientIds), eq(clientNextSteps.status, 'open')))
     .orderBy(clientNextSteps.clientId, asc(clientNextSteps.dueDate), dayOrder, asc(clientNextSteps.createdAt))
-  return new Map(rows.map(r => [r.clientId, { id: r.id, title: r.title, dueDate: r.dueDate, dueTime: r.dueTime, state: stepState(r.dueDate, today) }]))
+  return new Map(rows.map(r => [r.clientId, { id: r.id, title: r.title, dueDate: r.dueDate, dueTime: r.dueTime, assigneeId: r.assigneeId, version: r.version, state: stepState(r.dueDate, today) }]))
 }
 
 async function requireClient(db: DbOrTx, id: string) {
