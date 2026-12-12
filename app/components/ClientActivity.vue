@@ -1,31 +1,50 @@
 <script setup lang="ts">
-// A client's timeline (clients-pipeline 03): meetings, calls, notes and pasted emails, mixed with stage changes,
-// newest first. Logging asks when, who took part and what was said; a new contact can be added on the spot.
+// A client's «Activitat» (v0.38.0 visual-redesign OR-12, from clients-pipeline 03): the server's feed — meetings, calls,
+// notes and pasted emails mixed with what happened (stage moves, steps done or cancelled, offers sent, won or lost) —,
+// newest first: the latest one, and the rest on demand. «Reunió», «Trucada», «Nota» and «Correu» open the log form with
+// that kind; an event the server can still revert has «Desfés».
 interface Person { id: string, name: string }
 interface Activity { id: string, kind: 'meeting' | 'call' | 'note' | 'email', occurredAt: string, subject: string | null, body: string, bodyHtml: string, emailDirection: 'received' | 'sent' | null, users: Person[], contacts: Person[], authorName: string, authorKind: string, canEdit: boolean, version: number }
-interface StageChange { at: string, from: string | null, to: string | null, reason: string | null, actorName: string | null }
+interface Event { action: string, resourceId: string, from: string | null, to: string | null, reason: string | null, title: string | null, note: string | null, undo: boolean }
+type Item = { type: 'activity', id: string, at: string, authorName: string, activity: Activity } | { type: 'event', id: string, at: string, authorName: string | null, event: Event }
 
 const props = defineProps<{ clientId: string, contacts: Person[], reloadClient: () => Promise<unknown> }>()
 const { t } = useI18n()
 const toasts = useToasts()
 const { confirm } = useConfirm()
 const KINDS = ['meeting', 'call', 'note', 'email'] as const
-const filter = ref<'' | typeof KINDS[number]>('')
 // Exposed before the first `await` (Vue drops what is exposed after it); filled once the fetches exist.
-const reload = { list: async () => {}, stages: async () => {} }
-defineExpose({ refresh: () => reload.list(), refreshStages: () => reload.stages() })
-const { data: acts, refresh, error } = await useFetch<Activity[]>(`/api/v1/clients/${props.clientId}/activities`, { query: computed(() => ({ kind: filter.value || undefined })), default: () => [] })
-const { data: stages, refresh: refreshStages } = await useFetch<StageChange[]>(`/api/v1/clients/${props.clientId}/stage-history`, { default: () => [] })
+const reload = { list: async () => {} }
+defineExpose({ refresh: () => reload.list() })
+const { data: feed, refresh, error } = await useFetch<{ total: number, items: Item[] }>(`/api/v1/clients/${props.clientId}/feed`, { query: { limit: 100 }, default: () => ({ total: 0, items: [] }) })
 const { data: people } = await useFetch<{ id: string, name: string, kind: string }[]>('/api/v1/users', { default: () => [] })
 const persons = computed(() => people.value.filter(p => p.kind !== 'agent'))
-const emit = defineEmits<{ stepCreated: [] }>()
+const emit = defineEmits<{ stepCreated: [], changed: [] }>()
 reload.list = async () => { await refresh() }
-reload.stages = async () => { await refreshStages() }
-
-const items = computed(() => [
-  ...acts.value.map(a => ({ type: 'activity' as const, at: a.occurredAt, a })),
-  ...(filter.value ? [] : stages.value.map(s => ({ type: 'stage' as const, at: s.at, s }))),
-].sort((x, y) => y.at.localeCompare(x.at)))
+const all = ref(false)
+const items = computed(() => (all.value ? feed.value.items : feed.value.items.slice(0, 1)))
+const stageName = (s: string | null) => (s ? t(`pipeline.stage.${s}`) : '—')
+/** What an event says, in one line (its note, if any, goes below). */
+function said(e: Event) {
+  if (e.action === 'stage') return t('crm.feed.stage', { from: stageName(e.from), to: stageName(e.to) }) + (e.reason ? ` · ${t(`pipeline.reason.${e.reason}`)}` : '')
+  return t(`crm.feed.${e.action}`, { title: e.title ?? '' }) + (e.action === 'offer_lost' && e.reason ? ` · ${t(`pipeline.reason.${e.reason}`)}` : '')
+}
+const ICON = { stage: 'swap', step_done: 'check', step_cancelled: 'close', step_converted: 'right', offer_sent: 'right', offer_won: 'check', offer_lost: 'close' } as const
+const KIND_ICON = { meeting: 'clients', call: 'chat', note: 'edit', email: 'inbox' } as const
+async function undo(it: Item & { type: 'event' }) {
+  try {
+    await $fetch(`/api/v1/clients/${props.clientId}/feed/${it.id}/undo` as string, { method: 'POST' })
+    toasts.success(t('crm.feed.undone', { what: said(it.event) }))
+    await refresh()
+    emit('changed')
+  }
+  catch (e) { toasts.error(e) }
+}
+function logKind(k: typeof KINDS[number]) {
+  if (open.value && form.kind === k) { open.value = false; return }
+  Object.assign(form, blank(), { kind: k })
+  open.value = true
+}
 
 const nowLocal = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16) }
 const blank = () => ({ kind: 'meeting' as typeof KINDS[number], occurredAt: nowLocal(), subject: '', body: '', emailDirection: 'received' as 'received' | 'sent', userIds: [] as string[], contactIds: [] as string[], next: { title: '', dueDate: '', dueTime: '', assigneeId: '' } })
@@ -60,6 +79,7 @@ async function save() {
     toasts.success(t('common.saved'))
     await refresh()
     if (withStep) emit('stepCreated')
+    emit('changed')
   }
   catch (e) { toasts.error(e) }
   finally { saving.value = false }
@@ -76,6 +96,7 @@ async function saveEdit(a: Activity) {
   catch (e) { toasts.error(e) }
 }
 async function archive(a: Activity) {
+  // (archiving is confirmed, then the feed reloads)
   if (!await confirm({ title: t('activity.archiveTitle'), text: t('activity.archiveText'), confirmLabel: t('activity.archive') })) return
   try { await $fetch(`/api/v1/activities/${a.id}/archive` as string, { method: 'POST', body: { version: a.version } }); await refresh() }
   catch (e) { toasts.error(e) }
@@ -83,20 +104,14 @@ async function archive(a: Activity) {
 </script>
 
 <template>
-  <section class="card bg-base-100 lg:col-span-2" aria-labelledby="h-timeline">
-    <div class="card-body gap-4">
-      <div class="flex flex-wrap items-center gap-3">
-        <h2 id="h-timeline" class="card-title mr-auto">{{ t('activity.title') }}</h2>
-        <label class="flex items-center gap-2 text-sm"><span>{{ t('activity.filter') }}</span>
-          <select v-model="filter" class="select select-sm w-auto">
-            <option value="">{{ t('common.all') }}</option>
-            <option v-for="k in KINDS" :key="k" :value="k">{{ t(`activity.kind.${k}`) }}</option>
-          </select>
-        </label>
-        <button type="button" class="btn btn-primary btn-sm gap-2" :aria-expanded="open" aria-controls="new-activity" @click="open = !open"><AppIcon name="plus" :size="16" />{{ t('activity.log') }}</button>
-      </div>
-
-      <form v-if="open" id="new-activity" class="grid sm:grid-cols-2 gap-4 border border-[var(--line)] rounded-box p-4" v-submit="save">
+  <section class="flex flex-col gap-3" aria-labelledby="h-act">
+    <div class="flex flex-wrap items-center gap-2">
+      <h2 id="h-act" class="text-lg font-bold mr-auto">{{ t('activity.title') }} <span v-if="feed.total" class="muted font-normal text-sm">· {{ feed.total }}</span></h2>
+    </div>
+    <div class="flex flex-wrap gap-1.5" role="group" :aria-label="t('activity.log')">
+      <button v-for="k in KINDS" :key="k" type="button" class="btn btn-sm gap-1.5" :class="{ 'pick-on': open && form.kind === k }" :aria-expanded="open && form.kind === k" aria-controls="new-activity" @click="logKind(k)"><AppIcon name="plus" :size="14" />{{ t(`activity.kind.${k}`) }}</button>
+    </div>
+      <form v-if="open" id="new-activity" class="grid sm:grid-cols-2 gap-4 border border-[var(--line)] rounded-box p-4 bg-base-100" v-submit="save">
         <fieldset class="sm:col-span-2 flex flex-wrap gap-x-4 gap-y-2" :disabled="saving">
           <legend class="label">{{ t('activity.kindLabel') }}</legend>
           <label v-for="k in KINDS" :key="k" class="flex items-center gap-2 text-sm"><input v-model="form.kind" type="radio" name="activity-kind" :value="k" class="radio radio-sm"> {{ t(`activity.kind.${k}`) }}</label>
@@ -132,30 +147,35 @@ async function archive(a: Activity) {
       </form>
 
       <LoadError v-if="error" @retry="refresh()" />
-      <p v-else-if="!items.length" class="text-sm muted">{{ t('activity.empty') }}</p>
-      <ol v-else class="flex flex-col gap-3">
-        <li v-for="it in items" :key="it.type === 'activity' ? it.a.id : `s-${it.at}`" class="border-l-2 border-[var(--line)] pl-4">
-          <template v-if="it.type === 'stage'">
-            <p class="text-sm"><span class="muted">{{ fmt(it.at) }} ·</span> {{ t('activity.stageChange', { from: it.s.from ? t(`pipeline.stage.${it.s.from}`) : '—', to: it.s.to ? t(`pipeline.stage.${it.s.to}`) : '—' }) }}<template v-if="it.s.reason"> ({{ t(`pipeline.reason.${it.s.reason}`) }})</template><template v-if="it.s.actorName"> · {{ it.s.actorName }}</template></p>
-          </template>
-          <article v-else :aria-labelledby="`act-${it.a.id}`" class="flex flex-col gap-1">
-            <h3 :id="`act-${it.a.id}`" class="text-sm font-semibold">
-              {{ t(`activity.kind.${it.a.kind}`) }}<template v-if="it.a.kind === 'email' && it.a.emailDirection"> {{ t(`activity.${it.a.emailDirection}`).toLowerCase() }}</template><template v-if="it.a.subject">: {{ it.a.subject }}</template>
+      <p v-else-if="!feed.items.length" class="text-sm muted">{{ t('activity.empty') }}</p>
+      <ol v-else id="client-feed" class="flex flex-col gap-3">
+        <li v-for="it in items" :key="it.id" class="flex gap-3">
+          <span class="mt-0.5 size-7 shrink-0 rounded-full border border-(--edge) grid place-items-center bg-base-200" aria-hidden="true"><AppIcon :name="it.type === 'event' ? ICON[it.event.action as keyof typeof ICON] ?? 'swap' : KIND_ICON[it.activity.kind]" :size="14" /></span>
+          <div v-if="it.type === 'event'" class="flex flex-col gap-0.5 min-w-0 flex-1">
+            <p class="text-sm"><span class="font-semibold">{{ said(it.event) }}</span></p>
+            <p v-if="it.event.note" class="text-sm border-l-2 border-(--line) pl-2 whitespace-pre-line">{{ it.event.note }}</p>
+            <p class="text-meta muted flex flex-wrap items-center gap-x-2">{{ fmt(it.at) }}<template v-if="it.authorName"> · {{ it.authorName }}</template>
+              <button v-if="it.event.undo" type="button" class="link font-semibold" :aria-label="`${t('crm.undo')}: ${said(it.event)}`" @click="undo(it)">{{ t('crm.undo') }}</button>
+            </p>
+          </div>
+          <article v-else-if="it.type === 'activity'" :aria-labelledby="`act-${it.activity.id}`" class="flex flex-col gap-1 min-w-0 flex-1">
+            <h3 :id="`act-${it.activity.id}`" class="text-sm font-semibold">
+              {{ t(`activity.kind.${it.activity.kind}`) }}<template v-if="it.activity.kind === 'email' && it.activity.emailDirection"> {{ t(`activity.${it.activity.emailDirection}`).toLowerCase() }}</template><template v-if="it.activity.subject">: {{ it.activity.subject }}</template>
             </h3>
-            <p class="text-meta muted">{{ fmt(it.a.occurredAt) }} · {{ it.a.authorName }}<template v-if="it.a.users.length || it.a.contacts.length"> · {{ [...it.a.users, ...it.a.contacts].map(p => p.name).join(', ') }}</template></p>
-            <form v-if="editing.id === it.a.id" class="flex flex-col gap-2" v-submit="() => saveEdit(it.a)">
+            <p class="text-meta muted">{{ fmt(it.activity.occurredAt) }} · {{ it.activity.authorName }}<template v-if="it.activity.users.length || it.activity.contacts.length"> · {{ [...it.activity.users, ...it.activity.contacts].map(p => p.name).join(', ') }}</template></p>
+            <form v-if="editing.id === it.activity.id" class="flex flex-col gap-2" v-submit="() => saveEdit(it.activity)">
               <label class="form-control"><span class="label">{{ t('activity.subject') }}</span><input v-model="editing.subject" maxlength="300" class="input input-sm w-full"></label>
               <label class="form-control"><span class="label">{{ t('activity.body') }}</span><textarea v-model="editing.body" required rows="4" class="textarea textarea-sm w-full" /></label>
               <div class="flex gap-2"><button class="btn btn-primary btn-sm">{{ t('common.save') }}</button><button type="button" class="btn btn-ghost btn-sm" @click="editing.id = ''">{{ t('common.cancel') }}</button></div>
             </form>
-            <div v-else class="prose prose-sm max-w-none" v-html="it.a.bodyHtml" />
-            <div v-if="it.a.canEdit && editing.id !== it.a.id" class="flex gap-2">
-              <button type="button" class="btn btn-ghost btn-xs" @click="startEdit(it.a)" :aria-label="`${t('common.edit')}: ${t(`activity.kind.${it.a.kind}`)} ${fmt(it.a.occurredAt)}`">{{ t('common.edit') }}</button>
-              <button type="button" class="btn btn-ghost btn-xs" @click="archive(it.a)" :aria-label="`${t('activity.archive')}: ${t(`activity.kind.${it.a.kind}`)} ${fmt(it.a.occurredAt)}`">{{ t('activity.archive') }}</button>
+            <div v-else class="prose prose-sm max-w-none" v-html="it.activity.bodyHtml" />
+            <div v-if="it.activity.canEdit && editing.id !== it.activity.id" class="flex gap-2">
+              <button type="button" class="btn btn-ghost btn-xs" @click="startEdit(it.activity)" :aria-label="`${t('common.edit')}: ${t(`activity.kind.${it.activity.kind}`)} ${fmt(it.activity.occurredAt)}`">{{ t('common.edit') }}</button>
+              <button type="button" class="btn btn-ghost btn-xs" @click="archive(it.activity)" :aria-label="`${t('activity.archive')}: ${t(`activity.kind.${it.activity.kind}`)} ${fmt(it.activity.occurredAt)}`">{{ t('activity.archive') }}</button>
             </div>
           </article>
         </li>
       </ol>
-    </div>
+      <button v-if="feed.items.length > 1" type="button" class="link self-start text-sm font-semibold" :aria-expanded="all" aria-controls="client-feed" @click="all = !all">{{ all ? t('crm.feed.onlyLatest') : t('crm.feed.showMore', { n: feed.items.length - 1 }, feed.items.length - 1) }}</button>
   </section>
 </template>

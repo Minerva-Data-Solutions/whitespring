@@ -53,10 +53,10 @@ test('pipeline, keyboard only: move a client, log a meeting with a next step, ma
   await expect.poll(() => page.evaluate(() => document.activeElement?.id ?? '')).toBe(`move-${state.fusteriaId}-button`)
 
   // A meeting with «and now what?»: the next step is due the day after tomorrow.
-  const title = `Enviar pressupost ${test.info().project.name}`
+  const title = `Enviar pressupost ${test.info().project.name} ${Date.now() % 100000}`
   const due = new Date(Date.now() + 2 * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Europe/Andorra' })
   await open(page, `/clients/${state.fusteriaId}`)
-  await tabTo(page, el => el.text === 'Registra')
+  await tabTo(page, el => el.text === 'Reunió')
   await page.keyboard.press('Enter')
   await tabTo(page, el => el.label.startsWith('Assumpte'), 20)
   await page.keyboard.type('Visita al taller')
@@ -73,13 +73,16 @@ test('pipeline, keyboard only: move a client, log a meeting with a next step, ma
   await expectVisibleFocus(page)
   await page.keyboard.press('Enter')
   const timeline = page.locator('section', { has: page.getByRole('heading', { name: 'Seguiment' }) })
+  // «Activitat» shows the latest entry: the meeting (its time is to the minute) may sit under the stage move just made.
+  const more = timeline.getByRole('button', { name: /^Mostra'n/ })
+  if (await more.isVisible()) await more.click()
   await expect(timeline.getByRole('heading', { name: 'Reunió: Visita al taller' }).first()).toBeVisible()
-  const steps = page.locator('section', { has: page.getByRole('heading', { name: 'Propers passos', exact: true }) })
-  await expect(steps.getByText(title)).toBeVisible()
+  // The new step is the record's next one (header) or one of «Passos següents».
+  await expect(page.getByText(title).first()).toBeVisible()
 
   // Done, with a note that goes to the timeline.
   await page.locator('body').focus()
-  await tabTo(page, el => el.text === `Completa…: ${title} · Fusteria Prova`)
+  await tabTo(page, el => el.text === `Completa…: ${title}`)
   await expectVisibleFocus(page)
   await page.keyboard.press('Enter')
   // The form takes the focus on its first field.
@@ -87,6 +90,8 @@ test('pipeline, keyboard only: move a client, log a meeting with a next step, ma
   await page.keyboard.type('Enviat per correu.')
   await tabTo(page, el => el.text === 'Marca\'l com a fet', 20)
   await page.keyboard.press('Enter')
-  await expect(steps.getByText(title)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: `Completa…: ${title}` })).toHaveCount(0)
+  // «Activitat» leads with what just happened: the step done, with its note.
+  await expect(timeline.getByText(`Pas fet: ${title}`).first()).toBeVisible()
   await expect(timeline.getByText('Enviat per correu.').first()).toBeVisible()
 })

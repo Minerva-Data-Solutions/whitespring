@@ -99,3 +99,44 @@ test('Llista and Propers passos: the same client, its step by day, completing fr
   await expect(page.getByRole('region', { name: /^Endarrerits/ }).getByText(`Respondre el correu ${name}`)).toHaveCount(0)
   await expect(page.getByText(`Enviar el calendari ${name}`).first()).toBeVisible()
 })
+
+test('Fitxa: header with the next step and the stage path; offers, steps and «Activitat» with «Desfés»; the other tabs', async ({ page }) => {
+  const name = `Forn ${test.info().project.name} ${Date.now() % 100000}`
+  const id = await seedClient(page, name)
+  await page.request.post(`/api/v1/clients/${id}/contacts`, { data: { name: 'Pere Vila', role: 'Gerent', phone: '600 123 456' } })
+  await page.goto(`/clients/${id}`)
+  await ready(page)
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+  await expect(page.getByText('Pere Vila')).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Etapa: Potencial' })).toBeVisible()
+  await expect(page.getByText(`Respondre el correu ${name}`).first()).toBeVisible()
+  await expect(page.getByRole('article', { name: `Formació ${name}` }).getByText('6.400,00 €')).toBeVisible()
+  if (phone(page)) await fits(page)
+  await shot(page, 'client-record')
+  await axe(page)
+
+  // Complete the next step from the header: the later one becomes the next; «Activitat» says so, and «Desfés» reverts it.
+  await page.getByRole('button', { name: `Completa…: Respondre el correu ${name}` }).first().click()
+  const dialog = page.getByRole('dialog', { name: 'Completa el pas' })
+  await dialog.getByLabel(/Com ha anat/).fill('Respost per telèfon.')
+  await dialog.getByRole('button', { name: 'Marca\'l com a fet' }).click()
+  await expect(page.getByRole('button', { name: `Completa…: Enviar el calendari ${name}` }).first()).toBeVisible()
+  const feed = page.getByRole('region', { name: /^Seguiment/ }).or(page.locator('section[aria-labelledby="h-act"]'))
+  await expect(feed.getByText(`Pas fet: Respondre el correu ${name}`)).toBeVisible()
+  await expect(feed.getByText('Respost per telèfon.')).toBeVisible()
+  await feed.getByRole('button', { name: new RegExp(`^Desfés: Pas fet: Respondre el correu ${name}`) }).click()
+  await expect(page.getByRole('button', { name: `Completa…: Respondre el correu ${name}` }).first()).toBeVisible()
+
+  // «Canvia l'etapa» from the header: the path follows.
+  await page.getByRole('button', { name: `Canvia l'etapa de ${name}` }).click()
+  await page.getByRole('menuitemradio', { name: 'En conversa' }).click()
+  await expect(page.getByRole('list', { name: 'Etapa: En conversa' })).toBeVisible()
+
+  for (const tab of ['Projectes', 'Facturació', 'Dades']) {
+    await page.getByRole('tab', { name: new RegExp(`^${tab}`) }).click()
+    await expect(page.getByRole('tabpanel')).toBeVisible()
+    if (phone(page)) await fits(page)
+    await axe(page)
+  }
+  await shot(page, 'client-record-data')
+})

@@ -203,7 +203,13 @@ const VIEWS: View[] = [
   } },
   { name: 'client-record', role: 'admin', path: `/clients/${state.clientId}` },
   { name: 'client-record-member', role: 'member', path: `/clients/${state.clientId}` },
-  { name: 'client-activity-form', role: 'admin', path: `/clients/${state.clientId}`, open: 'Registra' },
+  { name: 'client-activity-form', role: 'admin', path: `/clients/${state.clientId}`, open: 'Reunió' },
+  // v0.38.0 (visual-redesign OR-12): the record's other tabs and the header's stage menu.
+  { name: 'client-record-projects', role: 'admin', path: `/clients/${state.clientId}?tab=projects` },
+  { name: 'client-record-billing', role: 'admin', path: `/clients/${state.clientId}?tab=billing` },
+  { name: 'client-record-data', role: 'admin', path: `/clients/${state.clientId}?tab=data` },
+  { name: 'client-record-stage', role: 'admin', path: `/clients/${state.clientId}`, open: '~Canvia l\'etapa' },
+  { name: 'client-record-feed', role: 'admin', path: `/clients/${state.clientId}`, act: async (page) => { const more = page.getByRole('button', { name: /^Mostra'n/ }); if (await more.count()) await more.click() } },
   { name: 'client-step-form', role: 'admin', path: `/clients/${state.clientId}`, open: 'Planifica' },
   { name: 'client-step-done', role: 'admin', path: `/clients/${state.clientId}`, open: '~Completa…: Trucar per la factura' },
   { name: 'client-planned-form', role: 'admin', path: `/clients/${state.clientId}`, open: 'Nova oferta' },
@@ -334,7 +340,7 @@ const VIEWS: View[] = [
     await page.getByRole('button', { name: 'Revisa: Client Exemple · Exemple Serveis · EUR' }).click()
     await page.getByRole('button', { name: 'Crea l\'esborrany de factura' }).waitFor()
   } },
-  { name: 'client-accounting', role: 'admin', path: `/clients/${state.accountingClientId}`, act: async (page) => { await page.getByRole('heading', { name: 'Pressupostos i factures' }).waitFor() } },
+  { name: 'client-accounting', role: 'admin', path: `/clients/${state.accountingClientId}?tab=billing`, act: async (page) => { await page.getByRole('heading', { name: 'Pressupostos i factures' }).waitFor() } },
   // Sending a sent quote again (PDF first, then «Registra el reenviament»), the share dialog with a link made, and the
   // conflict panel of a draft someone else saved meanwhile.
   { name: 'quote-resend', role: 'admin', path: `/accounting/quotes/${state.quoteId}`, open: 'Més accions', act: async (page) => {
