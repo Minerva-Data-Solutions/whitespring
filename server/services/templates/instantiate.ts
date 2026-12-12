@@ -90,6 +90,8 @@ export interface Plan {
   t: TemplateRow
   currency: string
   amounts: { agreedAmount: string | null, hourlyAmount: string | null, hourBankFee: string | null }
+  /** The caller chose «no price» explicitly (`amounts.hourlyAmount: null`): nothing is inherited either. */
+  noPrice?: boolean
   milestones: { key: string, title: string, dueDate: string | null }[]
   tasks: { key: string, parentKey: string | null, milestoneKey: string | null, title: string, description: string | null, priority: typeof projectTemplateTasks.$inferSelect['priority'], estimateMinutes: number | null, dueDate: string | null, role: string | null, assigneeId: string | null }[]
   rules: { name: string, rule: StoredRule }[]
@@ -156,7 +158,7 @@ export async function plan(db: DbOrTx, actor: Actor, templateId: string, input: 
     tasks: ts.map(x => ({ key: x.key, parentKey: x.parentKey, milestoneKey: x.milestoneKey, title: x.title, description: x.description, priority: x.priority, estimateMinutes: x.estimateMinutes, dueDate: at(x.dueOffsetDays), role: x.role, assigneeId: x.role ? personOf(x.role) : null })),
   }
   if (moved) warnings.push({ code: 'moved_to_workday', count: moved })
-  return { t, currency, amounts, warnings, rules, ...dated }
+  return { t, currency, amounts, noPrice: !!input.amounts && 'hourlyAmount' in input.amounts && input.amounts.hourlyAmount == null, warnings, rules, ...dated }
 }
 
 async function names(db: DbOrTx, ids: string[]) {
@@ -206,8 +208,9 @@ export async function buildFromTemplate(tx: DbOrTx, actor: Actor, p: Plan, field
     ...fields, currency: p.currency, contractType: p.t.contractType, billingIncrementMinutes: p.t.billingIncrementMinutes,
     agreedAmount: fields.agreedAmount !== undefined ? fields.agreedAmount : p.amounts.agreedAmount,
     budgetMinutes: fields.budgetMinutes !== undefined ? fields.budgetMinutes : p.t.budgetMinutes,
-    // The template's price wins; without one, the client's or the company's (visual-redesign OR-1).
-    ...(p.amounts.hourlyAmount != null ? { hourlyAmount: p.amounts.hourlyAmount } : {}),
+    // The template's price wins; without one, the client's or the company's (visual-redesign OR-1), unless the caller
+    // asked explicitly for none.
+    ...(p.amounts.hourlyAmount != null ? { hourlyAmount: p.amounts.hourlyAmount } : p.noPrice ? { hourlyAmount: null } : {}),
   })
   await tx.update(projects).set({ templateId: p.t.id }).where(eq(projects.id, project.id))
   const from = fields.startDate ?? civilDate(settings.timezone)

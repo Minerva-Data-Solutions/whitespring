@@ -3,7 +3,7 @@
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { getDb } from '../server/database'
-import { auditEvents, budgetRevisions, internalMemberships, monthCloses, projectHourlyRates, projects, timeEntries } from '../server/database/schema'
+import { auditEvents, budgetRevisions, internalMemberships, monthCloseFixedAmounts, monthCloses, projectHourlyRates, projects, timeEntries } from '../server/database/schema'
 import { loadActor } from '../server/services/access/actor'
 import { createArea, setAreaMember } from '../server/services/areas'
 import { reviseBudget } from '../server/services/budgets'
@@ -158,6 +158,28 @@ describe('changing the budget (visual-redesign OR-3, B7)', () => {
     await changeBudget(fin, p.id, { version: await version(p.id), budgetMinutes: 50 * 60, hourlyAmount: '50.00', reason: 'Preu nou' })
     await changeBudget(fin, p.id, { version: await version(p.id), budgetMinutes: 50 * 60, hourlyAmount: '55.00', reason: 'Correcció' })
     expect((await getProjectTracking(fin, p.id)).history.map(h => [h.revision, h.hourlyAmount])).toEqual([[1, '48.00'], [2, '50.00'], [3, '55.00']])
+  })
+
+  it('the initial revision keeps its price when the price changes the day the project starts', async () => {
+    const { ana, fin, area } = await setup()
+    const p = await createProject(fin, { areaId: area.id, name: 'Web', contractType: 'hourly', hourlyAmount: '48.00', budgetMinutes: 50 * 60, startDate: await today() })
+    const t = await createTask(ana, p.id, { title: 'A' })
+    await minutesOn(ana.userId, t.id, 60)
+    await changeBudget(fin, p.id, { version: await version(p.id), budgetMinutes: 50 * 60, hourlyAmount: '55.00', reason: 'Preu nou' })
+    expect((await getProjectTracking(fin, p.id)).history.map(h => [h.revision, h.hourlyAmount])).toEqual([[1, '48.00'], [2, '55.00']])
+  })
+
+  it('switching the contract type is refused with a closed month that holds a monthly amount, even without sessions', async () => {
+    const { fin, area } = await setup()
+    const d = await today()
+    const client = await saveClient(fin, { name: 'Forn' })
+    const p = await createProject(fin, { areaId: area.id, name: 'Tancat', clientId: client.id, budgetMinutes: 600, agreedAmount: '2000.00' })
+    await getDb().insert(monthCloseFixedAmounts).values({ projectId: p.id, month: d.slice(0, 7), amount: '500.00', reason: 'Quota', updatedBy: fin.userId })
+    await getDb().insert(monthCloses).values({
+      month: d.slice(0, 7), clientId: client.id, currency: 'EUR', startsAt: new Date(Date.now() - 40 * DAY), endsAt: new Date(Date.now() + 40 * DAY),
+      timezone: 'Europe/Andorra', total: '500.00', closedBy: fin.userId,
+    })
+    await expectFail(changeBudget(fin, p.id, { version: await version(p.id), mode: 'hourly', budgetMinutes: 600 }), 409, 'period_locked')
   })
 
   it('a project edit racing the budget change: exactly one wins, the other gets 409 stale', async () => {

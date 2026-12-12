@@ -5,7 +5,8 @@
 // dl. 14 – dc. 23 des.») and a row only partly above it is not drawn at all, so no sliver of a row can be clicked.
 // The zone takes the room left up to the column's height (600 px) and never less than a heading and one row. A row in
 // use (focused, with an open form, or taller than the zone) is never hidden.
-const props = defineProps<{ days: { date: string, items: T[] }[], today: string, noun: 'tasks' | 'steps', allTo: string | { path: string, query?: Record<string, string> } }>()
+/** `unloaded`: rows of these days the server left out of its sample (they count in the footer, never drawn). */
+const props = defineProps<{ days: { date: string, items: T[] }[], today: string, noun: 'tasks' | 'steps', allTo: string | { path: string, query?: Record<string, string> }, unloaded?: number }>()
 defineSlots<{ item(props: { item: T }): unknown }>()
 const { t, locale } = useI18n()
 const zone = ref<HTMLElement>()
@@ -87,8 +88,8 @@ watch(() => props.days, () => nextTick(measure), { deep: true })
         </div>
       </section>
       <div ref="foot" class="today-ahead-foot">
-        <span v-if="below.n" class="text-xs inline-flex items-center gap-1 min-w-0" aria-live="polite">
-          <span aria-hidden="true">↓</span>{{ t(`today.ahead.below_${noun}`, { n: below.n }, below.n) }}<template v-if="below.from"> · {{ below.from === below.to ? short(below.from) : `${short(below.from)} – ${short(below.to!)}` }}</template>
+        <span v-if="below.n + (unloaded ?? 0)" class="text-xs inline-flex items-center gap-1 min-w-0" aria-live="polite">
+          <span aria-hidden="true">↓</span>{{ t(`today.ahead.below_${noun}`, { n: below.n + (unloaded ?? 0) }, below.n + (unloaded ?? 0)) }}<template v-if="below.from"> · {{ below.from === below.to ? short(below.from) : `${short(below.from)} – ${short(below.to!)}` }}</template>
         </span>
         <NuxtLink :to="allTo" class="link text-xs ml-auto whitespace-nowrap">{{ t(`today.ahead.all_${noun}`) }} ›</NuxtLink>
       </div>

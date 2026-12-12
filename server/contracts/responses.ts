@@ -1005,7 +1005,7 @@ export const Today = z.object({
   blocked: z.array(z.object({ id, title: z.string(), projectId: id, projectName: z.string(), assigneeId: n(uid) })), timer: Timer,
   nextSteps: z.array(NextStep).meta({ description: 'My open next steps with clients: overdue, today and the next 7 days' }),
   upcoming: z.array(TaskListItem).meta({ description: 'My open tasks due from tomorrow to 14 days ahead, by due date (at most 50)' }),
-  stepDays: z.array(NextStep).meta({ description: 'My open next steps with clients up to 14 days ahead (overdue included), by date (at most 50)' }),
+  stepDays: z.array(NextStep).meta({ description: 'My open next steps with clients up to 14 days ahead, by date: the overdue ones, today\'s and the coming days (at most 50 of each)' }),
   summary: z.object({
     overdue: z.number().int().meta({ description: 'My open tasks due before today' }),
     dueToday: z.number().int(), upcoming: z.number().int().meta({ description: 'Due in the next 7 days, after today' }),
@@ -1015,6 +1015,9 @@ export const Today = z.object({
     overlaps: z.array(z.object({ firstId: id, secondId: id, minutes: z.number().int() })).meta({ description: 'Pairs of my blocks today that overlap, and by how many minutes' }),
     dueTotal: z.number().int().meta({ description: 'All my open tasks due up to 7 days ahead; `due` lists the first 20 of each horizon (overdue, today, the coming days)' }),
     stepsTotal: z.number().int().meta({ description: 'All my open next steps up to 7 days ahead; `nextSteps` lists the first 50' }),
+    upcomingTotal: z.number().int().meta({ description: 'All my open tasks due from tomorrow to 14 days ahead; `upcoming` lists the first 50' }),
+    stepDaysTotal: z.number().int().meta({ description: 'All my open next steps up to 14 days ahead (overdue included); `stepDays` is a sample' }),
+    stepDaysAheadTotal: z.number().int().meta({ description: 'Of which, from tomorrow to 14 days ahead' }),
     blockedTotal: z.number().int().meta({ description: 'All blocked tasks I am assigned or own the project of; `blocked` lists the first 50' }),
     proposalsToApprove: z.number().int().meta({ description: 'Proposals waiting for my decision (all of them, not a page)' }),
     newRequests: z.number().int().meta({ description: 'New client requests on projects I can see (all of them)' }),

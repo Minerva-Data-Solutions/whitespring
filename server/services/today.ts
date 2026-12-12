@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, lte, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm'
 import { getDb } from '../database'
 import { clientNextSteps, projectHealth, projects, tasks } from '../database/schema'
 import type { StoredSignal } from '../database/schema/health'
@@ -45,7 +45,7 @@ export async function getToday(actor: Actor, at?: Date) {
   const blockedWhere = and(eq(tasks.status, 'blocked'), sql`${tasks.projectId} in (${visibleProjectIds(actor)})`,
     or(eq(tasks.assigneeId, actor.userId), eq(projects.ownerId, actor.userId)))
   const internal = actor.role !== 'client'
-  const [blocks, overdue, dueToday, upcoming, counts, blocked, blockedTotal, timer, nextSteps, stepCounts, proposalsToApprove, newRequests, atRisk, coming, stepDays] = await Promise.all([
+  const [blocks, overdue, dueToday, upcoming, counts, blocked, blockedTotal, timer, nextSteps, stepCounts, proposalsToApprove, newRequests, atRisk, coming, stepsLate, stepsNow, stepsAhead, aheadCounts] = await Promise.all([
     listBlocks(actor, { from: new Date(start), to: new Date(end) }),
     listTasks(actor, { ...mine, dueBefore: yesterday }),
     listTasks(actor, { ...mine, dueFrom: today, dueBefore: today }),
@@ -69,8 +69,21 @@ export async function getToday(actor: Actor, at?: Date) {
     countNewRequests(actor),
     projectsAtRisk(actor),
     listTasks(actor, { assigneeId: actor.userId, status: OPEN_STATUSES, dueFrom: tomorrow, dueBefore: fortnight, limit: LIST_SHOWN }),
-    internal ? listSteps(actor, { assigneeId: actor.userId, to: fortnight, limit: LIST_SHOWN }) : [],
+    // Late, today's and the coming days apart, so a pile of late ones never pushes today's (or the next) out of the sample.
+    internal ? listSteps(actor, { assigneeId: actor.userId, to: yesterday, limit: LIST_SHOWN }) : [],
+    internal ? listSteps(actor, { assigneeId: actor.userId, from: today, to: today, limit: LIST_SHOWN }) : [],
+    internal ? listSteps(actor, { assigneeId: actor.userId, from: tomorrow, to: fortnight, limit: LIST_SHOWN }) : [],
+    // What the two Avui columns cover in all (the lists above are samples of at most 50).
+    Promise.all([
+      db.select({ n: sql<number>`count(*)::int` }).from(tasks).where(and(sql`${tasks.projectId} in (${visibleProjectIds(actor)})`, eq(tasks.assigneeId, actor.userId),
+        inArray(tasks.status, OPEN_STATUSES), gte(tasks.dueDate, tomorrow), lte(tasks.dueDate, fortnight))),
+      internal
+        ? db.select({ total: sql<number>`count(*)::int`, ahead: sql<number>`count(*) filter (where ${clientNextSteps.dueDate} > ${today})::int` })
+          .from(clientNextSteps).where(and(eq(clientNextSteps.status, 'open'), eq(clientNextSteps.assigneeId, actor.userId), lte(clientNextSteps.dueDate, fortnight)))
+        : [{ total: 0, ahead: 0 }],
+    ]),
   ])
+  const stepDays = [...stepsLate, ...stepsNow, ...stepsAhead]
   const due = [...overdue, ...dueToday, ...upcoming].filter(t => t.dueDate)
   const c = counts[0] ?? { overdue: 0, dueToday: 0, upcoming: 0 }
   const timing = summarize(today, [], blocks, [])
@@ -82,6 +95,7 @@ export async function getToday(actor: Actor, at?: Date) {
     summary: {
       ...timing, overdue: c.overdue, dueToday: c.dueToday, upcoming: c.upcoming, dueTotal: c.overdue + c.dueToday + c.upcoming,
       stepsOverdue: stepCounts[0]?.overdue ?? 0, stepsTotal: stepCounts[0]?.total ?? 0, blockedTotal: blockedTotal[0]?.n ?? 0,
+      upcomingTotal: aheadCounts[0][0]?.n ?? 0, stepDaysTotal: aheadCounts[1][0]?.total ?? 0, stepDaysAheadTotal: aheadCounts[1][0]?.ahead ?? 0,
       proposalsToApprove, newRequests, projectsAtRisk: atRisk.total,
       // The dates each horizon covers, so a link can open exactly that set (/tasks?dueFrom=…&dueBefore=…).
       horizon: { yesterday, today, tomorrow, week },

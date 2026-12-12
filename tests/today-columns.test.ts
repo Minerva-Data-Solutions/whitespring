@@ -38,4 +38,17 @@ describe('Avui in two columns (visual-redesign OR-8, B11)', () => {
     expect(t.stepDays.map(s => s.title)).toEqual(['Endarrerit', 'Dotze'])
     expect(t.nextSteps.map(s => s.title)).toEqual(['Endarrerit']) // unchanged: up to 7 days
   })
+
+  it('a pile of late steps never pushes today\'s or the coming ones out; the totals say what the samples leave out', async () => {
+    const ana = await makeUser('member', 'Ana')
+    const today = (await getToday(ana)).today
+    const acme = await saveClient(ana, { name: 'Acme', locale: 'ca', status: 'active' })
+    for (let i = 0; i < 52; i++) await createStep(ana, acme.id, { title: `Tard ${i}`, dueDate: addDays(today, -2) })
+    await createStep(ana, acme.id, { title: 'Avui', dueDate: today })
+    await createStep(ana, acme.id, { title: 'Demà', dueDate: addDays(today, 1) })
+    const t = await getToday(ana)
+    expect(t.stepDays.map(s => s.title).slice(-2)).toEqual(['Avui', 'Demà'])
+    expect(t.stepDays).toHaveLength(52) // 50 of the late ones, then today's and the coming days
+    expect(t.summary).toMatchObject({ stepDaysTotal: 54, stepDaysAheadTotal: 1, upcomingTotal: 0 })
+  })
 })

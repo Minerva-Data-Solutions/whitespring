@@ -215,10 +215,10 @@ export async function insertProject(tx: DbOrTx, actor: Actor, input: ProjectInpu
         contractType: input.contractType ?? 'fixed_price', billingIncrementMinutes: input.billingIncrementMinutes ?? 1,
       }).returning()
       // Revision 1 is the initial budget. Unknown stays NULL, never 0.
-      await tx.insert(budgetRevisions).values({
+      const [initial] = await tx.insert(budgetRevisions).values({
         projectId: p!.id, revision: 1, agreedAmount: input.agreedAmount ?? null, budgetMinutes: input.budgetMinutes ?? null,
         effectiveDate: input.startDate ?? civilDate(settings.timezone), reason: 'initial', createdBy: actor.userId,
-      })
+      }).returning({ id: budgetRevisions.id })
       // Its hourly price: the one given, or the client's / company's of today, taken once (never followed afterwards).
       // A given price is kept as it was always kept (a template's, even on a fixed-price project); inheriting is for
       // hourly projects and hour banks only.
@@ -230,6 +230,8 @@ export async function insertProject(tx: DbOrTx, actor: Actor, input: ProjectInpu
           await tx.insert(projectHourlyRates).values({
             projectId: p!.id, hourlyAmount: price.hourlyAmount, validFrom: input.startDate ?? today, inheritedFrom: price.source, createdBy: actor.userId,
           })
+          // Per hores, the initial revision keeps the price it was made with (a same-day change never rewrites it).
+          if (p!.contractType === 'hourly') await tx.update(budgetRevisions).set({ hourlyAmount: price.hourlyAmount }).where(eq(budgetRevisions.id, initial!.id))
         }
       }
       await audit(tx, actor, 'project.create', 'project', p!.id)

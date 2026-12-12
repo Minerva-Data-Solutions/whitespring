@@ -188,7 +188,8 @@ export async function changeBudget(actor: Actor, projectId: string, input: Budge
     if (worked && !reason) fail(400, 'reason_required')
 
     if (mode !== p.contractType) {
-      if (worked) await assertBillingOpen(tx, projectId)
+      // As setBilling: monthly amounts and costs in a closed month freeze the contract type too, sessions or not.
+      await assertBillingOpen(tx, projectId)
       await tx.update(projects).set({ contractType: mode }).where(eq(projects.id, projectId))
     }
     // The price: from today (today's sessions included), never revaluing an earlier day. Before any session, the open

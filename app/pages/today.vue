@@ -183,7 +183,7 @@ const stepDays = computed(() => (data.value?.stepDays ?? []) as unknown as impor
            my week | the team (visual-redesign 02). -->
       <div class="today-pair">
         <TodayTasks :day="data" @changed="changed" @move="openBlock" @updated="tasksUpdated" />
-        <TodaySteps :steps="stepDays" :today="data.today" :people="people ?? []" @changed="changed()" />
+        <TodaySteps :steps="stepDays" :today="data.today" :people="people ?? []" :total="data.summary.stepDaysTotal" :ahead-total="data.summary.stepDaysAheadTotal" :late-total="data.summary.stepsOverdue" @changed="changed()" />
       </div>
       <GoalStrip />
       <div class="today-pair">

@@ -83,18 +83,24 @@ const dates = (p: Item) => {
   return null
 }
 
-// ---- a row unfolds its open tasks (loaded once, when first opened)
+// ---- a row unfolds its open tasks: read on opening, and again for every open row whenever the timeline reads again
+// (a task changed in the sheet), so the list never contradicts the bar.
 const open = ref<Record<string, boolean>>({})
 const openTasks = ref<Record<string, OpenTask[] | 'error'>>({})
-async function toggle(p: Item) {
-  open.value = { ...open.value, [p.id]: !open.value[p.id] }
-  if (!open.value[p.id] || Array.isArray(openTasks.value[p.id])) return
+async function loadTasks(id: string) {
   try {
-    const list = await $fetch<OpenTask[]>('/api/v1/tasks', { query: { projectId: p.id, status: 'pending,ready,in_progress,blocked,in_review' } })
-    openTasks.value = { ...openTasks.value, [p.id]: list }
+    const list = await $fetch<OpenTask[]>('/api/v1/tasks', { query: { projectId: id, status: 'pending,ready,in_progress,blocked,in_review' } })
+    openTasks.value = { ...openTasks.value, [id]: list }
   }
-  catch { openTasks.value = { ...openTasks.value, [p.id]: 'error' } }
+  catch { openTasks.value = { ...openTasks.value, [id]: 'error' } }
 }
+function toggle(p: Item) {
+  open.value = { ...open.value, [p.id]: !open.value[p.id] }
+  if (open.value[p.id]) void loadTasks(p.id)
+}
+watch(data, () => {
+  for (const [id, isOpen] of Object.entries(open.value)) if (isOpen) void loadTasks(id)
+})
 </script>
 
 <template>

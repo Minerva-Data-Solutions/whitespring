@@ -37,7 +37,7 @@ export interface TodayDay {
   /** visual-redesign 02: my open tasks of the coming 14 days and my next steps up to 14 days ahead. */
   upcoming: TodayUpcoming[]
   stepDays: { id: string, version: number, dueDate: string }[]
-  summary: { stepsTotal: number, projectsAtRisk: number }
+  summary: { stepsTotal: number, stepsOverdue: number, projectsAtRisk: number, upcomingTotal: number, stepDaysTotal: number, stepDaysAheadTotal: number }
 }
 
 export const QUARTER = 15 * 60_000

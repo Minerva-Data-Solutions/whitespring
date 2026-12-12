@@ -93,7 +93,7 @@ const ahead = computed(() => {
         </div>
       </div>
     </div>
-    <TodayAhead :days="ahead" :today="day.today" noun="tasks" :all-to="{ path: '/tasks', query: { mine: '1' } }">
+    <TodayAhead :days="ahead" :today="day.today" noun="tasks" :all-to="{ path: '/tasks', query: { mine: '1' } }" :unloaded="Math.max(0, day.summary.upcomingTotal - day.upcoming.length)">
       <template #item="{ item: x }">
         <div class="py-1.5 border-b border-[var(--line)]">
           <NuxtLink :to="sheetLink(x.id)" class="font-semibold link link-hover break-words">{{ x.title }}</NuxtLink>

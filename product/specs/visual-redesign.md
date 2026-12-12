@@ -62,7 +62,8 @@ Valors per defecte dels tiquets (INICIAL, als tiquets 01–04) i decisions de sp
   del revisor; ordre: vençudes → per data → sense data, projectes en espera o esborrany després; 3 per cel·la a la UI i
   «Mostra'n N més»; «N fetes aquesta setmana» per persona; filtre «Només incidències» (vençudes o bloquejades).
 - **Avui:** `GET /today` afegeix (additiu) `upcoming` (les meves tasques obertes que vencen els propers 14 dies, sense
-  les d'avui) i `stepDays` (els meus propers passos oberts fins a 14 dies). Les columnes tenen alçada màxima 600 px i
+  les d'avui) i `stepDays` (els meus propers passos oberts fins a 14 dies: vençuts, d'avui i dels dies que vénen, fins a 50 de
+  cada; `summary.upcomingTotal`, `stepDaysTotal` i `stepDaysAheadTotal` en diuen el total). Les columnes tenen alçada màxima 600 px i
   desplaçament normal (el límit retalla els dies que vénen: vençudes i avui es veuen sempre senceres, encara que la
   columna passi de 600 px, INICIAL; una fila en ús —focus, formulari obert o més alta que la zona— mai s'amaga); **regla simple (INICIAL):** «Vençudes» i «Avui» queden a dalt (mai desplaçades), els dies que
   vénen fan scroll dins la seva zona; cada títol de dia és enganxós dins el seu propi grup (mai sol sense la seva fila);

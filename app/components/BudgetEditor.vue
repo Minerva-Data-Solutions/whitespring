@@ -66,7 +66,8 @@ async function save() {
       body: {
         version: tr.value.version, budgetMinutes: minutes.value,
         ...(isBank.value ? { agreedAmount: amount.value } : { mode: form.mode }),
-        ...(form.mode === 'hourly' && !isBank.value ? (price.value ? { hourlyAmount: price.value } : {}) : { agreedAmount: amount.value }),
+        // «Mantén» sends no price: a price changed meanwhile elsewhere (Preus per període) is never put back.
+        ...(form.mode === 'hourly' && !isBank.value ? (price.value && form.price !== 'keep' ? { hourlyAmount: price.value } : {}) : { agreedAmount: amount.value }),
         reason: form.reason.trim() || null,
       },
     })
@@ -91,8 +92,8 @@ onMounted(() => document.getElementById(`${uid}-hours`)?.focus())
     <h3 class="font-semibold">{{ t('tracking.editor.title') }}</h3>
     <fieldset v-if="!isBank" class="flex flex-wrap gap-x-4 gap-y-1">
       <legend class="label mb-1">{{ t('tracking.editor.mode') }}</legend>
-      <label class="inline-flex items-center gap-2 min-h-9 cursor-pointer"><input v-model="form.mode" type="radio" value="hourly" class="radio radio-sm">{{ t('tracking.mode.hourly') }}</label>
-      <label class="inline-flex items-center gap-2 min-h-9 cursor-pointer"><input v-model="form.mode" type="radio" value="fixed_price" class="radio radio-sm">{{ t('tracking.mode.fixed_price') }}</label>
+      <label class="inline-flex items-center gap-2 min-h-9 cursor-pointer"><input v-model="form.mode" type="radio" :name="`${uid}-mode`" value="hourly" class="radio radio-sm">{{ t('tracking.mode.hourly') }}</label>
+      <label class="inline-flex items-center gap-2 min-h-9 cursor-pointer"><input v-model="form.mode" type="radio" :name="`${uid}-mode`" value="fixed_price" class="radio radio-sm">{{ t('tracking.mode.fixed_price') }}</label>
     </fieldset>
     <label class="form-control">
       <span class="label">{{ form.mode === 'fixed_price' || isBank ? t('tracking.editor.limit') : t('tracking.editor.hours') }}</span>
@@ -101,10 +102,10 @@ onMounted(() => document.getElementById(`${uid}-hours`)?.focus())
     </label>
     <fieldset v-if="form.mode === 'hourly' && !isBank" class="flex flex-col gap-1">
       <legend class="label mb-1">{{ t('tracking.editor.price') }}</legend>
-      <label v-if="m.hourlyAmount" class="inline-flex items-center gap-2 min-h-9 cursor-pointer"><input v-model="form.price" type="radio" value="keep" class="radio radio-sm">{{ t('tracking.editor.keep', { price: money(m.hourlyAmount, tr.currency) }) }}</label>
-      <label v-if="m.available" class="inline-flex items-center gap-2 min-h-9 cursor-pointer"><input v-model="form.price" type="radio" value="apply" class="radio radio-sm">{{ t(`tracking.editor.apply_${m.available.source}`, { price: money(m.available.hourlyAmount, tr.currency) }) }}</label>
+      <label v-if="m.hourlyAmount" class="inline-flex items-center gap-2 min-h-9 cursor-pointer"><input v-model="form.price" type="radio" :name="`${uid}-price`" value="keep" class="radio radio-sm">{{ t('tracking.editor.keep', { price: money(m.hourlyAmount, tr.currency) }) }}</label>
+      <label v-if="m.available" class="inline-flex items-center gap-2 min-h-9 cursor-pointer"><input v-model="form.price" type="radio" :name="`${uid}-price`" value="apply" class="radio radio-sm">{{ t(`tracking.editor.apply_${m.available.source}`, { price: money(m.available.hourlyAmount, tr.currency) }) }}</label>
       <div class="flex flex-wrap items-center gap-2">
-        <label class="inline-flex items-center gap-2 min-h-9 cursor-pointer"><input v-model="form.price" type="radio" value="other" class="radio radio-sm">{{ t('tracking.editor.other') }}</label>
+        <label class="inline-flex items-center gap-2 min-h-9 cursor-pointer"><input v-model="form.price" type="radio" :name="`${uid}-price`" value="other" class="radio radio-sm">{{ t('tracking.editor.other') }}</label>
         <input v-if="form.price === 'other'" v-model="form.otherPrice" inputmode="decimal" class="input input-sm w-32" :aria-label="t('tracking.editor.otherPrice')" :aria-invalid="price === undefined">
       </div>
     </fieldset>
