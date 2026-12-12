@@ -7,7 +7,7 @@ const props = defineProps<{ reload: () => Promise<unknown> }>()
 const emit = defineEmits<{ moved: [id: string, stage: string] }>()
 const { t } = useI18n()
 const toasts = useToasts()
-const undoLast = useClientUndo()
+const pinUndo = useClientUndo()
 const REASONS = LOST_REASONS
 const announce = ref('')
 const dialog = ref<HTMLDialogElement>()
@@ -36,15 +36,16 @@ async function move(c: MovableClient, stage: string, extra: { lostReason?: strin
     const text = t('pipeline.moved', { name: c.name, from: stageName(c.stage), to: stageName(stage) })
     announce.value = text
     emit('moved', c.id, stage)
-    toasts.success(text, { action: { label: t('crm.undo'), run: () => undo(c, stage) } })
+    const revert = await pinUndo(c.id, e => e.action === 'stage' && e.to === stage)
+    toasts.success(text, { action: { label: t('crm.undo'), run: () => undo(c, revert) } })
     await props.reload()
     refocus(opener, `move-${c.id}-button`)
   }
   catch (e) { toasts.error(e); await props.reload() }
 }
-async function undo(c: MovableClient, stage: string) {
+async function undo(c: MovableClient, revert: () => Promise<void>) {
   try {
-    await undoLast(c.id, e => e.action === 'stage' && e.to === stage)
+    await revert()
     announce.value = t('crm.undone', { name: c.name, stage: stageName(c.stage) })
     emit('moved', c.id, c.stage)
     await props.reload()

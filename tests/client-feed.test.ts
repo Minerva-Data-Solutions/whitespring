@@ -6,10 +6,10 @@ import { getDb } from '../server/database'
 import { clientActivities, clientNextSteps } from '../server/database/schema'
 import { createArea } from '../server/services/areas'
 import { saveClient } from '../server/services/clients'
-import { createActivity } from '../server/services/pipeline/activities'
+import { createActivity, updateActivity } from '../server/services/pipeline/activities'
 import { getCard, moveStage } from '../server/services/pipeline/board'
 import { clientFeed, undoEvent } from '../server/services/pipeline/feed'
-import { cancelStep, completeStep, createStep, getStep, listSteps } from '../server/services/pipeline/next-steps'
+import { cancelStep, completeStep, createStep, getStep, listSteps, updateStep } from '../server/services/pipeline/next-steps'
 import { createPlanned, listPlanned, losePlanned, sendPlanned, winPlanned } from '../server/services/pipeline/planned-projects'
 import { expectFail, makeUser, resetDb } from './helpers'
 
@@ -95,5 +95,57 @@ describe('OR-12 the client feed', () => {
     const won = (await clientFeed(admin, forn.id)).items.find(i => i.type === 'event' && i.event.action === 'offer_won')!
     expect(won).toMatchObject({ event: { undo: false } })
     await expectFail(undoEvent(admin, forn.id, won.id), 409, 'undo_stale')
+  })
+
+  it('«Desfés» a step done is refused once its note or the step created with it changed; nothing is reverted', async () => {
+    const { admin, forn } = await setup()
+    const a = await createStep(admin, forn.id, { title: 'Trucar', dueDate: '2026-12-14' })
+    const done = await completeStep(admin, a.id, { version: a.version, note: 'Fet', next: { title: 'Enviar calendari', dueDate: '2026-12-16' } })
+    await updateStep(admin, done.next!.id, { version: done.next!.version, dueDate: '2026-12-18' })
+    const [entry] = (await clientFeed(admin, forn.id)).items
+    expect(entry).toMatchObject({ event: { action: 'step_done', undo: false } })
+    await expectFail(undoEvent(admin, forn.id, entry!.id), 409, 'undo_stale')
+    expect(await getStep(admin, a.id)).toMatchObject({ status: 'done' })
+    expect(await getStep(admin, done.next!.id)).toMatchObject({ status: 'open', dueDate: '2026-12-18' })
+
+    const b = await createStep(admin, forn.id, { title: 'Visitar', dueDate: '2026-12-15' })
+    const bDone = await completeStep(admin, b.id, { version: b.version, note: 'Primera versió' })
+    const note = (await getDb().select().from(clientActivities).where(eq(clientActivities.id, bDone.step.activityId!)))[0]!
+    await updateActivity(admin, note.id, { version: note.version, body: 'Corregida' })
+    const bEntry = (await clientFeed(admin, forn.id)).items.find(i => i.type === 'event' && i.event.resourceId === b.id)!
+    expect(bEntry).toMatchObject({ event: { undo: false } })
+    await expectFail(undoEvent(admin, forn.id, bEntry.id), 409, 'undo_stale')
+    expect((await getDb().select().from(clientActivities).where(eq(clientActivities.id, note.id)))[0]!.archivedAt).toBeNull()
+  })
+
+  it('«Desfés» a step done with someone else\'s note: only who may archive that note (its author or an admin)', async () => {
+    const { admin, ana, forn } = await setup()
+    const s = await createStep(admin, forn.id, { title: 'Trucar', dueDate: '2026-12-14' })
+    await completeStep(admin, s.id, { version: s.version, note: 'La meva nota' })
+    const [entry] = (await clientFeed(ana, forn.id)).items
+    expect(entry).toMatchObject({ event: { action: 'step_done', undo: false } })
+    await expectFail(undoEvent(ana, forn.id, entry!.id), 403, 'forbidden')
+    expect(await getStep(admin, s.id)).toMatchObject({ status: 'done' })
+    // Without a note there is nothing of anyone else's to archive.
+    const t = await createStep(admin, forn.id, { title: 'Escriure', dueDate: '2026-12-14' })
+    await completeStep(admin, t.id, { version: t.version })
+    const plain = (await clientFeed(ana, forn.id)).items.find(i => i.type === 'event' && i.event.resourceId === t.id)!
+    expect(plain).toMatchObject({ event: { undo: true } })
+    await undoEvent(ana, forn.id, plain.id)
+    expect(await getStep(admin, t.id)).toMatchObject({ status: 'open' })
+  })
+
+  it('«Desfés» an offer sent while someone marks it lost: never both', async () => {
+    const { admin, ana, forn } = await setup()
+    const o = await createPlanned(admin, forn.id, { name: 'Formació' })
+    const sent = await sendPlanned(admin, o.id, { version: o.version })
+    const [entry] = (await clientFeed(admin, forn.id)).items
+    const [undo, lose] = await Promise.allSettled([
+      undoEvent(admin, forn.id, entry!.id),
+      losePlanned(ana, o.id, { version: sent.version, lostReason: 'price' }),
+    ])
+    expect([undo.status, lose.status].filter(x => x === 'fulfilled')).toHaveLength(1)
+    const now = (await listPlanned(admin, forn.id))[0]!
+    expect(now.status).toBe(undo.status === 'fulfilled' ? 'idea' : 'lost')
   })
 })

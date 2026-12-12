@@ -188,7 +188,10 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
   Tot surt de `GET /clients/{id}/overview`.
 - **Desfés:** moure d'etapa, completar o cancel·lar un pas, i enviar o perdre una oferta tenen «Desfés» al toast i a
   l'entrada del seguiment (`GET /clients/{id}/feed`, `POST /clients/{id}/feed/{eventId}/undo`) mentre res no ho hagi
-  canviat després (`409 undo_stale`). Guanyar una oferta, convertir un pas en tasca i sortir de «Perdut» no es desfan.
+  canviat després, ni tan sols la nota o el pas creat amb ell, i encara que passi alhora (`409 undo_stale`). El toast
+  desfà exactament el canvi que s'acaba de fer, mai el d'una altra persona. Un pas fet amb la nota d'una altra persona
+  només el desfà l'autor de la nota o un admin (`403`), com arxivar-la. Al xat de l'assistent, «Desfés» queda pendent
+  de confirmar. Guanyar una oferta, convertir un pas en tasca i sortir de «Perdut» no es desfan.
 - Spec: [visual-redesign](../product/specs/visual-redesign.md) (OR-11, OR-12).
 
 ### Llista ràpida i objectius (v0.11.0)

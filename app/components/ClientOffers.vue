@@ -46,7 +46,7 @@ const stack = (k: Planned['stack']) => items.value.filter(p => p.stack === k)
 const pct = (p: string) => Number(p).toLocaleString(locale.value, { maximumFractionDigits: 3 })
 const ago = (d: string) => Math.max(0, Math.round((Date.parse(todayInTz(tz.value)) - Date.parse(d)) / 86_400_000))
 const tz = useTz()
-const undoLast = useClientUndo()
+const pinUndo = useClientUndo()
 const { data: areas } = await useFetch<{ id: string, name: string, kind: string, archivedAt: string | null }[]>('/api/v1/areas', { default: () => [] })
 const { data: people } = await useFetch<{ id: string, name: string }[]>('/api/v1/users', { default: () => [] })
 // A client's project lives in a business area, never in someone's personal one.
@@ -75,7 +75,8 @@ const fields = (f: ReturnType<typeof blank>) => ({ name: f.name, description: f.
 async function run(fn: () => Promise<unknown>, undo?: { id: string, action: 'offer_sent' | 'offer_lost' }) {
   try {
     await fn()
-    toasts.success(t('common.saved'), undo ? { action: { label: t('crm.undo'), run: async () => { try { await undoLast(props.client.id, e => e.action === undo.action && e.resourceId === undo.id); emit('changed') } catch (e) { toasts.error(e) } } } } : undefined)
+    const revert = undo ? await pinUndo(props.client.id, e => e.action === undo.action && e.resourceId === undo.id) : null
+    toasts.success(t('common.saved'), revert ? { action: { label: t('crm.undo'), run: async () => { try { await revert(); emit('changed') } catch (e) { toasts.error(e) } } } } : undefined)
     emit('changed')
     return true
   }

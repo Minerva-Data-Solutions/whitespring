@@ -10,7 +10,7 @@ const emit = defineEmits<{ saved: [mode: Mode | 'cancel', clientId: string] }>()
 const { t, locale } = useI18n()
 const toasts = useToasts()
 const { ask } = useConfirm()
-const undoLast = useClientUndo()
+const pinUndo = useClientUndo()
 const tz = useTz()
 const dialog = ref<HTMLDialogElement>()
 const mode = ref<Mode>('plan')
@@ -91,7 +91,8 @@ async function save() {
     }
     else if (mode.value === 'complete' && s) {
       const r = await $fetch<{ next: { dueDate: string, dueTime: string | null } | null }>(`/api/v1/next-steps/${s.id}/done` as string, { method: 'POST', body: { version: s.version, note: note.value.trim() || null, next: next.title.trim() ? body(next) : null } })
-      toasts.success(r.next ? t('crm.doneNext', { when: when(r.next.dueDate, r.next.dueTime ?? '') }) : t('crm.done', { title: s.title }), { action: { label: t('crm.undo'), run: () => undo(c.id, e => e.action === 'step_done' && e.resourceId === s.id) } })
+      const revert = await pinUndo(c.id, e => e.action === 'step_done' && e.resourceId === s.id)
+      toasts.success(r.next ? t('crm.doneNext', { when: when(r.next.dueDate, r.next.dueTime ?? '') }) : t('crm.done', { title: s.title }), { action: { label: t('crm.undo'), run: () => undo(c.id, revert) } })
     }
     else if (mode.value === 'edit' && s) {
       const r = await $fetch<{ version: number }>(`/api/v1/next-steps/${s.id}` as string, { method: 'PATCH', body: { version: s.version, ...body(form) } })
@@ -109,8 +110,8 @@ async function save() {
   catch (e) { toasts.error(e) }
   finally { saving.value = false }
 }
-async function undo(clientId: string, match: Parameters<typeof undoLast>[1]) {
-  try { await undoLast(clientId, match); emit('saved', 'complete', clientId); await props.reload() }
+async function undo(clientId: string, revert: () => Promise<void>) {
+  try { await revert(); emit('saved', 'complete', clientId); await props.reload() }
   catch (e) { toasts.error(e) }
 }
 async function revert(id: string, version: number, before: { title: string, dueDate: string, dueTime: string | null, assigneeId: string }) {
@@ -122,7 +123,8 @@ async function cancel(c: { id: string, name: string }, s: StepRef) {
   if (!a.ok) return
   try {
     await $fetch(`/api/v1/next-steps/${s.id}/cancel` as string, { method: 'POST', body: { version: s.version, reason: a.reason || null } })
-    toasts.success(t('crm.cancelled', { title: s.title }), { action: { label: t('crm.undo'), run: () => undo(c.id, e => e.action === 'step_cancelled' && e.resourceId === s.id) } })
+    const revert = await pinUndo(c.id, e => e.action === 'step_cancelled' && e.resourceId === s.id)
+    toasts.success(t('crm.cancelled', { title: s.title }), { action: { label: t('crm.undo'), run: () => undo(c.id, revert) } })
     emit('saved', 'cancel', c.id)
     await props.reload()
   }
