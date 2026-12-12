@@ -103,7 +103,8 @@ describe('the IBAN follows the kind', () => {
     expect(events.map(e => e.action).sort()).toEqual(['bank_account.create', 'bank_account.update'])
     const update = events.find(e => e.action === 'bank_account.update')!
     expect(update.changes).toEqual({ fields: ['openingBalance', 'openingDate'] })
-    const text = JSON.stringify(events.map(e => e.changes))
+    // Ids out first: a random UUID can contain «-75».
+    const text = JSON.stringify(events.map(e => e.changes)).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '<id>')
     for (const secret of ['75.25', '-75', '10.00', 'AD12']) expect(text).not.toContain(secret)
   })
 })
