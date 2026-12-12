@@ -160,7 +160,7 @@ async function apply() {
       </div>
     </section>
 
-    <section class="card bg-base-100"><div class="card-body"><ProjectPayments :payments="data.payments" :phases="data.phases" /></div></section>
+    <section id="payments" class="card bg-base-100 scroll-mt-20"><div class="card-body"><ProjectPayments :payments="data.payments" :phases="data.phases" /></div></section>
   </div>
 </template>
 

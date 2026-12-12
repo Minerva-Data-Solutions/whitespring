@@ -14,7 +14,7 @@ export const HealthThresholdsSchema = z.object({
   budgetMarginPoints: int(0, 100, 'Budget ahead: consumption (%) at or over progress (%) plus these points'),
   dueSoonDays: int(0, 365, 'Project due: days before the due date when pending work starts to count'),
   dueSoonPendingPercent: int(0, 100, 'Project due: share of the estimate still pending (%) that puts it at risk within those days'),
-  inactiveDays: int(1, 365, 'Inactive: days without team activity on an active project'),
+  inactiveDays: int(1, 365, 'Inactive: days without logged hours on an active project'),
   requestWorkdays: int(0, 60, 'Requests unanswered: working days waiting for the team'),
   blockedWorkdays: int(0, 60, 'Tasks blocked: working days blocked'),
 }).meta({ id: 'HealthThresholds' })

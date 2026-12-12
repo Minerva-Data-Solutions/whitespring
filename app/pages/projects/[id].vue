@@ -18,8 +18,11 @@ const { data: summary, refresh: reloadSummary, error: summaryError } = await use
 type Health = { level: NonNullable<typeof project.value>['healthLevel'] | null, signal: NonNullable<typeof project.value>['healthSignal'] | null }
 const health = shallowRef<Health>({ level: project.value?.healthLevel ?? null, signal: project.value?.healthSignal ?? null })
 let healthReads = 0
-async function refreshHealth() {
+/** The risk band reads its own detail: it follows every header refresh, except when the band itself asked for it. */
+const band = ref<{ refresh: () => Promise<unknown> } | null>(null)
+async function refreshHealth(withBand = true) {
   const n = ++healthReads
+  if (withBand) void band.value?.refresh()
   try {
     const p = await $fetch<Pick<NonNullable<typeof project.value>, 'healthLevel' | 'healthSignal'>>(`/api/v1/projects/${id}` as string, { query: { health: 'true' } })
     if (n === healthReads) health.value = { level: p.healthLevel ?? null, signal: p.healthSignal ?? null }
@@ -50,20 +53,20 @@ const canAutomate = computed(() => me.value?.kind === 'person' && (me.value?.rol
 
 // ---- navigation: six sections, three of them with views inside (ui-review projectes ronda 1). The address names the
 // view (`?tab=<view>`), so it can be linked to and «back»/«forward» return to it; without one, the view used last.
-type Leaf = 'tasks' | 'board' | 'milestones' | 'chain' | 'updates' | 'deliverables' | 'requests' | 'clientDocs' | 'portal' | 'summary' | 'finance' | 'budget' | 'automations' | 'settings'
+type Leaf = 'tasks' | 'board' | 'milestones' | 'chain' | 'updates' | 'deliverables' | 'requests' | 'clientDocs' | 'portal' | 'tracking' | 'automations' | 'settings'
 type Group = 'work' | 'milestones' | 'client' | 'tracking' | 'automations' | 'settings'
 const groups = computed<{ key: Group, leaves: Leaf[] }[]>(() => [
   { key: 'work', leaves: ['tasks', 'board'] },
   // v0.37.0: a project from a service also has its chain (dependencies, «per programar», payments).
   { key: 'milestones', leaves: ['milestones', ...(project.value?.templateId ? ['chain' as const] : [])] },
   { key: 'client', leaves: ['updates', 'deliverables', ...(project.value?.client ? ['requests' as const, 'clientDocs' as const] : []), ...(me.value?.canPublish ? ['portal' as const] : [])] },
-  { key: 'tracking', leaves: ['summary', ...(me.value?.canViewFinance ? ['finance' as const] : []), 'budget'] },
+  { key: 'tracking', leaves: ['tracking'] },
   ...(canAutomate.value ? [{ key: 'automations' as const, leaves: ['automations' as const] }] : []),
   { key: 'settings', leaves: ['settings'] },
 ])
 const leaves = computed(() => groups.value.flatMap(g => g.leaves))
-/** Older addresses still land somewhere sensible. */
-const ALIASES: Record<string, Leaf> = { details: 'settings', edit: 'settings', list: 'tasks', hours: 'summary', economics: 'finance', contract: 'budget' }
+/** Older addresses still land somewhere sensible (visual-redesign: «Resum», «Economia» and «Pressupost» are «Seguiment» now). */
+const ALIASES: Record<string, Leaf> = { details: 'settings', edit: 'settings', list: 'tasks', hours: 'tracking', summary: 'tracking', economics: 'tracking', finance: 'tracking', contract: 'tracking', budget: 'tracking' }
 const router = useRouter()
 const remembered = usePersistedRef<string>('project.tab', 'tasks')
 const lastInGroup = usePersistedRef<Record<string, string>>('project.groupTab', {})
@@ -352,17 +355,9 @@ onMounted(() => window.addEventListener('beforeunload', onUnload))
 onBeforeUnmount(() => window.removeEventListener('beforeunload', onUnload))
 
 const pct = (x: number | null | undefined) => (x == null ? '—' : `${Math.round(x * 100)} %`)
-const { signalName } = useHealth()
-const healthLabel = computed(() => {
-  const h = health.value
-  if (!h.level) return ''
-  const level = t(`health.level.${h.level}`)
-  return h.signal ? t('projectView.healthLinkReason', { level, reason: signalName(h.signal) }) : t('projectView.healthLink', { level })
-})
-const amount = computed(() => (project.value?.budget.current as { agreedAmount?: string | null } | null)?.agreedAmount)
 const projectOpen = computed(() => !!project.value && !['completed', 'archived'].includes(project.value.status))
 const financeLinks = computed(() => ({
-  sessions: `/projects/${id}?tab=summary&sessions=unvalued`, unpriced: `/projects/${id}?tab=summary&sessions=unpriced`, rates: '/settings?tab=rates', price: `/projects/${id}?tab=budget`,
+  sessions: `/projects/${id}?tab=tracking&sessions=unvalued`, unpriced: `/projects/${id}?tab=tracking&sessions=unpriced`, rates: '/settings?tab=rates', price: `/projects/${id}?tab=settings`,
 }))
 </script>
 
@@ -371,13 +366,10 @@ const financeLinks = computed(() => ({
   <div v-else-if="project" class="flex flex-col gap-3 sm:gap-5">
     <PageHeader :title="project.name" :back="{ to: '/projects', label: t('projects.title') }">
       <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-        <!-- The status, and the reader's health as on the projects list (the server's reading): a link to «Resum», where
-             its card says why. Its name says the main reason too. -->
+        <!-- The status, and «Va bé» (or «No avaluable») beside it; «Avís» / «En risc» live in the band below, with why. -->
         <span class="inline-flex flex-wrap items-center gap-1.5">
           <ProjectStatusBadge :status="project.status" />
-          <NuxtLink v-if="health.level" :to="{ query: { ...route.query, tab: 'summary' } }" class="inline-flex items-center min-h-9 sm:min-h-6 rounded-sm hover:underline" :aria-label="healthLabel" :title="healthLabel">
-            <HealthBadge :level="health.level" />
-          </NuxtLink>
+          <HealthBadge v-if="health.level === 'on_track' || health.level === 'not_evaluable'" :level="health.level" :label="t('health.card.title')" />
         </span>
         <!-- Phones keep status, client and due date; the area is in «Configuració». -->
         <span class="max-sm:hidden">{{ project.area.kind === 'personal' ? t('settings.personal') : project.area.name }}</span>
@@ -386,6 +378,7 @@ const financeLinks = computed(() => ({
       </div>
       <template #actions><TalkToAgent type="project" :id="project.id" :label="project.name" responsive /></template>
     </PageHeader>
+    <HealthBand :key="`health-${project.version}`" ref="band" :project-id="id" :can-manage="canAutomate" @changed="refreshHealth(false)" />
 
     <p v-if="project.needsPreparation" class="flex flex-wrap items-center gap-3 text-sm rounded-field border border-(--edge) bg-[var(--tone-sand)] px-3 py-2" role="status">
       <span>{{ t('projectChain.needsPreparation') }}</span>
@@ -414,13 +407,9 @@ const financeLinks = computed(() => ({
               <span class="badge badge-sm badge-error gap-1 group-hover:underline">{{ t('projects.blockedCount', { n: summary.tasks.blocked }, summary.tasks.blocked) }}<span class="sr-only">: {{ t('projectView.showBlocked', summary.tasks.blocked) }}</span><AppIcon name="right" :size="12" /></span>
             </a>
           </dd>
-          <template v-if="summary.estimatedRemainingMinutes != null">
-            <dt class="sr-only">{{ t('summary.remaining') }}</dt>
-            <dd class="muted num max-sm:min-h-9 inline-flex items-center">· {{ t('projectView.remainingShort', { h: formatMinutes(summary.estimatedRemainingMinutes) }) }}</dd>
-          </template>
           <!-- Phones: an arrow at the line's end (named, and titled, «Detall de les hores»). -->
-          <dd v-if="tab !== 'summary'" class="max-sm:ml-auto max-sm:-mr-2">
-            <NuxtLink :to="{ query: { ...route.query, tab: 'summary' } }" class="link link-hover font-medium inline-flex items-center justify-center min-h-6 max-sm:size-9" :title="t('projectView.hoursDetail')">
+          <dd v-if="tab !== 'tracking'" class="max-sm:ml-auto max-sm:-mr-2">
+            <NuxtLink :to="{ query: { ...route.query, tab: 'tracking' } }" class="link link-hover font-medium inline-flex items-center justify-center min-h-6 max-sm:size-9" :title="t('projectView.hoursDetail')">
               <span class="max-sm:sr-only">{{ t('projectView.hoursDetail') }}</span><AppIcon name="right" :size="16" class="sm:hidden" />
             </NuxtLink>
           </dd>
@@ -524,26 +513,14 @@ const financeLinks = computed(() => ({
         <ClientDocuments v-else-if="tab === 'clientDocs'" :project-id="id" :tasks="(tasks ?? []).filter(x => x.status !== 'done' && x.status !== 'cancelled').map(x => ({ id: x.id, title: x.title }))" />
         <ProjectPortalCard v-else-if="tab === 'portal'" :project-id="id" :version="project.version" :portal="project.portal" :eligible="!!project.client && project.area.kind === 'business'" @changed="reloadAll" />
 
-        <template v-else-if="tab === 'summary'">
+        <template v-else-if="tab === 'tracking'">
           <ProjectOrigin v-if="project.templateId" :key="`origin-${project.version}`" class="mb-4 sm:mb-5" :project-id="id" />
-          <ProjectHealthCard :key="`health-${project.version}`" class="mb-4 sm:mb-5" :project-id="id" :can-manage="canAutomate" @changed="refreshHealth" />
-          <div v-if="summaryError" class="card bg-base-100"><LoadError @retry="refreshSummary()" /></div>
-          <ProjectHours
-            v-else-if="summary" :project="project" :summary="summary" :agreed-amount="amount" :can-finance="!!me?.canViewFinance"
-            :sessions-filter="route.query.sessions === 'unvalued' || route.query.sessions === 'unpriced' ? route.query.sessions : route.query.sessions === 'open' ? 'all' : null" @changed="reloadAll"
+          <ProjectTracking :key="`tracking-${project.version}`" :project-id="id" @changed="reloadAll" />
+          <ProjectSessions
+            class="max-w-4xl" :project="project" :can-finance="!!me?.canViewFinance"
+            :sessions-filter="route.query.sessions === 'unvalued' || route.query.sessions === 'unpriced' ? route.query.sessions : route.query.sessions === 'open' ? 'all' : null"
           />
         </template>
-        <template v-else-if="tab === 'finance'">
-          <div v-if="financeError" class="card bg-base-100"><LoadError @retry="refreshFinance()" /></div>
-          <FinanceSummary v-else-if="finance" :f="finance" :open="projectOpen" :links="financeLinks" />
-        </template>
-        <div v-else-if="tab === 'budget'" class="flex flex-col gap-4 sm:gap-5 max-w-4xl">
-          <p class="text-sm muted">{{ t('projectView.budgetHelp') }}</p>
-          <BudgetCard :project-id="id" :version="project.version" :currency="project.currency" :can-finance="!!me?.canViewFinance" @changed="reloadAll" />
-          <HourlyBilling v-if="me?.canViewFinance" :project-id="id" :version="project.version" :currency="project.currency" :contract-type="project.contractType" :increment-minutes="project.billingIncrementMinutes" :personal="project.area.kind === 'personal'" @changed="reloadAll" />
-          <HourBankTerms v-if="me?.canViewFinance && project.contractType === 'hour_bank'" :project-id="id" :currency="project.currency" @changed="reloadAll" />
-          <DirectCosts v-if="me?.canViewFinance" :project-id="id" :currency="project.currency" @changed="refreshFinance()" />
-        </div>
 
         <AutomationRules v-else-if="tab === 'automations'" :project-id="id" :can-manage="canAutomate" />
 
@@ -605,6 +582,16 @@ const financeLinks = computed(() => ({
               </template>
             </div>
           </section>
+          <!-- «Contracte i economia» (visual-redesign 03): rounding and prices by period, the hour bank's terms, direct costs
+               and the internal cost and margin; finance only. The budget itself is changed from «Seguiment». -->
+          <template v-if="me?.canViewFinance">
+            <h2 id="contract-heading" class="section-title mt-2">{{ t('projectView.contractEconomy') }}</h2>
+            <HourlyBilling :project-id="id" :version="project.version" :currency="project.currency" :contract-type="project.contractType" :increment-minutes="project.billingIncrementMinutes" :personal="project.area.kind === 'personal'" @changed="reloadAll" />
+            <HourBankTerms v-if="project.contractType === 'hour_bank'" :project-id="id" :currency="project.currency" @changed="reloadAll" />
+            <DirectCosts :project-id="id" :currency="project.currency" @changed="refreshFinance()" />
+            <div v-if="financeError" class="card bg-base-100"><LoadError @retry="refreshFinance()" /></div>
+            <FinanceSummary v-else-if="finance" :f="finance" :open="projectOpen" :links="financeLinks" />
+          </template>
           <!-- Area, links and template: one surface, a row each (title, what it is, its action); each still saves on its own. -->
           <section class="card bg-base-100" aria-labelledby="more-settings-heading">
             <div class="card-body gap-0">

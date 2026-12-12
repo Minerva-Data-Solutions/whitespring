@@ -144,7 +144,7 @@ function jot() {
   box?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   box?.focus({ preventScroll: true })
 }
-const nextSteps = computed(() => (data.value?.nextSteps ?? []) as unknown as import('~/components/NextStepItem.vue').NextStep[])
+const stepDays = computed(() => (data.value?.stepDays ?? []) as unknown as import('~/components/NextStepItem.vue').NextStep[])
 </script>
 
 <template>
@@ -179,27 +179,16 @@ const nextSteps = computed(() => (data.value?.nextSteps ?? []) as unknown as imp
 
       <SummaryCard />
 
-      <div class="today-flow">
-        <div class="today-col">
-          <TodayTasks :day="data" @changed="changed" @move="openBlock" @updated="tasksUpdated" />
-          <GoalStrip />
-        </div>
-        <div class="today-col">
-          <section class="card today-card" aria-labelledby="h-steps">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="h-steps" class="font-bold">{{ t('nextStep.mine') }} <span v-if="data.summary.stepsTotal" class="num font-normal text-sm">· {{ data.summary.stepsTotal }}</span></h2>
-              <NuxtLink :to="{ path: '/clients', query: { view: 'steps', who: 'me' } }" class="link text-xs">{{ t('today.stepsAll') }}</NuxtLink>
-            </div>
-            <p v-if="!nextSteps.length" class="muted text-sm mt-2">{{ t('nextStep.noneMine') }}</p>
-            <ul v-else class="rows mt-1">
-              <NextStepItem v-for="s in nextSteps" :key="`${s.id}-${s.version}`" :step="s" :persons="people" show-client mine @changed="changed()" />
-            </ul>
-          </section>
-        </div>
-        <div class="today-col">
-          <LazyTodayWeek :week="data.week" :today="data.today" />
-          <LazyTodayTeam v-if="isAdmin" :today="data.today" />
-        </div>
+      <!-- Tasks | next steps, the same height (at most 600 px, the coming days scroll inside each); goals across; then
+           my week | the team (visual-redesign 02). -->
+      <div class="today-pair">
+        <TodayTasks :day="data" @changed="changed" @move="openBlock" @updated="tasksUpdated" />
+        <TodaySteps :steps="stepDays" :today="data.today" :people="people ?? []" :total="data.summary.stepDaysTotal" :ahead-total="data.summary.stepDaysAheadTotal" :late-total="data.summary.stepsOverdue" @changed="changed()" />
+      </div>
+      <GoalStrip />
+      <div class="today-pair">
+        <LazyTodayWeek :week="data.week" :today="data.today" />
+        <LazyTodayTeam v-if="isAdmin" :today="data.today" />
       </div>
     </template>
 

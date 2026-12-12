@@ -5,7 +5,7 @@
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx } from '../../database'
-import { automationRules, hourBankTerms, internalMemberships, milestones, projectHourlyRates, projectPayments, projects, projectTemplateAutomations, projectTemplatePayments, projectTemplates, projectTemplateMilestones, projectTemplateTasks, tasks, user } from '../../database/schema'
+import { automationRules, hourBankTerms, internalMemberships, milestones, projectPayments, projects, projectTemplateAutomations, projectTemplatePayments, projectTemplates, projectTemplateMilestones, projectTemplateTasks, tasks, user } from '../../database/schema'
 import type { AutomationAction } from '../../database/schema/automations'
 import { addDays } from '../../../shared/utils/tz'
 import { requireInternal, requireInternalUser, type Actor } from '../access/actor'
@@ -106,6 +106,8 @@ export interface Plan {
   t: TemplateRow
   currency: string
   amounts: { agreedAmount: string | null, hourlyAmount: string | null, hourBankFee: string | null }
+  /** The caller chose «no price» explicitly (`amounts.hourlyAmount: null`): nothing is inherited either. */
+  noPrice?: boolean
   milestones: { key: string, title: string, dueDate: string | null, tone: PhaseTone, offsetDays: number | null }[]
   tasks: PlanTask[]
   payments: PlanPayment[]
@@ -223,7 +225,7 @@ export async function plan(db: DbOrTx, actor: Actor, templateId: string, input: 
     payments: pays.map(p => ({ key: p.key, label: p.label, percent: p.percent, moment: p.moment, milestoneKey: p.milestoneKey, dueDate: p.moment === 'date' ? at(p.offsetDays) : null })),
   }
   if (moved) warnings.push({ code: 'moved_to_workday', count: moved })
-  return { t, currency, amounts, warnings, rules, ...dated }
+  return { t, currency, amounts, noPrice: !!input.amounts && 'hourlyAmount' in input.amounts && input.amounts.hourlyAmount == null, warnings, rules, ...dated }
 }
 
 /** A task of the plan as the preview shows it (also «Prepara el projecte» and winning with a preview). */
@@ -282,12 +284,12 @@ export async function buildFromTemplate(tx: DbOrTx, actor: Actor, p: Plan, field
     ...fields, currency: p.currency, contractType: p.t.contractType, billingIncrementMinutes: p.t.billingIncrementMinutes,
     agreedAmount: fields.agreedAmount !== undefined ? fields.agreedAmount : p.amounts.agreedAmount,
     budgetMinutes: fields.budgetMinutes !== undefined ? fields.budgetMinutes : p.t.budgetMinutes,
+    // The template's price wins; without one, the client's or the company's (visual-redesign OR-1), unless the caller
+    // asked explicitly for none.
+    ...(p.amounts.hourlyAmount != null ? { hourlyAmount: p.amounts.hourlyAmount } : p.noPrice ? { hourlyAmount: null } : {}),
   })
   await tx.update(projects).set({ templateId: p.t.id, needsPreparation: !!opts.withoutTasks }).where(eq(projects.id, project.id))
   const from = fields.startDate ?? civilDate(settings.timezone)
-  if (p.amounts.hourlyAmount != null) {
-    await tx.insert(projectHourlyRates).values({ projectId: project.id, hourlyAmount: p.amounts.hourlyAmount, validFrom: from, createdBy: actor.userId })
-  }
   if (p.t.contractType === 'hour_bank' && p.t.hourBankMinutes != null && p.amounts.hourBankFee != null) {
     await tx.insert(hourBankTerms).values({ projectId: project.id, validFrom: from.slice(0, 7), includedMinutes: p.t.hourBankMinutes, monthlyFee: p.amounts.hourBankFee, reason: 'template', createdBy: actor.userId })
   }
@@ -365,6 +367,6 @@ export async function notifyPaymentReady(tx: DbOrTx, projectId: string, projectN
     if (!to?.canManageAccounting) continue // deactivated, or the flag is gone
     const [seen] = await tx.select({ id: projects.id }).from(projects).where(and(eq(projects.id, projectId), projectVisible(to)))
     if (!seen) continue
-    await notify(tx, { userId: p.userId, kind: 'payment_ready', title: `${projectName} · ${label}`, resourceType: 'project', resourceId: projectId, path: `/projects/${projectId}?tab=summary#payments`, dedupeKey: `payment-ready:${paymentId}` })
+    await notify(tx, { userId: p.userId, kind: 'payment_ready', title: `${projectName} · ${label}`, resourceType: 'project', resourceId: projectId, path: `/projects/${projectId}?tab=chain#payments`, dedupeKey: `payment-ready:${paymentId}` })
   }
 }

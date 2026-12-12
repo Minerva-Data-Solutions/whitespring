@@ -28,7 +28,7 @@ test('offer with a service → «Prepara el projecte» → project with its chai
   await form.getByLabel('Nom', { exact: true }).fill(`Curs ${run}`)
   await form.getByRole('radio', { name: new RegExp(`Formació ${run}`) }).check()
   await form.getByRole('button', { name: 'Desa' }).click()
-  await expect(page.getByText(`Servei: Formació ${run}`)).toBeVisible()
+  await expect(page.locator('article', { hasText: `Curs ${run}` }).getByText(`Formació ${run}`)).toBeVisible()
 
   await page.getByRole('button', { name: `Guanyada: Curs ${run}` }).click()
   await page.getByLabel('Data d\'arrencada').fill(startDate())

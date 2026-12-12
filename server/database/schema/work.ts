@@ -2,14 +2,14 @@
 import { sql } from 'drizzle-orm'
 import { bigint, boolean, char, check, date, foreignKey, index, integer, numeric, pgTable, primaryKey, text, unique, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
 import { PAYMENT_MOMENTS, PAYMENT_STATUSES, PHASE_TONES } from '../../../shared/utils/offer'
+import { CLIENT_STAGES, LOST_REASONS } from '../../../shared/utils/pipeline'
 import { user } from './auth'
 import { goals } from './goals'
 import { stamps, ts } from './columns'
 import { legalEntities, workAreas } from './core'
 
 
-export const CLIENT_STAGES = ['prospect', 'talking', 'proposal_sent', 'active', 'on_hold', 'lost'] as const
-export const LOST_REASONS = ['price', 'timing', 'competitor', 'no_response', 'other'] as const
+export { CLIENT_STAGES, LOST_REASONS }
 export const CLIENT_SOURCES = ['referral', 'website', 'social', 'event', 'other'] as const
 
 export const clientAccounts = pgTable('client_accounts', {
@@ -121,6 +121,8 @@ export const budgetRevisions = pgTable('budget_revisions', {
   revision: integer('revision').notNull(),
   agreedAmount: numeric('agreed_amount', { precision: 14, scale: 2 }),
   budgetMinutes: integer('budget_minutes'),
+  /** Per hores (v0.38.0): the price per hour the revision was made with; null before v0.38.0 or for other contracts. */
+  hourlyAmount: numeric('hourly_amount', { precision: 12, scale: 2 }),
   effectiveDate: date('effective_date', { mode: 'string' }).notNull(),
   reason: text('reason'),
   createdBy: text('created_by').notNull().references(() => user.id),
@@ -161,6 +163,8 @@ export const tasks = pgTable('tasks', {
   status: text('status', { enum: TASK_STATUSES }).notNull().default('pending'),
   priority: text('priority', { enum: TASK_PRIORITIES }).notNull().default('normal'),
   assigneeId: text('assignee_id').references(() => user.id),
+  /** Who reviews it (visual-redesign 01): optional; while `in_review` the task is theirs in Tasques › Equip. */
+  reviewerId: text('reviewer_id').references(() => user.id),
   estimateMinutes: integer('estimate_minutes'),
   dueDate: date('due_date', { mode: 'string' }),
   /** The goal it helps with (quick-list-goals 04): a company goal only for tasks in a business area visible to everyone. */
@@ -188,6 +192,7 @@ export const tasks = pgTable('tasks', {
   foreignKey({ columns: [t.parentId, t.projectId], foreignColumns: [t.id, t.projectId] }),
   index('tasks_project_idx').on(t.projectId),
   index('tasks_assignee_idx').on(t.assigneeId),
+  index('tasks_reviewer_idx').on(t.reviewerId),
 ])
 
 /**

@@ -111,3 +111,34 @@ test('on a phone, «Avisos» in «Més» closes the menu and opens the list', as
   await expect(bell(page)).toHaveAttribute('aria-expanded', 'true')
   await expect(panel(page).locator(':focus')).toHaveCount(1) // focus went into the list, not lost under the closed menu
 })
+
+test('✓ marks one notice read without opening it; on a phone a swipe left does the same (v0.38.0)', async ({ page }) => {
+  const list = await (await page.request.get('/api/v1/me/notifications?limit=30')).json() as Notice[]
+  const unread = list.filter(n => !n.readAt)
+  test.skip(unread.length < 2, 'the seed left fewer than two unread notices for the admin')
+  const [first, second] = unread as [Notice, Notice]
+  const row = (id: string) => panel(page).locator(`li:has([data-notice="${id}"])`)
+
+  await tap(page)
+  const marked = page.waitForResponse(r => r.url().endsWith('/api/v1/me/notifications/read') && r.ok())
+  await row(first.id).getByRole('button', { name: /^Marca com a llegit:/ }).click()
+  await marked
+  await expect(row(first.id).getByRole('button', { name: /^Marca com a llegit:/ })).toHaveCount(0)
+  await expect(row(first.id).locator('[aria-label="sense llegir"]')).toHaveCount(0)
+  await expect(page).toHaveURL(/\/today/) // it did not open the notice
+  await expect(row(first.id).locator('[data-notice]')).toBeFocused()
+
+  if (!phone(page)) return
+  const box = (await row(second.id).boundingBox())!
+  const y = box.y + box.height / 2
+  const at = (x: number) => ({ pointerType: 'touch', pointerId: 7, isPrimary: true, clientX: x, clientY: y, bubbles: true })
+  const target = row(second.id).locator('[data-notice]')
+  const swiped = page.waitForResponse(r => r.url().endsWith('/api/v1/me/notifications/read') && r.ok())
+  await target.dispatchEvent('pointerdown', at(box.x + box.width - 20))
+  await target.dispatchEvent('pointermove', at(box.x + box.width - 60))
+  await target.dispatchEvent('pointermove', at(box.x + box.width - 130))
+  await target.dispatchEvent('pointerup', at(box.x + box.width - 130))
+  await swiped
+  await expect(row(second.id).locator('[aria-label="sense llegir"]')).toHaveCount(0)
+  await expect(page).toHaveURL(/\/today/)
+})

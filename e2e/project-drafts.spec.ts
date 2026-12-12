@@ -19,21 +19,25 @@ async function askView(page: Page, key: string, section: string) {
   if (mobile()) await page.getByRole('combobox', { name: 'Secció', exact: true }).selectOption(key)
   else await page.getByRole('tab', { name: new RegExp(`^${section}`) }).click()
 }
+/** The hours field of the budget editor in «Seguiment» (its label changes with the kind of contract). */
+const HOURS = '[data-budget-hours]'
 const discardDialog = (page: Page) => page.getByRole('dialog').filter({ hasText: 'Vols descartar els canvis?' })
 /** Tags an element so a later check can tell whether it is still the same one (not a remounted copy). */
 const tag = (page: Page, selector: string) => page.locator(selector).evaluate((el) => { (el as unknown as { __same?: boolean }).__same = true })
 const same = (page: Page, selector: string) => page.locator(selector).evaluate(el => !!(el as unknown as { __same?: boolean }).__same)
 
 test('a dirty view survives a cancelled change of view: same field, same text, same chosen file', async ({ page }) => {
-  await open(page, `${P}?tab=summary`)
-  await page.locator('#remaining-hours').fill('7')
-  await tag(page, '#remaining-hours')
+  await open(page, `${P}?tab=tracking`)
+  // v0.38.0: the remaining estimate left «Seguiment»; the budget editor is the form there.
+  await page.getByRole('button', { name: 'Canvia el pressupost' }).click()
+  await page.locator(HOURS).fill('47')
+  await tag(page, HOURS)
   await askView(page, 'milestones', 'Fites')
   await expect(discardDialog(page)).toBeVisible()
   await discardDialog(page).getByRole('button', { name: 'Cancel·la', exact: true }).click()
-  await expect(page).toHaveURL(/tab=summary/)
-  await expect(page.locator('#remaining-hours')).toHaveValue('7')
-  expect(await same(page, '#remaining-hours'), 'the same input, not a new one').toBe(true)
+  await expect(page).toHaveURL(/tab=tracking/)
+  await expect(page.locator(HOURS)).toHaveValue('47')
+  expect(await same(page, HOURS), 'the same input, not a new one').toBe(true)
   // Now discard on purpose, go to the deliverables and choose a file for a new version.
   await askView(page, 'deliverables', 'Client')
   await discardDialog(page).getByRole('button', { name: 'Descarta els canvis', exact: true }).click()
@@ -102,7 +106,7 @@ test('a link that fails keeps the picker and its choice, with a retry', async ({
 })
 
 test('a late answer never replaces the newer filter: «Sense valorar» slow, then «Totes»', async ({ page }) => {
-  await open(page, `${P}?tab=summary&sessions=open`)
+  await open(page, `${P}?tab=tracking&sessions=open`)
   const sessions = page.locator('#project-sessions')
   await expect(sessions.locator('ul.rows li').first()).toBeVisible()
   const slow = async (r: import('@playwright/test').Route) => { await new Promise(done => setTimeout(done, 1500)); await r.fallback() }
@@ -132,35 +136,38 @@ test('a session on Monday at 00:30 (local) opens Monday\'s week in Temps', async
   const created = await page.request.post('/api/v1/time-entries', { data: { taskId: tasks[0]!.id, startedAt: start.toISOString(), endedAt: new Date(start.getTime() + 20 * 60_000).toISOString() } })
   expect(created.status()).toBe(200)
   const entry = await created.json() as { id: string }
-  await open(page, `${P}?tab=summary&sessions=open`)
+  await open(page, `${P}?tab=tracking&sessions=open`)
   await expect(page.locator(`#project-sessions a[href*="week=${monday}"]`).first()).toBeVisible()
   await page.request.delete(`/api/v1/time-entries/${entry.id}`)
 })
 
 // ui-review projectes ronda 5.
-test('a conflict on the remaining estimate keeps what was typed and says what the server has', async ({ page }) => {
-  await open(page, `${P}?tab=summary`)
-  const field = page.locator('#remaining-hours')
-  await field.fill('9')
-  const p = await (await page.request.get(`/api/v1${P}`)).json() as { version: number, estimatedRemainingMinutes: number | null }
-  expect((await page.request.patch(`/api/v1${P}`, { data: { version: p.version, estimatedRemainingMinutes: 300 } })).status()).toBe(200)
-  await page.getByRole('button', { name: 'Desa l\'estimació' }).click()
-  const alert = page.getByRole('alert').filter({ hasText: 'Algú ha canviat l\'estimació' })
-  await expect(alert).toContainText('5 h')
-  await expect(field).toHaveValue('9')
-  await alert.getByRole('button', { name: /^Carrega la versió del servidor/ }).click()
-  await expect(field).toHaveValue('5')
-  const now = await (await page.request.get(`/api/v1${P}`)).json() as { version: number }
-  await page.request.patch(`/api/v1${P}`, { data: { version: now.version, estimatedRemainingMinutes: p.estimatedRemainingMinutes } })
+test('a conflict on the budget keeps what was typed and takes the server\'s version for the next save', async ({ page }) => {
+  await open(page, `${P}?tab=tracking`)
+  await page.getByRole('button', { name: 'Canvia el pressupost' }).click()
+  const field = page.locator(HOURS)
+  const before = await field.inputValue()
+  await field.fill('41')
+  await page.locator('[data-tracking] form textarea').fill('Conflicte de prova')
+  // Someone else changes the project meanwhile.
+  const p = await (await page.request.get(`/api/v1${P}`)).json() as { version: number, name: string }
+  expect((await page.request.patch(`/api/v1${P}`, { data: { version: p.version, name: p.name } })).status()).toBe(200)
+  await page.locator('[data-tracking] form').getByRole('button', { name: /^Desa/ }).click()
+  await expect(page.getByRole('status').getByText(/^Algú ha canviat el projecte mentrestant/)).toBeVisible()
+  await expect(field).toHaveValue('41')
+  // The editor now holds the new version: cancelling leaves the budget as it was.
+  await page.locator('[data-tracking] form').getByRole('button', { name: 'Cancel·la', exact: true }).click()
+  const t = await (await page.request.get(`/api/v1${P}/tracking`)).json() as { budget: { budgetMinutes: number | null } | null }
+  expect(String(Math.round((t.budget?.budgetMinutes ?? 0) / 60))).toBe(before.replace(/,.*/, '') || '0')
 })
 
 test('«back» to an address without a sessions filter puts the filter back to «Totes»', async ({ page }) => {
-  await open(page, `${P}?tab=summary`)
-  await page.goto(`${P}?tab=summary&sessions=unvalued`)
+  await open(page, `${P}?tab=tracking`)
+  await page.goto(`${P}?tab=tracking&sessions=unvalued`)
   await page.waitForLoadState('networkidle')
   const sessions = page.locator('#project-sessions')
   await expect(sessions.getByRole('button', { name: 'Sense valorar', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await page.evaluate(() => (document.querySelector('#__nuxt') as unknown as { __vue_app__: { config: { globalProperties: { $router: { push: (x: string) => Promise<void> } } } } }).__vue_app__.config.globalProperties.$router.push(location.pathname + '?tab=summary'))
+  await page.evaluate(() => (document.querySelector('#__nuxt') as unknown as { __vue_app__: { config: { globalProperties: { $router: { push: (x: string) => Promise<void> } } } } }).__vue_app__.config.globalProperties.$router.push(location.pathname + '?tab=tracking'))
   await expect(sessions.getByRole('button', { name: 'Totes', exact: true })).toHaveAttribute('aria-pressed', 'true')
 })
 

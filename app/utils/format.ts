@@ -74,6 +74,17 @@ export function formatPercent(value: string, locale: string) {
 /** What was typed («4800,50») as the API's decimal string («4800.50»). Text only: no number is ever built. */
 export const toApiAmount = (typed: string) => typed.trim().replace(',', '.')
 
+/**
+ * An amount typed by a person, strictly (visual-redesign 03): «48,50» and «48.50» are 48.50; a point followed by exactly
+ * three digits («2.400») could be a thousands separator, so it is refused (null), as is anything else that is not
+ * digits with up to two decimals. Text only.
+ */
+export function parseAmount(typed: string): string | null {
+  const s = typed.trim()
+  if (/^\d+\.\d{3}$/.test(s)) return null
+  return AMOUNT_RE.test(s) ? s.replace(',', '.') : null
+}
+
 /** Minutes → "1 h 50 min", "45 min", "2 h". */
 export function formatMinutes(total: number) {
   const h = Math.floor(total / 60)

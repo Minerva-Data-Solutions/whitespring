@@ -5,8 +5,9 @@
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx } from '../../database'
-import { clientAccounts, plannedProjects, projectTemplates } from '../../database/schema'
+import { clientAccounts, plannedProjects, projects, projectTemplates } from '../../database/schema'
 import type { Actor } from '../access/actor'
+import { projectVisible } from '../access/scope'
 import { audit } from '../audit'
 import { fail, notFound } from '../errors'
 import { onceByKey } from '../idempotency'
@@ -41,23 +42,30 @@ export interface PlannedInput {
 }
 
 /** The amount travels only to people (and agents) with the finance permission; the key is absent otherwise. */
-export function plannedView(actor: Actor, r: Row, templateNames: Map<string, string> = new Map()) {
+export function plannedView(actor: Actor, r: Row, ctx: ViewContext) {
   return {
     id: r.id, clientId: r.clientId, name: r.name, description: r.description, descriptionHtml: r.description ? renderMarkdown(r.description) : null,
     status: r.status, currency: r.currency, estimatedMinutes: r.estimatedMinutes, expectedOn: r.expectedOn, sentOn: r.sentOn,
-    lostReason: r.lostReason, lostNote: r.lostNote, projectId: r.projectId, archivedAt: r.archivedAt, version: r.version, createdAt: r.createdAt, updatedAt: r.updatedAt,
+    lostReason: r.lostReason, lostNote: r.lostNote,
+    // The won project's id only to someone who sees it: a project in an area they are not in stays out of sight.
+    projectId: r.projectId && ctx.projects.has(r.projectId) ? r.projectId : null, archivedAt: r.archivedAt, version: r.version, createdAt: r.createdAt, updatedAt: r.updatedAt,
     // The service: its name only for someone who can see the template (a private one of someone else stays nameless).
-    templateId: r.templateId, templateName: r.templateId ? templateNames.get(r.templateId) ?? null : null,
+    templateId: r.templateId, templateName: r.templateId ? ctx.names.get(r.templateId) ?? null : null,
     ...(actor.canViewFinance ? { estimatedAmount: r.estimatedAmount } : {}),
   }
 }
 
-/** Names of the templates of these offers that `actor` can see. */
-async function templateNamesFor(db: DbOrTx, actor: Actor, rows: Row[]) {
-  const ids = [...new Set(rows.map(r => r.templateId).filter((x): x is string => !!x))]
-  if (!ids.length) return new Map<string, string>()
-  const ts = await db.select({ id: projectTemplates.id, name: projectTemplates.name }).from(projectTemplates).where(and(inArray(projectTemplates.id, ids), canSeeTemplate(actor)))
-  return new Map(ts.map(t => [t.id, t.name]))
+/** What `actor` can see of these offers' links: the names of their templates and which won projects are visible. */
+export interface ViewContext { names: Map<string, string>, projects: Set<string> }
+
+export async function viewContextFor(db: DbOrTx, actor: Actor, rows: Pick<Row, 'templateId' | 'projectId'>[]): Promise<ViewContext> {
+  const tplIds = [...new Set(rows.map(r => r.templateId).filter((x): x is string => !!x))]
+  const projectIds = [...new Set(rows.map(r => r.projectId).filter((x): x is string => !!x))]
+  const [ts, ps] = await Promise.all([
+    tplIds.length ? db.select({ id: projectTemplates.id, name: projectTemplates.name }).from(projectTemplates).where(and(inArray(projectTemplates.id, tplIds), canSeeTemplate(actor))) : [],
+    projectIds.length ? db.select({ id: projects.id }).from(projects).where(and(inArray(projects.id, projectIds), projectVisible(actor))) : [],
+  ])
+  return { names: new Map(ts.map(t => [t.id, t.name])), projects: new Set(ps.map(p => p.id)) }
 }
 
 /** A service an offer can take: a template the actor sees, not archived (404 / 409 template_archived otherwise). */
@@ -84,7 +92,7 @@ async function getRow(db: DbOrTx, id: string) {
 async function getOne(actor: Actor, id: string) {
   const db = getDb()
   const r = await getRow(db, id)
-  return plannedView(actor, r, await templateNamesFor(db, actor, [r]))
+  return plannedView(actor, r, await viewContextFor(db, actor, [r]))
 }
 
 /** A client's planned projects: open first, then won and lost; archived only when asked. */
@@ -94,8 +102,8 @@ export async function listPlanned(actor: Actor, clientId: string, f: { includeAr
   await requireClient(db, clientId)
   const rows = await db.select().from(plannedProjects).where(and(eq(plannedProjects.clientId, clientId), f.includeArchived ? undefined : isNull(plannedProjects.archivedAt)))
     .orderBy(sql`case ${plannedProjects.status} when 'sent' then 0 when 'idea' then 1 when 'won' then 2 else 3 end`, asc(plannedProjects.createdAt))
-  const names = await templateNamesFor(db, actor, rows)
-  return rows.map(r => plannedView(actor, r, names))
+  const ctx = await viewContextFor(db, actor, rows)
+  return rows.map(r => plannedView(actor, r, ctx))
 }
 
 export async function createPlanned(actor: Actor, clientId: string, input: PlannedInput, key?: string) {
@@ -297,7 +305,7 @@ export function sumValues(items: { estimatedAmount: string | null, currency: str
 /** Open planned projects (idea, sent) of these clients, for the board. */
 export async function openPlannedFor(clientIds: string[]) {
   if (!clientIds.length) return []
-  return getDb().select({ clientId: plannedProjects.clientId, estimatedAmount: plannedProjects.estimatedAmount, currency: plannedProjects.currency })
+  return getDb().select({ clientId: plannedProjects.clientId, estimatedAmount: plannedProjects.estimatedAmount, currency: plannedProjects.currency, templateId: plannedProjects.templateId })
     .from(plannedProjects).where(and(inArray(plannedProjects.clientId, clientIds), inArray(plannedProjects.status, ['idea', 'sent']), isNull(plannedProjects.archivedAt)))
 }
 

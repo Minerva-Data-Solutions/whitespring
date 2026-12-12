@@ -27,3 +27,9 @@ export async function expectFail(p: Promise<unknown>, statusCode: number, code?:
   expect(err!.statusCode).toBe(statusCode)
   if (code) expect(err!.data?.code).toBe(code)
 }
+
+/** The optimistic version of an hourly-price scope (company = null), as GET /hourly-prices returns it. */
+export async function priceVersion(clientId: string | null = null) {
+  const r = await getDb().execute<{ v: number }>(sql`select coalesce(sum(version), 0)::int as v from hourly_prices where client_id is not distinct from ${clientId}`)
+  return r.rows[0]!.v
+}

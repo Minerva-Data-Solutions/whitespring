@@ -23,7 +23,7 @@ test('«Cartera»: worst first, filters kept in the address', async ({ page }) =
   await expect(page.getByRole('tab', { name: 'Cartera' })).toHaveAttribute('aria-selected', 'true')
   const row = page.locator(`tr[data-project="${id}"]`)
   await expect(row).toContainText(name)
-  await expect(row).toContainText('En risc')
+  await expect(row).toContainText('Avís')
   await expect(row).toContainText('Fites vençudes')
   await page.getByRole('combobox', { name: 'Estat' }).selectOption('at_risk,off_track')
   await expect(page).toHaveURL(/level=at_risk%2Coff_track|level=at_risk,off_track/)
@@ -40,39 +40,38 @@ test('«Cartera»: worst first, filters kept in the address', async ({ page }) =
   await expect(page.getByRole('combobox', { name: 'Responsable' })).toHaveValue('me')
 })
 
-test('«Salut» card: acknowledge with a reason (focus back on close), then withdraw', async ({ page }) => {
+test('risk band: «Ho sé…» with a note (focus back on close), then withdraw', async ({ page }) => {
   const name = `Targeta ${test.info().project.name}`
   const id = await atRisk(page.request, name)
-  await page.goto(`/projects/${id}?tab=summary`)
+  await page.goto(`/projects/${id}?tab=tracking`)
   await hydrated(page)
-  const card = page.locator('[data-health-card]')
-  await expect(card.getByRole('heading', { name: 'Salut' })).toBeVisible()
-  await expect(card).toContainText('En risc')
+  const card = page.locator('[data-health-band]')
+  await expect(card).toContainText('Avís')
   await expect(card.locator('[data-signal="milestone_overdue"]')).toContainText(`Disseny ${name}`)
 
-  const trigger = card.getByRole('button', { name: 'Reconeix «Fites vençudes»' })
+  const trigger = card.getByRole('button', { name: 'Ho sé: «Fites vençudes»' })
   await trigger.focus()
   await page.keyboard.press('Enter')
-  const dialog = page.getByRole('dialog', { name: 'Reconeix «Fites vençudes»' })
+  const dialog = page.getByRole('dialog', { name: 'Ho sé: «Fites vençudes»' })
   await expect(dialog).toBeVisible()
-  await expect(dialog.getByLabel('Motiu')).toBeFocused()
+  await expect(dialog.getByLabel('Nota (opcional)')).toBeFocused()
   await expect(dialog.getByLabel('No compta fins al')).toHaveValue(/^\d{4}-\d{2}-\d{2}$/)
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   await expect(trigger).toBeFocused()
 
   await page.keyboard.press('Enter')
-  await dialog.getByLabel('Motiu').fill('El client ens ha demanat esperar')
+  await dialog.getByLabel('Nota (opcional)').fill('El client ens ha demanat esperar')
   await dialog.getByRole('button', { name: 'Reconeix' }).click()
   await expect(dialog).toBeHidden()
   const acked = card.locator('[data-signal="milestone_overdue"]')
   await expect(acked).toContainText('El client ens ha demanat esperar')
-  await expect(card).toContainText('Va bé')
+  await expect(page.locator('.health-on_track').first()).toBeVisible() // «Va bé» beside the status
 
   await card.getByRole('button', { name: 'Retira el reconeixement de «Fites vençudes»' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Retira' }).click()
-  await expect(card).toContainText('En risc')
-  await expect(card.getByRole('button', { name: 'Reconeix «Fites vençudes»' })).toBeVisible()
+  await expect(card).toContainText('Avís')
+  await expect(card.getByRole('button', { name: 'Ho sé: «Fites vençudes»' })).toBeVisible()
 })
 
 test('thresholds in Settings: change one, then restore the defaults', async ({ page }) => {

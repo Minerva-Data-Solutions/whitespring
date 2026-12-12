@@ -50,11 +50,14 @@ export default defineNuxtConfig({
     hooks: {
       'types:extend': (types) => {
         const routes = types.routes as Record<string, Record<string, string[]>>
-        // `/api/v1/projects/health` would also match `/projects/{id}` in typed fetches (every project read becomes a
+        // `/api/v1/projects/health` (and `/timeline`) would also match `/projects/{id}` in typed fetches (every project read becomes a
         // union): the portfolio names its own type instead (v0.30.0).
-        // The chain views of a project name their own types too (v0.37.0): one more typed path is past the depth again.
-        const untyped = new Set(['/api/v1/projects/health', '/api/v1/projects/:id/origin', '/api/v1/projects/:id/chain'])
-        const fetched = (path: string) => (path.startsWith('/api/') && !untyped.has(path)) || path === '/oauth/request'
+        // Files the browser downloads through links (CSV, ICS, PDF, uploaded files, logos) are never read with `$fetch`
+        // either: untyped too, to keep room under the limit (v0.38.0). The chain views of a project name their own types
+        // too (v0.37.0).
+        const download = (path: string) => /^\/api\/v1\/(exports\/|.*\.(csv|ics)$|.*\/(pdf|file|logo)$|files\/|asset-files\/|expense-files\/|imports\/csv\/template$)/.test(path)
+        const untyped = new Set(['/api/v1/projects/health', '/api/v1/projects/timeline', '/api/v1/projects/:id/origin', '/api/v1/projects/:id/chain'])
+        const fetched = (path: string) => (path.startsWith('/api/') && !untyped.has(path) && !download(path)) || path === '/oauth/request'
         for (const [path, methods] of Object.entries(routes)) if ((!methods.get && !methods.default) || !fetched(path)) delete routes[path]
       },
     },

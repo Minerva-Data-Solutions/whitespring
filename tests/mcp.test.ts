@@ -52,7 +52,7 @@ describe('OR-3 MCP tools', () => {
       expect(keys.filter(k => k === 'dryRun' || k === 'idempotencyKey'), name).toEqual([])
     }
     const s = inputSchemaFor(routes.updateTask)
-    expect(Object.keys(s.shape).sort()).toEqual(['afterTaskId', 'assigneeId', 'description', 'dryRun', 'dueDate', 'estimateMinutes', 'goalId', 'id', 'lagMaxDays', 'lagMinDays', 'milestoneId', 'parallel', 'parentId', 'paymentId', 'priority', 'status', 'title', 'version'].sort())
+    expect(Object.keys(s.shape).sort()).toEqual(['afterTaskId', 'assigneeId', 'description', 'dryRun', 'dueDate', 'estimateMinutes', 'goalId', 'id', 'lagMaxDays', 'lagMinDays', 'milestoneId', 'parallel', 'parentId', 'paymentId', 'priority', 'reviewerId', 'status', 'title', 'version'].sort())
     expect(Object.keys(inputSchemaFor(routes.listTasks).shape)).not.toContain('dryRun') // reads have no effects
     expect(Object.keys(inputSchemaFor(routes.startTimer).shape)).toContain('idempotencyKey')
     expect(Object.keys(inputSchemaFor(routes.rateImpact).shape)).toEqual(['body', 'dryRun']) // non-object body stays nested

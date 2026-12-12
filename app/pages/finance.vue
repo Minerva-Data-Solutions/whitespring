@@ -73,7 +73,7 @@ const { data, refresh, error } = await useFetch<{ projects: ProjectFinance[], to
                 <div v-if="p.billing" class="muted text-meta">{{ t('hourly.hourly') }}</div>
                 <div v-if="p.hourBank" class="muted text-meta">{{ t('hourly.hour_bank') }} · {{ money(p.hourBank.fee, p.currency) }} · {{ p.hourBank.overSeconds ? t('hourBank.over', { hours: formatDuration(p.hourBank.overSeconds) }) : t('hourBank.left', { hours: formatDuration(p.hourBank.remainingSeconds) }) }}</div>
                 <!-- What is missing, in words, and the way to the place where it is fixed (the project's «Economia» tab). -->
-                <div v-if="missing(p).length" class="text-meta mt-0.5">{{ missing(p).join(' · ') }} · <NuxtLink :to="{ path: `/projects/${p.id}`, query: { tab: 'finance' } }" class="link font-medium">{{ t('finance.review') }}</NuxtLink></div>
+                <div v-if="missing(p).length" class="text-meta mt-0.5">{{ missing(p).join(' · ') }} · <NuxtLink :to="{ path: `/projects/${p.id}`, query: { tab: 'settings' } }" class="link font-medium">{{ t('finance.review') }}</NuxtLink></div>
               </td>
               <td class="text-right num whitespace-nowrap">{{ p.billing ? money(p.billing.accrued, p.currency) : money(p.agreedAmount, p.currency) }}</td>
               <td class="text-right num whitespace-nowrap">{{ money(p.operatingCost, p.currency) }}<div v-if="!p.complete" class="muted text-meta font-sans">{{ t('finance.known') }}</div></td>

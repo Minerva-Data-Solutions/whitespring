@@ -22,8 +22,13 @@ async function step(page: Page, key: string) {
   }).toBe(true)
 }
 
+/** `isVisible()` does not wait: until the project has loaded, neither the select nor the tabs are there yet. */
+const navigationReady = (page: Page) =>
+  expect(sectionSelect(page).or(page.getByRole('tablist', { name: 'Seccions del projecte' })).filter({ visible: true }).first()).toBeVisible()
+
 /** Opens a view with the pointer: `section` and `view` are the visible names of the tabs (`view` when the section has several). */
 export async function openSection(page: Page, key: string, section: string, view?: string) {
+  await navigationReady(page)
   if (await sectionSelect(page).isVisible()) await sectionSelect(page).selectOption(key)
   else {
     await page.getByRole('tab', { name: new RegExp(`^${section}`) }).click()
@@ -34,6 +39,7 @@ export async function openSection(page: Page, key: string, section: string, view
 
 /** The same with the keyboard only, from the top of the page: Tab to the section tabs (arrows), then to the view tabs. */
 export async function keyboardToSection(page: Page, key: string, section: string, view?: string) {
+  await navigationReady(page)
   if (await sectionSelect(page).isVisible()) {
     for (let i = 0; i < 80 && (await focused(page)).label !== 'Secció'; i++) await page.keyboard.press('Tab')
     await sectionSelect(page).selectOption(key) // a closed native select, focused: picked without the pointer

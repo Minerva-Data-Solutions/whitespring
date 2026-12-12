@@ -62,6 +62,8 @@ export const projectHourlyRates = pgTable('project_hourly_rates', {
   hourlyAmount: numeric('hourly_amount', { precision: 12, scale: 2 }).notNull(),
   validFrom: date('valid_from', { mode: 'string' }).notNull(),
   validTo: date('valid_to', { mode: 'string' }),
+  /** Where the first price came from when the project was created without one (visual-redesign OR-1); null = set by hand. */
+  inheritedFrom: text('inherited_from', { enum: ['company', 'client'] }),
   version: integer('version').notNull().default(1),
   createdBy: text('created_by').notNull().references(() => user.id),
   ...stamps(),
@@ -69,6 +71,28 @@ export const projectHourlyRates = pgTable('project_hourly_rates', {
   check('project_hourly_rates_period', sql`${t.validTo} IS NULL OR ${t.validTo} >= ${t.validFrom}`),
   check('project_hourly_rates_positive', sql`${t.hourlyAmount} >= 0`),
   index('project_hourly_rates_project').on(t.projectId),
+])
+
+/**
+ * The hourly price new projects inherit (visual-redesign OR-1): the company's (`client_id` null) and, optionally, one per
+ * client, each with its history. The price of a scope on a date is the row with the greatest `valid_from` ≤ that date;
+ * a change opens a row from today (the same day, it replaces it). A client row with `hourly_amount` null = back to the
+ * company's. Never applied to an existing project: a project keeps its own `project_hourly_rates`.
+ */
+export const hourlyPrices = pgTable('hourly_prices', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  clientId: uuid('client_id').references(() => clientAccounts.id),
+  hourlyAmount: numeric('hourly_amount', { precision: 12, scale: 2 }),
+  currency: char('currency', { length: 3 }).notNull(),
+  validFrom: date('valid_from', { mode: 'string' }).notNull(),
+  /** Bumped when the same day's price is replaced; a scope's version is the sum over its rows (optimistic edits). */
+  version: integer('version').notNull().default(1),
+  createdBy: text('created_by').notNull().references(() => user.id),
+  ...stamps(),
+}, t => [
+  unique('hourly_prices_scope_day').on(t.clientId, t.validFrom).nullsNotDistinct(),
+  check('hourly_prices_positive', sql`${t.hourlyAmount} is null or ${t.hourlyAmount} >= 0`),
+  check('hourly_prices_company_amount', sql`${t.clientId} is not null or ${t.hourlyAmount} is not null`),
 ])
 
 // ---- month close (v0.17.0, month-close 02–04) ------------------------------------------------------------------------

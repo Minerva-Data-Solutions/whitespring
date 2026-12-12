@@ -9,11 +9,10 @@ import type { HealthLevel, StoredSignal } from '../../database/schema/health'
 import { toZoned } from '../../../shared/utils/tz'
 import type { Actor } from '../access/actor'
 import { emitEvent } from '../automations/events'
-import { projectFinanceWithUnknown } from '../finance'
 import { notify, recipient } from '../notifications'
 import { requireVisibleProject } from '../projects'
 import { getSettings } from '../settings'
-import { activeAcks, endAcks, HEALTH_STATUSES, reading, storedSignals, worsened, type Reading } from './evaluate'
+import { activeAcks, endAcks, HEALTH_STATUSES, reading, storedSignals, worsened, type Reading, type Signal } from './evaluate'
 import { loadFacts, type FinanceFacts } from './signals'
 import { healthThresholds } from './thresholds'
 
@@ -23,7 +22,7 @@ export const CHECK_EVERY_MS = 60 * 60_000
 const BATCH = 200
 
 /** How the notice names a level (the notice's title is the project's name and this; never amounts). */
-const LEVEL_TEXT: Record<'at_risk' | 'off_track', string> = { at_risk: 'en risc', off_track: 'fora de pla' }
+const LEVEL_TEXT: Record<'at_risk' | 'off_track', string> = { at_risk: 'amb avís', off_track: 'en risc' }
 
 async function context(db: DbOrTx, now: Date) {
   const s = await getSettings(db)
@@ -90,7 +89,7 @@ async function writeTeamReading(tx: DbOrTx, projectId: string, project: { name: 
     if (sees) {
       await notify(tx, {
         userId: project.ownerId, kind: 'project_health', title: `${project.name}: ${LEVEL_TEXT[level]}`, resourceType: 'project', resourceId: projectId,
-        path: `/projects/${projectId}?tab=summary`, dedupeKey: `health:${projectId}:${today}`,
+        path: `/projects/${projectId}?tab=tracking`, dedupeKey: `health:${projectId}:${today}`,
       })
     }
   }
@@ -129,27 +128,20 @@ export interface ProjectHealthView extends Reading {
  * every signal with all its elements (an acknowledgement keeps them all, not the 20 shown).
  */
 export async function personReading(actor: Actor, p: { id: string, name: string, ownerId: string }, now = new Date()) {
-  const { ctx, facts, acks, team, stored } = await evaluateTeam(p.id, now)
+  const { ctx, team, stored } = await evaluateTeam(p.id, now)
   let mine = team.reading
   let full = team.full
-  let finance: FinanceFacts | null = null
   // Completed and archived projects have no health: no level and no signals.
   if (!mine.level) { mine = { ...mine, notEvaluable: 0, signals: [] }; full = [] }
-  else if (actor.canViewFinance) {
-    const { finance: f, unknownSessionIds } = await projectFinanceWithUnknown(actor, p.id)
-    finance = { agreedAmount: f.agreedAmount, operatingCost: f.operatingCost, unknownSessionIds }
-    // The acknowledgements ended by the team reading are no longer active for this one either.
-    const ended = new Set(team.ended.map(e => e.id))
-    const own = reading(facts, ctx.thresholds, finance, acks.filter(a => !ended.has(a.id)))
-    await endAcks(getDb(), own.ended)
-    mine = own.reading
-    full = own.full
-  }
+  // No signal depends on economics any more (visual-redesign 03): the reader's reading is the team's. Only the note of
+  // an acknowledgement is finance content: without the permission it is withheld and `hasNote` says there is one.
+  const note = (s: Signal): Signal => (!s.acknowledgement || actor.canViewFinance ? s : { ...s, acknowledgement: { ...s.acknowledgement, reason: null } })
+  mine = { ...mine, signals: mine.signals.map(note) }
   const view: ProjectHealthView = {
     projectId: p.id, name: p.name, ownerId: p.ownerId, ...mine,
     since: stored && mine.level === stored.level ? stored.since : null,
   }
-  return { view, full, finance, today: ctx.today }
+  return { view, full, finance: null as FinanceFacts | null, today: ctx.today }
 }
 
 /** GET /projects/{id}/health: the reader's health of a project they see (404 otherwise), evaluated now. */

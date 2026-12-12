@@ -239,10 +239,9 @@ test('a block that crosses midnight is drawn on both days', async ({ page }) => 
 })
 
 test('an amount typed with a comma, as amounts are shown, is accepted', async ({ page }) => {
-  await page.goto(`/projects/${state.projectId}?tab=budget`)
+  await page.goto(`/projects/${state.projectId}?tab=settings`)
   await ready(page)
-  await expect(page.getByRole('tab', { name: 'Seguiment', exact: true })).toHaveAttribute('aria-selected', 'true') // ?tab= opens the section…
-  await expect(page.getByRole('tab', { name: 'Pressupost i contracte', exact: true })).toHaveAttribute('aria-selected', 'true') // …and the view
+  await expect(page.getByRole('tab', { name: 'Configuració', exact: true })).toHaveAttribute('aria-selected', 'true') // costs are in «Contracte i economia»
   const costs = page.locator('section', { has: page.getByRole('heading', { name: 'Costos directes' }) })
   await costs.getByLabel('Descripció').fill('Llicència de tipografia')
   await costs.getByLabel(/^Import/).fill('12,50')
@@ -264,7 +263,7 @@ test('a search that fails says so and shows no leftover results', async ({ page 
 })
 
 test('any form is sent once: a double click on «Afegeix» adds one direct cost', async ({ page }) => {
-  await page.goto(`/projects/${state.projectId}?tab=budget`)
+  await page.goto(`/projects/${state.projectId}?tab=settings`)
   await ready(page)
   const slow = async (r: import('@playwright/test').Route) => { if (r.request().method() === 'POST') await new Promise(done => setTimeout(done, 600)); await r.fallback() }
   await page.route('**/api/v1/projects/*/direct-costs', slow)

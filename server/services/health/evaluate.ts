@@ -11,7 +11,7 @@ import type { HealthThresholds } from './thresholds'
 /** How many elements of a signal a reading shows; `value` keeps the full count. */
 export const ITEMS_SHOWN = 20
 
-export interface Acknowledgement { id: string, reason: string, until: string, createdBy: string, createdByName: string, createdAt: Date }
+export interface Acknowledgement { id: string, reason: string | null, hasNote: boolean, until: string, createdBy: string, createdByName: string, createdAt: Date }
 export interface Signal extends Omit<SignalResult, 'state'> { state: SignalState, acknowledgement: Acknowledgement | null }
 export interface Reading { level: HealthLevel | null, progress: Progress | null, notEvaluable: number, signals: Signal[] }
 
@@ -70,7 +70,7 @@ export function applyAcks(signals: SignalResult[], acks: AckRow[], today: string
     if (!s || s.state !== 'active') continue
     if (worsenedSince(s, a, finance)) { ended.push({ id: a.id, reason: 'worsened' }); continue }
     s.state = 'acknowledged'
-    s.acknowledgement = { id: a.id, reason: a.reason, until: a.until, createdBy: a.createdBy, createdByName: a.createdByName, createdAt: a.createdAt }
+    s.acknowledgement = { id: a.id, reason: a.reason, hasNote: !!a.reason, until: a.until, createdBy: a.createdBy, createdByName: a.createdByName, createdAt: a.createdAt }
   }
   return { signals: out, ended }
 }

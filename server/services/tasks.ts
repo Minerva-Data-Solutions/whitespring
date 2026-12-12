@@ -181,6 +181,8 @@ export interface TaskInput {
   status?: Status
   priority?: Priority
   assigneeId?: string | null
+  /** Who reviews it (visual-redesign 01): an internal person or agent; optional. */
+  reviewerId?: string | null
   milestoneId?: string | null
   parentId?: string | null
   estimateMinutes?: number | null
@@ -235,6 +237,7 @@ export async function createTask(actor: Actor, projectId: string, input: TaskInp
   const db = getDb()
   await requireVisibleProject(actor, projectId)
   if (input.assigneeId) await requireInternalUser(db, input.assigneeId)
+  if (input.reviewerId) await requireInternalUser(db, input.reviewerId)
   let t: typeof tasks.$inferSelect
   try {
     t = await db.transaction(async (tx) => {
@@ -282,6 +285,7 @@ async function changeTask(tx: Tx, actor: Actor, id: string, version: number, pat
   // The chain and the payment plan are read and written one change at a time per project, before the row is.
   if (patch.afterTaskId !== undefined || patch.parentId !== undefined || patch.status !== undefined || patch.milestoneId !== undefined) await lockProjectChain(tx, current.projectId)
   if (patch.assigneeId) await requireInternalUser(tx, patch.assigneeId)
+  if (patch.reviewerId) await requireInternalUser(tx, patch.reviewerId)
   const goalsService = patch.goalId !== undefined || patch.status ? await import('./goals/goals') : null
   if (patch.goalId) await goalsService!.requireTaskGoal(tx, actor, current.projectId, patch.goalId)
   await checkChain(tx, current.projectId, id, current, patch)

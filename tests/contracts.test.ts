@@ -11,10 +11,16 @@ import { createAgent, issueAgentToken, listAgents } from '../server/services/age
 import { createArea, listAreas, setAreaMember, updateArea } from '../server/services/areas'
 import { moveProject } from '../server/services/project-move'
 import { listBudgetRevisions, reviseBudget } from '../server/services/budgets'
+import { changeBudget, getProjectTracking } from '../server/services/tracking'
+import { getProjectsTimeline } from '../server/services/timeline'
+import { getTaskTeam } from '../server/services/task-team'
+import { clientFeed, undoEvent } from '../server/services/pipeline/feed'
+import { getClientOverview } from '../server/services/pipeline/client-overview'
 import { feedStatus } from '../server/services/calendar'
 import { inviteClientUser, listClientAccess, portalMe } from '../server/services/client-access'
 import { addExternalRef, createProject, getProject, listProjects, saveMilestone, updateProject } from '../server/services/projects'
 import { getClient, listClients, saveClient, saveContact } from '../server/services/clients'
+import { getHourlyPrices, setClientPrice, setCompanyPrice } from '../server/services/prices'
 import { createComment, listComments } from '../server/services/comments'
 import { addVersion, createDeliverable, listDecisions, listDeliverables, publishVersion, updateDeliverable, withdrawVersion } from '../server/services/deliverables'
 import { financeOverview, projectFinance } from '../server/services/finance'
@@ -49,7 +55,7 @@ import { getMe, listUsers, updateMyPreferences } from '../server/services/users'
 import { search, searchSuggestions } from '../server/services/search'
 import { getNotificationPreferences, listNotifications, markRead, setNotificationPreference, unreadNotifications } from '../server/services/notifications'
 import { createECDH, randomBytes, randomUUID } from 'node:crypto'
-import { session } from '../server/database/schema'
+import { hourlyPrices, session } from '../server/database/schema'
 import { setPushTransport } from '../server/services/push/send'
 import { listDevices, registerDevice, testDevice } from '../server/services/push/subscriptions'
 import { generateVapidKeys, publicPushConfig } from '../server/services/push/vapid'
@@ -135,7 +141,7 @@ import { suggestQuoteLines } from '../server/services/accounting/suggest'
 import { storeFile } from '../server/services/files'
 import { files as filesTable } from '../server/database/schema'
 import { archiveTheme, createTheme, exportTheme, getTheme, importTheme, listThemes, restoreTheme, updateTheme } from '../server/services/themes/themes'
-import { makeUser, resetDb } from './helpers'
+import { makeUser, priceVersion, resetDb } from './helpers'
 
 type Op = keyof Routes
 const PDF = Buffer.from('%PDF-1.7\n%%EOF\n')
@@ -409,6 +415,10 @@ beforeAll(async () => {
   await createPlanned(admin, client.id, { name: 'Obert sense import' })
   r('listPlannedProjects', await listPlanned(admin, client.id, { includeArchived: true }))
   r('getPipeline', await getBoard(admin, { includeInactive: true }))
+  // v0.38.0: the client's feed, and «Desfés» on its newest entry (the step completed above).
+  const feed = r('getClientFeed', await clientFeed(admin, client.id)) as { items: { id: string, type: string, event?: { undo: boolean } }[] }
+  r('undoClientFeedEntry', await undoEvent(admin, client.id, feed.items.find(i => i.event?.undo)!.id))
+  r('getClientOverview', await getClientOverview(admin, client.id))
   const goal = r('createGoal', await createGoal(admin, { scope: 'company', period: 'month', startsOn: '2026-11-01', title: 'Tres clients', description: '**Nous**', measure: 'counter', target: 3, repeats: true })) as { id: string, version: number }
   const goal2 = r('updateGoal', await updateGoal(admin, goal.id, { title: 'Trobar tres clients', version: goal.version })) as { version: number }
   r('countGoal', await countGoal(admin, goal.id, { delta: 1 }))
@@ -450,9 +460,14 @@ beforeAll(async () => {
   let p = await getProject(admin, project.id)
   r('reviseBudget', await reviseBudget(admin, project.id, { version: p.version, budgetMinutes: 700, reason: 'More' }))
   r('listBudgetRevisions', await listBudgetRevisions(admin, project.id))
+  p = await getProject(admin, project.id)
+  r('changeBudget', await changeBudget(admin, project.id, { version: p.version, budgetMinutes: 720, agreedAmount: p.budget?.agreedAmount ?? null }))
+  r('getProjectTracking', await getProjectTracking(admin, project.id))
   r('listProjects', await listProjects(admin))
+  r('getProjectsTimeline', await getProjectsTimeline(admin))
 
   const task = r('createTask', await createTask(admin, project.id, { title: 'Build', estimateMinutes: 60, dueDate: '2026-12-01' })) as { id: string, version: number }
+  r('getTaskTeam', await getTaskTeam(admin))
   const updatedTask = r('updateTask', await updateTask(admin, task.id, task.version, { status: 'in_progress' })) as { version: number }
   // keyboard-first OR-1: one applied, one not found (a project id is no task).
   r('bulkUpdateTasks', await bulkUpdateTasks(admin, { items: [{ id: task.id, version: updatedTask.version }, { id: project.id, version: 1 }], set: { priority: 'high' } }))
@@ -472,6 +487,11 @@ beforeAll(async () => {
   r('rateImpact', await rateImpact(admin, { id: rate.id, hourlyAmount: '45.00' }))
   r('updateRate', await updateRate(admin, rate.id, { version: rate.version, hourlyAmount: '45.00', reason: 'Fix' }))
   r('listRates', await listRates(admin))
+  // Hourly prices (visual-redesign OR-1).
+  r('setCompanyPrice', await setCompanyPrice(admin, { hourlyAmount: '50.00', version: await priceVersion() }))
+  r('setClientPrice', await setClientPrice(admin, client.id, { hourlyAmount: '55.00', version: await priceVersion(client.id) }))
+  r('getHourlyPrices', await getHourlyPrices(admin))
+  await getDb().delete(hourlyPrices) // the projects below set their own prices
   r('addDirectCost', await addDirectCost(admin, project.id, { description: 'Fonts', amount: '40.00', currency: 'EUR', incurredOn: '2026-11-03' }))
   r('listDirectCosts', await listDirectCosts(admin, project.id))
   {

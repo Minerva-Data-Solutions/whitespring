@@ -27,12 +27,14 @@ useLinkFilters(() => {
   projectId.value = ''
 })
 const statuses = TASK_STATUSES
-// List or board (task-board 02): `?view=board` in the address, remembered for next time.
+// List, board (task-board 02) or team (visual-redesign 01): `?view=` in the address, remembered for next time.
 const route = useRoute()
 const router = useRouter()
-const savedView = usePersistedRef<'list' | 'board'>('tasks.view', 'list')
-const view = computed<'list' | 'board'>(() => (route.query.view === 'board' || route.query.view === 'list' ? route.query.view : savedView.value))
-function setView(v: 'list' | 'board') {
+type View = 'list' | 'board' | 'team'
+const VIEWS: View[] = ['list', 'board', 'team']
+const savedView = usePersistedRef<View>('tasks.view', 'list')
+const view = computed<View>(() => ((VIEWS as string[]).includes(route.query.view as string) ? route.query.view as View : savedView.value))
+function setView(v: View) {
   savedView.value = v
   void router.replace({ query: { ...route.query, view: v } })
 }
@@ -168,9 +170,10 @@ const { checks, toggleSelecting } = tl
 
 // «Nova tasca»: the board and the list are read again, and the toast offers to open it.
 const board = ref<{ refresh: () => unknown }>()
+const team = ref<{ refresh: () => unknown }>()
 async function created(task: { id: string, title: string }) {
   toasts.success(t('tasks.created', { title: task.title }), { action: { label: t('tasks.openCreated'), run: () => router.push(sheetLink(task.id)) } })
-  await Promise.all([refresh(), board.value?.refresh()])
+  await Promise.all([refresh(), board.value?.refresh(), team.value?.refresh()])
 }
 </script>
 
@@ -184,7 +187,7 @@ async function created(task: { id: string, title: string }) {
     </PageHeader>
     <!-- A phone: the search with «Filtres», then the view and «mine»; the other filters open below (and leave chips). -->
     <div class="flex flex-wrap gap-3 items-center">
-      <div class="flex items-center gap-2 w-full sm:w-72">
+      <div v-if="view !== 'team'" class="flex items-center gap-2 w-full sm:w-72">
         <label class="input input-sm flex-1 min-w-0"><AppIcon name="search" :size="16" /><span class="sr-only">{{ t('common.search') }}</span><input v-model="q" type="search" :placeholder="t('common.search')"></label>
         <button id="tasks-filters-toggle" type="button" class="btn btn-sm gap-1.5 shrink-0 min-h-9 sm:hidden" :aria-expanded="filtersOpen" aria-controls="tasks-filters" @click="filtersOpen = !filtersOpen" @keydown.esc="closeFilters">
           <AppIcon name="sliders" :size="16" />{{ t('projectView.filters') }}<span v-if="chips.length" class="badge badge-sm num">{{ chips.length }}<span class="sr-only"> {{ t('projectView.activeFilters') }}</span></span>
@@ -192,14 +195,14 @@ async function created(task: { id: string, title: string }) {
       </div>
       <!-- The view in use is filled in ink (as a project's sub-tabs), in light and dark alike; the pressed state says it too. -->
       <div class="join" role="group" :aria-label="t('board.view')">
-        <button v-for="v in (['list', 'board'] as const)" :key="v" type="button" class="btn btn-sm join-item gap-1.5" :class="view === v ? 'pick-on' : ''" :aria-pressed="view === v" @click="setView(v)">
-          <AppIcon :name="v === 'list' ? 'list' : 'grid'" :size="14" />{{ t(`board.${v}`) }}
+        <button v-for="v in VIEWS" :key="v" type="button" class="btn btn-sm join-item gap-1.5" :class="view === v ? 'pick-on' : ''" :aria-pressed="view === v" @click="setView(v)">
+          <AppIcon :name="v === 'list' ? 'list' : v === 'board' ? 'grid' : 'clients'" :size="14" />{{ v === 'team' ? t('team.view') : t(`board.${v}`) }}
         </button>
       </div>
-      <label v-if="!involved" class="label cursor-pointer gap-2 text-sm text-base-content min-h-9 max-sm:ml-auto sm:order-1"><input v-model="mine" type="checkbox" class="toggle toggle-sm">{{ t('tasks.mine') }}</label>
+      <label v-if="!involved && view !== 'team'" class="label cursor-pointer gap-2 text-sm text-base-content min-h-9 max-sm:ml-auto sm:order-1"><input v-model="mine" type="checkbox" class="toggle toggle-sm">{{ t('tasks.mine') }}</label>
       <!-- Each select's name is its label: on a phone shown above it, wider only for screen readers (the first option says it). -->
       <div
-        id="tasks-filters" class="gap-3 max-sm:w-full max-sm:flex-wrap max-sm:items-end max-sm:order-1 sm:contents" :class="filtersOpen ? 'max-sm:flex' : 'max-sm:hidden'"
+        v-if="view !== 'team'" id="tasks-filters" class="gap-3 max-sm:w-full max-sm:flex-wrap max-sm:items-end max-sm:order-1 sm:contents" :class="filtersOpen ? 'max-sm:flex' : 'max-sm:hidden'"
         @keydown.esc="closeFilters"
       >
         <label class="flex flex-col gap-1 max-sm:flex-1 max-sm:basis-40"><span class="text-sm font-semibold sm:sr-only">{{ t('board.project') }}</span>
@@ -234,13 +237,14 @@ async function created(task: { id: string, title: string }) {
       </div>
     </div>
     <!-- Today's sets everywhere; the toolbar's filters only on a phone, where their selects are folded away. -->
-    <ul v-if="windowLabel || involved || (chips.length && !filtersOpen)" class="flex-wrap gap-2 -mt-2" :class="windowLabel || involved ? 'flex' : 'flex sm:hidden'" :aria-label="t('tasks.activeFilters')">
+    <ul v-if="view !== 'team' && (windowLabel || involved || (chips.length && !filtersOpen))" class="flex-wrap gap-2 -mt-2" :class="windowLabel || involved ? 'flex' : 'flex sm:hidden'" :aria-label="t('tasks.activeFilters')">
       <li v-for="c in filtersOpen ? [] : chips" :key="c.key" class="sm:hidden"><button type="button" class="badge badge-lg badge-outline gap-1.5 min-h-9 px-3 h-auto text-left" :aria-label="t('tasks.removeFilter', { what: c.label })" @click="dropChip(c)">{{ c.label }}<AppIcon name="close" :size="14" /></button></li>
       <li v-if="windowLabel"><button type="button" class="badge badge-lg badge-outline gap-1.5 min-h-9 px-3" :aria-label="t('tasks.removeFilter', { what: windowLabel })" @click="dropQuery('dueFrom', 'dueBefore')">{{ windowLabel }}<AppIcon name="close" :size="14" /></button></li>
       <li v-if="involved"><button type="button" class="badge badge-lg badge-outline gap-1.5 min-h-9 px-3" :aria-label="t('tasks.removeFilter', { what: t('tasks.involvedMe') })" @click="dropQuery('involved', 'status')">{{ t('tasks.involvedMe') }}<AppIcon name="close" :size="14" /></button></li>
     </ul>
+    <TaskTeam v-if="view === 'team'" ref="team" />
     <TaskBoard
-      v-if="view === 'board'" ref="board" :project-id="projectId || undefined" :assignee-id="personId || undefined" :mine="mine" :involved="involved"
+      v-else-if="view === 'board'" ref="board" :project-id="projectId || undefined" :assignee-id="personId || undefined" :mine="mine" :involved="involved"
       :q="q" :due-from="dueFrom" :due-before="dueBefore" :priority="priority || undefined" show-project @changed="refresh()"
     />
     <div v-else ref="list" class="card bg-base-100 @container" v-on="rows.containerEvents" @focusin="tl.onFocusin">

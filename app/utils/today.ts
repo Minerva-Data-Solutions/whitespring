@@ -22,6 +22,7 @@ export interface TodaySession { taskId: string | null, taskTitle: string | null,
 export interface TodayBusy { startsAt: string, endsAt: string, tentative?: boolean }
 export interface TodayConflict { kind: 'busy' | 'block', startsAt: string, endsAt: string, blockIds: string[] }
 export interface TodayWeekDay { date: string, plannedMinutes: number, workdayMinutes: number | null, holiday: string | null, absent: boolean }
+export interface TodayUpcoming { id: string, title: string, status: string, priority: string, dueDate: string | null, projectId: string, projectName: string, version: number }
 export interface TodayDay {
   serverNow: string, today: string, timezone: string
   now: { kind: 'running' | 'block' | 'busy' | 'suggest' | 'empty', taskId: string | null, since: string | null, blockId: string | null, busyUntil: string | null }
@@ -33,7 +34,10 @@ export interface TodayDay {
   week: { days: TodayWeekDay[], lastWeek: { tasksDone: number, registeredMinutes: number, goalsClosed: number } | null }
   timer: { current: { taskId: string, taskTitle: string | null, projectId: string | null, projectName: string | null, startedAt: string } | null }
   nextSteps: { id: string, version: number }[]
-  summary: { stepsTotal: number, projectsAtRisk: number }
+  /** visual-redesign 02: my open tasks of the coming 14 days and my next steps up to 14 days ahead. */
+  upcoming: TodayUpcoming[]
+  stepDays: { id: string, version: number, dueDate: string }[]
+  summary: { stepsTotal: number, stepsOverdue: number, projectsAtRisk: number, upcomingTotal: number, stepDaysTotal: number, stepDaysAheadTotal: number }
 }
 
 export const QUARTER = 15 * 60_000

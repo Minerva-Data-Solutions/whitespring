@@ -63,14 +63,18 @@ const VIEWS: View[] = [
   } },
   // v0.17.0 month close (last month): the list, a draft (Beta: hours, a fixed-price project, a cost), its «Tanca el mes»
   // confirmation, a closed one (Gamma) and its «Marca com a enviat» dialog.
-  // v0.18.0 hour bank: the card on «Seguiment → Hores» (admin and member) and its terms on «Pressupost i contracte».
+  // v0.18.0 hour bank: the card on «Seguiment» (admin and member) and its terms on «Configuració» (v0.38.0).
   // v0.30.0 project health: the portfolio (admin and member), the «Salut» card of a project at risk, its acknowledgement
   // form, and the thresholds in Settings.
   { name: 'projects-portfolio', role: 'admin', path: '/projects?tab=portfolio' },
   { name: 'projects-portfolio-member', role: 'member', path: '/projects?tab=portfolio&level=at_risk,off_track' },
-  { name: 'project-health-card', role: 'admin', path: `/projects/${state.healthProjectId}?tab=summary` },
-  { name: 'project-health-ack', role: 'admin', path: `/projects/${state.healthProjectId}?tab=summary`, open: 'Reconeix «Fites vençudes»' },
+  { name: 'project-health-card', role: 'admin', path: `/projects/${state.healthProjectId}?tab=tracking` },
+  { name: 'project-health-ack', role: 'admin', path: `/projects/${state.healthProjectId}?tab=tracking`, open: 'Ho sé: «Fites vençudes»' },
   { name: 'settings-health', role: 'admin', path: '/settings?tab=health' },
+  // v0.38.0 visual redesign: «Seguiment» with the budget editor open, the tasks' team view and the projects list
+  // (the timeline, as `projects` above, is the default view).
+  { name: 'project-tracking-budget', role: 'admin', path: `${P}?tab=tracking`, open: 'Canvia el pressupost' },
+  { name: 'tasks-team', role: 'admin', path: '/tasks?view=team' },
   // v0.34.0 themes OR-3: the theme editor (a new theme, with the server's contrast report) and an import read before
   // editing (the theme read, its ignored keys and the sample).
   { name: 'theme-editor', role: 'admin', path: '/settings?tab=appearance', open: 'Nou tema', act: async (page) => {
@@ -81,10 +85,10 @@ const VIEWS: View[] = [
     await page.getByRole('button', { name: 'Llegeix', exact: true }).click()
     await page.locator('dialog[data-theme-editor] [data-ignored-keys]').waitFor()
   } },
-  { name: 'hour-bank-card', role: 'admin', path: `/projects/${state.bankProjectId}?tab=summary` },
-  { name: 'hour-bank-card-member', role: 'member', path: `/projects/${state.bankProjectId}?tab=summary` },
-  { name: 'hour-bank-terms', role: 'admin', path: `/projects/${state.bankProjectId}?tab=budget` },
-  { name: 'project-sessions', role: 'admin', path: `${P}?tab=summary&sessions=open` },
+  { name: 'hour-bank-card', role: 'admin', path: `/projects/${state.bankProjectId}?tab=tracking` },
+  { name: 'hour-bank-card-member', role: 'member', path: `/projects/${state.bankProjectId}?tab=tracking` },
+  { name: 'hour-bank-terms', role: 'admin', path: `/projects/${state.bankProjectId}?tab=settings` },
+  { name: 'project-sessions', role: 'admin', path: `${P}?tab=tracking&sessions=open` },
   // v0.19.0 capacity: the view (admin and member) and one person's week in detail.
   { name: 'capacity', role: 'admin', path: '/planning?view=capacity' },
   { name: 'capacity-member', role: 'member', path: '/planning?view=capacity' },
@@ -189,13 +193,23 @@ const VIEWS: View[] = [
   { name: 'proposal-rule', role: 'admin', path: `/proposals/${state.ruleProposalId}` },
   // v0.10.0 clients i pipeline: the board with amounts (admin) and without (member), the list, the team's next steps,
   // the lost dialog, the client record with its timeline and every form on it.
-  { name: 'clients-member', role: 'member', path: '/clients' },
-  { name: 'clients-list', role: 'admin', path: '/clients', open: 'Llista' },
-  { name: 'clients-steps', role: 'admin', path: '/clients', open: 'Propers passos' },
-  { name: 'clients-lost-dialog', role: 'admin', path: '/clients', open: '~Mou… Fusteria Prova', then: 'Perdut' },
+  { name: 'clients-member', role: 'member', path: '/clients?view=kanban' },
+  { name: 'clients-more', role: 'admin', path: '/clients?view=kanban', open: 'Més' },
+  { name: 'clients-list', role: 'admin', path: '/clients?view=list' },
+  { name: 'clients-steps', role: 'admin', path: '/clients?view=steps' },
+  { name: 'clients-lost-dialog', role: 'admin', path: '/clients?view=list', open: "~canvia l'etapa de Fusteria Prova", act: async (page) => {
+    await page.getByRole('menuitemradio', { name: 'Perdut…' }).click()
+    await page.getByRole('dialog', { name: /Fusteria Prova/ }).waitFor()
+  } },
   { name: 'client-record', role: 'admin', path: `/clients/${state.clientId}` },
   { name: 'client-record-member', role: 'member', path: `/clients/${state.clientId}` },
-  { name: 'client-activity-form', role: 'admin', path: `/clients/${state.clientId}`, open: 'Registra' },
+  { name: 'client-activity-form', role: 'admin', path: `/clients/${state.clientId}`, open: 'Reunió' },
+  // v0.38.0 (visual-redesign OR-12): the record's other tabs and the header's stage menu.
+  { name: 'client-record-projects', role: 'admin', path: `/clients/${state.clientId}?tab=projects` },
+  { name: 'client-record-billing', role: 'admin', path: `/clients/${state.clientId}?tab=billing` },
+  { name: 'client-record-data', role: 'admin', path: `/clients/${state.clientId}?tab=data` },
+  { name: 'client-record-stage', role: 'admin', path: `/clients/${state.clientId}`, open: '~Canvia l\'etapa' },
+  { name: 'client-record-feed', role: 'admin', path: `/clients/${state.clientId}`, act: async (page) => { const more = page.getByRole('button', { name: /^Mostra'n/ }); if (await more.count()) await more.click() } },
   { name: 'client-step-form', role: 'admin', path: `/clients/${state.clientId}`, open: 'Planifica' },
   { name: 'client-step-done', role: 'admin', path: `/clients/${state.clientId}`, open: '~Completa…: Trucar per la factura' },
   { name: 'client-planned-form', role: 'admin', path: `/clients/${state.clientId}`, open: 'Nova oferta' },
@@ -326,7 +340,7 @@ const VIEWS: View[] = [
     await page.getByRole('button', { name: 'Revisa: Client Exemple · Exemple Serveis · EUR' }).click()
     await page.getByRole('button', { name: 'Crea l\'esborrany de factura' }).waitFor()
   } },
-  { name: 'client-accounting', role: 'admin', path: `/clients/${state.accountingClientId}`, act: async (page) => { await page.getByRole('heading', { name: 'Pressupostos i factures' }).waitFor() } },
+  { name: 'client-accounting', role: 'admin', path: `/clients/${state.accountingClientId}?tab=billing`, act: async (page) => { await page.getByRole('heading', { name: 'Pressupostos i factures' }).waitFor() } },
   // Sending a sent quote again (PDF first, then «Registra el reenviament»), the share dialog with a link made, and the
   // conflict panel of a draft someone else saved meanwhile.
   { name: 'quote-resend', role: 'admin', path: `/accounting/quotes/${state.quoteId}`, open: 'Més accions', act: async (page) => {

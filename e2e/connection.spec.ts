@@ -95,20 +95,22 @@ test.describe('team', () => {
   })
 
   test('a new version is announced; with unsaved edits the app knows about, reloading asks to discard them', async ({ page }) => {
-    await open(page, `/projects/${state.projectId}?tab=summary`)
+    await open(page, `/projects/${state.projectId}?tab=tracking`)
     const banner = page.locator('[data-new-version]')
     await expect(banner).toHaveAttribute('role', 'status')
     await expect(banner.getByRole('button')).toHaveCount(0)
-    await page.locator('#remaining-hours').fill('7')
+    // v0.38.0: the remaining estimate left «Seguiment»; the budget editor is the form there (an edit the app knows about).
+    await page.getByRole('button', { name: 'Canvia el pressupost' }).click()
+    await page.locator('[data-budget-hours]').fill('7')
     // What Nuxt does when the build id it polls has changed.
     await page.evaluate(() => (document.querySelector('#__nuxt') as unknown as { __vue_app__: { config: { globalProperties: { $nuxt: { callHook: (n: string, m: unknown) => Promise<void> } } } } }).__vue_app__.config.globalProperties.$nuxt.callHook('app:manifest:update', { id: 'next' }))
     await expect(banner.getByText('Hi ha una versió nova')).toBeVisible()
-    await expect(page.locator('#remaining-hours')).toHaveValue('7') // announced, not loaded
+    await expect(page.locator('[data-budget-hours]')).toHaveValue('7') // announced, not loaded
 
     await banner.getByRole('button', { name: 'Recarrega' }).click()
     const ask = page.getByRole('dialog').filter({ hasText: 'Vols descartar els canvis?' })
     await ask.getByRole('button', { name: 'Cancel·la', exact: true }).click()
-    await expect(page.locator('#remaining-hours')).toHaveValue('7')
+    await expect(page.locator('[data-budget-hours]')).toHaveValue('7')
 
     await banner.getByRole('button', { name: 'Recarrega' }).click()
     const reloaded = page.waitForEvent('load')

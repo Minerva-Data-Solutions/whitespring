@@ -8,7 +8,7 @@ import { projects } from './work'
 
 export const HEALTH_LEVELS = ['on_track', 'at_risk', 'off_track', 'not_evaluable'] as const
 export type HealthLevel = typeof HEALTH_LEVELS[number]
-export const HEALTH_SIGNALS = ['budget_ahead', 'milestone_overdue', 'project_due', 'inactive', 'requests_unanswered', 'tasks_blocked', 'hour_bank_exhausted', 'cost_incomplete'] as const
+export const HEALTH_SIGNALS = ['budget_ahead', 'milestone_overdue', 'project_due', 'inactive', 'requests_unanswered', 'tasks_blocked', 'hour_bank_exhausted', 'cost_incomplete', 'hours_budget'] as const
 export type HealthSignal = typeof HEALTH_SIGNALS[number]
 /** How bad an active signal is: `off_track` only for the serious ones (project-health 03). */
 export type SignalLevel = 'at_risk' | 'off_track'
@@ -51,7 +51,8 @@ export const projectHealthAcks = pgTable('project_health_acks', {
   id: uuid('id').primaryKey().defaultRandom(),
   projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
   signal: text('signal', { enum: HEALTH_SIGNALS }).notNull(),
-  reason: text('reason').notNull(),
+  /** The optional note (visual-redesign 03): only a reader with the finance permission sees it. */
+  reason: text('reason'),
   until: date('until', { mode: 'string' }).notNull(),
   levelAt: text('level_at', { enum: ['at_risk', 'off_track'] }).notNull(),
   itemsAt: jsonb('items_at').$type<string[]>().notNull(),

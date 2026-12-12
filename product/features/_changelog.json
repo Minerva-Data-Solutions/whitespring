@@ -1,4 +1,11 @@
 {
+  "v0.38.0": {
+    "status": "planned",
+    "theme": "Redisseny visual: economia i risc del projecte, línia de temps de Projectes, Equip a Tasques, Avui en dues columnes, avisos i Clients (Kanban, llista, propers passos i fitxa)",
+    "features": [
+      "visual-redesign"
+    ]
+  },
   "v0.37.0": {
     "status": "planned",
     "theme": "De l'oferta al projecte: plantilles de servei amb fases, marges i cobraments, «Prepara el projecte» i dependències reals",

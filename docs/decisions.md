@@ -705,6 +705,64 @@ factura del 17. Spec: [accounting-invoicing](../product/specs/accounting-invoici
 | Sèrie amb reinici anual | INICIAL | continua refusant un any anterior a l'últim numerat (`409 date_before_last`): tornar enrere reiniciaria el comptador i en reutilitzaria els números |
 | Pressupostos | — | ja no tenien la regla de la data; només la del reinici anual, que es manté |
 
+## Redisseny visual (v0.38.0, en construcció)
+
+Encàrrec del propietari (2026-12-11): Projectes, Tasques, Avui, l'economia del projecte i Clients, amb maquetes de Claude
+criticades per Grok 4.7 i GPT 6.2 fins al 9/10 ([mapa](../product/plans/visual-redesign/map.md) ·
+[brief](../product/features/visual-redesign.md) · [spec](../product/specs/visual-redesign.md)); resultats a
+[verification](verification.md). Clients (OR-11, OR-12) es va construir després de fusionar la v0.37.0.
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| Vista visual ([01](../product/plans/visual-redesign/decisions/01-vista-visual-de-projectes-i-tasques.md)) | CONFIRMAT (propietari, 2026-12-11) | Projectes › «Línia de temps» i Tasques › «Equip»; avenç dins la barra (fetes / total sense cancel·lades, mai hores); revisor opcional; en revisió, la tasca és a la fila del revisor |
+| Avui en dues columnes ([02](../product/plans/visual-redesign/decisions/02-avui-en-dues-columnes.md)) | CONFIRMAT (propietari, 2026-12-11) | Tasques · Propers passos de la mateixa alçada, vençudes → avui → 14 dies per dia; objectius a tota l'amplada; setmana \| equip a baix |
+| Economia i risc ([03](../product/plans/visual-redesign/decisions/03-economia-i-risc-del-projecte.md)) | CONFIRMAT (propietari, 2026-12-11) | pressupost = hores × preu/h; preu heretat empresa → client → projecte; quatre senyals; una pestanya «Seguiment» |
+| Clients ([04](../product/plans/visual-redesign/decisions/04-clients-kanban-i-fitxa.md)) | CONFIRMAT (propietari, 2026-12-11) | Kanban amb proper pas, llista, propers passos i fitxa amb pestanyes; construït (OR-11, OR-12) |
+| Mode del pressupost = tipus de contracte | INICIAL | «Per hores» (`hourly`, hores × preu del projecte), «Preu tancat» (`fixed_price`, import + límit intern d'hores), «Bossa d'hores» (`hour_bank`); passar d'hores a preu tancat canvia el tipus de contracte amb les regles de sempre |
+| Preus per hora amb historial | INICIAL | `hourly_prices`: un de l'empresa i un opcional per client, cadascun amb `valid_from`; un canvi val des d'avui, el mateix dia substitueix; moneda de la instal·lació |
+| Herència d'un sol cop | INICIAL | un projecte per hores o una bossa nous sense preu propi hereten client → empresa (`inherited_from`) des del seu inici; mai es recalcula; el Seguiment avisa del preu nou i ofereix «Aplica»; en una altra moneda no hereta res |
+| Pressupost lliure fins a la primera sessió | INICIAL | sense sessions, «Canvia el pressupost» corregeix la revisió vigent (`budget.update`); amb sessions, revisió nova amb motiu obligatori (`budget.revise`, `400 reason_required`); la fila del projecte es bloqueja i la versió es torna a comprovar en desar, de manera que una edició o revisió concurrent dona `409 stale` |
+| Idèntic = sense canvis | INICIAL | el mateix pressupost (o el mateix preu) respon `unchanged: true` i no desa res |
+| Quatre senyals | INICIAL | hores (`hours_budget`, Avís ≥ 80 %, En risc ≥ 100 %, només amb pressupost d'hores, sessions obertes incloses), terminis (`project_due` només passat amb feina oberta, `milestone_overdue`), bloquejos i client (`tasks_blocked`, `requests_unanswered`), inactivitat; `budget_ahead`, `cost_incomplete` i `hour_bank_exhausted` deixen de sortir (codis a l'enum per l'historial) |
+| Noms dels nivells a la UI | INICIAL | `at_risk` «Avís», `off_track` «En risc», `on_track` «Va bé»; els codis de l'API no canvien |
+| «Ho sé…» amb nota opcional | INICIAL | la nota només la retorna l'API a qui té economia; la resta rep qui, fins quan i `hasNote` |
+| Bossa d'hores amb el seu endpoint | INICIAL | el Seguiment llegeix `GET /projects/{id}/hour-bank`; la bossa no canvia de mode des de «Canvia el pressupost» (`409 not_hourly`) |
+| Import per hores | INICIAL | sempre hores × preu del projecte avui, encara que una revisió antiga no el porti desat |
+| Gràfic del Seguiment | INICIAL | SVG propi (sense Unovis) amb l'alternativa en taula («Mostra les dades»); setmanes ISO, 26 com a molt |
+| Pestanyes del projecte | INICIAL | «Hores», «Economia» i «Pressupost i contracte» → «Seguiment»; les adreces velles (`?tab=summary\|finance\|budget\|hours\|economics\|contract`) hi porten |
+| Contracte i economia a Configuració | INICIAL | arrodoniment, preus per període, condicions de la bossa, costos directes i resum econòmic (cost intern i marge) a Configuració › «Contracte i economia», només amb economia |
+| Fora de la UI | INICIAL | la targeta de pressupost d'abans i el camp i la previsió del que queda per estimar; `estimatedRemainingMinutes` es manté a l'API |
+| Llindars de salut sense ús | INICIAL | el marge del pressupost i els de «a prop del venciment» s'amaguen a Configuració › Salut; l'API els accepta i els desa |
+| Revisor no intern | INICIAL | reutilitza `400 invalid_user` |
+| Línia de temps per defecte | INICIAL | la vista per defecte de Projectes (recordada al navegador); finestra de 5 mesos; els esborranys comencen plegats |
+| Ordre de l'Equip | INICIAL | jo primer, després per nom, «Sense responsable» al final; a cada cel·la vençudes → per data → sense data, projectes en espera o esborrany després; 3 per cel·la |
+| Regla simple d'Avui | INICIAL | vençudes i avui fixes; els dies que vénen fan scroll a la seva zona; títol de dia enganxós dins el seu grup i mai sol; peu opac d'alçada fixa; cap fila tallada clicable (ni sota el peu ni sota el títol) |
+| ✓ i lliscar als avisos | INICIAL | només a la campana de l'equip (44 px, lliscar > 80 px al tàctil); el portal no canvia |
+| «Sense activitat» = sense hores | INICIAL | `inactive` compta 14 dies des de l'última sessió del projecte (una en marxa és avui; sense cap, des de la creació); editar tasques, comentar o publicar ja no el reinicia ([03](../product/plans/visual-redesign/decisions/03-economia-i-risc-del-projecte.md)) |
+| Preu nou des d'avui | INICIAL | «Canvia el pressupost» canvia el preu des d'avui, sessions d'avui incloses (els preus són per dia civil); els dies anteriors conserven el seu; mai toca un mes tancat (`409 period_locked`); cada revisió desa el preu amb què es va fer (`budget_revisions.hourly_amount`); aquí mai es treu un preu |
+| Imports iguals en cèntims | INICIAL | «48», «48.0» i «48.00» són el mateix preu o import: cap revisió nova ni `reason_required` |
+| Heretar no demana aprovació | INICIAL | crear un projecte per hores o una bossa que hereta el preu del client o de l'empresa no és `approval: finance` per a un agent ni demana economia: no tria cap import, el preu ja el va posar (o aprovar) qui té economia; un import explícit sí que ho demana, com sempre |
+| Sense motiu abans de la primera sessió | INICIAL | sense sessions, «Canvia el pressupost» no ofereix motiu i l'API l'ignora: es corregeix la revisió vigent i no hi ha cap revisió nova a explicar |
+| «Mantén» no envia preu | INICIAL | l'editor només envia `hourlyAmount` si el preu canvia; omès = el vigent, de manera que un preu canviat mentrestant a «Preus per període» no es torna enrere |
+| Plantilla sense preu | INICIAL | `amounts.hourlyAmount: null` explícit en instanciar una plantilla vol dir cap preu: tampoc s'hereta |
+| Mostres d'Avui | INICIAL | `stepDays` porta fins a 50 passos vençuts, els d'avui i fins a 50 dels dies que vénen, per separat (els vençuts mai empenyen fora els d'avui); `summary.upcomingTotal`, `stepDaysTotal` i `stepDaysAheadTotal` diuen quants n'hi ha en total i el peu compta també els que no han vingut |
+| Preus amb versió | INICIAL | `PUT /hourly-prices/company` i `PUT /clients/{id}/hourly-price` demanen la `version` de l'àmbit (`GET /hourly-prices`); una de vella → `409 stale` |
+| Preus i canvi de moneda | INICIAL | un preu d'empresa o de client desat en una altra moneda (abans de canviar la de la instal·lació) compta com a cap preu: no s'hereta (tampoc per a un projecte en la moneda antiga), no es mostra i tornar-lo a posar és un preu nou |
+| Conflicte a «Canvia el pressupost» | INICIAL | un `409 stale` rellegeix el Seguiment i manté el que s'havia escrit |
+| «Desfés» des del seguiment del client | INICIAL | es desfà al servidor a partir de `audit_events` (`undoOf`): un canvi d'etapa torna a l'anterior, un pas fet o cancel·lat es reobre (la nota s'arxiva i el pas creat amb ell es cancel·la), una oferta enviada torna a idea i una de perduda al que era; només l'entrada viva més nova de cada recurs; si després hi ha hagut un altre canvi (també a la nota o al pas creat amb ell, o alhora: cada escriptura comprova la versió llegida), `409 undo_stale`; un pas fet amb la nota d'una altra persona, només l'autor de la nota o un admin; el toast fixa l'esdeveniment propi en fer el canvi; és `confirm: 'destructive'` per a l'assistent (jutge, ronda 1); «l'entrada més nova» també compta els canvis que el seguiment no mostra, com corregir el motiu de «Perdut» sense canviar d'etapa (jutge, ronda 2) |
+| Què no es desfà | INICIAL | guanyar una oferta (ja ha creat un projecte), convertir un pas en tasca i sortir de «Perdut» (en tornar-hi es perdria el motiu); es corregeixen a mà |
+| Passos amb hora primer | INICIAL | dins un mateix dia, els passos amb hora van primer (per hora) i després els que no en tenen; val per a la targeta, la fitxa i Propers passos |
+| Comptador «Propers passos» | INICIAL | el ⚠ de la pestanya compta els passos vençuts de tot l'equip (`counts.overdueSteps`), no només els meus |
+| Comptadors del Kanban | INICIAL | «Endarrerits» i «Sense proper pas» es calculen després de la cerca, el responsable i el servei, i abans del filtre d'atenció; el valor d'una columna són les ofertes obertes (idea i enviada), només amb «Imports» |
+| Facturació a la fitxa | INICIAL | només amb la marca de comptabilitat (`canManageAccounting`), no amb «Imports» (regla confirmada d'AGENTS.md); per vèncer i vençut per moneda, de les factures emeses menys cobraments i rectificatives, amb l'estat de les llistes de factures |
+| Pla de cobrament de l'oferta | INICIAL | el del servei (plantilla) que qui mira pot veure, en %; amb «Imports» i un import estimat, l'import de cada part en cèntims exactes (l'última s'emporta l'arrodoniment) |
+| Avanç dels projectes a la fitxa | INICIAL | fetes / no cancel·lades, mai hores; només els projectes que qui mira veu i no arxivats |
+| Dia del pas | INICIAL | el camp de data és el nadiu del navegador amb el dia en català al costat; l'hora, un desplegable de 07:00 a 21:45 en quarts (i l'hora desada si no hi encaixa); sense dia no es pot planificar |
+| «Perdut» plegat | INICIAL | a l'escriptori la columna «Perdut» és un carril estret amb el nombre; obrir-la es recorda al navegador (`clients.lostOpen`) |
+| Etapa des de la capçalera | INICIAL | la fitxa canvia d'etapa amb «Canvia l'etapa» (el mateix diàleg de motiu que el Kanban); «Seguiment comercial» a Dades només porta responsable, origen i web. Posar «En pausa» ja no proposa una data per reprendre: es planifica un pas |
+| Accés al portal a Dades | INICIAL | es mostra a qui pot publicar (`canPublish`, els admins per defecte), que és el que demana el servidor |
+| Seguiment: la darrera entrada | INICIAL | la fitxa mostra l'entrada més nova del seguiment i «Mostra'n N més»; una reunió desada amb l'hora al minut pot quedar sota un canvi d'etapa del mateix minut |
+
 ## ADR
 
 ### ADR-1 — Persistència: Drizzle ORM (INICIAL)

@@ -741,9 +741,12 @@ export const HealthSignal = z.object({
   since: n(date).meta({ description: 'The date it refers to: oldest element, last activity or due date' }),
   value: n(z.string()).meta({ description: 'Percentages with one decimal, days and counts as integers' }),
   threshold: n(z.string()),
-  basis: n(z.enum(['minutes', 'amount'])).meta({ description: 'budget_ahead: closed minutes over the hours budget, or (finance permission, no hours budget) known cost over the agreed amount' }),
+  basis: n(z.enum(['minutes', 'amount'])).meta({ description: 'hours_budget: `minutes` (closed and running sessions over the hours budget). `amount` only in readings before v0.38.0' }),
   items: z.array(HealthItem).meta({ description: 'The elements behind it (at most 20; `value` has the count)' }),
-  acknowledgement: n(z.object({ id, reason: z.string(), until: date, createdBy: uid, createdByName: z.string(), createdAt: dt })),
+  acknowledgement: n(z.object({
+    id, reason: n(z.string()).meta({ description: 'The note: only with the finance permission (null otherwise, or without a note)' }),
+    hasNote: z.boolean().meta({ description: 'Whether there is a note, for everyone' }), until: date, createdBy: uid, createdByName: z.string(), createdAt: dt,
+  })),
 }).meta({ id: 'HealthSignal' })
 export const ProjectHealth = z.object({
   projectId: id, name: z.string(), ownerId: uid,
@@ -775,7 +778,7 @@ export const HealthChange = z.object({
 
 export const Task = z.object({
   id, projectId: id, milestoneId: n(id), parentId: n(id), title: z.string(), description: n(z.string()), descriptionFormat: DescriptionFormat, status: z.enum(TASK_STATUSES), priority: z.enum(TASK_PRIORITIES),
-  assigneeId: n(uid), estimateMinutes: n(z.number().int()), dueDate: n(date), goalId: n(id).meta({ description: 'The goal it helps with' }), statusChangedAt: dt.meta({ description: 'When its status last changed' }),
+  assigneeId: n(uid), reviewerId: n(uid).meta({ description: 'Who reviews it (optional)' }), estimateMinutes: n(z.number().int()), dueDate: n(date), goalId: n(id).meta({ description: 'The goal it helps with' }), statusChangedAt: dt.meta({ description: 'When its status last changed' }),
   afterTaskId: n(id).meta({ description: 'Due after this task of the project (finish → start)' }), lagMinDays: n(z.number().int()).meta({ description: 'Working days after it; null with afterTaskId = open lag («per programar»)' }),
   lagMaxDays: n(z.number().int()).meta({ description: 'Upper limit of a range (only warns)' }), parallel: z.boolean().meta({ description: 'Runs in parallel: no conflict in Today with another parallel task' }),
   paymentId: n(id).meta({ description: 'Waits for this payment of the project (warns, never blocks)' }), version: z.number().int(), ...stamps,
@@ -880,8 +883,10 @@ export const Attention = z.object({
 
 export const NextStepState = z.enum(['overdue', 'today', 'upcoming']).meta({ description: 'Against today in the installation time zone' })
 export const NextStep = z.object({
-  id, clientId: id, clientName: z.string(), title: z.string(), assigneeId: uid, assigneeName: z.string(), dueDate: date,
+  id, clientId: id, clientName: z.string(), clientStage: ClientStage.meta({ description: 'The client\'s stage now (v0.38.0)' }), title: z.string(), assigneeId: uid, assigneeName: z.string(), dueDate: date,
   dueTime: n(z.string()).meta({ description: 'Local HH:MM in the installation time zone' }), status: z.enum(['open', 'done', 'cancelled']), state: n(NextStepState),
+  group: n(z.enum(['overdue', 'today', 'this_week', 'next_week', 'later'])).meta({ description: 'Open steps only (v0.38.0): overdue, today, the rest of this week (to Sunday), next week (Monday to Sunday) or later' }),
+  daysLate: z.number().int().meta({ description: 'Days past its date, for an open overdue step; 0 otherwise (v0.38.0)' }),
   doneAt: n(dt).meta({ description: 'When it was done or cancelled' }), activityId: n(id), taskId: n(id), cancelReason: n(z.string()), version: z.number().int(), ...stamps,
 }).meta({ id: 'NextStep' })
 
@@ -1005,6 +1010,8 @@ export const Today = z.object({
   today: date, timezone: z.string(), blocks: z.array(PlannedBlock), due: z.array(TaskListItem),
   blocked: z.array(z.object({ id, title: z.string(), projectId: id, projectName: z.string(), assigneeId: n(uid) })), timer: Timer,
   nextSteps: z.array(NextStep).meta({ description: 'My open next steps with clients: overdue, today and the next 7 days' }),
+  upcoming: z.array(TaskListItem).meta({ description: 'My open tasks due from tomorrow to 14 days ahead, by due date (at most 50)' }),
+  stepDays: z.array(NextStep).meta({ description: 'My open next steps with clients up to 14 days ahead, by date: the overdue ones, today\'s and the coming days (at most 50 of each)' }),
   summary: z.object({
     overdue: z.number().int().meta({ description: 'My open tasks due before today' }),
     dueToday: z.number().int(), upcoming: z.number().int().meta({ description: 'Due in the next 7 days, after today' }),
@@ -1014,6 +1021,9 @@ export const Today = z.object({
     overlaps: z.array(z.object({ firstId: id, secondId: id, minutes: z.number().int() })).meta({ description: 'Pairs of my blocks today that overlap, and by how many minutes' }),
     dueTotal: z.number().int().meta({ description: 'All my open tasks due up to 7 days ahead; `due` lists the first 20 of each horizon (overdue, today, the coming days)' }),
     stepsTotal: z.number().int().meta({ description: 'All my open next steps up to 7 days ahead; `nextSteps` lists the first 50' }),
+    upcomingTotal: z.number().int().meta({ description: 'All my open tasks due from tomorrow to 14 days ahead; `upcoming` lists the first 50' }),
+    stepDaysTotal: z.number().int().meta({ description: 'All my open next steps up to 14 days ahead (overdue included); `stepDays` is a sample' }),
+    stepDaysAheadTotal: z.number().int().meta({ description: 'Of which, from tomorrow to 14 days ahead' }),
     blockedTotal: z.number().int().meta({ description: 'All blocked tasks I am assigned or own the project of; `blocked` lists the first 50' }),
     proposalsToApprove: z.number().int().meta({ description: 'Proposals waiting for my decision (all of them, not a page)' }),
     newRequests: z.number().int().meta({ description: 'New client requests on projects I can see (all of them)' }),
@@ -1025,6 +1035,82 @@ export const Today = z.object({
 export const CostRate = z.object({ id, userId: n(uid), hourlyAmount: money, currency: z.string(), validFrom: date, validTo: n(date), version: z.number().int(), createdBy: uid, ...stamps }).meta({ id: 'CostRate' })
 export const CostRateListItem = z.object({ id, userId: n(uid), userName: n(z.string()), hourlyAmount: money, currency: z.string(), validFrom: date, validTo: n(date), version: z.number().int() }).meta({ id: 'CostRateListItem' })
 export const HourlyRate = z.object({ id, hourlyAmount: money, validFrom: date, validTo: n(date), version: z.number().int() }).meta({ id: 'HourlyRate', description: 'Hourly price of an hourly project, net, in the project currency' })
+const PriceAt = z.object({ hourlyAmount: money, validFrom: date })
+export const HourlyPrices = z.object({
+  currency: z.string().meta({ description: 'The installation currency: prices are inherited only by projects in it; a price set in another one (before the currency changed) counts as none' }),
+  company: n(PriceAt).meta({ description: 'The company price in force; null = none' }),
+  previous: n(PriceAt).meta({ description: 'The company price before it' }),
+  version: z.number().int().meta({ description: 'The company price version, for PUT /hourly-prices/company' }),
+  clients: z.array(z.object({
+    clientId: id, clientName: z.string(),
+    hourlyAmount: n(money).meta({ description: 'Own price; null = the company one' }), validFrom: n(date),
+    openProjects: z.number().int().meta({ description: 'Draft, active or on-hold projects of this client you can see' }),
+    version: z.number().int().meta({ description: 'This client\'s price version, for PUT /clients/{id}/hourly-price' }),
+  })),
+}).meta({ id: 'HourlyPrices', description: 'Hourly prices new projects inherit (client → company); existing projects never change' })
+export const HourlyPriceSet = z.object({
+  unchanged: z.boolean().meta({ description: 'true = same as the price in force: nothing written' }),
+  hourlyAmount: n(money), validFrom: n(date), version: z.number().int(),
+}).meta({ id: 'HourlyPriceSet' })
+const HealthLevelSlim = z.enum(['ok', 'at_risk', 'off_track'])
+const TeamTask = z.object({
+  id, title: z.string(), status: z.enum(['pending', 'ready', 'in_progress', 'blocked', 'in_review']), dueDate: n(date), overdue: z.boolean(),
+  project: z.object({ id, name: z.string(), status: z.enum(['active', 'on_hold', 'draft']) }),
+  assignee: n(z.object({ id: uid, name: z.string() })), reviewer: n(z.object({ id: uid, name: z.string() })),
+  toReview: z.boolean().meta({ description: 'In review and on the reviewer\'s row' }),
+})
+export const TaskTeam = z.object({
+  today: date, weekStart: date,
+  issues: z.number().int().meta({ description: 'Open tasks overdue or blocked (all of them, whatever the filter)' }),
+  rows: z.array(z.object({
+    person: n(z.object({ id: uid, name: z.string(), kind: z.enum(['person', 'agent']) })).meta({ description: 'null = no assignee' }),
+    me: z.boolean(), doneThisWeek: z.number().int(), todo: z.array(TeamTask), doing: z.array(TeamTask),
+  })),
+}).meta({ id: 'TaskTeam' })
+export const ProjectsTimeline = z.object({
+  today: date,
+  items: z.array(z.object({
+    id, name: z.string(), status: z.enum(['active', 'on_hold', 'draft']), startDate: n(date), dueDate: n(date),
+    client: n(z.object({ id, name: z.string() })),
+    tasks: z.object({ done: z.number().int(), total: z.number().int().meta({ description: 'Not cancelled; 0 = no tasks (no percentage, never 0 %)' }) }),
+    overdueDays: n(z.number().int()).meta({ description: 'Days past the due date with open tasks; null otherwise' }),
+    blockedTasks: z.number().int(),
+    healthLevel: n(z.enum(['on_track', 'at_risk', 'off_track', 'not_evaluable'])).meta({ description: 'The team\'s stored reading; null for drafts or before the first reading' }),
+  })),
+}).meta({ id: 'ProjectsTimeline' })
+export const ProjectTracking = z.object({
+  projectId: id, version: z.number().int(), contractType: z.enum(['hourly', 'fixed_price', 'hour_bank']), currency: z.string(),
+  today: date, startDate: n(date), dueDate: n(date),
+  counter: z.object({
+    usedMinutes: z.number().int().meta({ description: 'Closed sessions + the ones running now' }),
+    runningMinutes: z.number().int().meta({ description: 'Of which, sessions running now' }),
+    budgetMinutes: n(z.number().int()).meta({ description: 'Hours budget in force (minutes); null = none' }),
+    warnMinutes: n(z.number().int()).meta({ description: 'The Avís mark: 80 % of the budget' }),
+    percent: n(z.string()).meta({ description: 'Used over budget, floored to one decimal («78.3»); null without a budget' }),
+    level: n(HealthLevelSlim).meta({ description: 'ok under 80 %, at_risk (Avís) from 80 %, off_track (En risc) from 100 %' }),
+  }),
+  weeks: z.array(z.object({ weekStart: date, minutes: z.number().int(), cumulativeMinutes: z.number().int() }))
+    .meta({ description: 'Weekly accumulation (ISO weeks, Monday) up to this week, the latest 26 at most' }),
+  people: z.array(z.object({ userId: uid, name: z.string(), minutes: z.number().int(), running: z.boolean() })),
+  budget: n(z.object({ revision: z.number().int(), budgetMinutes: n(z.number().int()), effectiveDate: date })),
+  hasSessions: z.boolean().meta({ description: 'Any session at all: a budget change then needs a reason and makes a new revision' }),
+  history: z.array(z.object({
+    revision: z.number().int(), budgetMinutes: n(z.number().int()), effectiveDate: date, createdAt: dt, createdByName: z.string(), current: z.boolean(),
+    agreedAmount: n(money).optional(), hourlyAmount: n(money).optional(), reason: n(z.string()).optional(),
+  })).meta({ description: 'Budget revisions, oldest first. Without finance: no amounts or reasons, and consecutive revisions with the same hours are one (the newest)' }),
+  money: n(z.object({
+    hourlyAmount: n(money).meta({ description: 'The project price today' }),
+    inheritedFrom: n(z.enum(['company', 'client'])),
+    agreedAmount: n(money),
+    accrued: n(money).meta({ description: 'Per hores: the closed billable hours at the project price (null for other contracts)' }),
+    unpricedMinutes: z.number().int(),
+    available: n(z.object({ hourlyAmount: money, source: z.enum(['company', 'client']) })).meta({ description: 'The price it would inherit today, when it differs («Aplica 50 €/h»)' }),
+  })).meta({ description: 'Only with finance' }),
+}).meta({ id: 'ProjectTracking', description: 'The project\'s «Seguiment»: hours against the budget, weeks, people, budget and history' })
+export const BudgetChanged = z.object({
+  unchanged: z.boolean().meta({ description: 'true = the same as the budget in force: nothing written' }),
+  revision: n(z.number().int()), version: z.number().int(),
+}).meta({ id: 'BudgetChanged' })
 export const DirectCost = z.object({
   id, description: z.string(), amount: money, currency: z.string(), incurredOn: date, rebillable: z.boolean(), createdAt: dt.optional(),
   expenseId: n(id).meta({ description: 'The expense it comes from (accounting): it changes with the expense, never from the project (409 managed_by_expense)' }),
@@ -1407,11 +1493,20 @@ export const PipelineCard = z.object({
   id, name: z.string(), status: z.enum(['active', 'inactive']), stage: ClientStage, stageChangedAt: dt, daysInStage: z.number().int(),
   lostReason: n(LostReason), salesOwnerId: n(uid), salesOwnerName: n(z.string()),
   openProjects: z.number().int().meta({ description: 'Open projects of the client that the caller can see' }), version: z.number().int(),
-  nextStep: n(z.object({ id, title: z.string(), dueDate: date, dueTime: n(z.string()), state: NextStepState })).meta({ description: 'The nearest open next step' }),
+  nextStep: n(z.object({ id, title: z.string(), dueDate: date, dueTime: n(z.string()), assigneeId: uid, version: z.number().int(), state: NextStepState })).meta({ description: 'The nearest open next step (timed ones first within a day)' }),
   openPlanned: z.number().int().meta({ description: 'Open planned projects (idea, sent)' }), plannedValue: PipelineValue.optional(),
+  toPrepare: z.array(z.object({ projectId: id, offerName: z.string() })).meta({ description: 'Won offers whose project (visible to the caller) still has to be prepared: «Projecte per preparar» (v0.38.0)' }),
 }).meta({ id: 'PipelineCard' })
 export const PipelineBoard = z.object({
-  stages: z.array(z.object({ stage: ClientStage, count: z.number().int(), clients: z.array(PipelineCard), value: PipelineValue.optional() })),
+  stages: z.array(z.object({
+    stage: ClientStage, count: z.number().int(), clients: z.array(PipelineCard), value: PipelineValue.optional(),
+    openOffers: z.number().int().meta({ description: 'Open offers (idea, sent) of the column\'s clients; a count, never an amount (v0.38.0)' }),
+  })),
+  counts: z.object({
+    overdue: z.number().int().meta({ description: 'Clients whose nearest next step is overdue' }),
+    withoutStep: z.number().int().meta({ description: 'Clients in prospect, talking, proposal_sent or active without an open step' }),
+    overdueSteps: z.number().int().meta({ description: 'Open overdue next steps of the whole team' }),
+  }).meta({ description: 'v0.38.0: after the search, owner and service filters, before `attention`' }),
 }).meta({ id: 'PipelineBoard' })
 
 export const ActivityKind = z.enum(['meeting', 'call', 'note', 'email'])
@@ -1423,6 +1518,22 @@ export const ClientActivity = z.object({
   authorId: uid, authorName: z.string(), authorKind: z.enum(['person', 'agent']),
   archivedAt: n(dt), version: z.number().int(), canEdit: z.boolean().meta({ description: 'The caller is its author or an admin, and it is not archived' }), ...stamps,
 }).meta({ id: 'ClientActivity' })
+export const ClientFeedEvent = z.object({
+  action: z.enum(['stage', 'step_done', 'step_cancelled', 'step_converted', 'offer_sent', 'offer_won', 'offer_lost']),
+  resourceId: z.string().meta({ description: 'The client (stage), the next step or the offer' }),
+  from: n(z.string()), to: n(z.string()), reason: n(LostReason).meta({ description: 'Lost: the reason from the short list' }),
+  title: n(z.string()).meta({ description: 'The step\'s title or the offer\'s name' }),
+  note: n(z.string()).meta({ description: 'The note a step was done with, or the lost note (still the current one)' }),
+  undo: z.boolean().meta({ description: '«Desfés» can revert it now (undoClientFeedEntry)' }),
+  noteActivity: n(ClientActivity).meta({ description: 'A step done with a note: that note, with `canEdit` and `version` to correct (updateClientActivity) or archive it' }),
+}).meta({ id: 'ClientFeedEvent' })
+export const ClientFeed = z.object({
+  total: z.number().int(),
+  items: z.array(z.discriminatedUnion('type', [
+    z.object({ type: z.literal('activity'), id, at: dt, authorId: uid, authorName: z.string(), activity: ClientActivity }),
+    z.object({ type: z.literal('event'), id, at: dt, authorId: n(uid), authorName: n(z.string()), event: ClientFeedEvent }),
+  ])),
+}).meta({ id: 'ClientFeed', description: 'v0.38.0: a client\'s activity, newest first' })
 export const StageChange = z.object({ at: dt, from: n(ClientStage), to: n(ClientStage), reason: n(LostReason), actorName: n(z.string()) }).meta({ id: 'StageChange' })
 
 // block-editor 04: descriptions with an agent.
@@ -1675,3 +1786,33 @@ export const ThemePreview = z.object({
   source: z.enum(['whitespring', 'daisyui']).optional(), ignored: z.array(ThemeIgnoredKey).optional(),
 }).meta({ id: 'ThemePreview', description: 'preview: nothing was saved' })
 export const ThemeExport = z.object({ format: z.literal('whitespring-theme/1'), name: z.string(), base: z.enum(THEME_BASES), colors: ThemeOwnColors }).meta({ id: 'ThemeExport' })
+
+/** v0.38.0 visual-redesign OR-12: the client record's header and tabs, derived on the server. */
+export const ClientOverview = z.object({
+  id, name: z.string(), status: z.enum(['active', 'inactive']), stage: ClientStage, stageChangedAt: dt, daysInStage: z.number().int(),
+  lostReason: n(LostReason), lostNote: n(z.string()), version: z.number().int(),
+  salesOwner: n(z.object({ id: uid, name: z.string() })),
+  contact: n(z.object({ name: z.string(), role: n(z.string()), phone: n(z.string()), email: n(z.string()) })).meta({ description: 'The first contact added' }),
+  path: z.array(z.object({ stage: ClientStage, state: z.enum(['done', 'current', 'todo']) })).meta({ description: 'prospect → active, done up to the current stage; on hold or lost: only that one' }),
+  steps: z.array(NextStep).meta({ description: 'Open next steps, by day (timed ones first): the first is «Proper pas»' }),
+  counts: z.object({
+    openOffers: z.number().int(), toPrepare: z.number().int(), projects: z.number().int().meta({ description: 'Not archived projects the caller can see' }),
+    overdueInvoices: z.number().int().optional().meta({ description: 'Accounting flag only' }),
+  }),
+  offers: z.array(PlannedProject.extend({
+    stack: z.enum(['to_prepare', 'open', 'closed']).meta({ description: 'to_prepare: won, its project still to be prepared · open: idea or sent · closed: the rest of won, and lost' }),
+    plan: z.array(z.object({ label: z.string(), percent: percent3, moment: z.enum(PAYMENT_MOMENTS), amount: money.optional().meta({ description: 'Finance permission and an estimated amount only; exact cents, the last share takes the rounding' }) }))
+      .meta({ description: 'The payment plan of its service (template), if the caller can see it' }),
+    project: n(z.object({ id, name: z.string(), status: z.enum(PROJECT_STATUSES), needsPreparation: z.boolean(), payments: z.object({ received: z.number().int(), total: z.number().int() }) }))
+      .meta({ description: 'The project it became, if the caller can see it' }),
+  })).meta({ description: 'Not archived offers: to_prepare, then open (sent first), then closed' }),
+  projects: z.array(z.object({
+    id, name: z.string(), status: z.enum(PROJECT_STATUSES), startDate: n(date), dueDate: n(date), needsPreparation: z.boolean(),
+    tasks: z.object({ done: z.number().int(), total: z.number().int() }).meta({ description: 'Done of the not cancelled tasks (never hours)' }),
+    docsToReview: z.number().int().meta({ description: 'Documents the client uploaded still to review' }),
+    offer: n(z.object({ id, name: z.string() })), service: n(z.object({ id, name: z.string() })),
+  })),
+  billing: z.array(z.object({
+    currency: z.string(), due: money, dueCount: z.number().int(), nextDueDate: n(date), overdue: money, overdueCount: z.number().int(), oldestOverdueDate: n(date),
+  })).optional().meta({ description: 'Accounting flag only: what the issued invoices still owe, per currency (not due yet · overdue)' }),
+}).meta({ id: 'ClientOverview' })

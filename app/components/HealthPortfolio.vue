@@ -93,7 +93,7 @@ const progressText = (p: Row['progress']) => (p ? [t('health.portfolio.progressO
         <tbody>
           <tr v-for="r in items" :key="r.projectId" :data-project="r.projectId">
             <td class="md:min-w-56 align-top">
-              <NuxtLink :to="{ path: `/projects/${r.projectId}`, query: { tab: 'summary' } }" class="link link-hover font-semibold break-words">{{ r.name }}</NuxtLink>
+              <NuxtLink :to="{ path: `/projects/${r.projectId}`, query: { tab: 'tracking' } }" class="link link-hover font-semibold break-words">{{ r.name }}</NuxtLink>
               <div class="muted text-meta flex flex-wrap gap-x-2"><span>{{ r.clientName ?? t('projects.internal') }}</span><span aria-hidden="true">·</span><span>{{ r.ownerName }}</span></div>
               <!-- Phones: the same facts under the name; the main reason first and the others folded. -->
               <div class="md:hidden mt-1.5 flex flex-col gap-1.5 text-sm">

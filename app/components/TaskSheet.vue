@@ -19,7 +19,7 @@ import type { TaskRef } from '~/composables/useTaskKeys'
 
 interface Sheet {
   id: string, projectId: string, projectName: string, title: string, description: string | null, descriptionHtml: string | null, descriptionFormat: 'plain' | 'markdown', status: string, priority: string,
-  assigneeId: string | null, estimateMinutes: number | null, dueDate: string | null, milestoneId: string | null, goalId: string | null, version: number,
+  assigneeId: string | null, reviewerId?: string | null, estimateMinutes: number | null, dueDate: string | null, milestoneId: string | null, goalId: string | null, version: number,
   paymentId?: string | null, parallel?: boolean,
   subtasks: { id: string, title: string, status: string }[], loggedMinutes: number, overEstimate: boolean,
   upcomingBlocks: { id: string, userId: string, userName: string, startsAt: string, endsAt: string }[], openSuggestions: number, openRequests: number
@@ -332,7 +332,7 @@ async function patch(fields: Record<string, unknown>) {
 }
 const nul = (v: string) => (v === '' ? null : v)
 /** A select of the sheet: on refusal it shows the server's value again (Vue would not, the value being the same). */
-async function onSelect(name: 'priority' | 'assigneeId' | 'milestoneId' | 'goalId', ev: Event) {
+async function onSelect(name: 'priority' | 'assigneeId' | 'reviewerId' | 'milestoneId' | 'goalId', ev: Event) {
   const el = ev.target as HTMLSelectElement
   const ok = await patch({ [name]: name === 'priority' ? el.value : nul(el.value) })
   if (!ok) { await nextTick(); el.value = task.value?.[name] ?? '' }
@@ -601,6 +601,7 @@ const moreSummary = computed(() => {
   const parts = [
     s.milestoneId && `${t('tasks.milestone')}: ${milestones.value.find(m => m.id === s.milestoneId)?.title ?? '…'}`,
     s.goalId && `${t('taskSheet.goal')}: ${goalOptions.value.find(g => g.id === s.goalId)?.title ?? '…'}`,
+    s.reviewerId && `${t('tasks.reviewer')}: ${users.value?.find(u => u.id === s.reviewerId)?.name ?? '…'}`,
     s.estimateMinutes != null && `${t('taskSheet.estimateShort')}: ${formatMinutes(s.estimateMinutes)}`,
     s.paymentId && t('taskSheet.paymentWait'),
   ].filter(Boolean)
@@ -679,9 +680,13 @@ const moreSummary = computed(() => {
               <summary class="cursor-pointer inline-flex flex-wrap items-baseline gap-x-2 min-h-9 py-1.5 text-sm rounded-field">
                 <span class="font-semibold">{{ t('taskSheet.more') }}</span><span class="text-meta muted">{{ moreSummary }}</span>
               </summary>
-              <div class="grid gap-3 sm:grid-cols-3 pt-2">
+              <div class="grid gap-3 sm:grid-cols-2 pt-2">
                 <label class="form-control min-w-0"><span class="label">{{ t('tasks.milestone') }}</span>
                   <select :value="task.milestoneId ?? ''" class="select select-sm w-full max-sm:h-9" @change="onSelect('milestoneId', $event)"><option value="">—</option><option v-for="m in milestones" :key="m.id" :value="m.id">{{ m.title }}</option></select>
+                </label>
+                <!-- Optional reviewer (visual-redesign 01): while «En revisió» the task is on their row in Tasques › Equip. -->
+                <label class="form-control min-w-0"><span class="label">{{ t('tasks.reviewer') }}</span>
+                  <select :value="task.reviewerId ?? ''" class="select select-sm w-full max-sm:h-9" @change="onSelect('reviewerId', $event)"><option value="">{{ t('tasks.noReviewer') }}</option><option v-for="u in users" :key="u.id" :value="u.id">{{ who(u) }}</option></select>
                 </label>
                 <label class="form-control min-w-0"><span class="label">{{ t('taskSheet.goal') }}</span>
                   <select :value="task.goalId ?? ''" class="select select-sm w-full max-sm:h-9" @change="onSelect('goalId', $event)"><option value="">—</option><option v-for="g in goalOptions" :key="g.id" :value="g.id">{{ g.title }}</option></select>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Settings → «Salut dels projectes» (v0.30.0, project-health OR-6, admin): the six thresholds of PATCH /settings
+// Settings → «Salut dels projectes» (v0.30.0, project-health OR-6, admin): the thresholds of PATCH /settings that still drive a signal
 // (`healthThresholds`, with the settings' `version`). «Restaura els valors per defecte» sends null: the server puts the
 // defaults back. The server validates (B8); the fields only help.
 import { DEFAULT_HEALTH_THRESHOLDS, type HealthThresholdValues } from '~~/shared/utils/health-thresholds'
@@ -8,8 +8,9 @@ type WithHealth = Settings & { healthThresholds?: HealthThresholdValues, version
 const { t } = useI18n()
 const toasts = useToasts()
 const settings = useSettings()
+// visual-redesign 03: the budget margin and the «due soon» thresholds no longer drive any signal; the server still
+// accepts and keeps them (API compatibility), so the form carries them through untouched and no longer shows them.
 const FIELDS: { key: Key, min: number, max: number }[] = [
-  { key: 'budgetMarginPoints', min: 0, max: 100 }, { key: 'dueSoonDays', min: 0, max: 365 }, { key: 'dueSoonPendingPercent', min: 0, max: 100 },
   { key: 'inactiveDays', min: 1, max: 365 }, { key: 'requestWorkdays', min: 0, max: 60 }, { key: 'blockedWorkdays', min: 0, max: 60 },
 ]
 const current = computed(() => settings.value as WithHealth | null)

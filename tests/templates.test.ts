@@ -18,8 +18,9 @@ import { createAgent } from '../server/services/agents'
 import { isOutward } from '../server/contracts/authorize'
 import { archiveTemplate, createTemplate, getTemplate, listTemplates, setTemplateShared, updateTemplate, type TemplateInput } from '../server/services/templates/templates'
 import { saveClient } from '../server/services/clients'
+import { setCompanyPrice } from '../server/services/prices'
 import { createPlanned, winPlanned } from '../server/services/pipeline/planned-projects'
-import { expectFail, makeUser, resetDb } from './helpers'
+import { expectFail, makeUser, priceVersion, resetDb } from './helpers'
 
 beforeEach(resetDb)
 
@@ -262,6 +263,17 @@ describe('OR-3 create a project from a template', () => {
     expect(out.project).toMatchObject({ contractType: 'hour_bank' })
     expect(await getDb().select({ a: projectHourlyRates.hourlyAmount, f: projectHourlyRates.validFrom }).from(projectHourlyRates).where(eq(projectHourlyRates.projectId, out.project!.id))).toEqual([{ a: '60.00', f: '2027-03-10' }])
     expect(await getDb().select({ m: hourBankTerms.includedMinutes, fee: hourBankTerms.monthlyFee, from: hourBankTerms.validFrom }).from(hourBankTerms).where(eq(hourBankTerms.projectId, out.project!.id))).toEqual([{ m: 600, fee: '500.00', from: '2027-03' }])
+  })
+
+  it('an explicit «no price» is kept: nothing is inherited from the company (visual-redesign OR-1)', async () => {
+    const { admin, mia, area } = await setup()
+    await setCompanyPrice(admin, { hourlyAmount: '50.00', version: await priceVersion() })
+    const hourly = await createTemplate(mia, { name: 'Per hores', contractType: 'hourly', currency: 'EUR' })
+    const rate = async (id: string) => (await getDb().select({ a: projectHourlyRates.hourlyAmount }).from(projectHourlyRates).where(eq(projectHourlyRates.projectId, id))).map(r => r.a)
+    const none = await instantiateTemplate(mia, hourly.id, { name: 'Sense preu', areaId: area.id, amounts: { hourlyAmount: null } })
+    expect(await rate(none.project!.id)).toEqual([])
+    const inherits = await instantiateTemplate(mia, hourly.id, { name: 'Hereta', areaId: area.id })
+    expect(await rate(inherits.project!.id)).toEqual(['50.00'])
   })
 
   it('all or nothing, idempotent; unknown roles, archived or private templates refused', async () => {

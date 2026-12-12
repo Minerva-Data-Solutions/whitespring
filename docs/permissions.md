@@ -47,9 +47,13 @@ L'administració **no és especial** pel que fa al contingut.
 | Amortització de la societat: prorrata i llindar de suggeriment (v0.28.0) | Amb la marca, només persones | No (la veu en lectura amb la marca) |
 | Inici de comptabilitat, saldos i moviments dels comptes, transferències i ajustos, registres de factures emeses i de cobraments (v0.29.0) | Amb la marca | Amb la marca (comptable) |
 | Comptes de tresoreria: crear i editar (tipus, saldo i data inicial, IBAN, moneda) (v0.29.0) | Amb la marca, només persones | No (els veu en lectura amb la marca) |
-| Veure la salut d'un projecte i la cartera (v0.30.0) | Dels projectes que veu; senyals d'economia amb «Imports» | Igual |
+| Veure la salut d'un projecte i la cartera (v0.30.0) | Dels projectes que veu; senyals d'economia amb «Imports» (des de la v0.38.0 no n'hi ha cap; la nota de «Ho sé…» només amb «Imports») | Igual |
 | Reconèixer o retirar un senyal de salut (v0.30.0) | Sí, només persones (auditat) | Només dels projectes dels quals és responsable |
 | Llindars de la salut dels projectes (v0.30.0) | Sí | No |
+| Seguiment d'un projecte (v0.38.0): hores, setmanes, persones, pressupost i historial | Dels projectes que veu; imports, preus, fet fins ara i motius només amb «Imports» | Igual |
+| Canviar el pressupost des del Seguiment (v0.38.0) | Amb «Imports» (auditat); els agents ho proposen | Igual |
+| Preus per hora de l'empresa i dels clients (v0.38.0): veure i canviar | Amb «Imports» (canviar, auditat); els agents ho proposen | Igual |
+| Línia de temps de Projectes i Tasques › Equip (v0.38.0) | Dels projectes que veu | Igual |
 | Triar el propi tema (v0.34.0) | Sí, només persones | Sí, només persones |
 | Tema per defecte de la instal·lació (v0.34.0) | Sí (un predeterminat o un tema compartit) | No |
 | Crear temes propis, importar-los i exportar els que veu (v0.34.0) | Sí | Sí (també els agents) |
@@ -635,7 +639,8 @@ Decisions: [on es veu, qui ho veu i com avisa](../product/plans/project-health/d
   surt mai, tampoc per a l'admin.
 - **Economia:** `cost_incomplete` i el pressupost en import (`basis: "amount"`) només surten a qui té «Imports»; sense
   el permís són absents (no «ocults») i el nivell és el de la lectura d'equip. Cap resposta porta imports: el valor és
-  un percentatge.
+  un percentatge. Des de la v0.38.0 aquests senyals ja no surten i cap senyal depèn de l'economia: tothom rep la
+  lectura d'equip; només la nota d'un reconeixement depèn del permís (vegeu Redisseny visual).
 - **Lectura d'equip:** el que es desa, l'historial (`/health/changes`), l'avís, l'esdeveniment `project.health_worsened`,
   la insígnia de la llista, Avui i el resum setmanal fan servir la lectura sense economia, de manera que cap d'ells
   revela imports ni cost a qui no té el permís.
@@ -647,6 +652,41 @@ Decisions: [on es veu, qui ho veu i com avisa](../product/plans/project-health/d
   nivell, mai imports.
 - **Llindars:** `PATCH /settings` (només admin, amb sessió); l'auditoria en desa els valors nous.
 - **Portal:** res de la salut surt a cap ruta del portal; els usuaris de client reben 403 a totes aquestes rutes.
+
+## Redisseny visual (v0.38.0)
+
+Spec: [visual-redesign](../product/specs/visual-redesign.md).
+
+- **Seguiment** (`GET /projects/{id}/tracking`): qui veu el projecte (persones i agents interns, també amb un token
+  `read`); un projecte que no veu respon 404. Sense «Imports», la resposta no porta cap import, preu, quota ni motiu
+  (`money` és `null`, l'historial no té `agreedAmount`, `hourlyAmount` ni `reason`, i les revisions seguides amb les
+  mateixes hores es pleguen en la més nova). Les hores per persona (noms i minuts) surten a qui veu el projecte, com
+  abans a «Hores».
+- **Canviar el pressupost** (`PUT /projects/{id}/budget`): només amb «Imports» (`403 finance_forbidden`), i només d'un
+  projecte que veu; `approval: 'finance'`: un agent o un assistent OAuth rep `403 approval_required` i ho proposa.
+  Auditat (`budget.update` o `budget.revise`, amb la revisió, el mode i les hores; sense imports, només si l'import o el preu han canviat).
+- **Preus per hora** (`GET /hourly-prices`, `PUT /hourly-prices/company`, `PUT /clients/{id}/hourly-price`): només amb
+  «Imports»; els dos `PUT` són `approval: 'finance'` i queden auditats (`hourly_price.set`, abans i després). El
+  recompte de projectes oberts per client només compta els que qui mira veu. Crear un projecte amb `hourlyAmount`
+  també demana «Imports» i, per a un agent, és una proposta (`approval: 'finance'`); heretar el preu en crear-lo no.
+- **«Ho sé…»:** qui pot reconèixer no canvia (el responsable o un admin, només persones). La nota és opcional i només
+  la retorna l'API a qui té «Imports»; la resta rep qui, fins quan i `hasNote`. L'auditoria continua sense la nota.
+- **Línia de temps** (`GET /projects/timeline`) i **Equip** (`GET /tasks/team`): només projectes i tasques de projectes
+  que qui mira veu (`projectVisible`): una àrea d'empresa només per a membres no hi surt per a qui no n'és membre, i
+  l'àrea personal d'una altra persona mai, tampoc per a l'admin. Una persona només hi té fila si té feina oberta
+  visible. Cap import; la salut de la línia de temps és la lectura d'equip desada.
+- **Revisor:** ha de ser una persona o un agent interns (`400 invalid_user`); el canvi segueix els permisos d'editar la
+  tasca.
+- **Avui:** `upcoming` i `stepDays` són de la persona que mira (les seves tasques visibles i els seus propers passos).
+- **Clients** (`GET /pipeline` amb `q` i `attention`, `GET /clients/{id}/overview`, `GET /clients/{id}/feed`,
+  `POST /clients/{id}/feed/{eventId}/undo`): persones i agents interns (un usuari de client, `403`). Els projectes de la
+  fitxa, el seu recompte i «Projecte per preparar» només inclouen els que qui mira veu (`projectVisible`); l'àrea
+  personal d'una altra persona mai, tampoc per a l'admin. Imports de les ofertes i del pla de cobrament només amb
+  «Imports»; la facturació (`billing`, `counts.overdueInvoices`) només amb la marca de comptabilitat. El seguiment no
+  porta cap import. «Desfés» és directe per a un agent (no mou diners ni publica) i queda auditat amb `undoOf`.
+- **Avisos:** marcar com a llegit amb ✓ o lliscant és la mateixa crida de sempre (`POST /me/notifications/read`), només
+  per als avisos propis.
+- **Portal:** res d'això surt al portal; els usuaris de client reben 403 a totes aquestes rutes.
 
 ## Avui (v0.31.0)
 

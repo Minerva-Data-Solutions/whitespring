@@ -6,7 +6,7 @@
 // Esc) and the task letters on them; Enter opens the sheet. Their own scope: the timeline's arrows are its blocks'.
 // What the letters (⌘K, the sheet) change goes up as `updated` (the page merges it and reads Today again).
 import type { TaskRef } from '~/composables/useTaskKeys'
-import type { TodayDay, TodayTask } from '~/utils/today'
+import type { TodayDay, TodayTask, TodayUpcoming } from '~/utils/today'
 const props = defineProps<{ day: TodayDay }>()
 const emit = defineEmits<{ changed: [message: string], move: [blockId: string], updated: [tasks: readonly TaskRef[]] }>()
 const { t } = useI18n()
@@ -50,6 +50,13 @@ const tl = useTaskList({
   reload: () => emit('changed', ''),
 })
 const rows = tl.rows
+
+// The coming days (visual-redesign 02): my tasks due tomorrow to 14 days ahead, a group per day, in their own zone.
+const ahead = computed(() => {
+  const by = new Map<string, TodayUpcoming[]>()
+  for (const x of props.day.upcoming ?? []) if (x.dueDate) by.set(x.dueDate, [...(by.get(x.dueDate) ?? []), x])
+  return [...by.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, items]) => ({ date, items }))
+})
 </script>
 
 <template>
@@ -73,7 +80,7 @@ const rows = tl.rows
             <p class="text-xs muted flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
               <span v-if="x.due === 'overdue'" class="badge badge-sm badge-error gap-1"><span aria-hidden="true">⚠</span>{{ t('today.dueTag.overdue') }}</span>
               <span v-else-if="x.due === 'today'" class="badge badge-sm badge-warning">{{ t('today.dueTag.today') }}</span>
-              <span>{{ x.projectName }}</span><span aria-hidden="true">·</span>
+              <NuxtLink :to="`/projects/${x.projectId}`" class="link link-hover inline-flex items-center min-h-6">{{ x.projectName }}</NuxtLink><span aria-hidden="true">·</span>
               <span :class="{ 'font-semibold text-base-content': x.blockPast }">{{ when(x) }}</span><span aria-hidden="true">·</span>
               <span class="font-semibold text-base-content">{{ t('today.priority', { p: t(`tasks.priorities.${x.priority}`) }) }}</span>
             </p>
@@ -86,5 +93,16 @@ const rows = tl.rows
         </div>
       </div>
     </div>
+    <TodayAhead :days="ahead" :today="day.today" noun="tasks" :all-to="{ path: '/tasks', query: { mine: '1' } }" :unloaded="Math.max(0, day.summary.upcomingTotal - day.upcoming.length)">
+      <template #item="{ item: x }">
+        <div class="py-1.5 border-b border-[var(--line)]">
+          <NuxtLink :to="sheetLink(x.id)" class="font-semibold link link-hover break-words">{{ x.title }}</NuxtLink>
+          <p class="text-xs muted flex flex-wrap items-center gap-x-1.5">
+            <span v-if="x.status !== 'pending'" class="font-semibold text-base-content">{{ t(`tasks.status.${x.status}`) }}</span>
+            <NuxtLink :to="`/projects/${x.projectId}`" class="link link-hover inline-flex items-center min-h-6">{{ x.projectName }}</NuxtLink>
+          </p>
+        </div>
+      </template>
+    </TodayAhead>
   </section>
 </template>
