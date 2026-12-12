@@ -101,7 +101,8 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
   (fases, marges, per programar, cobraments) per retocar-la abans de crear-lo: es crea tot d'un cop i, amb data, actiu.
   «Guanya i prepara més tard» crea el projecte en esborrany amb les fases i els cobraments; «Prepara el projecte» queda
   pendent al projecte i, 14 dies abans de l'inici, a «Necessita atenció» del responsable. Si hi ha un pressupost enviat
-  i tens la marca, «Marca el pressupost … com a acceptat» és una casella desmarcada. Acceptar un pressupost des de
+  i tens la marca, «Marca el pressupost … com a acceptat» és una casella desmarcada. La vista prèvia passa per l'oferta,
+  així que la pot fer qui guanya encara que no vegi la plantilla del servei. Acceptar un pressupost des de
   Comptabilitat marcant «guanya l'oferta» també demana la data d'arrencada si l'oferta té servei.
 - **Al projecte:** bloc «Origen» (oferta, client, servei i, amb la marca, pressupostos) al Resum; vista «Cadena» (Fites
   → Cadena) amb «Ara toca», per programar, avisos de les dates fetes a mà, «Canvia la data» i «Reprograma les N

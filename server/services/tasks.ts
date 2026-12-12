@@ -238,6 +238,7 @@ export async function createTask(actor: Actor, projectId: string, input: TaskInp
   let t: typeof tasks.$inferSelect
   try {
     t = await db.transaction(async (tx) => {
+      if (input.afterTaskId || input.parentId) await lockProjectChain(tx, projectId)
       await checkChain(tx, projectId, null, null, input)
       const [row] = await tx.insert(tasks).values({ ...input, projectId }).returning()
       await emitEvent(tx, actor, 'task.created', projectId, taskEventData(row!))

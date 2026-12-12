@@ -600,6 +600,9 @@ INICIALS les va prendre el lead la nit del 2026-12-11 amb l'autonomia que el pro
 | Marge fix | INICIAL (jutge, ronda 2) | sense màxim = fix: reprogramar posa exactament el mínim i una data a mà més tardana avisa `lag_exceeded` (com ja ho llegia la UI) |
 | Guanyar i acceptar, per a agents | INICIAL (jutge, ronda 2) | la proposta demana `finance` i `accounting` (`approvalAlso`); una oferta amb servei amb imports és proposta `finance` (abans una promesa sense `await` ho deixava passar) |
 | Resposta de preparar | INICIAL (jutge, ronda 2) | esquema propi `ProjectPrepared` (la vista prèvia no porta contracte ni imports: el projecte ja els té) |
+| Vista prèvia abans de guanyar | INICIAL (jutge, ronda 3) | `POST /planned-projects/{id}/plan`: la mateixa comprovació que guanyar (el servei de l'oferta, encara que la persona no el vegi o s'hagi arxivat); abans la pantalla cridava `instantiate`, que ho refusava |
+| Preus del servei en una altra moneda | INICIAL (jutge, ronda 3) | un pressupost «des del servei» en una moneda diferent de la de la plantilla refusa (`400 currency_mismatch`) en lloc de reinterpretar els preus; sense conversió |
+| Festius i dates a mà | INICIAL (jutge, ronda 3) | el calendari es carrega des de la data a mà més antiga si és anterior a l'inici; crear una tasca amb predecessora o mare també pren el bloqueig de la cadena |
 | Acceptar el pressupost i guanyar | INICIAL (jutge, 2026-12-12) | el diàleg d'acceptar demana la data d'arrencada si l'oferta té servei (`plannedProject.withService` a la resposta del pressupost) |
 | Avís `payment_ready` | INICIAL | a les persones amb la marca de comptabilitat que veuen el projecte; no va per push per defecte |
 | Guanyar sense preparar | INICIAL | esborrany amb fases i cobraments i `needs_preparation`; `POST /projects/{id}/prepare` una sola vegada (`409 already_prepared`); atenció `prepare_project` a Avui des de 14 dies abans de l'inici |

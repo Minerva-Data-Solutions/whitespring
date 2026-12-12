@@ -5,14 +5,14 @@ import { asc, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { routes } from '../server/contracts/routes'
 import { getDb } from '../server/database'
-import { internalMemberships, milestones, projectPayments, projects, quoteMilestones, tasks } from '../server/database/schema'
+import { internalMemberships, milestones, projectPayments, projects, projectTemplates, quoteMilestones, tasks } from '../server/database/schema'
 import { loadActor } from '../server/services/access/actor'
 import { acceptQuote, sendQuote } from '../server/services/accounting/quote-actions'
 import { createQuote, getQuote } from '../server/services/accounting/quotes'
 import { createTaxRate } from '../server/services/accounting/taxes'
 import { createArea, setAreaMember } from '../server/services/areas'
 import { addHoliday, setSchedule } from '../server/services/capacity/availability'
-import { getOrigin, prepareProject } from '../server/services/chain'
+import { getOrigin, prepareProject, previewOfferPlan } from '../server/services/chain'
 import { saveClient } from '../server/services/clients'
 import { getBoard } from '../server/services/pipeline/board'
 import { createPlanned, listPlanned, winPlanned } from '../server/services/pipeline/planned-projects'
@@ -123,6 +123,19 @@ describe('OR-4 an offer with a service', () => {
     expect(ts.find(t => t.title === 'Elaboració del temari')!.paymentId).toBeNull()
   })
 
+  it('«Prepara el projecte» before winning previews through the offer, even for someone who cannot see its service', async () => {
+    const { admin, laia, area, tpl, offer } = await setup()
+    await getDb().update(projectTemplates).set({ archivedAt: new Date() }).where(eq(projectTemplates.id, tpl.id)) // archived after it was chosen
+    const pv = await previewOfferPlan(laia, offer.id, { areaId: area.id, startDate: '2027-01-04', roles: { Formació: laia.userId } })
+    expect(pv.project).toBeNull()
+    expect(pv.preview.tasks.find(t => t.key === 'syllabus')).toMatchObject({ dueDate: '2027-01-14', assigneeId: laia.userId })
+    expect(await getDb().select().from(tasks)).toEqual([])
+    const plain = await createPlanned(admin, offer.clientId, { name: 'Sense servei' })
+    await expectFail(previewOfferPlan(admin, plain.id, { areaId: area.id, roles: {} }), 400, 'no_service')
+    await winPlanned(admin, offer.id, { version: offer.version, areaId: area.id, startDate: '2027-01-04' })
+    await expectFail(previewOfferPlan(admin, offer.id, { areaId: area.id, roles: {} }), 409, 'planned_project_closed')
+  })
+
   it('prepared at once (`template` with edits) the project is born active with its tasks', async () => {
     const { admin, laia, area, tpl, offer } = await setup()
     const won = await winPlanned(admin, offer.id, { version: offer.version, areaId: area.id, startDate: '2027-01-04', template: { id: tpl.id, startDate: '2027-01-04', roles: { Formació: laia.userId } } })
@@ -155,6 +168,17 @@ describe('OR-4 a quote from the service, accepted when winning', () => {
     const qms = await getDb().select().from(quoteMilestones).where(eq(quoteMilestones.quoteId, q.id)).orderBy(asc(quoteMilestones.position))
     expect(pays.map(x => x.quoteMilestoneId)).toEqual(qms.map(m => m.id))
     expect((await getOrigin(admin, won.projectId!)).quotes).toMatchObject([{ id: q.id, status: 'accepted' }])
+  })
+
+  it('a quote from a service never takes its prices into another currency', async () => {
+    const s = await setup()
+    const minerva = await saveLegalEntity(s.admin, { name: 'Minerva', currency: 'EUR', country: 'AD', active: true, ...fiscal })
+    await createTaxRate(s.admin, minerva.id, { name: 'IGI', percent: '4.5', isDefault: true })
+    await updateTemplate(s.admin, s.tpl.id, { ...exampleTemplate(), quoteLines: [{ description: 'Curs de 20 h', quantity: '20', unit: 'hour', unitPrice: '60' }], version: s.tpl.version })
+    await getDb().update(projectTemplates).set({ currency: 'USD' }).where(eq(projectTemplates.id, s.tpl.id))
+    await expectFail(createQuote(s.admin, routes.createQuote.body.parse({ clientId: s.acme.id, plannedProjectId: s.offer.id, issueDate: '2026-12-11', lines: [], fromTemplate: true })), 400, 'currency_mismatch')
+    const usd = await createQuote(s.admin, routes.createQuote.body.parse({ clientId: s.acme.id, plannedProjectId: s.offer.id, issueDate: '2026-12-11', currency: 'USD', lines: [], fromTemplate: true }))
+    expect(usd.lines.map(l => l.unitPrice)).toEqual(['60.00'])
   })
 
   it('accepting the quote with `winPlanned` needs the start date of the service; without the flag the win cannot accept', async () => {

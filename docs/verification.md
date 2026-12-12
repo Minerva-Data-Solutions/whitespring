@@ -22,6 +22,8 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | Tota la suite (després de la ronda 1) | `bun run test` | 136 fitxers, 1399 correctes, 2 omeses, 0 fallades |
 | Jutge, ronda 2 (Codex): aprovació `finance` d'una oferta amb servei amb imports (promesa sense `await`); proposta de guanyar i acceptar amb `accounting` i `finance`; marge fix exacte en reprogramar; esquema `ProjectPrepared` per a la vista prèvia de preparar | `tests/pipeline-agents.test.ts`, `tests/offer-schedule.test.ts`, `tests/contracts.test.ts` (ara també comprova la resposta amb `preview`), que fallen sense les correccions | en verd |
 | Tota la suite (després de la ronda 2) | `bun run test` | 136 fitxers, 1401 correctes, 2 omeses, 0 fallades |
+| Jutge, ronda 3 (Codex): vista prèvia de «Prepara el projecte» a través de l'oferta (`POST /planned-projects/{id}/plan`); preus del servei en una altra moneda; festius abans de l'inici amb una data a mà; bloqueig de la cadena en crear | `tests/offer-win.test.ts`, `tests/offer-instantiate.test.ts`, `tests/contracts.test.ts` (les tres primeres fallen sense les correccions; el bloqueig en crear no té prova pròpia, és el mateix de la ronda 1) | en verd |
+| Tota la suite (després de la ronda 3) | `bun run test` | 136 fitxers, 1404 correctes, 2 omeses, 0 fallades |
 | e2e completa | `bun run build && bun run test:e2e` | PENDENT |
 
 ## v0.36.6 — cerca ràpida (⌘K)

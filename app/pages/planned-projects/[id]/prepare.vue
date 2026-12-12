@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // «Prepara el projecte» from an offer (v0.37.0, offer-to-project OR-7): opened by the «Guanyada» dialog with the area,
-// owner, start date and (optionally) the sent quote to accept. The chain previews with the service template
-// (`instantiate` with `preview`), and «Crea el projecte» wins the offer with the edited structure in one step
+// owner, start date and (optionally) the sent quote to accept. The chain previews through the offer (`plan`: its own
+// service, even one this person cannot see, as winning does), and «Crea el projecte» wins the offer with the edited structure in one step
 // (`win` with `template`, all or nothing), then opens the new project.
 import type { PlanAnswer, PlanBody } from '~/components/PrepareChain.vue'
 
@@ -23,9 +23,8 @@ useHead({ title: () => t('prepare.title') })
 
 function preview(body: PlanBody & { preview: true }) {
   const o = offer.value!
-  return $fetch<PlanAnswer>(`/api/v1/project-templates/${o.templateId}/instantiate` as string, {
-    method: 'POST', body: { name: o.name, areaId, clientId, currency: o.currency, ...body },
-  })
+  const { preview: _, ...edits } = body
+  return $fetch<PlanAnswer>(`/api/v1/planned-projects/${o.id}/plan` as string, { method: 'POST', body: { areaId, ...edits } })
 }
 async function create(body: PlanBody, key: string) {
   const o = offer.value!

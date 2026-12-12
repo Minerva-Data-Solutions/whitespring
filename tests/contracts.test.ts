@@ -81,7 +81,7 @@ import { archiveTemplate as archiveProjectTemplate, createTemplate as createProj
 import { saveAsTemplate as saveProjectAsTemplate } from '../server/services/templates/snapshot'
 import { instantiateTemplate as instantiateProjectTemplate } from '../server/services/templates/instantiate'
 import { createExampleTemplate } from '../server/services/templates/example'
-import { getChain, getOrigin, prepareProject, reschedule } from '../server/services/chain'
+import { getChain, getOrigin, prepareProject, previewOfferPlan, reschedule } from '../server/services/chain'
 import { applyChangeSet as applyAssistantChangeSet, getChangeSet as getAssistantChangeSet, submitTranscript as submitAssistantTranscript, updateChangeItem as updateAssistantChangeItem } from '../server/services/assistant/transcripts'
 import { codexStatus as getMyCodex, connectCodex as connectMyCodex } from '../server/services/assistant/codex'
 import { serviceExecutor, serviceRunner } from './route-runner'
@@ -797,6 +797,7 @@ beforeAll(async () => {
   const example = r('createExampleTemplate', await createExampleTemplate(admin)) as { id: string }
   // ---- offer → project (v0.37.0)
   const offer = r('createPlannedProject', await createPlanned(admin, client.id, { name: 'Formació', templateId: example.id })) as { id: string, version: number }
+  r('planPlannedProject', await previewOfferPlan(admin, offer.id, { areaId: area.id, startDate: '2027-02-01', roles: {} }))
   const wonOffer = r('winPlannedProject', await winPlanned(admin, offer.id, { version: offer.version, areaId: area.id, startDate: '2027-02-01' })) as { projectId: string }
   r('getProjectOrigin', await getOrigin(admin, wonOffer.projectId))
   moreResults.push(['prepareProject', await prepareProject(admin, wonOffer.projectId, { roles: {}, preview: true })])

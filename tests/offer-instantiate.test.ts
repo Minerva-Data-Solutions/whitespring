@@ -48,6 +48,14 @@ describe('OR-3 a project from a service', () => {
     expect(notes.map(n => [n.userId, n.title])).toEqual([[admin.userId, 'Formació Acme · Inici']])
   })
 
+  it('a date by hand before the start still counts the holidays after it', async () => {
+    const { admin, area, tpl } = await setup()
+    const tasks = exampleTemplate().tasks!.map(t => (t.key === 'index' ? { ...t, dueDate: '2027-01-05' } : t))
+    const pv = await instantiateTemplate(admin, tpl.id, { name: 'Prova', areaId: area.id, startDate: '2027-01-11', preview: true, tasks })
+    // Tuesday 5 + 5 working days, skipping the holiday on Wednesday 6 = Wednesday 13.
+    expect(pv.preview!.tasks.find(t => t.key === 'syllabus')).toMatchObject({ dueDate: '2027-01-13' })
+  })
+
   it('the preview applies the edits: renamed, removed, added tasks, a date by hand, warnings, nothing written', async () => {
     const { admin, area, tpl } = await setup()
     const base = exampleTemplate().tasks!

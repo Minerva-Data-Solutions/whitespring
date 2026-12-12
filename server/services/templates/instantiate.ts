@@ -167,7 +167,7 @@ export async function plan(db: DbOrTx, actor: Actor, templateId: string, input: 
   let moved = 0
   const anchor = input.startDate ?? pinned[0] ?? null
   const cal = anchor && (offsets.length || chained || pinned.length)
-    ? await workdays(db, addDays(anchor, Math.min(0, ...offsets)), [addDays(anchor, Math.max(0, ...offsets) + (chained ? CHAIN_SPAN_DAYS : 0)), pinned[pinned.length - 1] ?? anchor].sort().pop()!)
+    ? await workdays(db, [addDays(anchor, Math.min(0, ...offsets)), pinned[0] ?? anchor].sort()[0]!, [addDays(anchor, Math.max(0, ...offsets) + (chained ? CHAIN_SPAN_DAYS : 0)), pinned[pinned.length - 1] ?? anchor].sort().pop()!)
     : null
   if (!input.startDate) { if (offsets.length || chained) warnings.push({ code: 'no_start_date' }) }
   else if (cal && (offsets.length || chained)) {

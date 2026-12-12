@@ -15,7 +15,7 @@ import { audit } from './audit'
 import { fail } from './errors'
 import { onceByKey } from './idempotency'
 import { getProject, requireVisibleProject } from './projects'
-import { insertPlanTasks, names, plan, previewTask, type PlanPayment, type PlanTask, type Warning } from './templates/instantiate'
+import { InstantiateBody, insertPlanTasks, names, plan, previewTask, type PlanPayment, type PlanTask, type Warning } from './templates/instantiate'
 import { canSeeTemplate } from './templates/templates'
 import { PlanEdits } from './templates/win-template'
 
@@ -103,6 +103,36 @@ export async function prepareProject(actor: Actor, projectId: string, raw: Prepa
     return { warnings: [...pl.warnings, ...warnings] }
   })
   return { project: await getProject(actor, projectId), preview: null, warnings: out.warnings }
+}
+
+export const OfferPlanBody = PrepareBody.omit({ preview: true }).extend({
+  areaId: z.uuid().meta({ description: 'The area the project will be created in (the same one sent to win it)' }),
+})
+export type OfferPlanInput = z.input<typeof OfferPlanBody>
+
+/**
+ * POST /planned-projects/{id}/plan: «Prepara el projecte» before winning — what winning this open offer with its service
+ * (and these edits) would create. Nothing is written. Checked like winning it: the offer's own service, even one the
+ * caller cannot see or that was archived after it was chosen (the same structure winning would create anyway).
+ */
+export async function previewOfferPlan(actor: Actor, offerId: string, raw: OfferPlanInput) {
+  requireInternal(actor)
+  const input = OfferPlanBody.parse(raw)
+  const db = getDb()
+  const [o] = await db.select().from(plannedProjects).where(eq(plannedProjects.id, offerId))
+  if (!o) fail(404, 'not_found')
+  if (o!.archivedAt || o!.status === 'won' || o!.status === 'lost') fail(409, 'planned_project_closed')
+  if (!o!.templateId) fail(400, 'no_service')
+  const pl = await plan(db, actor, o!.templateId!, InstantiateBody.parse({
+    name: o!.name, areaId: input.areaId, clientId: o!.clientId, currency: o!.currency, startDate: input.startDate ?? null,
+    roles: input.roles, milestones: input.milestones, tasks: input.tasks,
+  }), { trusted: true })
+  const people = await names(db, [...new Set(pl.tasks.map(x => x.assigneeId).filter((u): u is string => !!u))])
+  return {
+    project: null,
+    preview: { milestones: pl.milestones, tasks: pl.tasks.map(x => previewTask(x, people)), payments: pl.payments },
+    warnings: pl.warnings,
+  }
 }
 
 /**

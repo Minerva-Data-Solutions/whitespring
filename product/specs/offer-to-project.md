@@ -139,10 +139,11 @@ Decisions de spec, INICIALS (2026-12-11, preses pel lead amb l'autonomia que el 
 | `GET /projects/{id}/origin` | Origen del projecte. |
 | `GET /projects/{id}/chain` | Fases, tasques amb dependència, «per programar», avisos, N per reprogramar i cobraments (projecció). |
 | `POST /projects/{id}/reschedule` | `{ taskId, dueDate?, preview?, expectedChanges? }` → canvis abans → després. `Idempotency-Key`; `409 stale` si `expectedChanges` ja no coincideix. |
+| `POST /planned-projects/{id}/plan` | `{ areaId, startDate?, roles, milestones?, tasks? }` → el que crearia guanyar-la amb el seu servei (vista prèvia de «Prepara el projecte» abans de guanyar; el servei de l'oferta encara que no el vegi o s'hagi arxivat, com guanyar). No escriu res. `400 no_service`, `409 planned_project_closed`. |
 | `POST /projects/{id}/prepare` | `{ startDate, roles, milestones?, tasks?, preview? }`; `409 already_prepared`. |
 | `POST/PATCH /projects/{id}/tasks`, `/tasks/{id}` | + `afterTaskId`, `lagMinDays`, `lagMaxDays`, `parallel`, `paymentId`. Errors `dependency_cycle`, `invalid_relation`. |
 
-Errors nous: `dependency_cycle`, `start_date_required`, `already_prepared`, `payment_plan_mismatch` (els % no sumen 100),
+Errors nous: `no_service`, `dependency_cycle`, `start_date_required`, `already_prepared`, `payment_plan_mismatch` (els % no sumen 100),
 `invalid_payment`, `quote_not_sendable`.
 
 ## Schema

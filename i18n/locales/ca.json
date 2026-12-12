@@ -2741,6 +2741,7 @@
     "payment_plan_mismatch": "Els percentatges del pla de cobrament han de sumar exactament 100 %.",
     "invalid_payment": "Aquest cobrament no és d'aquest projecte.",
     "already_prepared": "Aquest projecte ja està preparat.",
+    "no_service": "Aquesta oferta no té servei: guanya-la sense preparar.",
     "signal_not_active": "Aquest senyal ja no compta: no cal reconèixer-lo. Torna a carregar la salut del projecte.",
     "already_acknowledged": "Aquest senyal ja està reconegut.",
     "invalid_until": "La data ha de ser entre demà i d'aquí a 30 dies.",

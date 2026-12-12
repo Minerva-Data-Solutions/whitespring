@@ -225,6 +225,8 @@ export async function createQuote(actor: Actor, input: z.output<typeof QuoteInpu
     const validUntil = input.validUntil ?? null
     checkValidity(issueDate, validUntil)
     const service = input.fromTemplate && input.plannedProjectId ? await serviceOf(tx, input.plannedProjectId) : null
+    // The service's prices are in its own currency: never reread as another one (no conversion here).
+    if (service && !input.lines.length && service.lines.length && service.currency && service.currency !== (input.currency ?? entity.currency)) fail(400, 'currency_mismatch')
     const fromService = service && !input.lines.length ? (service.lines as LineInput[]) : input.lines
     const { lines, totals, columns } = await newDraft(tx, entity, client, { ...input, lines: fromService }, issueDate)
     const [row] = await tx.insert(quotes).values({
@@ -242,10 +244,10 @@ async function serviceOf(db: DbOrTx, plannedProjectId: string) {
   const [o] = await db.select({ templateId: plannedProjects.templateId }).from(plannedProjects).where(eq(plannedProjects.id, plannedProjectId))
   if (!o?.templateId) return null
   const [[t], payments] = await Promise.all([
-    db.select({ lines: projectTemplates.quoteLines }).from(projectTemplates).where(eq(projectTemplates.id, o.templateId)),
+    db.select({ lines: projectTemplates.quoteLines, currency: projectTemplates.currency }).from(projectTemplates).where(eq(projectTemplates.id, o.templateId)),
     db.select({ label: projectTemplatePayments.label, percent: projectTemplatePayments.percent }).from(projectTemplatePayments).where(eq(projectTemplatePayments.templateId, o.templateId)).orderBy(asc(projectTemplatePayments.position)),
   ])
-  return { templateId: o.templateId, lines: t?.lines ?? [], payments }
+  return { templateId: o.templateId, lines: t?.lines ?? [], currency: t?.currency ?? null, payments }
 }
 
 /** The current revision as it stands, for `quote_revisions` (amounts included, as stored). */
