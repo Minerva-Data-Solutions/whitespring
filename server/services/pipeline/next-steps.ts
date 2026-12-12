@@ -136,7 +136,8 @@ export async function updateStep(actor: Actor, id: string, input: Partial<StepIn
   const db = getDb()
   const s = await requireOpen(db, id)
   if (input.assigneeId) await requireInternalUser(db, input.assigneeId, { personOnly: true })
-  await db.transaction(async (tx) => {
+  const { date: today } = await localNow()
+  return db.transaction(async (tx) => {
     const [u] = await tx.update(clientNextSteps).set({
       ...(input.title !== undefined ? { title: input.title.trim() } : {}),
       ...(input.assigneeId ? { assigneeId: input.assigneeId } : {}),
@@ -150,8 +151,11 @@ export async function updateStep(actor: Actor, id: string, input: Partial<StepIn
       ...(input.assigneeId && input.assigneeId !== s.assigneeId ? { assignee: { from: s.assigneeId, to: input.assigneeId } } : {}),
       ...(input.dueDate && input.dueDate !== s.dueDate ? { dueDate: { from: s.dueDate, to: input.dueDate } } : {}),
     })
+    // Read inside the transaction (the row is still locked by this write): the version returned is the one written,
+    // so the UI's «Desfés» of this edit can never overwrite a later one (409 stale).
+    const [r] = await select(tx).where(eq(clientNextSteps.id, id))
+    return view(r!, today)
   })
-  return getStep(actor, id)
 }
 
 /**

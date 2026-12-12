@@ -65,10 +65,12 @@ async function liveEvents(db: DbOrTx, client: typeof clientAccounts.$inferSelect
     ? await db.select({ id: clientActivities.id, version: clientActivities.version, archivedAt: clientActivities.archivedAt, authorId: clientActivities.authorId }).from(clientActivities).where(inArray(clientActivities.id, noteIds))
     : []).map(n => [n.id, n]))
   const undone = new Set(rows.map(r => (r.changes as Changes | null)?.undoOf).filter((x): x is string => !!x))
-  const live = rows.filter(r => !(r.changes as Changes | null)?.undoOf && !undone.has(r.id) && actionOf(r))
-  // Only the newest live event of a resource can be undone, and only while what it did is still so.
+  const kept = rows.filter(r => !(r.changes as Changes | null)?.undoOf && !undone.has(r.id))
+  const live = kept.filter(r => actionOf(r))
+  // Only the newest event of a resource can be undone, and only while what it did is still so. «Newest» counts the
+  // changes the feed does not show too (a Lost reason corrected, an offer back to idea): undoing past them would lose them.
   const newest = new Map<string, string>()
-  for (const r of live) newest.set(r.resourceId, r.id)
+  for (const r of kept) newest.set(r.resourceId, r.id)
   const undoable = (r: EventRow) => {
     if (newest.get(r.resourceId) !== r.id) return false
     const c = (r.changes ?? {}) as Changes

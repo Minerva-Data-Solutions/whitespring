@@ -148,4 +148,23 @@ describe('OR-12 the client feed', () => {
     const now = (await listPlanned(admin, forn.id))[0]!
     expect(now.status).toBe(undo.status === 'fulfilled' ? 'idea' : 'lost')
   })
+
+  it('«Desfés» a move into Lost is refused once someone corrected the reason (same stage, not in the feed)', async () => {
+    const { admin, ana, forn } = await setup()
+    const lost = await moveStage(admin, forn.id, { stage: 'lost', lostReason: 'price', lostNote: 'Massa car', version: 1 })
+    const [entry] = (await clientFeed(admin, forn.id)).items
+    await moveStage(ana, forn.id, { stage: 'lost', lostReason: 'timing', lostNote: 'Ho tornaran a mirar al març', version: lost.version })
+    expect((await clientFeed(admin, forn.id)).items.find(i => i.id === entry!.id)).toMatchObject({ event: { undo: false } })
+    await expectFail(undoEvent(admin, forn.id, entry!.id), 409, 'undo_stale')
+    expect(await getCard(admin, forn.id)).toMatchObject({ stage: 'lost', lostReason: 'timing' })
+  })
+
+  it('editing a step returns the version that edit wrote, so its «Desfés» never overwrites a later edit', async () => {
+    const { admin, forn } = await setup()
+    const s = await createStep(admin, forn.id, { title: 'Trucar', dueDate: '2026-12-14' })
+    const edited = await updateStep(admin, s.id, { version: s.version, dueDate: '2026-12-15' })
+    expect(edited).toMatchObject({ version: s.version + 1, dueDate: '2026-12-15' })
+    await updateStep(admin, s.id, { version: edited.version, title: 'Trucar al Pere' })
+    await expectFail(updateStep(admin, s.id, { version: edited.version, dueDate: '2026-12-14' }), 409, 'stale')
+  })
 })
