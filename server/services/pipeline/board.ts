@@ -4,6 +4,7 @@ import { and, asc, eq, ilike, inArray, isNull, lt, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../../database'
 import { clientAccounts, clientNextSteps, plannedProjects, projects, user } from '../../database/schema'
 import { CLIENT_SOURCES, CLIENT_STAGES, LOST_REASONS } from '../../database/schema/work'
+import { STEP_STAGES } from '../../../shared/utils/pipeline'
 import { requireInternalUser, type Actor } from '../access/actor'
 import { projectVisible } from '../access/scope'
 import { audit } from '../audit'
@@ -19,6 +20,8 @@ export type Source = typeof CLIENT_SOURCES[number]
 
 const requireInternal = (actor: Actor) => { if (actor.role === 'client') fail(403, 'forbidden') }
 const DAY = 86_400_000
+/** Whole days since the client entered its stage (the card's and the record's «N dies»). */
+export const daysInStage = (since: Date, now = Date.now()) => Math.max(0, Math.floor((now - since.getTime()) / DAY))
 
 /** Open projects of a client that the actor can see (never a count that reveals private areas). */
 const openProjects = (actor: Actor) => sql<number>`(select count(*)::int from ${projects} where ${projects.clientId} = ${clientAccounts.id}
@@ -62,7 +65,7 @@ async function decorate(actor: Actor, rows: CardRow[]) {
     const mine = planned.filter(p => p.clientId === r.id)
     const ready = prepare.filter(p => p.clientId === r.id)
     return {
-      ...r, daysInStage: Math.max(0, Math.floor((now - r.stageChangedAt.getTime()) / DAY)), nextStep: steps.get(r.id) ?? null,
+      ...r, daysInStage: daysInStage(r.stageChangedAt, now), nextStep: steps.get(r.id) ?? null,
       openPlanned: mine.length, ...(actor.canViewFinance ? { plannedValue: sumValues(mine) } : {}),
       toPrepare: ready.map(p => ({ projectId: p.projectId, offerName: p.offerName })), _planned: mine, _templates: [...mine.map(p => p.templateId), ...ready.map(p => p.templateId)],
     }
@@ -71,7 +74,7 @@ async function decorate(actor: Actor, rows: CardRow[]) {
 const strip = <T extends { _planned: unknown, _templates: unknown }>({ _planned, _templates, ...card }: T) => card
 
 /** A next step is expected in these stages (04): not on hold (it shows the date to resume), not lost. */
-export const NEEDS_STEP: Stage[] = ['prospect', 'talking', 'proposal_sent', 'active']
+export const NEEDS_STEP: Stage[] = [...STEP_STAGES]
 export type Attention = 'overdue' | 'no_step'
 export interface BoardFilter { ownerId?: string, includeInactive?: boolean, templateId?: string, q?: string, attention?: Attention }
 

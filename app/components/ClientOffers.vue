@@ -40,7 +40,7 @@ async function createQuote(p: Planned) {
   catch (e) { toasts.error(e) }
   finally { creatingQuote.value = null }
 }
-const REASONS = ['price', 'timing', 'competitor', 'no_response', 'other'] as const
+const REASONS = LOST_REASONS
 const items = computed(() => props.offers)
 const stack = (k: Planned['stack']) => items.value.filter(p => p.stack === k)
 const pct = (p: string) => Number(p).toLocaleString(locale.value, { maximumFractionDigits: 3 })

@@ -39,8 +39,8 @@ const tab = computed<Tab>(() => (TABS.value as string[]).includes(String(route.q
 const setTab = (k: Tab) => router.replace({ query: { ...route.query, tab: k === 'sales' ? undefined : k } })
 
 const stageName = (s: string) => t(`pipeline.stage.${s}`)
-const STAGES = ['prospect', 'talking', 'proposal_sent', 'active', 'on_hold', 'lost'] as const
-const stageItems = computed(() => STAGES.map(s => ({ key: s, label: s === 'lost' ? t('crm.lostEllipsis') : stageName(s), checked: o.value?.stage === s, separated: s === 'on_hold' })))
+const stageMenu = useStageMenu()
+const stageItems = computed(() => stageMenu(o.value?.stage ?? ''))
 const movable = computed(() => (o.value ? { id, name: o.value.name, stage: o.value.stage, version: o.value.version } : null))
 const day = (d: string) => formatDay(d, locale.value, today.value)
 const when = (s: Step) => [day(s.dueDate), s.dueTime].filter(Boolean).join(' · ')
@@ -48,11 +48,6 @@ const next = computed(() => o.value?.steps[0] ?? null)
 const rest = computed(() => o.value?.steps.slice(1) ?? [])
 const ref_ = (s: Step): StepRef => ({ id: s.id, clientId: id, clientName: o.value!.name, title: s.title, assigneeId: s.assigneeId, dueDate: s.dueDate, dueTime: s.dueTime, version: s.version })
 const who = computed(() => ({ id, name: o.value?.name ?? '' }))
-const stepActions = computed(() => [{ key: 'edit', label: t('crm.editEllipsis') }, { key: 'convert', label: t('nextStep.convert') }, { key: 'cancel', label: t('nextStep.cancel'), danger: true }])
-function stepAct(s: Step, key: string) {
-  if (key === 'cancel') dialogs.value?.cancel(who.value, ref_(s))
-  else dialogs.value?.open(key as 'edit' | 'convert', who.value, ref_(s))
-}
 async function toOthers() {
   setTab('sales')
   await nextTick()
@@ -159,7 +154,7 @@ async function removeContact(cid: string) {
           </p>
           <div class="flex gap-1.5 mt-1">
             <button type="button" class="btn btn-primary btn-sm gap-1.5" :aria-label="`${t('nextStep.complete')}: ${next.title}`" @click="dialogs?.open('complete', who, ref_(next))"><AppIcon name="check" :size="14" />{{ t('nextStep.complete') }}</button>
-            <MenuButton :id="`next-menu-${next.id}`" :text="t('crm.more')" :label="t('crm.rec.stepActions', { title: next.title })" :items="stepActions" button-class="btn btn-ghost btn-sm" @pick="k => stepAct(next!, k)" />
+            <StepMenu :id="`next-menu-${next.id}`" :text="t('crm.more')" :label="t('crm.rec.stepActions', { title: next.title })" :step="ref_(next)" :dialogs="dialogs" button-class="btn btn-ghost btn-sm" />
           </div>
         </template>
         <template v-else>
@@ -193,7 +188,7 @@ async function removeContact(cid: string) {
               <li v-for="s in rest" :key="s.id" class="p-3 flex items-center gap-2">
                 <div class="min-w-0 flex-1"><p class="font-semibold break-words">{{ s.title }}</p><p class="text-meta muted inline-flex items-center gap-1.5">{{ when(s) }} · <AvatarDot :name="s.assigneeName" />{{ s.assigneeName }}</p></div>
                 <button type="button" class="btn btn-ghost btn-sm" :aria-label="`${t('nextStep.complete')}: ${s.title}`" @click="dialogs?.open('complete', who, ref_(s))"><AppIcon name="check" :size="14" />{{ t('nextStep.complete') }}</button>
-                <MenuButton :id="`step-menu-${s.id}`" icon="dots" :label="t('crm.rec.stepActions', { title: s.title })" :items="stepActions" @pick="k => stepAct(s, k)" />
+                <StepMenu :id="`step-menu-${s.id}`" :label="t('crm.rec.stepActions', { title: s.title })" :step="ref_(s)" :dialogs="dialogs" />
               </li>
             </ul>
           </section>

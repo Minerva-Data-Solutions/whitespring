@@ -4,7 +4,7 @@
 // when, what and for which client (and its stage), who, «Completa…» and «···» (edit, turn into a task, cancel).
 import type { StepRef } from './StepDialog.vue'
 interface Step extends StepRef { assigneeName: string, clientStage: string, state: string | null, group: 'overdue' | 'today' | 'this_week' | 'next_week' | 'later' | null, daysLate: number }
-const props = defineProps<{ dialogs: { open: (m: 'complete' | 'edit' | 'convert', c: { id: string, name: string }, s: StepRef) => void, cancel: (c: { id: string, name: string }, s: StepRef) => void } }>()
+defineProps<{ dialogs: { open: (m: 'complete' | 'edit' | 'convert', c: { id: string, name: string }, s: StepRef) => void, cancel: (c: { id: string, name: string }, s: StepRef) => void } }>()
 const { t, locale } = useI18n()
 const me = useMe()
 const tz = useTz()
@@ -27,11 +27,6 @@ function heading(g: typeof GROUPS[number]) {
 }
 const label = (s: Step) => `${s.title} · ${s.clientName}`
 const client = (s: Step) => ({ id: s.clientId, name: s.clientName })
-const actions = computed(() => [{ key: 'edit', label: t('crm.editEllipsis') }, { key: 'convert', label: t('nextStep.convert') }, { key: 'cancel', label: t('nextStep.cancel'), danger: true }])
-function act(s: Step, key: string) {
-  if (key === 'cancel') props.dialogs.cancel(client(s), s)
-  else props.dialogs.open(key as 'edit' | 'convert', client(s), s)
-}
 </script>
 
 <template>
@@ -67,7 +62,7 @@ function act(s: Step, key: string) {
             <p class="text-sm inline-flex items-center gap-2 max-md:col-start-2"><AvatarDot :name="s.assigneeName" />{{ s.assigneeName }}</p>
             <div class="flex items-center gap-1 max-md:col-start-2">
               <button :id="`complete-${s.id}`" type="button" class="btn btn-sm gap-1.5" :aria-label="`${t('nextStep.complete')}: ${label(s)}`" @click="dialogs.open('complete', client(s), s)"><AppIcon name="check" :size="14" />{{ t('nextStep.complete') }}</button>
-              <MenuButton :id="`step-menu-${s.id}`" icon="dots" :label="t('common.actionsFor', { name: label(s) })" :items="actions" @pick="k => act(s, k)" />
+              <StepMenu :id="`step-menu-${s.id}`" :label="t('common.actionsFor', { name: label(s) })" :step="s" :dialogs="dialogs" />
             </div>
           </li>
         </ul>

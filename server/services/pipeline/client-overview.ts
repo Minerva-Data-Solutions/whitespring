@@ -13,11 +13,11 @@ import { fail, notFound } from '../errors'
 import { paymentsView } from '../project-payments'
 import { canSeeTemplate } from '../templates/templates'
 import { fromCents, toCents } from '../../../shared/utils/money'
+import { daysInStage } from './board'
 import { localNow, listSteps } from './next-steps'
 import { plannedView } from './planned-projects'
 
 const MAIN = ['prospect', 'talking', 'proposal_sent', 'active'] as const
-const DAY = 86_400_000
 
 /** The four main stages, done up to the current one; a paused or lost client is off that road: one entry. */
 export function stagePath(stage: string) {
@@ -100,7 +100,7 @@ export async function getClientOverview(actor: Actor, clientId: string) {
 
   return {
     id: client.id, name: client.name, status: client.status, stage: client.stage, stageChangedAt: client.stageChangedAt,
-    daysInStage: Math.max(0, Math.floor((Date.now() - client.stageChangedAt.getTime()) / DAY)), lostReason: client.lostReason, lostNote: client.lostNote, version: client.version,
+    daysInStage: daysInStage(client.stageChangedAt), lostReason: client.lostReason, lostNote: client.lostNote, version: client.version,
     salesOwner: client.salesOwnerId ? { id: client.salesOwnerId, name: client.salesOwnerName ?? '' } : null,
     contact: contact ?? null,
     path: stagePath(client.stage),

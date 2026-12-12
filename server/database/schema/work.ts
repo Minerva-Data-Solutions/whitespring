@@ -2,14 +2,14 @@
 import { sql } from 'drizzle-orm'
 import { bigint, boolean, char, check, date, foreignKey, index, integer, numeric, pgTable, primaryKey, text, unique, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
 import { PAYMENT_MOMENTS, PAYMENT_STATUSES, PHASE_TONES } from '../../../shared/utils/offer'
+import { CLIENT_STAGES, LOST_REASONS } from '../../../shared/utils/pipeline'
 import { user } from './auth'
 import { goals } from './goals'
 import { stamps, ts } from './columns'
 import { legalEntities, workAreas } from './core'
 
 
-export const CLIENT_STAGES = ['prospect', 'talking', 'proposal_sent', 'active', 'on_hold', 'lost'] as const
-export const LOST_REASONS = ['price', 'timing', 'competitor', 'no_response', 'other'] as const
+export { CLIENT_STAGES, LOST_REASONS }
 export const CLIENT_SOURCES = ['referral', 'website', 'social', 'event', 'other'] as const
 
 export const clientAccounts = pgTable('client_accounts', {

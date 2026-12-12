@@ -7,10 +7,10 @@ const props = defineProps<{ stages: BoardStage[], finance: boolean }>()
 const emit = defineEmits<{ move: [c: ClientCard, stage: string], complete: [c: ClientCard], plan: [c: ClientCard] }>()
 const { t } = useI18n()
 const { money } = useFormat()
-const STAGES = ['prospect', 'talking', 'proposal_sent', 'active', 'on_hold', 'lost'] as const
 const SWATCH: Record<string, string> = { prospect: 'bg-[var(--tone-sky)]', talking: 'bg-[var(--tone-lilac)]', proposal_sent: 'bg-[var(--tone-sand)]', active: 'bg-[var(--tone-sage)]', on_hold: 'bg-base-100', lost: 'bg-base-100 border-dashed' }
 const rows = computed(() => props.stages.flatMap(s => s.clients))
-const stageItems = (c: ClientCard) => STAGES.map(s => ({ key: s, label: s === 'lost' ? t('crm.lostEllipsis') : t(`pipeline.stage.${s}`), checked: s === c.stage, separated: s === 'lost' }))
+const stageMenu = useStageMenu()
+const stageItems = (c: ClientCard) => stageMenu(c.stage)
 const days = (n: number) => (n === 0 ? t('due.today') : t('crm.days', { n }, n))
 const value = (c: ClientCard) => (c.plannedValue?.totals.length ? c.plannedValue.totals.map(x => money(x.amount, x.currency)).join(' · ') : t('crm.noAmount'))
 </script>

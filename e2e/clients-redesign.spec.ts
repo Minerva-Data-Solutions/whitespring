@@ -66,6 +66,8 @@ test('Kanban: find it, complete the overdue step on the card and undo it; move i
   await expect(page.getByRole('menuitemradio', { name: 'En conversa' })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('status').filter({ hasText: `${name}: de Potencial a En conversa.` }).first()).toBeAttached()
+  // The card moves to its new column once the board is read again; the focus follows it there.
+  await page.waitForLoadState('networkidle')
   await expect(mover).toBeFocused()
   await page.keyboard.press('End')
   await expect(page.getByRole('menuitemradio', { name: 'Perdut…' })).toBeFocused()

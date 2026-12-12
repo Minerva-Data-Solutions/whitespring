@@ -8,7 +8,6 @@ const emit = defineEmits<{ complete: [], plan: [] }>()
 const { t, locale } = useI18n()
 const tz = useTz()
 const today = computed(() => todayInTz(tz.value))
-const NEEDS_STEP = ['prospect', 'talking', 'proposal_sent', 'active']
 const day = (d: string) => formatDay(d, locale.value, today.value)
 </script>
 
@@ -30,7 +29,7 @@ const day = (d: string) => formatDay(d, locale.value, today.value)
     <span class="break-words">{{ step.title }}</span>
   </div>
   <p v-else-if="stage === 'lost' && lostReason" class="text-meta muted">{{ t('crm.reason', { reason: t(`pipeline.reason.${lostReason}`) }) }}</p>
-  <div v-else-if="NEEDS_STEP.includes(stage)" class="rounded-field border border-dashed border-(--edge) p-2 text-sm flex flex-col gap-0.5" :class="{ 'flex-row flex-wrap items-center gap-x-2 border-none p-0': compact }">
+  <div v-else-if="(STEP_STAGES as readonly string[]).includes(stage)" class="rounded-field border border-dashed border-(--edge) p-2 text-sm flex flex-col gap-0.5" :class="{ 'flex-row flex-wrap items-center gap-x-2 border-none p-0': compact }">
     <span class="font-semibold">{{ t('nextStep.state.none') }}</span>
     <button :id="`plan-${id}`" type="button" class="link inline-flex items-center gap-1 self-start font-semibold min-h-6" @click="emit('plan')"><AppIcon name="plus" :size="13" />{{ t('crm.planOne') }}<span class="sr-only"> · {{ name }}</span></button>
   </div>

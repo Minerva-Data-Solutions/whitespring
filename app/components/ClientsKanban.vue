@@ -12,7 +12,7 @@ export interface BoardStage { stage: string, count: number, openOffers: number, 
 const props = defineProps<{ stages: BoardStage[], finance: boolean }>()
 const emit = defineEmits<{ move: [c: ClientCard, stage: string], complete: [c: ClientCard], plan: [c: ClientCard] }>()
 const { t } = useI18n()
-const STAGES = ['prospect', 'talking', 'proposal_sent', 'active', 'on_hold', 'lost'] as const
+const STAGES = CLIENT_STAGES
 const SWATCH: Record<string, string> = { prospect: 'bg-[var(--tone-sky)]', talking: 'bg-[var(--tone-lilac)]', proposal_sent: 'bg-[var(--tone-sand)]', active: 'bg-[var(--tone-sage)]', on_hold: 'bg-base-100', lost: 'bg-base-100 border-dashed' }
 
 const narrow = ref(false)
@@ -30,7 +30,8 @@ function step(by: number) {
   if (i < 0 || i >= STAGES.length) return
   current.value = STAGES[i]!
 }
-const stageItems = (c: ClientCard) => STAGES.map(s => ({ key: s, label: s === 'lost' ? t('crm.lostEllipsis') : t(`pipeline.stage.${s}`), checked: s === c.stage, separated: s === 'lost' }))
+const stageMenu = useStageMenu()
+const stageItems = (c: ClientCard) => stageMenu(c.stage)
 const { money } = useFormat()
 const totals = (v: Value) => v.totals.map(x => money(x.amount, x.currency)).join(' · ')
 const anyValue = computed(() => props.finance && props.stages.some(s => s.openOffers > 0))
