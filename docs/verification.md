@@ -24,7 +24,7 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | Tota la suite (després de la ronda 2) | `bun run test` | 136 fitxers, 1401 correctes, 2 omeses, 0 fallades |
 | Jutge, ronda 3 (Codex): vista prèvia de «Prepara el projecte» a través de l'oferta (`POST /planned-projects/{id}/plan`); preus del servei en una altra moneda; festius abans de l'inici amb una data a mà; bloqueig de la cadena en crear | `tests/offer-win.test.ts`, `tests/offer-instantiate.test.ts`, `tests/contracts.test.ts` (les tres primeres fallen sense les correccions; el bloqueig en crear no té prova pròpia, és el mateix de la ronda 1) | en verd |
 | Tota la suite (després de la ronda 3) | `bun run test` | 136 fitxers, 1404 correctes, 2 omeses, 0 fallades |
-| e2e completa | `bun run build && bun run test:e2e` | PENDENT |
+| e2e completa (2026-12-12, build de producció) | `bun run build && bun run test:e2e`, 1428 proves en 82 projectes, en tres trams perquè la màquina era compartida i el primer va arribar al límit d'una hora a la 1347 | 1a passada: 16 fallades, totes a `a11y.spec.ts`: 12 perquè l'spec buscava «Nou projecte plantejat» i «Guanyat: crea el projecte» (reanomenats a la v0.37.0 a «Nova oferta» i «Guanyada»; corregit, 12/12 en verd en tornar-les a passar) i 4 de `quick-edit-series` (els 4 temes). Les 81 que no s'havien arribat a fer, i `installable-mobile` sencer: 91 correctes, 2 omeses. Queda `quick-edit-series`, que no depèn d'aquesta branca: el seed crea «Mirar la bústia compartida» com una sèrie de dies feiners que comença avui, i el 2026-12-12 és dissabte, així que no surt a Avui (falla els caps de setmana) |
 
 ## v0.36.6 — cerca ràpida (⌘K)
 
