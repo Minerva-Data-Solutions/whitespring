@@ -24,6 +24,21 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | Aspecte | Captures a 1280 i 390 px amb el seed e2e: Seguiment, franja de risc, línia de temps, Equip i Avui | comprovat |
 | E2E sencera | `bun run build && bun run test:e2e` | pendent (la fa el coordinador abans de publicar) |
 
+## v0.36.6 — cerca ràpida (⌘K)
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| Ordre de tasques per estat i activitat | `tests/search.test.ts`: en curs → pendents/preparades (la tocada més recentment primer) → bloquejades → en revisió → fetes → cancel·lades | en verd |
+| Qualitat del títol dins de l'estat | `tests/search.test.ts`: igual › comença › una paraula comença › conté | en verd |
+| Paraules en qualsevol ordre i errors de teclejar | `tests/search.test.ts`: «validacio formulari», «formulri», «contatce», «fomulari valdacio» troben el títol; «presupost» posa la literal abans de l'aproximada; «zzzz», «fom» i «fomr» no troben res | en verd |
+| Visibilitat amb errors de teclejar | `tests/search.test.ts`: «confidencal» no troba res d'una àrea privada aliena | en verd |
+| Ordre de clients i projectes; `stage`/`status` a la resposta | `tests/search.test.ts`; `tests/contracts.test.ts` | en verd |
+| Comodins literals | `tests/search.test.ts`, `tests/keyboard-first.test.ts` (`maq_`) | en verd |
+| Índex trigram | `EXPLAIN ANALYZE` amb 50 000 tasques sintètiques: `BitmapOr` de dos `Bitmap Index Scan on tasks_title_trgm` (literal i `<%`); índex de 7 MB; mesures de la [recerca](../product/v0.36.6/research-cerca-rapida.md): 1–15 ms en SQL (abans ~100 ms sense índex) | comprovat |
+| Paleta amb el build de producció | `playwright test` projectes `keyboard-palette`, `keyboard-palette-mobile` i `resilience` (una cerca que falla no deixa cap fila guardada) | 34/34 |
+| Tipus | `bun run typecheck` | en verd |
+| Suite completa | `bun run test`: 1364 correctes, 2 omeses; fallaven `keyboard-first` (comodí, ajustat i en verd) i `calendar-pull`, que també falla a `main` sense el canvi (v0.36.4) | sense regressions |
+
 ## v0.36.5 — menú lateral «Fitxa de pàgina» (publicada 2026-12-11)
 
 | Canvi | Prova | Resultat |

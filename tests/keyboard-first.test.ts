@@ -149,8 +149,8 @@ describe('OR-2 search, suggestions and the shortcut preference', () => {
     expect((await search(ana, 'maquetacio')).tasks).toEqual([{ id: t.id, title: 'Maquetació de la portada', projectId: web.id, projectName: 'Web', status: 'pending', assigneeName: 'Mia', dueDate: '2026-12-20', priority: 'high' }])
     expect((await search(ana, 'MAQUETACIÓ')).tasks.map(x => x.id)).toEqual([t.id])
     expect((await search(ana, 'album nandu')).projects.map(x => x.id)).toEqual([p.id])
-    // Wildcards stay literal after removing accents too.
-    expect((await search(ana, 'maquet_ci')).tasks).toEqual([])
+    // Wildcards stay literal after removing accents too (a short word, so no typo tolerance either: fast-search v0.36.6).
+    expect((await search(ana, 'maq_')).tasks).toEqual([])
   })
 
   it('mine: my open tasks by due date then priority (8); recent: where I logged time, planned or changed something, newest first', async () => {

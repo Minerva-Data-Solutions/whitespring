@@ -623,6 +623,22 @@ Encàrrec del propietari (2026-12-09), amb la v0.36.2 aprovada i encara sense fu
 | «Avisos» al menú «Més» | CONFIRMAT (propietari, 2026-12-09) | entrada amb el nombre de no llegits; tanca el menú i obre el panell amb el focus a dins |
 | Safari real a les proves | CONFIRMAT (propietari, 2026-12-09) | no: la prova imita el toc de l'iPhone dins de Chrome (un `click` sense focus) |
 
+## Cerca ràpida (hotfix, v0.36.6)
+
+Encàrrec del propietari (2026-12-11): la cerca de ⌘K ha d'anar volant, tolerar errors i ordenar primer el que és viu.
+Fast path: [brief](../product/features/fast-search.md), [spec](../product/specs/fast-search.md),
+[recerca](../product/v0.36.6/research-cerca-rapida.md); resultats a [verification](verification.md).
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| Motor de cerca | INICIAL | `pg_trgm` a PostgreSQL amb índexs GIN sobre `immutable_unaccent(...)`; cap servei extern |
+| Tolerància a errors | INICIAL | per paraula: cada paraula de 5 lletres o més pot ser a prop d'un tram del nom (`word_similarity` ≥ 0,45); dues passades, la tolerant només si la literal no omple el límit, i les seves files després; paraules en qualsevol ordre. Les transposicions en paraules curtes («fatcura») encara no: caldria un lèxic de termes (recerca, punt 7) |
+| Ordre de tasques | CONFIRMAT (propietari, 2026-12-11) | en curs → pendents i preparades → bloquejades → en revisió → fetes → cancel·lades; dins de cada estat, millor títol i activitat més recent |
+| Ordre de clients | CONFIRMAT (propietari, 2026-12-11) | actius primer, després el pipeline obert (proposta enviada, en conversa, potencial), en pausa, perduts; inactius al final (l'ordre fi, INICIAL) |
+| Ordre de projectes | INICIAL | actius → esborrany → en espera → completats → arxivats |
+| Filtre per tipus | CONFIRMAT (propietari, 2026-12-11) | cap xip: sempre tasques, projectes i clients, amb les tasques primer (fins a 10) |
+| Paleta | INICIAL | 60 ms d'espera, cancel·la la petició anterior, recorda respostes mentre és oberta i no es buida a cada tecla |
+
 ## Menú lateral «Fitxa de pàgina» (v0.36.5, publicada)
 
 Encàrrec del propietari (2026-12-11): els botons del menú lateral no li agradaven. Propostes en HTML de Grok 4.7, GPT 6.2
