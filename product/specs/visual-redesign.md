@@ -40,7 +40,7 @@ Valors per defecte dels tiquets (INICIAL, als tiquets 01–04) i decisions de sp
 - **Senyals de risc** (es manté `GET /projects/{id}/health`, codis estables): `hours_budget` (nou; hores tancades +
   sessions obertes / hores pressupostades; només amb pressupost d'hores > 0; `at_risk` ≥ 80 %, `off_track` ≥ 100 %);
   `project_due` (només passat amb feina oberta, `off_track`; ja no hi ha «a prop del venciment» amb estimació);
-  `milestone_overdue`, `tasks_blocked`, `requests_unanswered` (`at_risk`); `inactive` (14 dies, `at_risk`). Deixen de
+  `milestone_overdue`, `tasks_blocked`, `requests_unanswered` (`at_risk`); `inactive` (14 dies sense hores —sessions tancades o en marxa—, `at_risk`). Deixen de
   sortir `budget_ahead`, `cost_incomplete` i `hour_bank_exhausted` (els codis queden a l'enum per l'historial). Bossa
   d'hores: el comptador del mes avisa al 80 % i al 100 % al Seguiment, sense risc.
 - **Nivells a la UI:** `at_risk` es diu «Avís», `off_track` «En risc», `on_track` «Va bé» (els codis de l'API no canvien).

@@ -3,7 +3,7 @@
 import { and, asc, desc, eq, isNotNull, lt, sql } from 'drizzle-orm'
 import { inTurn, type DbOrTx } from '../../database'
 import {
-  budgetRevisions, clientRequests, comments, deliverables, milestones, projects, projectUpdates, tasks, timeEntries, user,
+  budgetRevisions, clientRequests, comments, milestones, projects, tasks, timeEntries, user,
 } from '../../database/schema'
 import type { HealthSignal, SignalLevel } from '../../database/schema/health'
 import { dayCount, toZoned } from '../../../shared/utils/tz'
@@ -18,7 +18,7 @@ export interface SignalResult {
   state: Exclude<SignalState, 'acknowledged'>
   level: SignalLevel | null
   reason: NotEvaluableReason | null
-  /** Civil date the signal refers to (the oldest element, the last activity, the due date); null when it has none. */
+  /** Civil date the signal refers to (the oldest element, the last logged hours, the due date); null when it has none. */
   since: string | null
   value: string | null
   threshold: string | null
@@ -55,7 +55,8 @@ export interface Facts {
   /** Seconds of the sessions still running, up to the evaluation (visual-redesign 03: they count against the budget). */
   openSeconds: number
   overdueMilestones: SignalItem[]
-  lastActivity: Date | null
+  /** The latest moment anyone logged hours on the project (a running session counts as its start). */
+  lastHoursAt: Date | null
   /** Whether the project talks to its client through requests at all (portal on or any request). */
   hasRequests: boolean
   /** Open requests whose last client word has no later reply from the team; `since` = that word's local date. */
@@ -74,14 +75,12 @@ export async function loadFacts(db: DbOrTx, projectId: string, today: string, ti
     id: projects.id, name: projects.name, status: projects.status, ownerId: projects.ownerId, dueDate: projects.dueDate,
     contractType: projects.contractType, createdAt: projects.createdAt, portalEnabled: projects.portalEnabled,
   }).from(projects).where(eq(projects.id, projectId))
-  const team = sql`${user.role} in ('admin', 'member')`
-  const [[est], [rev], [hours], overdue, [comm], [upd], requests, blocked] = await inTurn([
+  const [[est], [rev], [hours], overdue, requests, blocked] = await inTurn([
     db.select({
       done: sql<number>`coalesce(sum(${tasks.estimateMinutes}) filter (where ${tasks.status} = 'done'), 0)::int`,
       total: sql<number>`coalesce(sum(${tasks.estimateMinutes}) filter (where ${tasks.status} <> 'cancelled'), 0)::int`,
       unestimated: sql<number>`count(*) filter (where ${tasks.status} <> 'cancelled' and ${tasks.estimateMinutes} is null)::int`,
       open: sql<number>`count(*) filter (where ${OPEN})::int`,
-      lastTask: sql<Date | null>`max(${tasks.updatedAt})`,
     }).from(tasks).where(eq(tasks.projectId, projectId)),
     db.select({ budgetMinutes: budgetRevisions.budgetMinutes }).from(budgetRevisions).where(eq(budgetRevisions.projectId, projectId))
       .orderBy(desc(budgetRevisions.revision)).limit(1),
@@ -94,13 +93,6 @@ export async function loadFacts(db: DbOrTx, projectId: string, today: string, ti
       .where(and(eq(milestones.projectId, projectId), eq(milestones.status, 'open'), isNotNull(milestones.dueDate), lt(milestones.dueDate, today),
         sql`exists (select 1 from ${tasks} where ${tasks.milestoneId} = ${milestones.id} and ${OPEN})`))
       .orderBy(asc(milestones.dueDate), asc(milestones.title)),
-    // Activity of the team: comments on deliverables and requests written by internal people, and project updates.
-    db.select({ last: sql<Date | null>`max(${comments.createdAt})` }).from(comments).innerJoin(user, eq(user.id, comments.authorId))
-      .where(and(team, sql`(
-        (${comments.resourceType} = 'deliverable' and ${comments.resourceId} in (select ${deliverables.id} from ${deliverables} where ${deliverables.projectId} = ${projectId}))
-        or (${comments.resourceType} = 'client_request' and ${comments.resourceId} in (select ${clientRequests.id} from ${clientRequests} where ${clientRequests.projectId} = ${projectId})))`)),
-    db.select({ last: sql<Date | null>`max(greatest(${projectUpdates.updatedAt}, coalesce(${projectUpdates.publishedAt}, ${projectUpdates.updatedAt})))` })
-      .from(projectUpdates).where(eq(projectUpdates.projectId, projectId)),
     db.select({
       id: clientRequests.id, title: clientRequests.title, status: clientRequests.status, createdAt: clientRequests.createdAt,
       // The client's last word: the request itself or a comment on its client thread by a client user.
@@ -118,8 +110,6 @@ export async function loadFacts(db: DbOrTx, projectId: string, today: string, ti
     .map(r => ({ type: 'request' as const, id: r.id, title: r.title, since: date(r.lastClient) }))
   const blockedItems = blocked.map(b => ({ type: 'task' as const, id: b.id, title: b.title, since: date(b.since) }))
   const oldest = [...waiting, ...blockedItems].map(i => i.since!).sort()[0] ?? today
-  const lastActivity = [est?.lastTask, hours?.last, comm?.last, upd?.last].filter((d): d is Date => !!d).map(d => new Date(d))
-    .sort((a, b) => b.getTime() - a.getTime())[0] ?? null
   return {
     project: p!, today, timezone,
     progress: est && est.total > 0 ? { doneMinutes: est.done, totalMinutes: est.total, unestimatedTasks: est.unestimated } : null,
@@ -129,7 +119,7 @@ export async function loadFacts(db: DbOrTx, projectId: string, today: string, ti
     closedSeconds: hours?.closed ?? 0,
     openSeconds: Math.max(0, hours?.open ?? 0),
     overdueMilestones: overdue.map(m => ({ type: 'milestone' as const, id: m.id, title: m.title, dueDate: m.dueDate! })),
-    lastActivity,
+    lastHoursAt: hours?.last ? new Date(hours.last) : null,
     hasRequests: p!.portalEnabled || requests.length > 0,
     waitingRequests: waiting,
     blockedTasks: blockedItems,
@@ -179,10 +169,10 @@ export function projectDue(f: Facts, t: HealthThresholds): SignalResult {
   return f.openTasks > 0 && left < 0 ? active(r, 'off_track') : r
 }
 
-/** No team activity (sessions, tasks, team comments, updates) for N days. Active projects only. */
+/** No hours logged for N days (visual-redesign 03); without any session, counted from the project's creation. Active projects only. */
 export function inactive(f: Facts, t: HealthThresholds): SignalResult {
   if (f.project.status !== 'active') return notEvaluable('inactive', 'not_active')
-  const last = toZoned(f.lastActivity ?? f.project.createdAt, f.timezone).date
+  const last = toZoned(f.lastHoursAt ?? f.project.createdAt, f.timezone).date
   const days = daysBetween(last, f.today)
   const r: SignalResult = { ...base('inactive'), value: String(days), threshold: String(t.inactiveDays), since: last }
   return days >= t.inactiveDays ? active(r, 'at_risk') : r

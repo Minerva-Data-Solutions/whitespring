@@ -108,7 +108,7 @@ describe('signals (project-health 02)', () => {
     expect(signal(await getProjectHealth(ana, far.id), 'project_due')!.state).toBe('ok')
   })
 
-  it('inactive: only active projects; 14 days without team activity', async () => {
+  it('inactive: only active projects; 14 days without logged hours', async () => {
     const { ana, area } = await setup()
     const p = await project(ana, area.id)
     await createTask(ana, p.id, { title: 'A' })
@@ -119,6 +119,26 @@ describe('signals (project-health 02)', () => {
     const h = await getProjectHealth(ana, paused.id)
     expect(signal(h, 'inactive')).toMatchObject({ state: 'not_evaluable', reason: 'not_active' })
     expect(h.level).toBe('not_evaluable')
+  })
+
+  it('inactive counts only logged hours (visual-redesign 03): edits and comments do not reset it, a session does', async () => {
+    const { ana, area } = await setup()
+    const p = await project(ana, area.id)
+    const t = await createTask(ana, p.id, { title: 'A' })
+    await session(ana.userId, t.id, 30, 30)
+    await db().update(projects).set({ createdAt: ago(40) }).where(eq(projects.id, p.id))
+    // Fresh task edits and a fresh project update are not hours: still 30 days without hours.
+    await createTask(ana, p.id, { title: 'B' })
+    expect(signal(await getProjectHealth(ana, p.id), 'inactive')).toMatchObject({ state: 'active', level: 'at_risk', value: '30' })
+    await session(ana.userId, t.id, 30, 3)
+    expect(signal(await getProjectHealth(ana, p.id), 'inactive')).toMatchObject({ state: 'ok', value: '3' })
+    // A session still running counts as hours today.
+    const q = await project(ana, area.id)
+    const u = await createTask(ana, q.id, { title: 'A' })
+    await db().update(projects).set({ createdAt: ago(20) }).where(eq(projects.id, q.id))
+    expect(signal(await getProjectHealth(ana, q.id), 'inactive')).toMatchObject({ state: 'active', value: '20' })
+    await db().insert(timeEntries).values({ userId: ana.userId, taskId: u.id, startedAt: new Date(Date.now() - 60_000), source: 'timer' })
+    expect(signal(await getProjectHealth(ana, q.id), 'inactive')).toMatchObject({ state: 'ok', value: '0' })
   })
 
   it('requests_unanswered: no portal nor requests; waiting more than 3 working days; a team reply answers it', async () => {

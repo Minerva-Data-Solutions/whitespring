@@ -697,6 +697,7 @@ criticades per Grok 4.7 i GPT 6.2 fins al 9/10 ([mapa](../product/plans/visual-r
 | Ordre de l'Equip | INICIAL | jo primer, després per nom, «Sense responsable» al final; a cada cel·la vençudes → per data → sense data, projectes en espera o esborrany després; 3 per cel·la |
 | Regla simple d'Avui | INICIAL | vençudes i avui fixes; els dies que vénen fan scroll a la seva zona; títol de dia enganxós dins el seu grup i mai sol; peu opac d'alçada fixa; cap fila tallada clicable (ni sota el peu ni sota el títol) |
 | ✓ i lliscar als avisos | INICIAL | només a la campana de l'equip (44 px, lliscar > 80 px al tàctil); el portal no canvia |
+| «Sense activitat» = sense hores | INICIAL | `inactive` compta 14 dies des de l'última sessió del projecte (una en marxa és avui; sense cap, des de la creació); editar tasques, comentar o publicar ja no el reinicia ([03](../product/plans/visual-redesign/decisions/03-economia-i-risc-del-projecte.md)) |
 | Conflicte a «Canvia el pressupost» | INICIAL | un `409 stale` rellegeix el Seguiment i manté el que s'havia escrit |
 
 ## ADR
