@@ -15,7 +15,7 @@ import { canSeeTemplate } from '../templates/templates'
 import { fromCents, toCents } from '../../../shared/utils/money'
 import { daysInStage } from './board'
 import { localNow, listSteps } from './next-steps'
-import { plannedView } from './planned-projects'
+import { plannedView, viewContextFor } from './planned-projects'
 
 const MAIN = ['prospect', 'talking', 'proposal_sent', 'active'] as const
 
@@ -74,6 +74,7 @@ export async function getClientOverview(actor: Actor, clientId: string) {
     : [[], []]
   const names = new Map(tpls.map(t => [t.id, t.name]))
 
+  const { projects: seen } = await viewContextFor(db, actor, offers) // an archived project still keeps its id
   const offerOf = new Map(offers.filter(o => o.projectId).map(o => [o.projectId!, o]))
   const shaped = await Promise.all(offers.map(async (o) => {
     const p = o.projectId ? visible.get(o.projectId) : undefined
@@ -84,7 +85,7 @@ export async function getClientOverview(actor: Actor, clientId: string) {
     const amounts = actor.canViewFinance && o.estimatedAmount != null && tplPlan.length ? splitByPercent(o.estimatedAmount, tplPlan.map(x => x.percent)) : null
     const pays = p ? await paymentsView(actor, p.id) : []
     return {
-      ...plannedView(actor, o, names), stack,
+      ...plannedView(actor, o, { names, projects: seen }), stack,
       plan: tplPlan.map((x, i) => ({ label: x.label, percent: x.percent, moment: x.moment, ...(amounts ? { amount: amounts[i]! } : {}) })),
       project: p ? { id: p.id, name: p.name, status: p.status, needsPreparation: p.needsPreparation, payments: { received: pays.filter(x => x.received).length, total: pays.length } } : null,
     }

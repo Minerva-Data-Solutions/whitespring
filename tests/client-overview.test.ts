@@ -13,7 +13,7 @@ import { saveClient, saveContact } from '../server/services/clients'
 import { moveStage } from '../server/services/pipeline/board'
 import { getClientOverview } from '../server/services/pipeline/client-overview'
 import { createStep, localNow } from '../server/services/pipeline/next-steps'
-import { createPlanned, losePlanned, sendPlanned, winPlanned } from '../server/services/pipeline/planned-projects'
+import { createPlanned, listPlanned, losePlanned, sendPlanned, winPlanned } from '../server/services/pipeline/planned-projects'
 import { createProject } from '../server/services/projects'
 import { createTask, updateTask } from '../server/services/tasks'
 import { createExampleTemplate } from '../server/services/templates/example'
@@ -92,6 +92,20 @@ describe('OR-12 the client overview', () => {
     const o = await getClientOverview(ana, forn.id)
     expect(o.projects).toEqual([expect.objectContaining({ name: 'Integració TPV', tasks: { done: 1, total: 2 }, offer: null, service: null, docsToReview: 0 })])
     expect(o.counts.projects).toBe(1)
+  })
+
+  it('an offer won into a private area: someone who does not see the project gets neither it nor its id', async () => {
+    const { admin, ana, forn } = await setup()
+    const secret = await createArea(admin, { name: 'Privada', kind: 'business', visibility: 'members' } as never)
+    await setAreaMember(admin, secret.id, admin.userId, true)
+    const offer = await createPlanned(admin, forn.id, { name: 'Projecte confidencial' })
+    const won = await winPlanned(admin, offer.id, { version: offer.version, areaId: secret.id }, 'w-secret')
+    expect(won.projectId).toBeTruthy()
+    const mine = (await getClientOverview(admin, forn.id)).offers.find(x => x.name === 'Projecte confidencial')!
+    expect(mine.projectId).toBe(won.projectId)
+    const theirs = (await getClientOverview(ana, forn.id)).offers.find(x => x.name === 'Projecte confidencial')!
+    expect(theirs).toMatchObject({ status: 'won', projectId: null, project: null })
+    expect((await listPlanned(ana, forn.id)).find(x => x.id === offer.id)!.projectId).toBeNull()
   })
 })
 
