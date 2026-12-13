@@ -2,7 +2,7 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.39.0 — factures recurrents (2026-12-13)
+## v0.39.0 — factures recurrents (publicada 2026-12-13)
 
 | Àmbit | Verificació | Resultat |
 |---|---|---|
@@ -64,6 +64,20 @@ d’autoritzar. `nextReview` diferencia els extres i els retards, fins i tot qua
 esborrany. El canvi de color en pausa es comprova amb les animacions acabades. El recorregut de Playwright
 a les dues amplades (5/5 amb preparació) verifica la informació al costat del total per a la quota ordinària
 i per a l’extra. Tipus, compilació, 211 proves dirigides i revisió de codi (9/10) en verd.
+
+**Resultat final.** Novena revisió visual de 14 captures en dos formats, **UI 9/10 i UX 9/10**. Última
+revisió de codi, **9/10**. Playwright i axe sobre l’última compilació, 27/27. Observació menor del jutge
+visual, el selector de data natiu segueix el format del navegador i pot diferir del text català adjacent.
+
+**Producció, 2026-12-13.** Còpies de PostgreSQL i del volum de fitxers confirmades a les 19.41 UTC.
+[PR de GitHub](https://github.com/Minerva-Data-Solutions/whitespring/pull/30) fusionat a `53da171`.
+El [mirall de Gitea](https://git.minerva-ds.com/Minerva/whitespring/pulls/6) queda tancat amb zero canvis
+pendents després de sincronitzar el mateix commit. Etiqueta i versió v0.39.0 publicades a les dues forges.
+Dokploy ha acabat a les 19.57.52 UTC. Després d’un 404 transitori durant la recreació, dues comprovacions
+consecutives a les 19.58 UTC han donat 200 a `/health`, `/ready` (inclou la migració 0059), la landing i
+OpenAPI. S’hi han comprovat les cinc operacions i els camps nous, inclòs `nextReview`. Sense autenticar,
+GET de la llista i POST de previsualització retornen 401. Cap factura ni enviament de prova en producció.
+`emailEnabled: false` en aquesta instal·lació, per tant l’enviament automàtic requereix configurar SMTP.
 
 ## v0.38.0 — redisseny visual (publicada 2026-12-12)
 
