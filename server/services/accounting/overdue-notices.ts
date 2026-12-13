@@ -21,18 +21,18 @@ export async function morningOf(db: DbOrTx, now: Date) {
   return local.minutes < MORNING ? null : local.date
 }
 
-/** Who hears accounting notices: active people (not agents) with the accounting flag. */
-function accountingPeople(db: DbOrTx) {
+/** Existing notices target people. Recurring sales also reach agents with the same permission. */
+function accountingRecipients(db: DbOrTx, includeAgents: boolean) {
   return db.select({ id: user.id }).from(user).innerJoin(internalMemberships, eq(internalMemberships.userId, user.id))
-    .where(and(eq(user.kind, 'person'), inArray(user.role, ['admin', 'member']), eq(internalMemberships.canManageAccounting, true), or(isNull(user.banned), eq(user.banned, false))))
+    .where(and(includeAgents ? undefined : eq(user.kind, 'person'), inArray(user.role, ['admin', 'member']), eq(internalMemberships.canManageAccounting, true), or(isNull(user.banned), eq(user.banned, false))))
 }
 
 export type AccountingNotice = Omit<NotifyInput, 'userId'>
 
 /** Tell every accounting person each notice, in order. Returns how many notices were created (repeats are not). */
-export async function notifyAccounting(db: DbOrTx, notices: AccountingNotice[]) {
+export async function notifyAccounting(db: DbOrTx, notices: AccountingNotice[], { includeAgents = false } = {}) {
   if (!notices.length) return 0
-  const people = await accountingPeople(db)
+  const people = await accountingRecipients(db, includeAgents)
   let created = 0
   for (const n of notices) {
     for (const p of people) {

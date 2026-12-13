@@ -188,6 +188,17 @@ Restriccions de `invoices` (totes expressades a l'esquema, sense migració a mà
   la base sí que es coneix. L'estat de cobrament (`paidTotal`, `pendingTotal`, `unpaid` · `partial` · `paid`, `overdue`)
   es deriva en llegir i mai es desa.
 
+### Factures recurrents (`recurring-invoices.ts`, v0.39.0, migració 0059)
+
+- `recurring_invoices` guarda client, societat, moneda, concepte, import net, impost o exempció, calendari civil,
+  límit, índex de període, propera data, extra puntual, estat i versió. L’autorització guarda persona, mode,
+  percentatge i destinatari si escau. La referència de societat impedeix reetiquetar imports canviant la moneda.
+- `recurring_invoice_periods` conserva dates de servei i emissió prevista, base de la quota, omissió i document.
+  Únics per contracte i índex, i per factura. En esborrar un esborrany es conserva el període amb l’enllaç a null.
+  La factura és la font de l’import final, l’estat, el número i l’enviament.
+- L’execució bloqueja el contracte. Els punts de desament separen preparació, emissió i cua de correu dins la
+  mateixa transacció. El planificador processa com a màxim 24 quotes pendents per contracte a cada passada.
+
 ### Despeses (`accounting.ts`, v0.27.0, migració 0048)
 
 Despeses rebudes per societat, només amb la marca de comptabilitat. Imports `numeric(16,2)`, percentatges d'impost i de

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { recurringPath } from '~/utils/recurring-invoices'
+
 // An invoice or a credit note (accounting-invoicing OR-3, OR-4). A draft: edit the header and the lines, see the
 // server's totals, delete it, or issue it («Emet»: the confirmation shows what gets frozen — recipient, the number the
 // server says it will get, date, due date, base, taxes and total; a credit note also what it leaves of its invoice).
@@ -165,7 +167,7 @@ const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelle
   <div v-else-if="invoice" class="flex flex-col gap-4 sm:gap-5">
     <PageHeader stack :title="title" :back="back">
       <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-1.5">
-        <span class="min-w-0 break-words"><NuxtLink :to="`/clients/${invoice.client.id}`" class="link">{{ invoice.client.name }}</NuxtLink> · {{ invoice.legalEntity.name }}<template v-if="invoice.quote"> · <NuxtLink :to="docLink(`/accounting/quotes/${invoice.quote.id}`, here)" class="link">{{ t('accounting.quotes.fromQuote', { number: invoice.quote.number ?? '' }) }}</NuxtLink></template><template v-if="invoice.monthClose"> · {{ t('accounting.invoices.fromMonthClose', { month: formatMonth(invoice.monthClose.month, locale) }) }}</template></span>
+        <span class="min-w-0 break-words"><NuxtLink :to="`/clients/${invoice.client.id}`" class="link">{{ invoice.client.name }}</NuxtLink> · {{ invoice.legalEntity.name }}<template v-if="invoice.quote"> · <NuxtLink :to="docLink(`/accounting/quotes/${invoice.quote.id}`, here)" class="link">{{ t('accounting.quotes.fromQuote', { number: invoice.quote.number ?? '' }) }}</NuxtLink></template><template v-if="invoice.recurringInvoiceId"> · <NuxtLink :to="recurringPath(invoice.recurringInvoiceId)" class="link">{{ t('accounting.list.recurringContract') }}</NuxtLink></template><template v-if="invoice.monthClose"> · {{ t('accounting.invoices.fromMonthClose', { month: formatMonth(invoice.monthClose.month, locale) }) }}</template></span>
         <span class="badge status-pill" :class="statusClass[invoice.status]">{{ t(`accounting.invoices.status.${invoice.status}`) }}</span>
         <PaymentBadge :status="invoice.paymentStatus" :overdue="invoice.overdue" />
       </span>
@@ -251,7 +253,7 @@ const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelle
 
     <DocumentEditor
       v-if="invoice.status === 'draft'" kind="invoice" :doc="invoice" :calc-extra="{ invoiceId: invoice.id }" :saving="saving" :save-error="saveError"
-      :next-label="pdfReady ? t('accounting.issue.saveAndReview') : undefined" :fixed-client="isCredit || !!invoice.quote || !!invoice.monthClose" :fixed-currency="isCredit || !!invoice.quote || !!invoice.monthClose"
+      :next-label="pdfReady ? t('accounting.issue.saveAndReview') : undefined" :fixed-client="isCredit || !!invoice.quote || !!invoice.monthClose || !!invoice.recurringInvoiceId" :fixed-currency="isCredit || !!invoice.quote || !!invoice.monthClose || !!invoice.recurringInvoiceId"
       :recovering="recovering" @save="saveDraft" @dirty="editing = $event" @rebase="rebase($event as InvoiceDocument)" @conflict="conflictOpen = $event" @recover="recover"
     />
     <DocumentReadView v-else kind="invoice" :doc="invoice" />

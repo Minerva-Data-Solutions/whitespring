@@ -179,6 +179,7 @@ export function useLeaveGuard(dirty: () => boolean) {
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 const FROM = {
+  recurring: new RegExp(`^/accounting/sales\\?tab=recurring&recurringId=(${UUID})$`),
   client: new RegExp(`^/clients/(${UUID})$`),
   quote: new RegExp(`^/accounting/quotes/(${UUID})$`),
   invoice: new RegExp(`^/accounting/invoices/(${UUID})$`),
@@ -203,6 +204,7 @@ export function useDocumentBack(kind: DocumentKind, doc: () => BackDoc | null | 
   return computed(() => {
     const from = typeof route.query.from === 'string' ? route.query.from : ''
     const d = doc()
+    if (FROM.recurring.test(from)) return { to: from, label: t('recurringInvoices.backToContract') }
     let m = FROM.client.exec(from)
     if (m) {
       // A long name is shortened: the way back stays one line on a phone.

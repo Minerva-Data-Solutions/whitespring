@@ -64,6 +64,10 @@ const CASES: [string, string, string][] = [
   ['Quan es va posar en risc el projecte Web?', 'listProjectHealthChanges', 'project health changes'],
   // Accounting (v0.26.0 OR-10): with the accounting flag.
   ['Fes una factura a Acme', 'createInvoice', ''],
+  ['Quines factures recurrents tenim?', 'listRecurringInvoices', 'list recurring invoices'],
+  ['Crea una factura recurrent de manteniment', 'createRecurringInvoice', 'create recurring invoice'],
+  ['Previsualitza la factura recurrent', 'previewRecurringInvoice', 'preview recurring invoice'],
+  ['Pausa la factura recurrent', 'actRecurringInvoice', 'act recurring invoice pause'],
   ['Quines factures tenim pendents?', 'listInvoices', ''],
   ['Pressupost per a Acme', 'createQuote', ''],
   ['Quins articles té el catàleg?', 'listCatalogItems', ''],

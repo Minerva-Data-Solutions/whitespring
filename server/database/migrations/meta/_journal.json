@@ -414,6 +414,13 @@
       "when": 1797038777900,
       "tag": "0058_visual_redesign",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797189549377,
+      "tag": "0059_recurring_invoices",
+      "breakpoints": true
     }
   ]
 }

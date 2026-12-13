@@ -20,7 +20,7 @@ async function send(p: Pref, change: { email: boolean } | { push: boolean }) {
 }
 // Presentation only: which heading each kind sits under. A kind this list does not know goes under «other».
 const TOPICS: Record<string, string[]> = {
-  work: ['task_assigned', 'due_soon', 'long_session', 'goal_to_close', 'goal_closed', 'project_moved', 'project_health', 'month_close_review', 'month_close_due', 'hour_bank_threshold', 'capacity_overload', 'invoice_overdue', 'payment_ready', 'expense_payable_overdue', 'expense_recurring_due', 'expense_to_confirm', 'expense_recurring_failed'],
+  work: ['task_assigned', 'due_soon', 'long_session', 'goal_to_close', 'goal_closed', 'project_moved', 'project_health', 'month_close_review', 'month_close_due', 'hour_bank_threshold', 'capacity_overload', 'invoice_overdue', 'invoice_recurring_due', 'invoice_recurring_created', 'invoice_recurring_failed', 'invoice_recurring_completed', 'payment_ready', 'expense_payable_overdue', 'expense_recurring_due', 'expense_to_confirm', 'expense_recurring_failed'],
   clients: ['next_step', 'next_step_overdue', 'client_comment', 'client_request', 'client_request_reply', 'client_files', 'version_approved', 'version_changes_requested'],
   project: ['update_published', 'version_published', 'request_reply'],
   agents: ['proposal_received', 'proposal_resolved', 'agent_message', 'description_suggestion'],

@@ -17,6 +17,7 @@ interface Item {
   id: string, kind: 'invoice' | 'credit_note', status: 'draft' | 'issued' | 'cancelled', number: string | null, legalEntity: Named, client: Named, currency: string,
   issueDate: string | null, operationDate: string | null, dueDate: string | null, total: string | null, netTotal: string, complete: boolean, createdAt: string
   pendingTotal: string | null, paymentStatus: 'unpaid' | 'partial' | 'paid' | null, overdue: boolean, firstLine: string | null, lineCount: number
+  recurringInvoiceId: string | null
   quote: { id: string, number: string | null, milestone: string | null } | null, monthClose: { id: string, month: string } | null, rectifies: { id: string, number: string | null } | null
 }
 const STATUSES = ['draft', 'issued', 'cancelled'] as const
@@ -32,6 +33,7 @@ const summaryOf = useRowSummary()
 const summary = (i: Item) => summaryOf(i, [
   i.quote ? t('accounting.list.fromQuote', { number: i.quote.number ?? '' }) : '',
   i.quote?.milestone ? t('accounting.list.milestone', { label: i.quote.milestone }) : '',
+  i.recurringInvoiceId ? t('accounting.list.recurringContract') : '',
   i.monthClose ? t('accounting.list.fromMonthClose', { month: formatMonth(i.monthClose.month, locale.value) }) : '',
   i.rectifies?.number ? t('accounting.list.rectifies', { number: i.rectifies.number }) : '',
 ])

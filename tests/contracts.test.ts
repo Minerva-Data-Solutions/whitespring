@@ -135,6 +135,7 @@ import { invoiceMonthClose } from '../server/services/accounting/month-close-inv
 import { createPlanned as createPlannedForQuote } from '../server/services/pipeline/planned-projects'
 import { createExpenseUploadLink, createUploadLink, listPlannedFiles } from '../server/services/accounting/upload-links'
 import { listExpenseFiles, receiveExpenseFile } from '../server/services/accounting/expense-files'
+import { actRecurringInvoice, createRecurringInvoice, getRecurringInvoice, listRecurringInvoices, previewRecurringInvoice } from '../server/services/accounting/recurring-invoices'
 import { createRecurringExpense, getRecurringExpense, listRecurringExpenses, runRecurringExpenses, updateRecurringExpense } from '../server/services/accounting/recurring'
 import { today as accountingToday } from '../server/services/accounting/documents'
 import { suggestQuoteLines } from '../server/services/accounting/suggest'
@@ -301,6 +302,16 @@ beforeAll(async () => {
   r('exportExpenseRegister', await expenseRegister(admin, { legalEntityId: ent.id, includeArchived: true }))
   r('exportExpenseWithholdings', await expenseWithholdings(admin, { legalEntityId: ent.id, year: 2026 }))
   r('expenseSummary', await expenseSummary(admin, { legalEntityId: ent.id }))
+  const schedule = routes.createRecurringInvoice.body.parse({
+    clientId: client.id, legalEntityId: ent.id, description: 'Hosting', amount: '120.00', startOn: '2026-06-01',
+    unit: 'month', every: 1, alignment: 'anniversary', timing: 'advance', taxRateId: taxRate.id,
+  })
+  r('previewRecurringInvoice', await previewRecurringInvoice(admin, schedule))
+  const subscription = await createRecurringInvoice(admin, schedule)
+  r('createRecurringInvoice', subscription)
+  r('getRecurringInvoice', await getRecurringInvoice(admin, subscription.id))
+  r('listRecurringInvoices', await listRecurringInvoices(admin, routes.listRecurringInvoices.query.parse({})))
+  r('actRecurringInvoice', await actRecurringInvoice(admin, subscription.id, routes.actRecurringInvoice.body.parse({ action: 'pause', version: subscription.version })))
   // Accounting OR-3: invoice drafts (a rate, a «no tax» reason and a line without either) and the calculation.
   const invBody = { legalEntityId: ent.id, clientId: client.id, issueDate: '2026-06-01', discount: { kind: 'percent', value: '5' }, lines: [
     { catalogItemId: item.id, quantity: '2', taxRateId: taxRate.id }, { description: 'Lliure', quantity: '1', unitPrice: '10', taxExemptionId: exemption.id },

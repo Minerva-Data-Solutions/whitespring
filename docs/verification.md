@@ -2,6 +2,69 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.39.0 — factures recurrents (2026-12-13)
+
+| Àmbit | Verificació | Resultat |
+|---|---|---|
+| Calendari i imports | `tests/recurring-invoices.test.ts` comprova aniversaris, mesos curts, cobertures parcials, prepagament, pròrroga, fi, pausa i salts. El net de l’extra només afecta el primer període. | En verd |
+| Permisos i recuperació | `tests/recurring-invoice-job.test.ts` cobreix dues rèpliques simultànies, permisos revocats i restaurats, canvis d’impost o destinatari, client inactiu, errors de PDF i de correu, i períodes ja eliminats. Es comprova l’adjunt de la cua de prova sense enviar cap correu real. | En verd |
+| API i avisos | 211 proves en set fitxers, incloent-hi les 27 específiques de recurrència, contractes Zod, propostes comptables, assistent, detecció d’eines i notificacions a agents i persones. | En verd |
+| Revisió del codi compartit | `release-refactor-review` de l’OR-1. La factura ordinària i la recurrent comparteixen emissió, destinatari, cua del PDF i càlcul d’impostos. El planificador i la fitxa comparteixen la decisió de si toca un esborrany. | Revisat |
+
+La bateria completa (`bun run test`) ha passat amb 1.482 proves de 149 fitxers. Les dues proves condicionals
+de PDF s’han executat després amb `TYPST_REAL_BIN` 0.15.1 per a macOS arm64 i SHA-256 verificat (14/14 al fitxer).
+`bun run typecheck`, `bun run build` i `bun run check:docs` en verd. Nuxt avisa de la versió local de Node 25,
+esbuild de BigInt amb objectiu ES2019 i pg d’ús concurrent d’un client. La imatge executa Node 26.
+
+Playwright sobre la compilació de producció, 27/27 (tres accessos de preparació, vint comprovacions axe de les
+quatre pestanyes i de l’alta en clar i fosc, i quatre recorreguts a 1280 i 375 px). Inclou factura ordinària
+amb teclat i alta recurrent, Escape, autorització, conflicte sobre l’extra amb revisió de la versió, total de
+375 € a la confirmació, accés al document, pausa i retorn a la llista. El recorregut recurrent s’ha repetit
+després d’ajustar el text de confirmació, amb 5/5 inclosos els tres accessos.
+
+**Revisions independents amb nasty-judge.** En les dues primeres rondes de codi (8/10 i 8/10) es van detectar
+la pròrroga de l’últim període prepagat i la pèrdua d’un segon avís després de revocar el permís. Hi ha proves
+de regressió per a tots dos casos. Cada error nou utilitza la versió resultant del contracte. La tercera
+ronda de codi ha obtingut 9/10 sense nous defectes reproduïbles.
+
+En UI i UX (6/10 i 6/10, després 7,5/10 i 6,5/10), les captures de sis estats a dues amplades van portar a integrar
+el resultat al formulari, distribuir les pestanyes en dues files al mòbil, explicar els errors de camp i indicar
+l’efecte real de l’acció. La segona revisió va afegir el total net amb l’extra, el calendari abans de consentir
+al mòbil i la protecció dels camps editats davant Escape i conflictes.
+
+La tercera ronda visual (8/10 i 7/10) va detectar la pèrdua d’edicions en navegar, les explicacions dels modes
+amagades al mòbil i la columna buida en pausa. La prova nova va reproduir la sortida sense confirmació abans
+del canvi. Amb la protecció compartida de formularis, el recorregut a 1280 i 375 px passa amb canvis de pestanya,
+retorn a la llista i cancel·lació del descart. També comprova els textos dels modes i el motiu de la pausa.
+Abans d’aquest últim ajust també han passat les 29 proves dels projectes Playwright de comptabilitat.
+
+La quarta ronda visual (8/10 i 8/10) va detectar que l’impost vigent faltava al resum de conflictes i que
+l’historial quedava lluny de la quota. El contracte ara retorna l’impost o l’exempció. S’ha verificat l’IGI
+al resum del conflicte a les dues amplades. A l’escriptori, l’historial i les accions del contracte comparteixen
+columna. Després del canvi, 211/211 proves dirigides i 5/5 al recorregut de recurrència, tipus i compilació
+en verd. La revisió de codi del canvi manté el 9/10.
+
+La repetició completa amb Typst 0.15.1 ha passat amb **1.484/1.484** en 149 fitxers. També han passat les 49
+comprovacions de comptabilitat i axe combinades. La cinquena ronda visual (8,5/10 i 8,5/10) ha motivat destacar
+la primera quota, l’import net amb extra i el motiu de revisió. La sisena (8/10 i 8/10) ha detectat que faltaven
+l’impost proposat abans de l’alta i l’efecte vigent en autoritzar, i un salt de focus entre columnes.
+
+Després dels ajustos de presentació i de la resposta de previsualització, 211/211 proves dirigides, tipus i
+compilació en verd. Playwright comprova el nom i percentatge d’impost abans de desar, l’ordre de Tab en
+Chromium d’escriptori i la revisió de l’extra en obrir l’autorització a les dues amplades. La revisió final
+del codi manté el 9/10. L’ordre visual per columnes utilitza CSS `reading-flow` als navegadors compatibles.
+
+La setena ronda visual (8,7/10 i 8,5/10) ha validat aquests tres punts i ha assenyalat que la previsió
+de la quota es podia confondre amb el mode del contracte. Ara es distingeix el resultat previ al canvi i
+s’explica l’excepció per extra al costat del total. La revisió al mòbil compacta les quotes posteriors i el
+camp de data nativa també mostra la data civil en català.
+
+La vuitena ronda (8,8/10 i 8,5/10) ha fet explícit què passarà amb la primera quota ordinària després
+d’autoritzar. `nextReview` diferencia els extres i els retards, fins i tot quan el contracte ja funciona en
+esborrany. El canvi de color en pausa es comprova amb les animacions acabades. El recorregut de Playwright
+a les dues amplades (5/5 amb preparació) verifica la informació al costat del total per a la quota ordinària
+i per a l’extra. Tipus, compilació, 211 proves dirigides i revisió de codi (9/10) en verd.
+
 ## v0.38.0 — redisseny visual (publicada 2026-12-12)
 
 | Canvi | Prova | Resultat |

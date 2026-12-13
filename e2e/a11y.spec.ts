@@ -298,7 +298,15 @@ const VIEWS: View[] = [
   // v0.26.0 accounting-invoicing: the tabs (Vendes and Configuració since v0.29.0), an invoice draft and its «Emet» confirmation, an issued invoice with a
   // payment and its dialogs (payment, «Rectifica» for the whole invoice and for some lines, «Envia»), a sent quote with a billing plan (editing it, accepting it)
   // and the client's «Pressupostos i factures».
-  ...['Factures', 'Pressupostos', 'Catàleg'].map(tab => ({ name: `accounting-${tab}`, role: 'admin' as Role, path: '/accounting/sales', tab })),
+  ...['Factures', 'Factures recurrents', 'Pressupostos', 'Catàleg'].map(tab => ({ name: `accounting-${tab}`, role: 'admin' as Role, path: '/accounting/sales', tab })),
+  { name: 'accounting-recurring-create', role: 'admin', path: '/accounting/sales?tab=recurring', open: 'Nou contracte', act: async (page) => {
+    await page.getByLabel('Concepte', { exact: true }).fill('Manteniment')
+    await page.getByLabel(/Quota neta/).fill('150')
+    const client = page.getByRole('combobox', { name: 'Client' })
+    await client.fill('Client Ex')
+    await page.getByRole('option', { name: 'Client Exemple' }).click()
+    await expect(page.getByRole('button', { name: 'Crea el contracte' })).toBeEnabled()
+  } },
   { name: 'accounting-Configuració', role: 'admin', path: '/accounting/settings' },
   // The lists' «Nova factura» form with the client combobox open, «Filtres» open with its client combobox, and the
   // forms that open on demand in the catalogue and the settings.
