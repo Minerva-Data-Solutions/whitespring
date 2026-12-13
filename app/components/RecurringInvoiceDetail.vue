@@ -23,6 +23,11 @@ const runLabel = computed(() => t(`recurringInvoices.generate.${r.value?.nextMod
 const errorMessage = (code: string) => t(te(`errors.${code}`) ? `errors.${code}` : 'errors.recurring_invoice_failed')
 const available = computed(() => r.value?.status === 'active' || r.value?.status === 'paused')
 const next = computed(() => r.value?.upcoming[0])
+const taxLabel = computed(() => {
+  const c = r.value
+  if (!c?.taxName) return t('accounting.document.taxPick')
+  return c.taxPercent === null ? t('accounting.document.exemptShort', { name: c.taxName }) : `${c.taxName} · ${formatPercent(c.taxPercent, locale.value)}`
+})
 watch(heading, h => { h?.focus() }, { flush: 'post' })
 function open(k: Panel, event: Event) {
   feedback.value = ''
@@ -136,13 +141,14 @@ function reload() {
         <p v-if="r.error" role="alert" class="flex items-start gap-2 p-3 rounded-field bg-[var(--tone-sand)] text-sm">
           <AppIcon name="warn" :size="16" class="mt-0.5" />{{ errorMessage(r.error) }}
         </p>
-        <div class="grid gap-5 items-start @3xl:grid-cols-[minmax(0,1.35fr)_minmax(19rem,1fr)] text-sm">
+        <div class="grid gap-5 items-start @3xl:grid-cols-[minmax(0,1.15fr)_minmax(20rem,1fr)] @3xl:grid-rows-[auto_1fr] text-sm">
           <div class="flex flex-col gap-4 min-w-0">
             <div class="flex flex-wrap justify-between items-center gap-2">
               <div>
                 <h3 class="font-bold">{{ t('recurringInvoices.contract') }}</h3>
                 <p class="mt-1">{{ day(r.startOn) }} · {{ r.count ? t('recurringInvoices.periods', { n: r.count }, r.count) : r.endOn ? t('recurringInvoices.untilDate', { date: day(r.endOn) }) : t('recurringInvoices.until.open') }}</p>
                 <p class="text-meta muted">{{ [r.unit === 'month' ? t(`recurringInvoices.align.${r.alignment}`) : '', t(`recurringInvoices.time.${r.timing}`)].filter(Boolean).join(' · ') }}</p>
+                <p class="text-meta muted break-words">{{ t('accounting.document.tax') }} · {{ taxLabel }}</p>
               </div>
               <button v-if="(available || r.canExtend) && !panel" type="button" class="btn btn-sm" :disabled="busy" @click="open('update', $event)">{{ t(r.canExtend ? 'recurringInvoices.extend' : 'recurringInvoices.action.update') }}</button>
             </div>
@@ -154,11 +160,11 @@ function reload() {
               </div>
               <button v-if="!panel" type="button" class="btn btn-sm" :disabled="busy" @click="open('authorize', $event)"><AppIcon name="sliders" :size="15" />{{ t('recurringInvoices.action.authorize') }}</button>
             </div>
-            <RecurringInvoiceAction v-if="panel" :key="panel" :contract="r" :panel="panel" :busy="busy" :blocked="reloadFailed" :submit="submit" @close="close" />
+            <RecurringInvoiceAction v-if="panel" :key="panel" :contract="r" :tax-label="taxLabel" :panel="panel" :busy="busy" :blocked="reloadFailed" :submit="submit" @close="close" />
             <p v-if="problem" ref="problemEl" tabindex="-1" class="text-sm font-semibold text-error scroll-mt-20" role="alert">{{ problem }}</p>
             <button v-if="reloadFailed" type="button" class="btn btn-sm self-start" :disabled="busy" @click="recoverEdit">{{ t('common.reload') }}</button>
           </div>
-          <div v-if="next" class="flex-col gap-4 rounded-box bg-base-200 p-4" :class="panel === 'authorize' ? 'hidden @3xl:flex' : 'flex'">
+          <div v-if="next" class="@3xl:col-start-2 @3xl:row-start-1 @3xl:row-span-2 flex-col gap-4 rounded-box bg-base-200 p-4" :class="panel === 'authorize' ? 'hidden @3xl:flex' : 'flex'">
             <div>
               <h3 class="font-bold flex items-center gap-2"><AppIcon name="week" :size="17" />{{ t('recurringInvoices.upcoming') }}</h3>
               <p class="text-meta muted mt-1">{{ t(r.status === 'paused' ? 'recurringInvoices.paused' : 'recurringInvoices.scheduleHelp') }}</p>
@@ -180,28 +186,30 @@ function reload() {
               <button v-if="r.extra" type="button" class="btn btn-sm btn-ghost" :disabled="busy" @click="perform('remove')">{{ t('recurringInvoices.action.remove') }}</button>
             </div>
           </div>
-        </div>
-        <div v-if="available && !panel" class="flex flex-wrap gap-2 items-center border-t border-(--line) pt-4">
-          <button type="button" class="btn btn-sm" :disabled="busy" @click="perform(r.status === 'active' ? 'pause' : 'resume')">
-            <AppIcon :name="r.status === 'active' ? 'pause' : 'play'" :size="14" />{{ t(r.status === 'active' ? 'recurringInvoices.action.pause' : 'recurringInvoices.action.resume') }}
-          </button>
-          <button v-if="r.status === 'active'" type="button" class="btn btn-sm btn-ghost" :disabled="busy" @click="perform('skip')">{{ t('recurringInvoices.action.skip') }}</button>
-          <button type="button" class="btn btn-sm btn-ghost @md:ml-auto" :disabled="busy" @click="perform('cancel')">{{ t('recurringInvoices.action.cancel') }}</button>
-        </div>
-        <div class="border-t border-(--line) pt-4">
-          <h3 class="font-bold text-sm">{{ t('recurringInvoices.history') }}</h3>
-          <p v-if="!r.history.length" class="text-sm muted mt-1">{{ t('recurringInvoices.noHistory') }}</p>
-          <ul v-else class="rows text-sm mt-2">
-            <li v-for="p in r.history" :key="p.startOn" class="flex items-center justify-between flex-wrap gap-2">
-              <div>
-                <NuxtLink v-if="p.invoiceId" class="link font-semibold" :to="docLink(`/accounting/invoices/${p.invoiceId}`, recurringPath(r.id))">{{ p.number ?? t('recurringInvoices.openDraft', { date: day(p.issueOn) }) }}</NuxtLink>
-                <span v-else>{{ day(p.issueOn) }}</span>
-                <p class="text-meta muted">{{ formatDayRange(p.startOn, p.endOn, locale) }}</p>
-              </div>
-              <span>{{ t(`recurringInvoices.historyStatus.${p.status}`) }} <span v-if="p.sentAt" class="text-meta muted">· {{ t('recurringInvoices.sent', { date: day(p.sentAt) }) }}</span></span>
-            </li>
-          </ul>
-          <p v-if="r.history.length" class="text-meta muted mt-2">{{ t('recurringInvoices.historyHelp') }}</p>
+          <div class="flex min-w-0 flex-col gap-5 @3xl:col-start-1 @3xl:row-start-2">
+            <div v-if="available && !panel" class="flex flex-wrap gap-2 items-center border-t border-(--line) pt-4">
+              <button type="button" class="btn btn-sm" :disabled="busy" @click="perform(r.status === 'active' ? 'pause' : 'resume')">
+                <AppIcon :name="r.status === 'active' ? 'pause' : 'play'" :size="14" />{{ t(r.status === 'active' ? 'recurringInvoices.action.pause' : 'recurringInvoices.action.resume') }}
+              </button>
+              <button v-if="r.status === 'active'" type="button" class="btn btn-sm btn-ghost" :disabled="busy" @click="perform('skip')">{{ t('recurringInvoices.action.skip') }}</button>
+              <button type="button" class="btn btn-sm btn-ghost @md:ml-auto" :disabled="busy" @click="perform('cancel')">{{ t('recurringInvoices.action.cancel') }}</button>
+            </div>
+            <div class="border-t border-(--line) pt-4">
+              <h3 class="font-bold text-sm">{{ t('recurringInvoices.history') }}</h3>
+              <p v-if="!r.history.length" class="text-sm muted mt-1">{{ t('recurringInvoices.noHistory') }}</p>
+              <ul v-else class="rows text-sm mt-2">
+                <li v-for="p in r.history" :key="p.startOn" class="flex items-center justify-between flex-wrap gap-2">
+                  <div>
+                    <NuxtLink v-if="p.invoiceId" class="link font-semibold" :to="docLink(`/accounting/invoices/${p.invoiceId}`, recurringPath(r.id))">{{ p.number ?? t('recurringInvoices.openDraft', { date: day(p.issueOn) }) }}</NuxtLink>
+                    <span v-else>{{ day(p.issueOn) }}</span>
+                    <p class="text-meta muted">{{ formatDayRange(p.startOn, p.endOn, locale) }}</p>
+                  </div>
+                  <span>{{ t(`recurringInvoices.historyStatus.${p.status}`) }} <span v-if="p.sentAt" class="text-meta muted">· {{ t('recurringInvoices.sent', { date: day(p.sentAt) }) }}</span></span>
+                </li>
+              </ul>
+              <p v-if="r.history.length" class="text-meta muted mt-2">{{ t('recurringInvoices.historyHelp') }}</p>
+            </div>
+          </div>
         </div>
       </template>
     </div>

@@ -28,6 +28,8 @@ const busy = ref(false)
 const discard = useDiscard()
 const snapshot = () => JSON.stringify([clientId.value, legalEntityId.value, contract, fields.value])
 const initial = snapshot()
+const saved = ref(false)
+useUnsavedForm(() => !saved.value && snapshot() !== initial)
 async function cancel() {
   if (!busy.value && await discard(snapshot() !== initial)) emit('cancel')
 }
@@ -66,6 +68,7 @@ async function save() {
   busy.value = true
   try {
     const r = await $fetch<{ id: string }>('/api/v1/recurring-invoices' as string, { method: 'POST', body: body.value, headers: { 'Idempotency-Key': key } })
+    saved.value = true
     emit('created', r.id)
   }
   catch (e) {

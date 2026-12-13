@@ -4,7 +4,7 @@ import { and, asc, count, desc, eq, inArray, lte, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { fromCents, toCents } from '../../../shared/utils/money'
 import { snapshot, type DbOrTx, type Tx } from '../../database'
-import { clientAccounts, invoices, legalEntities, recurringInvoicePeriods as periods, recurringInvoices as contracts } from '../../database/schema'
+import { clientAccounts, invoices, legalEntities, recurringInvoicePeriods as periods, recurringInvoices as contracts, taxExemptions, taxRates } from '../../database/schema'
 import { dateOnly, id, positiveMoney, text, version } from '../../utils/schemas'
 import { actsAsAssistant, loadActor, type Actor } from '../access/actor'
 import { audit } from '../audit'
@@ -126,8 +126,10 @@ async function histories(db: DbOrTx, ids: string[]) {
 
 function resources(db: DbOrTx) {
   return db.select({
+    rateName: taxRates.name, taxPercent: taxRates.percent, exemption: taxExemptions.label,
     row: contracts, clientName: clientAccounts.name, entityName: legalEntities.name, billingEmail: clientAccounts.billingEmail, email: clientAccounts.email,
   }).from(contracts).innerJoin(clientAccounts, eq(contracts.clientId, clientAccounts.id)).innerJoin(legalEntities, eq(contracts.legalEntityId, legalEntities.id))
+    .leftJoin(taxRates, eq(contracts.taxRateId, taxRates.id)).leftJoin(taxExemptions, eq(contracts.taxExemptionId, taxExemptions.id))
 }
 
 /** Billing may finish before the service does. A prepaid, complete period can be extended
@@ -147,8 +149,9 @@ function nextInstallments(row: Row) {
 async function views(db: DbOrTx, rows: Awaited<ReturnType<typeof resources>>) {
   const day = await today(db)
   const history = await histories(db, rows.map(({ row }) => row.id))
-  return rows.map(({ row: r, clientName, entityName, ...client }) => ({
+  return rows.map(({ row: r, clientName, entityName, rateName, exemption, taxPercent, ...client }) => ({
     id: r.id, clientId: r.clientId, clientName, legalEntityId: r.legalEntityId, entityName, description: r.description,
+    taxName: rateName ?? exemption, taxPercent,
     currency: r.currency, amount: r.amount, taxRateId: r.taxRateId, taxExemptionId: r.taxExemptionId,
     startOn: r.startOn, endOn: r.endOn, count: r.count, unit: r.unit, every: r.every, timing: r.timing, alignment: r.alignment,
     status: r.status, mode: r.mode, nextOn: r.nextOn, extra: r.extra, error: r.error, version: r.version,

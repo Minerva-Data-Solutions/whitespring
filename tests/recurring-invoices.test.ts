@@ -60,7 +60,7 @@ describe('contract administration', () => {
     expect(await listRecurringInvoices(admin)).toEqual({ items: [], total: 0 })
     const [first, duplicate] = await Promise.all([1, 2].map(() => createRecurringInvoice(admin, input, 'once')))
     expect(duplicate).toEqual(first)
-    expect(first).toMatchObject({ ...preview, nextOn: input.startOn, status: 'active', mode: 'draft', canRun: false, taxRateId: tax.id, version: 1, history: [] })
+    expect(first).toMatchObject({ ...preview, nextOn: input.startOn, status: 'active', mode: 'draft', canRun: false, taxRateId: tax.id, taxName: 'IGI', taxPercent: '4.500', version: 1, history: [] })
     expect(await getRecurringInvoice(admin, first!.id)).toEqual(first)
     expect(await listRecurringInvoices(admin, { status: 'active' })).toEqual({ items: [first], total: 1 })
     expect(await listRecurringInvoices(admin, { offset: 1 })).toEqual({ items: [], total: 1 })

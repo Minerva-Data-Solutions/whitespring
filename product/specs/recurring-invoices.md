@@ -32,7 +32,7 @@ retorna {items,total}. GET /{id} detall. POST /preview i POST alta reben
 timing:'advance'|'arrears',endOn?:date|null,count?:number|null,taxRateId?:uuid|null,taxExemptionId?:uuid|null}.
 En ometre impost es proposa l’habitual. Preview retorna {upcoming, currency, recipient}. Període =
 {startOn,endOn,issueOn,amount} (base fixa neta). Recurs = camps d’alta normalitzats, id, version, clientName,
-entityName, currency, status (active/paused/completed/cancelled), mode (draft/issue/send), recipient (actual),
+entityName, currency, taxName, taxPercent, status (active/paused/completed/cancelled), mode (draft/issue/send), recipient (actual),
 authorizedEmail (nullable), nextOn (nullable), nextMode (efecte previst o null), nextNetTotal (net amb prorrata i extra o null),
 canRun, canExtend, mailAvailable, extra ({description,amount} o null), error (codi o null), upcoming,
 history (últims 50, {startOn,endOn,issueOn,invoiceId,number,status,sentAt}, últims quatre camps nullable excepte status).

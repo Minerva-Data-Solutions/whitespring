@@ -4,6 +4,7 @@ import { recurringFields, recurringTerm, type RecurringInvoice } from '~/utils/r
 
 const props = defineProps<{
   contract: RecurringInvoice
+  taxLabel: string
   panel: 'authorize' | 'update' | 'extra'
   submit: (body: Record<string, unknown>) => Promise<void>
   busy: boolean
@@ -20,6 +21,7 @@ const title = ref<HTMLElement>()
 const discard = useDiscard()
 const snapshot = () => JSON.stringify([mode.value, accepted.value, fields.value, extra])
 const initial = snapshot()
+useUnsavedForm(() => snapshot() !== initial)
 async function close() {
   if (!props.busy && await discard(snapshot() !== initial)) emit('close')
 }
@@ -86,6 +88,7 @@ async function save() {
       <p v-if="unavailable">{{ t('recurringInvoices.unavailable') }}</p>
       <template v-else>
         <p>{{ t('recurringInvoices.current') }} · {{ money(contract.amount, contract.currency) }} · {{ contract.count ? t('recurringInvoices.periods', { n: contract.count }, contract.count) : contract.endOn ? t('recurringInvoices.untilDate', { date: day(contract.endOn) }) : t('recurringInvoices.until.open') }} · {{ t(`recurringInvoices.mode.${contract.mode}`) }}</p>
+        <p class="[overflow-wrap:anywhere]">{{ t('accounting.document.tax') }} · {{ taxLabel }}</p>
         <p v-if="contract.extra" class="[overflow-wrap:anywhere]">{{ t('recurringInvoices.extra', { date: day(contract.nextOn) }) }} · {{ contract.extra.description }} · {{ money(contract.extra.amount, contract.currency) }}</p>
       </template>
     </div>
@@ -96,7 +99,7 @@ async function save() {
           <input v-model="mode" class="radio radio-sm shrink-0" name="automation" type="radio" :value="option" :disabled="(option === 'issue' && !canIssue) || (option === 'send' && !canSend)">
           <span>
             <span class="font-semibold block">{{ t(`recurringInvoices.mode.${option}`) }}</span>
-            <span class="text-meta muted" :class="mode !== option && 'hidden @3xl:block'">{{ t(`recurringInvoices.modeHelp.${option}`) }}</span>
+            <span class="text-meta muted block">{{ t(`recurringInvoices.modeHelp.${option}`) }}</span>
           </span>
         </label>
       </fieldset>

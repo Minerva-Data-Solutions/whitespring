@@ -9,6 +9,7 @@ export interface RecurringTerm { amount: string, count: number | null, endOn: st
 export interface RecurringInvoice extends RecurringPreview, RecurringTerm {
   id: string, version: number, clientId: string, clientName: string, legalEntityId: string, entityName: string
   description: string, startOn: string, every: number, unit: 'month' | 'week', alignment: 'anniversary' | 'calendar', timing: 'advance' | 'arrears'
+  taxName: string | null, taxPercent: string | null
   nextNetTotal: string | null, nextOn: string | null, nextMode: 'draft' | 'issue' | 'send' | null, status: 'active' | 'paused' | 'completed' | 'cancelled', mode: 'draft' | 'issue' | 'send'
   extra: { description: string, amount: string } | null, error: string | null, authorizedEmail: string | null
   canRun: boolean, canExtend: boolean, mailAvailable: boolean

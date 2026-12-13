@@ -24,12 +24,25 @@ després d’ajustar el text de confirmació, amb 5/5 inclosos els tres accessos
 
 **Revisions independents amb nasty-judge.** En les dues primeres rondes de codi (8/10 i 8/10) es van detectar
 la pròrroga de l’últim període prepagat i la pèrdua d’un segon avís després de revocar el permís. Hi ha proves
-de regressió per a tots dos casos. Cada error nou utilitza la versió resultant del contracte.
+de regressió per a tots dos casos. Cada error nou utilitza la versió resultant del contracte. La tercera
+ronda de codi ha obtingut 9/10 sense nous defectes reproduïbles.
 
 En UI i UX (6/10 i 6/10, després 7,5/10 i 6,5/10), les captures de sis estats a dues amplades van portar a integrar
 el resultat al formulari, distribuir les pestanyes en dues files al mòbil, explicar els errors de camp i indicar
 l’efecte real de l’acció. La segona revisió va afegir el total net amb l’extra, el calendari abans de consentir
 al mòbil i la protecció dels camps editats davant Escape i conflictes.
+
+La tercera ronda visual (8/10 i 7/10) va detectar la pèrdua d’edicions en navegar, les explicacions dels modes
+amagades al mòbil i la columna buida en pausa. La prova nova va reproduir la sortida sense confirmació abans
+del canvi. Amb la protecció compartida de formularis, el recorregut a 1280 i 375 px passa amb canvis de pestanya,
+retorn a la llista i cancel·lació del descart. També comprova els textos dels modes i el motiu de la pausa.
+Abans d’aquest últim ajust també han passat les 29 proves dels projectes Playwright de comptabilitat.
+
+La quarta ronda visual (8/10 i 8/10) va detectar que l’impost vigent faltava al resum de conflictes i que
+l’historial quedava lluny de la quota. El contracte ara retorna l’impost o l’exempció. S’ha verificat l’IGI
+al resum del conflicte a les dues amplades. A l’escriptori, l’historial i les accions del contracte comparteixen
+columna. Després del canvi, 211/211 proves dirigides i 5/5 al recorregut de recurrència, tipus i compilació
+en verd. La revisió de codi del canvi manté el 9/10.
 
 ## v0.38.0 — redisseny visual (publicada 2026-12-12)
 

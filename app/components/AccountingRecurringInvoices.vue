@@ -114,6 +114,7 @@ await Promise.all([companies, contracts])
                   <div class="doc-row-dates text-meta">
                     <span v-if="r.nextOn && r.status === 'active'" class="font-semibold"><span class="@[52rem]:sr-only">{{ t('recurringInvoices.next') }} · </span>{{ day(r.nextOn) }}</span>
                     <span v-if="r.nextOn && r.status === 'active'" class="muted">{{ t(`recurringInvoices.mode.${r.nextMode ?? r.mode}`) }}</span>
+                    <span v-else class="muted">{{ t(r.status === 'paused' ? 'recurringInvoices.suspended' : 'recurringInvoices.noMore') }}</span>
                   </div>
                   <div class="doc-row-amount">
                     <div class="num font-semibold">{{ money(r.amount, r.currency) }}</div>

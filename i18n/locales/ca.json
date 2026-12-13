@@ -3354,6 +3354,8 @@
     "amount": "Quota neta",
     "review": "Per revisar",
     "hasExtra": "Amb extra",
+    "suspended": "Sense generació durant la pausa",
+    "noMore": "Sense quotes pendents",
     "next": "Propera quota",
     "range": "{start}–{end} de {total}",
     "frequency": { "month": "Cada mes | Cada {n} mesos", "week": "Cada setmana | Cada {n} setmanes" },
@@ -3394,8 +3396,8 @@
     "mode": { "draft": "Només esborrany", "issue": "Emissió automàtica", "send": "Emissió i enviament" },
     "modeHelp": {
       "draft": "Revisa i emet cada factura a mà.",
-      "issue": "Es numerarà la factura i se’n generarà el PDF. L’enviament és manual.",
-      "send": "A més d’emetre la factura, s’enviarà el PDF per correu al client."
+      "issue": "Es genera el PDF amb número. L’envies tu.",
+      "send": "S’emet i s’envia el PDF al client per correu."
     },
     "authorize": { "draft": "Desa en mode esborrany", "issue": "Autoritza l’emissió", "send": "Autoritza l’emissió i l’enviament" },
     "nextTotal": "Total de la propera quota",
