@@ -3,7 +3,7 @@ import { recurringFields, recurringTerm, type RecurringEntity, type RecurringPre
 
 const props = defineProps<{ clientId: string, client: { id: string, name: string } | null, entityId: string, entities: RecurringEntity[] }>()
 const emit = defineEmits<{ cancel: [], created: [id: string] }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const message = useErrorMessage()
 const toasts = useToasts()
 const tz = useTz()
@@ -98,6 +98,7 @@ async function save() {
         <label class="form-control min-w-0"><span class="label">{{ t('recurringInvoices.start') }}</span>
           <input v-model="contract.startOn" type="date" required min="1900-01-01" max="2200-12-31" class="input input-sm w-full min-w-0" :aria-invalid="invalidStart" :aria-describedby="invalidStart ? 'start-error' : undefined">
           <span v-if="invalidStart" id="start-error" class="text-meta text-error">{{ t('recurringInvoices.invalidStart') }}</span>
+          <time v-else :datetime="contract.startOn" class="text-meta muted mt-1">{{ formatDayRange(contract.startOn, contract.startOn, locale) }}</time>
         </label>
         <div class="form-control min-w-0">
           <label for="recurring-every" class="label">{{ t('recurringInvoices.every') }}</label>

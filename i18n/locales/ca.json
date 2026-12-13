@@ -3430,7 +3430,14 @@
     "reviewed": "He revisat la versió actual i hi vull aplicar els meus canvis.",
     "unavailable": "L’estat actual del contracte ja no permet desar aquests canvis.",
     "mobileSchedule": "Properes quotes",
-    "currentEffect": "Mode vigent",
+    "currentEffect": "Propera quota abans del canvi",
+    "afterApproval": {
+      "issue": "Si ho autoritzes, la quota del {date} s’emetrà automàticament. L’enviament serà manual.",
+      "send": "Si ho autoritzes, la quota del {date} s’emetrà i s’enviarà automàticament al destinatari confirmat.",
+      "extra": "Aquesta quota quedarà en esborrany perquè inclou un extra. L’automatització s’aplicarà a les quotes ordinàries següents.",
+      "late": "Aquesta quota quedarà en esborrany perquè és endarrerida. L’automatització s’aplicarà a les quotes ordinàries següents.",
+      "paused": "El contracte continuarà en pausa. No es generarà cap factura fins que el reprenguis."
+    },
     "invalidTerm": "La durada ha d’incloure la propera quota pendent. Per deixar de facturar, finalitza el contracte.",
     "confirm": {
       "pause": "S’aturarà la facturació. Quan la reprenguis, s’ometran les quotes anteriors a aquell dia.",

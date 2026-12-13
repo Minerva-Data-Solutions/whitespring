@@ -1831,6 +1831,7 @@ export const RecurringInvoice = RecurringInvoicePreview.extend({
   startOn: date, endOn: n(date), count: n(z.number().int()), unit: z.enum(['week', 'month']), every: z.number().int(),
   alignment: z.enum(['anniversary', 'calendar']), timing: z.enum(['advance', 'arrears']),
   status: z.enum(['active', 'paused', 'completed', 'cancelled']), mode: z.enum(['draft', 'issue', 'send']),
+  nextReview: n(z.enum(['extra', 'late'])).meta({ description: 'Reason the next installment must stay a draft even if automation is authorized.' }),
   nextNetTotal: n(money).meta({ description: 'Net of the next installment, including any proration and one-time extra.' }),
   nextOn: n(date), nextMode: n(z.enum(['draft', 'issue', 'send'])), canExtend: z.boolean(), canRun: z.boolean(), mailAvailable: z.boolean(), authorizedEmail: n(z.string()), error: n(z.string()),
   extra: n(z.object({ description: z.string(), amount: money })),

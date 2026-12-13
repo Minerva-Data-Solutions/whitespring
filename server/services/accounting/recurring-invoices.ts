@@ -16,7 +16,7 @@ import { requireAccounting } from './access'
 import { dec2, resolveLines, today } from './documents'
 import { periodFor } from './recurring-calendar'
 import { draftMode, lockRecurringAccess } from './recurring-invoice-access'
-import { nextMode, processRecurringInvoice } from './recurring-invoice-job'
+import { nextExecution, processRecurringInvoice } from './recurring-invoice-job'
 import { recurringNotice } from './recurring-invoice-notices'
 import { billingRecipient } from './send'
 
@@ -161,7 +161,7 @@ async function views(db: DbOrTx, rows: Awaited<ReturnType<typeof resources>>) {
     startOn: r.startOn, endOn: r.endOn, count: r.count, unit: r.unit, every: r.every, timing: r.timing, alignment: r.alignment,
     status: r.status, mode: r.mode, nextOn: r.nextOn, extra: r.extra, error: r.error, version: r.version,
     recipient: billingRecipient(client), authorizedEmail: r.authorizedEmail, mailAvailable: !!smtpConfig(),
-    nextMode: nextMode(r, day), canExtend: canExtend(r, day), canRun: r.status === 'active' && !!r.nextOn && r.nextOn <= day,
+    ...nextExecution(r, day), canExtend: canExtend(r, day), canRun: r.status === 'active' && !!r.nextOn && r.nextOn <= day,
     ...nextInstallments(r), history: history.get(r.id) ?? [],
   }))
 }

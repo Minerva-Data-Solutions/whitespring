@@ -107,7 +107,7 @@ async function save() {
       <p v-else-if="!canSend" class="text-sm">{{ t(contract.recipient ? 'recurringInvoices.noEmail' : 'recurringInvoices.noRecipient') }}</p>
       <div v-if="contract.upcoming.length" class="@3xl:hidden border-t border-(--line) pt-3">
         <h4 class="font-semibold mb-2">{{ t('recurringInvoices.mobileSchedule') }}</h4>
-        <RecurringInvoiceSchedule :preview="contract" current />
+        <RecurringInvoiceSchedule :preview="contract" current compact />
       </div>
       <div v-if="mode !== 'draft'" class="border-t border-(--line) pt-3 flex flex-col gap-3">
         <p class="break-words">{{ t('recurringInvoices.authority', { client: contract.clientName, amount: money(contract.amount, contract.currency), date: day(contract.nextOn) }) }}</p>
@@ -131,11 +131,15 @@ async function save() {
           </div>
         </dl>
         <p v-else role="status">{{ t('accounting.document.calculating') }}</p>
+        <p v-if="totals?.complete && contract.nextOn" role="status" class="rounded-field p-2.5 text-sm font-semibold"
+          :class="contract.nextReview || contract.status === 'paused' ? 'bg-[var(--tone-sand)]' : 'bg-[var(--tone-sage)]'">
+          {{ t(`recurringInvoices.afterApproval.${contract.status === 'paused' ? 'paused' : contract.nextReview ?? mode}`, { date: day(contract.nextOn) }) }}
+        </p>
         <label v-if="mode === 'send' && canSend" class="flex gap-3 items-start cursor-pointer">
           <input v-model="accepted" type="checkbox" required class="checkbox checkbox-sm shrink-0">
           <span class="min-w-0">{{ t('recurringInvoices.consent') }} <strong class="[overflow-wrap:anywhere]">{{ contract.recipient }}</strong></span>
         </label>
-        <p class="text-meta muted">{{ t('recurringInvoices.manualExceptions') }}</p>
+        <p v-if="!contract.nextReview" class="text-meta muted">{{ t('recurringInvoices.manualExceptions') }}</p>
       </div>
       <p v-else class="text-meta muted">{{ t('recurringInvoices.withdraw') }}</p>
     </template>

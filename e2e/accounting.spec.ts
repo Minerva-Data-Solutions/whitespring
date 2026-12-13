@@ -829,7 +829,7 @@ test('recurring invoice: preview, authorize, review a single extra, open the dra
   const button = (label: string) => page.getByRole('button', { name: label, exact: true })
   const capture = async (step: string) => {
     await noSideScroll(page)
-    if (process.env.WS_REVIEW) await page.screenshot({ fullPage: true, path: info.outputPath(`${info.project.name}-${step}.png`) })
+    if (process.env.WS_REVIEW) await page.screenshot({ fullPage: true, animations: 'disabled', path: info.outputPath(`${info.project.name}-${step}.png`) })
   }
   await page.goto('/accounting/sales?tab=recurring')
   await hydrated(page)
@@ -870,6 +870,7 @@ test('recurring invoice: preview, authorize, review a single extra, open the dra
   await expect(page.getByRole('radio', { name: /Emissió i enviament/ })).toBeDisabled()
   await expect(button('Autoritza l’emissió')).toBeEnabled()
   await expect(page.getByText('Revisa i emet cada factura a mà.')).toBeVisible()
+  await expect(page.getByText(/Si ho autoritzes, la quota .* s’emetrà automàticament/)).toBeVisible()
   await capture('authorize')
   await button('Autoritza l’emissió').click()
   await button('Afegeix un extra').click()
@@ -897,8 +898,9 @@ test('recurring invoice: preview, authorize, review a single extra, open the dra
   await expect(page.getByText(/L’extra s’aplica una sola vegada/)).toBeVisible()
   await capture('extra')
   await button('Automatització').click()
-  await expect(page.getByText('Mode vigent', { exact: true }).filter({ visible: true })).toBeVisible()
+  await expect(page.getByText('Propera quota abans del canvi', { exact: true }).filter({ visible: true })).toBeVisible()
   await expect(page.getByText(/L’extra s’aplica una sola vegada/).filter({ visible: true })).toBeVisible()
+  await expect(page.getByText(/Aquesta quota quedarà en esborrany perquè inclou un extra/)).toBeVisible()
   await capture('authorize-extra')
   await button('Cancel·la').click()
   await button('Genera l’esborrany').click()

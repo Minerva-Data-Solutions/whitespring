@@ -190,7 +190,7 @@ Una versió antiga retorna `stale`. Davant `recipient_changed` cal rellegir el c
 `mail_unavailable`. Sense autorització vigent, cal revisar la fitxa i autoritzar de nou.
 Els camps `taxName` i `taxPercent` mostren el nom i percentatge vigents de l’impost. Una exempció porta
 l’etiqueta i el percentatge nul. El contracte retorna `nextNetTotal` amb el net de la quota prorratejada més l’extra, `nextMode` amb l’acció
-prevista, `canRun` i `canExtend` amb la disponibilitat de processar o prorrogar el contracte. Sense quota
+prevista, `nextReview` amb el motiu de revisió obligatòria (`extra`, `late` o null), `canRun` i `canExtend` amb la disponibilitat de processar o prorrogar el contracte. Sense quota
 pendent, el total i el mode previstos són nuls. El camp `mailAvailable` indica si hi ha SMTP configurat.
 Les factures de venda inclouen `recurringInvoiceId` quan provenen d’una quota.
 

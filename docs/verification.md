@@ -54,6 +54,17 @@ compilació en verd. Playwright comprova el nom i percentatge d’impost abans d
 Chromium d’escriptori i la revisió de l’extra en obrir l’autorització a les dues amplades. La revisió final
 del codi manté el 9/10. L’ordre visual per columnes utilitza CSS `reading-flow` als navegadors compatibles.
 
+La setena ronda visual (8,7/10 i 8,5/10) ha validat aquests tres punts i ha assenyalat que la previsió
+de la quota es podia confondre amb el mode del contracte. Ara es distingeix el resultat previ al canvi i
+s’explica l’excepció per extra al costat del total. La revisió al mòbil compacta les quotes posteriors i el
+camp de data nativa també mostra la data civil en català.
+
+La vuitena ronda (8,8/10 i 8,5/10) ha fet explícit què passarà amb la primera quota ordinària després
+d’autoritzar. `nextReview` diferencia els extres i els retards, fins i tot quan el contracte ja funciona en
+esborrany. El canvi de color en pausa es comprova amb les animacions acabades. El recorregut de Playwright
+a les dues amplades (5/5 amb preparació) verifica la informació al costat del total per a la quota ordinària
+i per a l’extra. Tipus, compilació, 211 proves dirigides i revisió de codi (9/10) en verd.
+
 ## v0.38.0 — redisseny visual (publicada 2026-12-12)
 
 | Canvi | Prova | Resultat |

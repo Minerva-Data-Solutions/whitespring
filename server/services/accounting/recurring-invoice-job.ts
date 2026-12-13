@@ -54,9 +54,10 @@ async function prepare(tx: Tx, row: Contract, period: Period) {
 }
 
 // The preview and the scheduler must describe the same effect, especially for make-up periods.
-export function nextMode(row: Contract, day: string) {
-  if (row.status !== 'active' || !row.nextOn) return null
-  return row.extra || row.nextOn < day ? 'draft' : row.mode
+export function nextExecution(row: Contract, day: string) {
+  if (row.status !== 'active' || !row.nextOn) return { nextMode: null, nextReview: null }
+  const nextReview = row.extra ? 'extra' : row.nextOn < day ? 'late' : null
+  return { nextMode: nextReview ? 'draft' : row.mode, nextReview } as const
 }
 
 async function automate(tx: Tx, row: Contract, day: string, prepared: Awaited<ReturnType<typeof prepare>>, written: string[]) {
@@ -64,7 +65,7 @@ async function automate(tx: Tx, row: Contract, day: string, prepared: Awaited<Re
   if (row.mode === 'draft') return null
   if (row.mode === 'send' && (!recipient || row.authorizedEmail !== recipient)) return 'recipient_changed'
   if (invoice.lines[0]!.taxPercent !== row.authorizedTaxPercent) return 'tax_rate_changed'
-  if (nextMode(row, day) === 'draft') return null
+  if (nextExecution(row, day).nextMode === 'draft') return null
   try {
     await tx.transaction(inner => issueIn(inner, actor, invoice.id, invoice.version, written))
   }
