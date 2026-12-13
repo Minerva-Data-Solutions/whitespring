@@ -55,7 +55,7 @@ describe('contract administration', () => {
   it('previews without writing and creates a draft-only contract once with the default tax', async () => {
     const { admin, input, tax } = await world()
     const preview = await previewRecurringInvoice(admin, input)
-    expect(preview).toMatchObject({ currency: 'EUR', recipient: 'f@example.test' })
+    expect(preview).toMatchObject({ currency: 'EUR', recipient: 'f@example.test', taxName: 'IGI', taxPercent: '4.500' })
     expect(preview.upcoming).toHaveLength(3)
     expect(await listRecurringInvoices(admin)).toEqual({ items: [], total: 0 })
     const [first, duplicate] = await Promise.all([1, 2].map(() => createRecurringInvoice(admin, input, 'once')))

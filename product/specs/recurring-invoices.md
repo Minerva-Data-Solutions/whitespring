@@ -30,7 +30,7 @@ Sota /api/v1/recurring-invoices, marca comptable. GET llista amb clientId, legal
 retorna {items,total}. GET /{id} detall. POST /preview i POST alta reben
 {clientId,legalEntityId,description,amount,startOn,unit:'week'|'month',every:1..24,alignment:'anniversary'|'calendar',
 timing:'advance'|'arrears',endOn?:date|null,count?:number|null,taxRateId?:uuid|null,taxExemptionId?:uuid|null}.
-En ometre impost es proposa l’habitual. Preview retorna {upcoming, currency, recipient}. Període =
+En ometre impost es proposa l’habitual. Preview retorna {upcoming, currency, recipient, taxName, taxPercent}. Període =
 {startOn,endOn,issueOn,amount} (base fixa neta). Recurs = camps d’alta normalitzats, id, version, clientName,
 entityName, currency, taxName, taxPercent, status (active/paused/completed/cancelled), mode (draft/issue/send), recipient (actual),
 authorizedEmail (nullable), nextOn (nullable), nextMode (efecte previst o null), nextNetTotal (net amb prorrata i extra o null),

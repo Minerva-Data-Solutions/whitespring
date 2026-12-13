@@ -107,7 +107,7 @@ async function save() {
       <p v-else-if="!canSend" class="text-sm">{{ t(contract.recipient ? 'recurringInvoices.noEmail' : 'recurringInvoices.noRecipient') }}</p>
       <div v-if="contract.upcoming.length" class="@3xl:hidden border-t border-(--line) pt-3">
         <h4 class="font-semibold mb-2">{{ t('recurringInvoices.mobileSchedule') }}</h4>
-        <RecurringInvoiceSchedule :preview="contract" />
+        <RecurringInvoiceSchedule :preview="contract" current />
       </div>
       <div v-if="mode !== 'draft'" class="border-t border-(--line) pt-3 flex flex-col gap-3">
         <p class="break-words">{{ t('recurringInvoices.authority', { client: contract.clientName, amount: money(contract.amount, contract.currency), date: day(contract.nextOn) }) }}</p>

@@ -83,7 +83,12 @@ async function prepare(db: DbOrTx, input: Input, lock = false, index = 0) {
 
 export async function previewRecurringInvoice(actor: Actor, input: Input) {
   requireAccounting(actor)
-  return snapshot(async db => (await prepare(db, input)).preview)
+  return snapshot(async (db) => {
+    const { preview, taxRateId, taxExemptionId, taxPercent } = await prepare(db, input)
+    const [tax] = taxRateId ? await db.select({ name: taxRates.name }).from(taxRates).where(eq(taxRates.id, taxRateId))
+      : taxExemptionId ? await db.select({ name: taxExemptions.label }).from(taxExemptions).where(eq(taxExemptions.id, taxExemptionId)) : []
+    return { ...preview, taxName: tax?.name ?? null, taxPercent }
+  })
 }
 
 export async function createRecurringInvoice(actor: Actor, input: Input, key?: string) {

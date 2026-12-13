@@ -23,11 +23,7 @@ const runLabel = computed(() => t(`recurringInvoices.generate.${r.value?.nextMod
 const errorMessage = (code: string) => t(te(`errors.${code}`) ? `errors.${code}` : 'errors.recurring_invoice_failed')
 const available = computed(() => r.value?.status === 'active' || r.value?.status === 'paused')
 const next = computed(() => r.value?.upcoming[0])
-const taxLabel = computed(() => {
-  const c = r.value
-  if (!c?.taxName) return t('accounting.document.taxPick')
-  return c.taxPercent === null ? t('accounting.document.exemptShort', { name: c.taxName }) : `${c.taxName} · ${formatPercent(c.taxPercent, locale.value)}`
-})
+const taxLabel = useRecurringTaxLabel(() => r.value)
 watch(heading, h => { h?.focus() }, { flush: 'post' })
 function open(k: Panel, event: Event) {
   feedback.value = ''
@@ -141,7 +137,7 @@ function reload() {
         <p v-if="r.error" role="alert" class="flex items-start gap-2 p-3 rounded-field bg-[var(--tone-sand)] text-sm">
           <AppIcon name="warn" :size="16" class="mt-0.5" />{{ errorMessage(r.error) }}
         </p>
-        <div class="grid gap-5 items-start @3xl:grid-cols-[minmax(0,1.15fr)_minmax(20rem,1fr)] @3xl:grid-rows-[auto_1fr] text-sm">
+        <div class="grid gap-5 items-start @3xl:grid-cols-[minmax(0,1.15fr)_minmax(20rem,1fr)] @3xl:grid-rows-[auto_1fr] @3xl:[reading-flow:grid-columns] text-sm">
           <div class="flex flex-col gap-4 min-w-0">
             <div class="flex flex-wrap justify-between items-center gap-2">
               <div>
@@ -169,17 +165,7 @@ function reload() {
               <h3 class="font-bold flex items-center gap-2"><AppIcon name="week" :size="17" />{{ t('recurringInvoices.upcoming') }}</h3>
               <p class="text-meta muted mt-1">{{ t(r.status === 'paused' ? 'recurringInvoices.paused' : 'recurringInvoices.scheduleHelp') }}</p>
             </div>
-            <RecurringInvoiceSchedule :preview="r" />
-            <p v-if="!r.extra && r.nextMode === 'draft' && r.mode !== 'draft'" class="font-medium">{{ t('recurringInvoices.extraReview') }}</p>
-            <div v-if="r.extra" class="flex flex-col gap-1 rounded-field bg-base-100 p-3">
-              <strong>{{ t('recurringInvoices.extra', { date: day(r.nextOn) }) }}</strong>
-              <p class="break-words">{{ r.extra.description }} · <span class="num">+{{ money(r.extra.amount, r.currency) }}</span></p>
-              <div v-if="r.nextNetTotal" class="flex flex-wrap items-baseline justify-between gap-x-2 border-t border-(--line) mt-1 pt-2 font-bold">
-                <span>{{ t('recurringInvoices.nextNetTotal') }}</span>
-                <span class="num text-base">{{ money(r.nextNetTotal, r.currency) }}</span>
-              </div>
-              <p class="text-meta muted">{{ t('recurringInvoices.extraReview') }}</p>
-            </div>
+            <RecurringInvoiceSchedule :preview="r" :current="panel === 'authorize'" />
             <div v-if="!panel && r.status === 'active'" class="flex flex-wrap gap-2">
               <button v-if="r.canRun" type="button" class="btn btn-primary btn-sm" :disabled="busy" @click="perform('run')">{{ runLabel }}</button>
               <button type="button" class="btn btn-sm" :disabled="busy" @click="open('extra', $event)"><AppIcon :name="r.extra ? 'edit' : 'plus'" :size="15" />{{ t(r.extra ? 'recurringInvoices.editExtra' : 'recurringInvoices.action.extra') }}</button>

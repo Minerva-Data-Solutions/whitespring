@@ -175,7 +175,7 @@ comptabilitat. Els canvis admeten `Idempotency-Key`. Les dates són civils i els
 |---|---|---|
 | GET | `listRecurringInvoices` | `items`, `total`. Filtres `clientId`, `legalEntityId`, `status`, `limit` (1–100), `offset`. |
 | GET /{id} | `getRecurringInvoice` | Contracte, `upcoming`, `history`, `canRun`, `nextMode`, `canExtend` i eventual `error`. |
-| POST /preview | `previewRecurringInvoice` | Mateix cos que l’alta, sense efectes. Fins a tres períodes, moneda i destinatari proposat. |
+| POST /preview | `previewRecurringInvoice` | Mateix cos que l’alta, sense efectes. Fins a tres períodes, moneda, destinatari i impost o exempció proposats. |
 | POST | `createRecurringInvoice` | Alta en mode `draft`. Els agents també poden crear-la. |
 | POST /{id}/action | `actRecurringInvoice` | `version` i `action`. Les accions dels agents i assistents passen per proposta comptable. |
 

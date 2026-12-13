@@ -1821,13 +1821,13 @@ export const ClientOverview = z.object({
 
 // Recurring sales: previews do not assign invoice numbers or reserve dates.
 export const RecurringInvoicePreview = z.object({
+  taxName: n(z.string()), taxPercent: n(percent),
   currency: z.string(), recipient: n(z.string()),
   upcoming: z.array(z.object({ startOn: date, endOn: date, issueOn: date, amount: money })),
 }).meta({ id: 'RecurringInvoicePreview' })
 export const RecurringInvoice = RecurringInvoicePreview.extend({
   id, version: z.number().int(), clientId: id, clientName: z.string(), legalEntityId: id, entityName: z.string(),
   description: z.string(), amount: money, taxRateId: n(id), taxExemptionId: n(id),
-  taxName: n(z.string()), taxPercent: n(percent),
   startOn: date, endOn: n(date), count: n(z.number().int()), unit: z.enum(['week', 'month']), every: z.number().int(),
   alignment: z.enum(['anniversary', 'calendar']), timing: z.enum(['advance', 'arrears']),
   status: z.enum(['active', 'paused', 'completed', 'cancelled']), mode: z.enum(['draft', 'issue', 'send']),

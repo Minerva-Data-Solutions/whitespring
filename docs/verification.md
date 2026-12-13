@@ -44,6 +44,16 @@ al resum del conflicte a les dues amplades. A l’escriptori, l’historial i le
 columna. Després del canvi, 211/211 proves dirigides i 5/5 al recorregut de recurrència, tipus i compilació
 en verd. La revisió de codi del canvi manté el 9/10.
 
+La repetició completa amb Typst 0.15.1 ha passat amb **1.484/1.484** en 149 fitxers. També han passat les 49
+comprovacions de comptabilitat i axe combinades. La cinquena ronda visual (8,5/10 i 8,5/10) ha motivat destacar
+la primera quota, l’import net amb extra i el motiu de revisió. La sisena (8/10 i 8/10) ha detectat que faltaven
+l’impost proposat abans de l’alta i l’efecte vigent en autoritzar, i un salt de focus entre columnes.
+
+Després dels ajustos de presentació i de la resposta de previsualització, 211/211 proves dirigides, tipus i
+compilació en verd. Playwright comprova el nom i percentatge d’impost abans de desar, l’ordre de Tab en
+Chromium d’escriptori i la revisió de l’extra en obrir l’autorització a les dues amplades. La revisió final
+del codi manté el 9/10. L’ordre visual per columnes utilitza CSS `reading-flow` als navegadors compatibles.
+
 ## v0.38.0 — redisseny visual (publicada 2026-12-12)
 
 | Canvi | Prova | Resultat |
