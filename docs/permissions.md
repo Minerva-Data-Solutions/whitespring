@@ -480,6 +480,18 @@ Decisions: [permisos de comptabilitat](../product/plans/accounting/decisions/14-
 - **Avisos:** `invoice_overdue`, a cada persona activa amb la marca, sense import al títol.
 - **Portal:** el client no en veu res.
 
+## Factures recurrents (v0.39.0)
+
+- Lectura, alta en esborrany i previsualització requereixen `canManageAccounting`. Agent, OAuth i assistent
+  proposen qualsevol acció sobre un contracte existent (`approval: accounting`). Només una persona amb la marca
+  l’aprova. L’assistent demana confirmació destructiva en saltar una quota o finalitzar un contracte.
+- L’autorització d’enviament queda vinculada al contracte i a l’adreça confirmada. El planificador comprova
+  permisos, client i impost abans d’emetre. La desactivació o revocació retira l’autorització, també en pausa.
+  Els canvis d’accés i les execucions concurrents se serialitzen. L’auditoria enllaça l’autor i la proposta.
+- La safata de cada persona o agent actiu amb comptabilitat rep un avís dins els tres dies anteriors i avisos
+  de generació, incidència i final. El titular només inclou la data. Retirar la marca amaga també els avisos
+  existents i el recompte. Els agents consulten la safata per API, sense push ni correu. Cap dada al portal.
+
 ## Despeses (v0.27.0)
 
 Spec: [accounting-expenses](../product/specs/accounting-expenses.md). Mateixa marca i mateixes regles que la resta de

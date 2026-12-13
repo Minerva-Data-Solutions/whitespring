@@ -3,6 +3,7 @@ import { getDb, type DbOrTx } from '../database'
 import { instanceSettings, internalMemberships, session, user } from '../database/schema'
 import { requireAdmin, requirePerson, type Actor } from './access/actor'
 import { revokeAllTokens } from './access/tokens'
+import { revokeRecurringAuthorizations } from './accounting/recurring-invoice-access'
 import { audit } from './audit'
 import { removeConnection } from './calendar-sync/connections'
 import { archiveThreadsOf } from './assistant/threads'
@@ -103,6 +104,7 @@ export async function updateUser(actor: Actor, id: string, patch: UserPatch) {
     if (flags.canManageAccounting !== undefined && flags.canManageAccounting !== before?.accounting) {
       await audit(tx, actor, 'user.accounting_flag', 'user', id, { canManageAccounting: flags.canManageAccounting })
     }
+    if (patch.active === false || flags.canManageAccounting === false) await revokeRecurringAuthorizations(tx, actor, id)
     await audit(tx, actor, patch.active === false ? 'user.deactivate' : 'user.update', 'user', id, { ...patch })
   })
 }

@@ -763,6 +763,15 @@ criticades per Grok 4.7 i GPT 6.2 fins al 9/10 ([mapa](../product/plans/visual-r
 | Accés al portal a Dades | INICIAL | es mostra a qui pot publicar (`canPublish`, els admins per defecte), que és el que demana el servidor |
 | Seguiment: la darrera entrada | INICIAL | la fitxa mostra l'entrada més nova del seguiment i «Mostra'n N més»; una reunió desada amb l'hora al minut pot quedar sota un canvi d'etapa del mateix minut |
 
+## Factures recurrents (v0.39.0)
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| [Abast](../product/plans/recurring-invoices/map.md#decisions-so-far) | CONFIRMAT (propietari, 2026-12-13) | Serveis amb termini o indefinits, quota fixa i extres puntuals revisables. Les bosses d’hores segueixen al tancament. |
+| [Automatització](../product/plans/recurring-invoices/map.md#decisions-so-far) | CONFIRMAT (propietari, 2026-12-13) | Emissió automàtica i avisos a persones i agents. Enviament automàtic del PDF al client només amb autorització humana per contracte. |
+| [Calendari](../product/plans/recurring-invoices/decisions/02-service-periods.md) i [cicle de vida](../product/plans/recurring-invoices/decisions/05-contract-lifecycle.md) | INICIAL | Mensual a l’avançada per aniversari, sense fi. La represa omet les quotes passades. |
+| [Recuperació](../product/plans/recurring-invoices/decisions/07-recovery.md) i [avisos](../product/plans/recurring-invoices/decisions/08-notifications.md) | INICIAL | Esborrany per defecte i per a extres i retards. Avís fins a tres dies abans i quan hi ha incidències. |
+
 ## ADR
 
 ### ADR-1 — Persistència: Drizzle ORM (INICIAL)

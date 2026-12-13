@@ -2,6 +2,35 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.39.0 — factures recurrents (2026-12-13)
+
+| Àmbit | Verificació | Resultat |
+|---|---|---|
+| Calendari i imports | `tests/recurring-invoices.test.ts` comprova aniversaris, mesos curts, cobertures parcials, prepagament, pròrroga, fi, pausa i salts. El net de l’extra només afecta el primer període. | En verd |
+| Permisos i recuperació | `tests/recurring-invoice-job.test.ts` cobreix dues rèpliques simultànies, permisos revocats i restaurats, canvis d’impost o destinatari, client inactiu, errors de PDF i de correu, i períodes ja eliminats. Es comprova l’adjunt de la cua de prova sense enviar cap correu real. | En verd |
+| API i avisos | 211 proves en set fitxers, incloent-hi les 27 específiques de recurrència, contractes Zod, propostes comptables, assistent, detecció d’eines i notificacions a agents i persones. | En verd |
+| Revisió del codi compartit | `release-refactor-review` de l’OR-1. La factura ordinària i la recurrent comparteixen emissió, destinatari, cua del PDF i càlcul d’impostos. El planificador i la fitxa comparteixen la decisió de si toca un esborrany. | Revisat |
+
+La bateria completa (`bun run test`) ha passat amb 1.482 proves de 149 fitxers. Les dues proves condicionals
+de PDF s’han executat després amb `TYPST_REAL_BIN` 0.15.1 per a macOS arm64 i SHA-256 verificat (14/14 al fitxer).
+`bun run typecheck`, `bun run build` i `bun run check:docs` en verd. Nuxt avisa de la versió local de Node 25,
+esbuild de BigInt amb objectiu ES2019 i pg d’ús concurrent d’un client. La imatge executa Node 26.
+
+Playwright sobre la compilació de producció, 27/27 (tres accessos de preparació, vint comprovacions axe de les
+quatre pestanyes i de l’alta en clar i fosc, i quatre recorreguts a 1280 i 375 px). Inclou factura ordinària
+amb teclat i alta recurrent, Escape, autorització, conflicte sobre l’extra amb revisió de la versió, total de
+375 € a la confirmació, accés al document, pausa i retorn a la llista. El recorregut recurrent s’ha repetit
+després d’ajustar el text de confirmació, amb 5/5 inclosos els tres accessos.
+
+**Revisions independents amb nasty-judge.** En les dues primeres rondes de codi (8/10 i 8/10) es van detectar
+la pròrroga de l’últim període prepagat i la pèrdua d’un segon avís després de revocar el permís. Hi ha proves
+de regressió per a tots dos casos. Cada error nou utilitza la versió resultant del contracte.
+
+En UI i UX (6/10 i 6/10, després 7,5/10 i 6,5/10), les captures de sis estats a dues amplades van portar a integrar
+el resultat al formulari, distribuir les pestanyes en dues files al mòbil, explicar els errors de camp i indicar
+l’efecte real de l’acció. La segona revisió va afegir el total net amb l’extra, el calendari abans de consentir
+al mòbil i la protecció dels camps editats davant Escape i conflictes.
+
 ## v0.38.0 — redisseny visual (publicada 2026-12-12)
 
 | Canvi | Prova | Resultat |

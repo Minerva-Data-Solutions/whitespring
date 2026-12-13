@@ -6,7 +6,7 @@ import { and, asc, desc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-o
 import { z } from 'zod'
 import { getDb, type DbOrTx } from '../../database'
 import { alias } from 'drizzle-orm/pg-core'
-import { clientAccounts, files, invoiceLines, invoices, INVOICE_STATUSES, legalEntities, monthCloses, quoteMilestones, quotes, SECOND_LOCALES } from '../../database/schema'
+import { clientAccounts, files, invoiceLines, invoices, INVOICE_STATUSES, legalEntities, monthCloses, quoteMilestones, quotes, recurringInvoicePeriods, SECOND_LOCALES } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { audit } from '../audit'
 import { fail, notFound } from '../errors'
@@ -76,6 +76,7 @@ export async function writeLines(tx: DbOrTx, invoiceId: string, lines: ResolvedL
 }
 
 const projections = {
+  recurringInvoiceId: recurringInvoicePeriods.recurringInvoiceId,
   entityName: legalEntities.name,
   clientName: clientAccounts.name, clientLegalName: clientAccounts.legalName, clientTaxId: clientAccounts.taxId, clientCountry: clientAccounts.country,
 }
@@ -105,6 +106,7 @@ const olderThan3Years = (issueDate: string, on: string) => `${Number(issueDate.s
 export async function view(db: DbOrTx, inv: Invoice) {
   const [p] = await db.select(projections).from(invoices)
     .innerJoin(legalEntities, eq(legalEntities.id, invoices.legalEntityId)).innerJoin(clientAccounts, eq(clientAccounts.id, invoices.clientId))
+    .leftJoin(recurringInvoicePeriods, eq(recurringInvoicePeriods.invoiceId, invoices.id))
     .where(eq(invoices.id, inv.id))
   const lines = (await linesOf(db, inv.id)).map(resolvedOf)
   const discount = discountOf(inv.discountKind, inv.discountValue)
@@ -138,7 +140,7 @@ export async function view(db: DbOrTx, inv: Invoice) {
     rectifies, rectifyReason: inv.rectifyReason, pdfSha256: pdf?.sha256 ?? null,
     sentAt: inv.sentAt, sentTo: inv.sentTo, sentVia: inv.sentVia,
     quote: quote ? { ...quote, milestoneId: inv.quoteMilestoneId } : null,
-    monthClose: monthClose ?? null,
+    monthClose: monthClose ?? null, recurringInvoiceId: p!.recurringInvoiceId,
     creditNotes: credit?.creditNotes ?? [], creditedTotal: credit?.creditedTotal ?? null, remainingTotal: credit?.remainingTotal ?? null,
     ...payment,
     warnings,
@@ -187,8 +189,11 @@ export async function updateInvoice(actor: Actor, invoiceId: string, patch: z.ou
     // A credit note goes to the client of the invoice it rectifies, in its currency.
     const movesParty = (set.clientId && set.clientId !== cur.clientId) || (set.currency && set.currency !== cur.currency)
     if (cur.kind === 'credit_note' && movesParty) fail(400, 'credit_note_fixed')
-    // Made from a quote or a month close: what it counts against is in that client's currency.
-    if ((cur.quoteId || cur.monthCloseId) && movesParty) fail(400, 'linked_invoice_fixed')
+    // A linked invoice counts against the original client's quote, closed month or recurring contract.
+    if (movesParty) {
+      const [period] = await tx.select({ id: recurringInvoicePeriods.id }).from(recurringInvoicePeriods).where(eq(recurringInvoicePeriods.invoiceId, invoiceId))
+      if (cur.quoteId || cur.monthCloseId || period) fail(400, 'linked_invoice_fixed')
+    }
     const [entity] = await tx.select().from(legalEntities).where(eq(legalEntities.id, cur.legalEntityId))
     const client = await loadClient(tx, set.clientId ?? cur.clientId)
     const issueDate = set.issueDate === undefined ? cur.issueDate : set.issueDate
@@ -266,6 +271,7 @@ export async function listInvoices(actor: Actor, f: Partial<z.output<typeof Invo
     rectifiedNumber: rectified.number,
   }).from(invoices)
     .innerJoin(legalEntities, eq(legalEntities.id, invoices.legalEntityId)).innerJoin(clientAccounts, eq(clientAccounts.id, invoices.clientId))
+    .leftJoin(recurringInvoicePeriods, eq(recurringInvoicePeriods.invoiceId, invoices.id))
     .leftJoin(quotes, eq(quotes.id, invoices.quoteId)).leftJoin(quoteMilestones, eq(quoteMilestones.id, invoices.quoteMilestoneId))
     .leftJoin(monthCloses, eq(monthCloses.id, invoices.monthCloseId)).leftJoin(rectified, eq(rectified.id, invoices.rectifiesInvoiceId))
     .where(and(...where)).orderBy(desc(invoices.createdAt), desc(invoices.id)).limit(limit + 1)
@@ -283,6 +289,7 @@ export async function listInvoices(actor: Actor, f: Partial<z.output<typeof Invo
       paidTotal: r.paidTotal, pendingTotal: r.pendingTotal, paymentStatus: r.paymentStatus, overdue: r.overdue,
       firstLine: firsts.get(r.id)?.firstLine ?? null, lineCount: firsts.get(r.id)?.lineCount ?? 0,
       quote: r.quoteId ? { id: r.quoteId, number: r.quoteNumber, milestone: r.milestoneLabel } : null,
+      recurringInvoiceId: r.recurringInvoiceId,
       monthClose: r.monthCloseId && r.month ? { id: r.monthCloseId, month: r.month } : null,
       rectifies: r.rectifiesInvoiceId ? { id: r.rectifiesInvoiceId, number: r.rectifiedNumber } : null,
       version: r.version, createdAt: r.createdAt, updatedAt: r.updatedAt,

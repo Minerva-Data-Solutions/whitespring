@@ -166,6 +166,37 @@ Pressupostos i factures es fan a Whitespring; cap servei extern no és obligator
     `nothing_pending`, `close_without_legal_entity`, `has_invoice`, `pdf_unavailable`, `pdf_failed`,
     `mail_unavailable`, `recipients_required`, `ai_unavailable`.
 
+## Factures recurrents de venda (v0.39.0)
+
+Totes les rutes següents pengen de `/api/v1/recurring-invoices`. Les lectures i la previsualització requereixen
+comptabilitat. Els canvis admeten `Idempotency-Key`. Les dates són civils i els imports, cadenes decimals.
+
+| Ruta | Eina MCP | Resultat |
+|---|---|---|
+| GET | `listRecurringInvoices` | `items`, `total`. Filtres `clientId`, `legalEntityId`, `status`, `limit` (1–100), `offset`. |
+| GET /{id} | `getRecurringInvoice` | Contracte, `upcoming`, `history`, `canRun`, `nextMode`, `canExtend` i eventual `error`. |
+| POST /preview | `previewRecurringInvoice` | Mateix cos que l’alta, sense efectes. Fins a tres períodes, moneda i destinatari proposat. |
+| POST | `createRecurringInvoice` | Alta en mode `draft`. Els agents també poden crear-la. |
+| POST /{id}/action | `actRecurringInvoice` | `version` i `action`. Les accions dels agents i assistents passen per proposta comptable. |
+
+Una alta mínima porta `clientId`, `legalEntityId`, `description`, `amount` i `startOn`. Per exemple, una quota
+trimestral vençuda durant un any afegeix `{"unit":"month","every":3,"timing":"arrears","count":4}`.
+`endOn` i `count` són alternatius. `alignment: "calendar"` només s’aplica a mesos.
+
+Accions `pause`, `resume`, `skip`, `cancel`, `run`, `update` (condicions), `extra` (objecte amb `description` i
+`amount` o null per retirar-lo) i `authorize` (`mode` draft, issue o send, en aquest darrer cas amb `email` exacte).
+Una versió antiga retorna `stale`. Davant `recipient_changed` cal rellegir el contracte i comprovar el correu.
+`recurring_state` i `recurring_not_due` impedeixen accions fora d’estat o abans d’hora. Sense SMTP,
+`mail_unavailable`. Sense autorització vigent, cal revisar la fitxa i autoritzar de nou.
+El contracte retorna `nextNetTotal` amb el net de la quota prorratejada més l’extra, `nextMode` amb l’acció
+prevista, `canRun` i `canExtend` amb la disponibilitat de processar o prorrogar el contracte. Sense quota
+pendent, el total i el mode previstos són nuls. El camp `mailAvailable` indica si hi ha SMTP configurat.
+Les factures de venda inclouen `recurringInvoiceId` quan provenen d’una quota.
+
+Els avisos de tipus `invoice_recurring_due`, `invoice_recurring_created`, `invoice_recurring_failed` i
+`invoice_recurring_completed` són a `listNotifications`. Per buidar la safata des d’un agent, demana els no llegits,
+consulta els contractes per `resourceId` i marca els avisos processats per id abans de continuar. Llegir mai emet.
+
 ## Despeses (v0.27.0)
 
 Les despeses no fan servir cap servei extern: ni OCR, ni visió, ni consulta de tipus de canvi, ni correu entrant. Spec:

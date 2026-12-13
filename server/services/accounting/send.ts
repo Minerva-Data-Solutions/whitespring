@@ -5,7 +5,7 @@
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import ca from '../../../i18n/locales/ca.json'
-import { getDb, type DbOrTx } from '../../database'
+import { getDb, type DbOrTx, type Tx } from '../../database'
 import { clientAccounts, invoices } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { audit } from '../audit'
@@ -32,11 +32,15 @@ export interface MailDraft { to: string[], cc: string[], subject: string, messag
 /** Without repeated addresses (case-insensitive), keeping the first spelling. */
 const unique = (xs: string[]) => xs.filter((x, i) => xs.findIndex(y => y.toLowerCase() === x.toLowerCase()) === i)
 
+/** A recurring authorization must use exactly the recipient the ordinary send dialog would propose. */
+export const billingRecipient = (client: { billingEmail: string | null, email: string | null } | undefined) =>
+  client?.billingEmail?.trim() || client?.email?.trim() || null
+
 /** The mail from the `mail.<template>Subject` / `…Text` templates, to the client's billing email (else its general one). */
 export async function mailDraft(db: DbOrTx, clientId: string, template: 'invoice' | 'creditNote' | 'quote', vars: Record<string, string>, attachmentName: string): Promise<MailDraft> {
   const m = ca.mail as Record<string, string>
   const [c] = await db.select({ billingEmail: clientAccounts.billingEmail, email: clientAccounts.email }).from(clientAccounts).where(eq(clientAccounts.id, clientId))
-  const to = c?.billingEmail?.trim() || c?.email?.trim()
+  const to = billingRecipient(c)
   return {
     to: to ? [to] : [], cc: [], subject: fill(m[`${template}Subject`]!, vars), message: fill(m[`${template}Text`]!, vars),
     attachmentName, mailAvailable: smtpConfig() !== null,
@@ -103,12 +107,17 @@ export async function sendInvoice(actor: Actor, invoiceId: string, input: z.outp
   requireIssued(before)
   // The legal copy must exist before it is attached (an invoice issued before PDFs existed gets it stored now).
   if (!input.sentManually && !before.pdfFileId) await invoicePdf(actor, invoiceId)
-  return onceByKey(actor.userId, key, 'invoices.send', async (tx) => {
-    const inv = await load(tx, invoiceId, true)
-    requireIssued(inv)
-    const { sent, audit: how } = await deliver(tx, 'invoice', inv.pdfFileId, await invoiceMailDraft(tx, inv), input)
-    const [row] = await tx.update(invoices).set(sent).where(eq(invoices.id, inv.id)).returning()
-    await audit(tx, actor, 'invoice.send', 'invoice', inv.id, { number: inv.number, ...how })
-    return view(tx, row!)
-  })
+  return onceByKey(actor.userId, key, 'invoices.send', tx => sendInvoiceIn(tx, actor, invoiceId, input))
+}
+
+/** Queue an existing PDF and record the send atomically, including when a contract owns the transaction. */
+export async function sendInvoiceIn(tx: Tx, actor: Actor, invoiceId: string, input: z.output<typeof SendInput>) {
+  requireAccounting(actor)
+  requireMailer(input)
+  const inv = await load(tx, invoiceId, true)
+  requireIssued(inv)
+  const { sent, audit: how } = await deliver(tx, 'invoice', inv.pdfFileId, await invoiceMailDraft(tx, inv), input)
+  const [row] = await tx.update(invoices).set(sent).where(eq(invoices.id, inv.id)).returning()
+  await audit(tx, actor, 'invoice.send', 'invoice', inv.id, { number: inv.number, ...how })
+  return view(tx, row!)
 }

@@ -257,6 +257,7 @@ export const Invoice = z.object({
   sentVia: n(z.enum(['email', 'manual'])).meta({ description: '`email`: queued with the PDF attached; `manual`: marked as sent by hand, no mail' }),
   quote: n(z.object({ id, number: n(z.string()), milestoneId: n(id).meta({ description: 'The milestone of its billing plan it invoices; null for the whole quote or what was left' }) }))
     .meta({ description: 'The quote it was made from (POST /quotes/{id}/invoices)' }),
+  recurringInvoiceId: n(id).meta({ description: 'Recurring contract that generated this invoice' }),
   monthClose: n(z.object({ id, month: z.string().meta({ description: 'YYYY-MM' }) })).meta({ description: 'The closed month it was made from (POST /month-closes/{id}/invoice); issuing it marks that month «sent»' }),
   creditNotes: z.array(InvoiceRef).meta({ description: 'Issued invoice: its credit notes, drafts included' }),
   creditedTotal: n(money).meta({ description: 'Issued invoice: what its issued credit notes took off (positive); null otherwise' }),
@@ -287,6 +288,7 @@ export const InvoiceListItem = z.object({
   netTotal: money, taxTotal: n(money), total: n(money), complete: z.boolean(), ...paymentState, ...listSummary,
   quote: n(z.object({ id, number: n(z.string()), milestone: n(z.string()).meta({ description: 'Label of the billing-plan milestone it invoices; null for the whole quote or what was left' }) }))
     .meta({ description: 'The quote it was made from' }),
+  recurringInvoiceId: n(id).meta({ description: 'Recurring contract that generated this invoice' }),
   monthClose: n(z.object({ id, month: z.string().meta({ description: 'YYYY-MM' }) })).meta({ description: 'The closed month it was made from' }),
   rectifies: n(z.object({ id, number: n(z.string()) })).meta({ description: 'Credit note: the invoice it corrects' }),
   version: z.number().int(), ...stamps,
@@ -1816,3 +1818,23 @@ export const ClientOverview = z.object({
     currency: z.string(), due: money, dueCount: z.number().int(), nextDueDate: n(date), overdue: money, overdueCount: z.number().int(), oldestOverdueDate: n(date),
   })).optional().meta({ description: 'Accounting flag only: what the issued invoices still owe, per currency (not due yet · overdue)' }),
 }).meta({ id: 'ClientOverview' })
+
+// Recurring sales: previews do not assign invoice numbers or reserve dates.
+export const RecurringInvoicePreview = z.object({
+  currency: z.string(), recipient: n(z.string()),
+  upcoming: z.array(z.object({ startOn: date, endOn: date, issueOn: date, amount: money })),
+}).meta({ id: 'RecurringInvoicePreview' })
+export const RecurringInvoice = RecurringInvoicePreview.extend({
+  id, version: z.number().int(), clientId: id, clientName: z.string(), legalEntityId: id, entityName: z.string(),
+  description: z.string(), amount: money, taxRateId: n(id), taxExemptionId: n(id),
+  startOn: date, endOn: n(date), count: n(z.number().int()), unit: z.enum(['week', 'month']), every: z.number().int(),
+  alignment: z.enum(['anniversary', 'calendar']), timing: z.enum(['advance', 'arrears']),
+  status: z.enum(['active', 'paused', 'completed', 'cancelled']), mode: z.enum(['draft', 'issue', 'send']),
+  nextNetTotal: n(money).meta({ description: 'Net of the next installment, including any proration and one-time extra.' }),
+  nextOn: n(date), nextMode: n(z.enum(['draft', 'issue', 'send'])), canExtend: z.boolean(), canRun: z.boolean(), mailAvailable: z.boolean(), authorizedEmail: n(z.string()), error: n(z.string()),
+  extra: n(z.object({ description: z.string(), amount: money })),
+  history: z.array(z.object({
+    startOn: date, endOn: date, issueOn: date, invoiceId: n(id), number: n(z.string()), sentAt: n(dt),
+    status: z.enum(['draft', 'issued', 'cancelled', 'skipped', 'deleted']),
+  })),
+}).meta({ id: 'RecurringInvoice' })

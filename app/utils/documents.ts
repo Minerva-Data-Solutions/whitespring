@@ -38,6 +38,7 @@ export interface InvoiceDocument extends DocumentTotals {
   pdfSha256: string | null
   // Made from a quote (OR-8)
   quote: { id: string, number: string | null, milestoneId: string | null } | null
+  recurringInvoiceId: string | null
   monthClose: { id: string, month: string } | null
 }
 export type QuoteStatus = 'draft' | 'sent' | 'accepted' | 'rejected'

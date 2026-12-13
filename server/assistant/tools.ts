@@ -60,6 +60,7 @@ const SYNONYMS: Record<string, string[]> = {
   versio: ['version'], sollicitud: ['request'], peticio: ['request'], conversa: ['thread'], portal: ['portal'],
   publica: ['publish'], actualitzacio: ['update'], tancament: ['close', 'month'], mes: ['month'],
   // Accounting (v0.26.0): «factura» is an invoice (no longer the month close).
+  manteniment: ['recurring', 'invoice'], manteniments: ['recurring', 'invoice'], previsualitza: ['preview'], pausa: ['pause'],
   factura: ['invoice'], factures: ['invoice'], cobrament: ['payment'], cobraments: ['payment'], cobrada: ['payment', 'paid'], cobrat: ['payment', 'paid'],
   cobra: ['payment'], registra: ['create', 'add', 'register'], emet: ['issue'], emetre: ['issue'], envia: ['send'], enviar: ['send'], rectifica: ['credit', 'note'],
   rectificativa: ['credit', 'note'], enllac: ['link', 'share'], cataleg: ['catalog'], article: ['catalog', 'item'], articles: ['catalog', 'item'],

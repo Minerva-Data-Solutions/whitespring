@@ -29,6 +29,7 @@ import { DashboardQuery } from '../services/accounting/dashboard'
 import { InvoiceRegisterQuery, PaymentRegisterQuery } from '../services/accounting/sales-exports'
 import { MovementsExportQuery, MovementsQuery, TreasuryMovementInput } from '../services/accounting/treasury'
 import { ArchiveExpenseInput, ExpenseInput, ExpenseListQuery, ExpensePatch, ExpensePreviewInput, PayExpenseInput, UnpayExpenseQuery } from '../services/accounting/expenses'
+import { RecurringInvoiceAction, RecurringInvoiceInput, RecurringInvoiceQuery } from '../services/accounting/recurring-invoices'
 import { RecurringExpenseInput, RecurringExpenseListQuery, RecurringExpensePatch } from '../services/accounting/recurring'
 import { WithholdingTypeInput, WithholdingTypePatch } from '../services/accounting/withholdings'
 import { CalculateInput } from '../services/accounting/documents'
@@ -109,6 +110,7 @@ export interface Contract {
 }
 const op = <const C extends Contract>(c: C) => c
 /** What registering or computing an expense may refuse (accounting-expenses OR-2). */
+const RECURRING_INVOICE_ERRORS = ['accounting_forbidden', 'invalid_legal_entity', 'invalid_client', 'invalid_tax_rate', 'invalid_exemption', 'invalid_date_range']
 const EXPENSE_ERRORS = [
   'accounting_forbidden', 'legal_entity_required', 'invalid_legal_entity', 'invalid_supplier', 'invalid_category', 'category_required',
   'invalid_withholding_type', 'invalid_tax_rate', 'tax_mismatch', 'tax_rate_required', 'duplicate_expense',
@@ -685,6 +687,24 @@ export const routes = {
   downloadExpenseFile: op({ method: 'get', path: '/expense-files/{id}', tag: 'Accounting', auth: 'any', produces: 'application/octet-stream', summary: 'Download a receipt exactly as stored (withdrawn ones too)', params: P.id, errors: ['accounting_forbidden', 'not_found'] }),
   detachExpenseFile: op({ confirm: 'destructive', method: 'delete', path: '/expense-files/{id}', tag: 'Accounting', auth: 'any', summary: 'Withdraw a receipt from its expense: it is detached, never deleted (the file and its hash stay, audited). Again on a withdrawn one changes nothing. Not on an archived expense (409 expense_archived)', params: P.id, response: Ok, errors: ['accounting_forbidden', 'not_found', 'expense_archived'] }),
   createExpenseUploadLink: op({ method: 'post', path: '/expenses/{id}/upload-links', tag: 'Accounting', auth: 'any', summary: 'A one-time link (`url`, 30 minutes) for the person to upload the receipt of an expense from their phone without signing in: you cannot carry the photo over MCP, so register the expense with the data you read from the ticket, then show this link. It takes one file (a photo or the PDF, ≤ 50 MB, type checked by content) and shows nothing about the expense; an image is kept as a photo, a PDF as the electronic original. The URL is in this response only. Direct for agents with the accounting flag', params: P.id, response: R.UploadLinkCreated, errors: ['accounting_forbidden', 'not_found', 'expense_archived'] }),
+  // Recurring sales (v0.39.0): initial creation can only schedule drafts. A person authorizes future outward effects.
+  listRecurringInvoices: op({ method: 'get', path: '/recurring-invoices', tag: 'Accounting', auth: 'any',
+    summary: 'List recurring invoice contracts for maintenance and services, by next date. Filter by client, company or status. Amounts are net, not payments.',
+    query: RecurringInvoiceQuery, response: z.object({ items: z.array(R.RecurringInvoice), total: z.number().int() }), errors: ['accounting_forbidden'] }),
+  getRecurringInvoice: op({ method: 'get', path: '/recurring-invoices/{id}', tag: 'Accounting', auth: 'any',
+    summary: 'Get a recurring invoice contract, upcoming periods and up to 50 recent results. Follow invoiceId to review a draft or verify delivery.',
+    params: P.id, response: R.RecurringInvoice, errors: ['accounting_forbidden', 'not_found'] }),
+  previewRecurringInvoice: op({ method: 'post', path: '/recurring-invoices/preview', tag: 'Accounting', auth: 'any',
+    summary: 'Preview the first three recurring invoice periods, net fees and current recipient without saving or issuing anything.',
+    body: RecurringInvoiceInput, response: R.RecurringInvoicePreview, errors: RECURRING_INVOICE_ERRORS }),
+  createRecurringInvoice: op({ method: 'post', path: '/recurring-invoices', tag: 'Accounting', auth: 'any', idempotencyKey: true,
+    summary: 'Create a recurring invoice contract with a fixed net amount. Generates drafts only until a person authorizes automation. Keep hour banks in the month close.',
+    body: RecurringInvoiceInput, response: R.RecurringInvoice, errors: RECURRING_INVOICE_ERRORS }),
+  actRecurringInvoice: op({ method: 'post', path: '/recurring-invoices/{id}/action', tag: 'Accounting', auth: 'any', idempotencyKey: true,
+    approval: 'accounting', confirm: 'destructive', confirmIf: b => b?.action === 'cancel' || b?.action === 'skip',
+    summary: 'Pause, resume, skip a period, cancel, update, set a one-off extra, run one due period or authorize recurring invoice automation. Requires current version. Agents propose this. Send mode authorizes future PDF emails to the confirmed recipient.',
+    params: P.id, body: RecurringInvoiceAction, response: R.RecurringInvoice,
+    errors: [...RECURRING_INVOICE_ERRORS, 'approval_required', 'not_found', 'stale', 'recurring_state', 'recurring_not_due', 'recipient_changed', 'tax_required', 'mail_unavailable', 'authorization_revoked', 'recurring_invoice_failed', 'tax_rate_changed'] }),
   // Accounting (OR-3): invoice drafts and the server's calculation. Drafts are direct for agents with the flag.
   calculateDocument: op({ method: 'post', path: '/accounting/calculate', tag: 'Accounting', auth: 'any', summary: 'Totals and proposed taxes of an unsaved document (writes nothing). Lines without any tax field get the proposed one (client of the company\'s country → its default rate; another country → its «no tax» reason for foreign clients; unknown → none). With `invoiceId`, saved lines keep their tax', body: CalculateInput, response: R.DocumentCalculation, errors: ['accounting_forbidden', 'not_found', 'legal_entity_required', 'invalid_legal_entity', 'invalid_client', 'invalid_line', 'invalid_tax_rate', 'invalid_exemption', 'invalid_catalog_item', 'description_required', 'price_required', 'discount_too_large'] }),
   listInvoices: op({ method: 'get', path: '/invoices', tag: 'Accounting', auth: 'any', summary: 'Invoices, newest first, with their stored totals. Filters: client, company, status, document date (`from`/`to`) and text; `cursor` continues with `nextCursor`', query: InvoiceListQuery, response: R.InvoiceList, errors: ['accounting_forbidden', 'invalid_cursor'] }),

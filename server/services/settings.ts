@@ -2,7 +2,7 @@ import { smtpConfig } from './mail'
 import { APP_VERSION } from '../../shared/utils/app-version'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
-import { assets, expenses, instanceSettings, invoices, legalEntities, quotes, recurringExpenses, taxExemptions, taxRates } from '../database/schema'
+import { assets, expenses, instanceSettings, invoices, legalEntities, quotes, recurringExpenses, recurringInvoices, taxExemptions, taxRates } from '../database/schema'
 import { requireAdmin, type Actor } from './access/actor'
 import { appIdentity } from './app-identity'
 import { audit } from './audit'
@@ -102,6 +102,7 @@ async function assertCurrencyFree(tx: DbOrTx, id: string) {
   const used = await tx.execute<{ used: boolean }>(sql`select (
     exists (select 1 from ${expenses} where ${expenses.legalEntityId} = ${id})
     or exists (select 1 from ${recurringExpenses} where ${recurringExpenses.legalEntityId} = ${id})
+    or exists (select 1 from ${recurringInvoices} where ${recurringInvoices.legalEntityId} = ${id})
     or exists (select 1 from ${invoices} where ${invoices.legalEntityId} = ${id})
     or exists (select 1 from ${quotes} where ${quotes.legalEntityId} = ${id})
     or exists (select 1 from ${assets} where ${assets.legalEntityId} = ${id})) as used`)

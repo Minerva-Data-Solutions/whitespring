@@ -465,8 +465,8 @@ Un registre de gestió: Whitespring emet pressupostos i factures amb número i i
 és comptabilitat formal (ni partida doble, ni llibres oficials, ni presentació d'impostos, ni factura electrònica).
 - **Qui:** només amb la marca de comptabilitat, al servidor (sense, `403`), també per API, MCP i l'assistent. Entrada
   «Comptabilitat» al menú i a la paleta; des de la v0.29.0 és un grup propi amb quatre entrades (vegeu «Comptabilitat:
-  inici, tresoreria i navegació»): Inici (`/accounting`), Vendes (`/accounting/sales`, pestanyes Factures, Pressupostos
-  i Catàleg), Despeses (`/accounting/expenses`, pestanyes Despeses, Proveïdors, Recurrents —v0.27.0— i Actius
+  inici, tresoreria i navegació»): Inici (`/accounting`), Vendes (`/accounting/sales`, pestanyes Factures, Pressupostos,
+  Factures recurrents i Catàleg), Despeses (`/accounting/expenses`, pestanyes Despeses, Proveïdors, Recurrents —v0.27.0— i Actius
   —v0.28.0—) i Configuració (`/accounting/settings`). `?tab=…&clientId=…` obre una pestanya amb la llista filtrada per aquell client. Les llistes de factures
   i pressupostos posen els documents primer: «Nova factura» / «Nou pressupost» despleguen el formulari de creació; la
   cerca sempre és visible i la resta de filtres (client, societat, estat, cobrament, «Data del document» des de – fins
@@ -492,8 +492,10 @@ Un registre de gestió: Whitespring emet pressupostos i factures amb número i i
   desconeguts, mai 0) i no es pot emetre.
 - **Factures:** esborrany (s'edita i s'esborra) → **Emet** → emesa (immutable) → anul·lada. Emetre demana les dades
   fiscals de la societat i del client (si en falta alguna, ho diu amb la llista), assigna el número consecutiu de la
-  sèrie (sense forats, també amb dues emissions alhora), la data (avui si és buida, mai abans de l'última de la sèrie),
-  el venciment, congela una còpia de l'emissor i del client i genera i desa el PDF. Abans, el diàleg resumeix el que es
+  sèrie (sense forats, també amb dues emissions alhora), la data (avui si és buida) i el venciment,
+  congela una còpia de l’emissor i del client i genera i desa el PDF. Des de la [v0.36.4](../product/v0.36.4/changelog.md),
+  la data pot ser anterior a la de l’última factura. Una sèrie amb reinici anual impedeix tornar a un any anterior
+  al darrer numerat. Abans d’emetre, el diàleg resumeix el que es
   consolida, calculat pel servidor: destinatari, número que tindrà, data, venciment, base, impostos i total (en una
   rectificativa, també la factura original, el que en queda ara i el que en quedarà, i si l'anul·la). Una emesa es corregeix amb **Rectifica** (motiu, pel total o parcial): una rectificativa de la seva
   sèrie, amb imports negatius; quan les rectificatives sumen tot el total, l'original queda anul·lada. La parcial parteix
@@ -537,6 +539,35 @@ Un registre de gestió: Whitespring emet pressupostos i factures amb número i i
   de 30 minuts i un sol fitxer per pujar el document original des del telèfon, sense sessió (mateixos tipus, mides i
   antivirus que les pujades de client). Un agent el pot demanar per a la persona: l'MCP no porta fitxers.
 - Spec: [accounting-invoicing](../product/specs/accounting-invoicing.md).
+
+### Comptabilitat · factures recurrents (v0.39.0)
+
+A **Vendes → Factures recurrents**, «Nou contracte» programa un concepte i una quota neta a la moneda de la
+societat. Des de la fitxa del client s’arriba a la llista filtrada. Cada contracte genera les seves factures,
+independentment dels pressupostos i del tancament mensual. Les bosses d’hores es continuen facturant al tancament.
+
+- **Calendari.** Primer dia de servei pendent, cada 1–24 setmanes o mesos. Un trimestre són 3 mesos, un any en són
+  12. L’aniversari recupera el 31 després del febrer. Amb mesos naturals, la primera quota parcial es prorrateja
+  pels dies coberts dins del període. També es prorrateja l’última si s’acaba abans d’hora. Fi pel darrer dia
+  inclòs, per nombre de períodes o sense data final. La previsió mostra fins a tres quotes sense reservar número.
+- **Dates.** A l’avançada, el primer dia de servei. A període vençut, l’endemà del darrer dia, encara que caigui
+  en festiu. La data d’operació és el primer o darrer dia cobert respectivament. El venciment segueix les condicions
+  de pagament ordinàries. La línia de la factura identifica el període.
+- **Automatització.** Cada contracte comença en mode esborrany. Una persona amb comptabilitat pot autoritzar
+  l’emissió amb número i PDF o, amb SMTP i destinatari confirmat, també l’enviament. Canviar condicions, perdre
+  el permís o desactivar el compte que ho ha autoritzat desactiva l’automatisme. Si canvia l’adreça autoritzada
+  o el percentatge d’impost, es deixa l’esborrany per revisar. Una retirada no recupera correus que ja són a la cua.
+- **Extres i canvis.** Un extra puntual només afecta la quota següent i obliga a revisar-ne l’esborrany. Les
+  condicions noves afecten les quotes pendents. Pausar i reprendre omet les quotes de dates anteriors a la represa.
+  Saltar consumeix un període. Finalitzar atura la sèrie. Si l’última quota s’ha preparat a l’avançada i cobreix el
+  període sencer, es pot ampliar el termini mentre el servei sigui vigent. Després d’una última quota retallada
+  cal un contracte nou amb inici l’endemà, per evitar buits.
+- **Seguiment.** El planificador actua a partir de les 8 del matí, hora de la instal·lació. També es pot processar
+  una quota vençuda des de la fitxa. Les quotes endarrerides es recuperen com a esborranys. Si falla la preparació,
+  queda pendent. Si falla l’emissió, es conserva l’esborrany. Si falla la posada a la cua, es conserva l’emesa.
+  L’historial de les últimes 50 quotes porta al document. Esborrar un esborrany o rectificar una factura no
+  genera una altra quota. La data d’enviament indica l’encàrrec a la cua o el registre manual, sense acreditar recepció.
+- [Especificació i contracte de l’API](../product/specs/recurring-invoices.md).
 
 ### Comptabilitat: despeses, proveïdors i recurrents (v0.27.0)
 El que es gasta, amb el mateix registre de gestió i la mateixa marca: factures de proveïdor, tiquets, subscripcions,
@@ -980,4 +1011,4 @@ seu saldo. Res no es connecta al banc (ni conciliació, ni importació d'extract
 
 ## Fora del producte
 
-Comptabilitat formal (partida doble, llibres oficials, presentació d'impostos, nòmines calculades; el registre de gestió de pressupostos i factures sí que hi és des de la v0.26.0, el de despeses des de la v0.27.0, el d'actius des de la v0.28.0 i la tresoreria des de la v0.29.0), connexió amb el banc, conciliació bancària i importació d'extractes, conversió de moneda, inici personalitzable per persona, previsions i pressupost vs real, amortització que no sigui lineal (degressiva, per unitats), deteriorament, revaloració, lliure amortització automàtica, càlcul de la regularització de l'impost dels béns d'inversió, assentaments i llibre oficial de béns d'inversió, imputar un actiu a un projecte, factura electrònica (també la rebuda d'un proveïdor), digitalització certificada de justificants, OCR i visió de tiquets dins l'app, correu entrant, consulta automàtica de tipus de canvi, pagaments parcials de despeses, factures recurrents, passarel·les de pagament, CRM complet (un CRM lleuger arriba a la v0.10.0), signatura electrònica, IA pròpia (un model entrenat o allotjat per Whitespring; l'assistent de la v0.21.0 crida un proveïdor extern opcional), xat entre persones, multiempresa, plugins, control de presència. Vegeu [AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides).
+Comptabilitat formal (partida doble, llibres oficials, presentació d'impostos, nòmines calculades; el registre de gestió de pressupostos i factures sí que hi és des de la v0.26.0, el de despeses des de la v0.27.0, el d'actius des de la v0.28.0 i la tresoreria des de la v0.29.0), connexió amb el banc, conciliació bancària i importació d'extractes, conversió de moneda, inici personalitzable per persona, previsions i pressupost vs real, amortització que no sigui lineal (degressiva, per unitats), deteriorament, revaloració, lliure amortització automàtica, càlcul de la regularització de l'impost dels béns d'inversió, assentaments i llibre oficial de béns d'inversió, imputar un actiu a un projecte, factura electrònica (també la rebuda d'un proveïdor), digitalització certificada de justificants, OCR i visió de tiquets dins l'app, correu entrant, consulta automàtica de tipus de canvi, pagaments parcials de despeses, passarel·les de pagament, CRM complet (un CRM lleuger arriba a la v0.10.0), signatura electrònica, IA pròpia (un model entrenat o allotjat per Whitespring; l'assistent de la v0.21.0 crida un proveïdor extern opcional), xat entre persones, multiempresa, plugins, control de presència. Vegeu [AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides).

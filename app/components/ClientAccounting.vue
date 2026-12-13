@@ -57,7 +57,10 @@ async function newQuote() {
         </li>
       </ul>
       <NuxtLink v-if="quotes.items.length" :to="`/accounting/sales?tab=quotes&clientId=${clientId}`" class="link text-sm self-start">{{ t('accounting.clientCard.allQuotes') }}</NuxtLink>
-      <h3 class="font-semibold text-sm">{{ t('accounting.tabs.invoices') }}</h3>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 class="font-semibold text-sm">{{ t('accounting.tabs.invoices') }}</h3>
+        <NuxtLink :to="`/accounting/sales?tab=recurring&clientId=${clientId}`" class="link text-sm inline-flex gap-1.5 items-center"><AppIcon name="refresh" :size="14" />{{ t('recurringInvoices.title') }}</NuxtLink>
+      </div>
       <LoadError v-if="iError" compact @retry="iRefresh()" />
       <p v-else-if="!invoices.items.length" class="text-sm muted">{{ t('accounting.clientCard.noInvoices') }}</p>
       <ul v-else class="rows">

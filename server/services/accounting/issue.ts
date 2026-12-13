@@ -144,8 +144,9 @@ export async function issueInvoice(actor: Actor, invoiceId: string, input: z.out
   }
 }
 
-/** The issue itself, inside `onceByKey`'s transaction; `written` collects the PDF bytes stored on disk. */
-async function issueIn(tx: Tx, actor: Actor, invoiceId: string, version: number, written: string[]) {
+/** Shared by the explicit issue and the scheduled one. The caller removes `written` PDF bytes on rollback. */
+export async function issueIn(tx: Tx, actor: Actor, invoiceId: string, version: number, written: string[]) {
+  requireAccounting(actor)
   const inv = await load(tx, invoiceId, true)
   const plan = await planIssue(tx, inv, version, true)
   const now = new Date()
