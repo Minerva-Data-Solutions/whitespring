@@ -55,7 +55,8 @@ test.describe('connected (admin)', () => {
     await expect(page.getByRole('dialog', { name: 'Planifica' })).toBeVisible()
     await tabTo(page, el => el.tag === 'INPUT', 20)
     await page.keyboard.press('Enter')
-    await expect(page.getByRole('status').getByText('Aquest bloc cau sobre una franja ocupada del calendari connectat.')).toBeVisible()
+    // One toast for the new block, with the busy time in it (plan-due-tasks).
+    await expect(page.getByRole('status').getByText(/Cau sobre una franja ocupada del calendari connectat\./)).toBeVisible()
     await noHorizontalScroll(page)
   })
 })

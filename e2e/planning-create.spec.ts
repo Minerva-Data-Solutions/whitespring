@@ -201,11 +201,228 @@ test('keyboard walk: day view, slot cursor, create, move it, open a due task', a
   await resized
   await expect(page.locator(':focus')).toContainText(`${hhmm(target + 15)}–${hhmm(target + 90)}`)
   // Back up to today's due date and open its task sheet.
-  for (let i = 0; i < 40 && !(await page.evaluate(() => document.activeElement?.textContent?.includes('Revisar l\'entrega'))); i++) await page.keyboard.press('Shift+Tab')
+  // The due chip itself (since v0.40.0 a block of the same task may be planned too).
+  for (let i = 0; i < 40 && !(await page.evaluate(() => document.activeElement?.classList.contains('plan-due') && document.activeElement.textContent?.includes('Revisar l\'entrega'))); i++) await page.keyboard.press('Shift+Tab')
   await expect(page.locator(':focus')).toContainText('Revisar l\'entrega')
   await focusShown()
   await page.keyboard.press('Enter')
   await expect(page.locator('#task-sheet-heading')).toBeFocused()
   await expect(page.locator('#task-sheet-heading')).toContainText('Revisar l\'entrega')
   await noHorizontalScroll(page)
+})
+
+// v0.40.0 (plan-due-tasks): a due task of «Vencen» dragged onto the hours is a one-hour block there at once; its due
+// date stays (the chip stays and says the time). Esc and dropping outside make nothing; a click still opens the task.
+/** Scrolls the hours so `minutes` is 120 px under their top and the due row is on screen; the point of that slot today. */
+async function dueDropPoint(page: Page, minutes: number) {
+  return page.evaluate((m) => {
+    const scroller = document.querySelector<HTMLElement>('.plan [role=region]')!
+    scroller.scrollTop = m - 120
+    document.querySelector('.plan-due-drag')!.scrollIntoView({ block: 'start' })
+    window.scrollBy(0, -8)
+    const today = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Andorra' }).slice(0, 10)
+    const r = document.querySelector<HTMLElement>(`.plan-day[data-date="${today}"]`)!.getBoundingClientRect()
+    return { x: r.left + 12, y: r.top + m + 2, date: today }
+  }, minutes)
+}
+const dueChip = (page: Page) => page.locator('.plan-due-drag:visible').filter({ hasText: 'Revisar l\'entrega' }).first()
+
+test('drag a due task onto the hours: a one-hour block at once, the due date stays; Esc or outside make nothing', async ({ page }) => {
+  const mobile = test.info().project.name.endsWith('-mobile')
+  const at = mobile ? 8 * 60 : 7 * 60
+  await page.goto('/planning?view=week')
+  await page.waitForLoadState('networkidle')
+  await hydrated(page)
+  const chip = dueChip(page)
+  await expect(chip).toBeVisible()
+  // An earlier test may have planned this task earlier today already: that block stays the first.
+  const mark = chip.locator('.plan-due-meta .num')
+  const earlier = (await mark.count()) ? await mark.textContent() : null
+  let p = await dueDropPoint(page, at)
+  const count = () => blockCount(page, p.date, at, at + 60)
+  const before = await count()
+  const press = async () => {
+    const c = (await chip.boundingBox())!
+    await page.mouse.move(c.x + 20, c.y + c.height / 2)
+    await page.mouse.down()
+  }
+
+  // Esc while dragging: the draft goes and nothing is made.
+  await press()
+  await page.mouse.move(p.x, p.y, { steps: 6 })
+  await expect(page.locator('.plan-draft')).toContainText(`${hhmm(at)}–${hhmm(at + 60)}`)
+  await expect(page.locator('.plan-due-ghost')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.plan-draft')).toHaveCount(0)
+  await page.mouse.up()
+  await expect(page.locator('#task-sheet-heading')).toHaveCount(0)
+  // Released outside the hours (back on «Vencen»): nothing either, and the task does not open.
+  await press()
+  await page.mouse.move(p.x, p.y, { steps: 4 })
+  const c = (await chip.boundingBox())!
+  await page.mouse.move(c.x + 30, c.y - 4, { steps: 4 })
+  await expect(page.locator('.plan-draft')).toHaveCount(0)
+  await page.mouse.up()
+  await expect(page.locator('#task-sheet-heading')).toHaveCount(0)
+  expect(await count()).toBe(before)
+
+  // Dropped on the slot: one hour from there, with the focus; the chip stays (still due today) and says the time.
+  p = await dueDropPoint(page, at)
+  await press()
+  await page.mouse.move(p.x, p.y, { steps: 8 })
+  await page.mouse.up()
+  await expect(page.locator(':focus')).toHaveAttribute('data-block', /.+/)
+  await expect(page.locator(':focus')).toContainText('Revisar l\'entrega')
+  await expect(page.locator(':focus')).toContainText(`${hhmm(at)}–${hhmm(at + 60)}`)
+  expect(await count()).toBe(before + 1)
+  await expect(page.locator('#task-sheet-heading')).toHaveCount(0)
+  // The chip says the time of the task's first block, and its tooltip what that time is.
+  const first = earlier && /^\d\d:\d\d$/.test(earlier) && earlier < hhmm(at) ? earlier : hhmm(at)
+  await expect(mark).toHaveText(first)
+  await expect(chip).toHaveAttribute('title', new RegExp(`planificada a les ${first}`))
+
+  // A click on the chip still opens the task.
+  await dueChip(page).click()
+  await expect(page.locator('#task-sheet-heading')).toContainText('Revisar l\'entrega')
+  await noHorizontalScroll(page)
+})
+
+test.describe('touch', () => {
+  test.use({ hasTouch: true })
+
+  test('a finger on a due task scrolls; held first, it is dragged onto the hours', async ({ page }) => {
+    test.skip(!test.info().project.name.endsWith('-mobile'), 'a phone')
+    const at = 6 * 60
+    await page.goto('/planning')
+    await page.waitForLoadState('networkidle')
+    await hydrated(page)
+    await expect(dueChip(page)).toBeVisible()
+    const p = await dueDropPoint(page, at)
+    const before = await blockCount(page, p.date, at, at + 60)
+    const cdp = await page.context().newCDPSession(page)
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number, y: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+    const c = (await dueChip(page).boundingBox())!
+    const from = { x: c.x + 20, y: c.y + c.height / 2 }
+
+    // A quick swipe up: the page scrolls, no drag, no block.
+    const scrolled = await page.evaluate(() => scrollY)
+    await touch('touchStart', from.x, from.y)
+    for (let i = 1; i <= 4; i++) await touch('touchMove', from.x, from.y - i * 20)
+    await touch('touchEnd', from.x, from.y - 80)
+    await page.waitForTimeout(300)
+    await expect(page.locator('.plan-due-ghost')).toHaveCount(0)
+    expect(await page.evaluate(() => scrollY), 'the finger scrolled the page').toBeGreaterThan(scrolled)
+    // Until the page stops gliding: while it glides, the browser gives a new touch to the scroll, as it does to a person's.
+    await page.waitForFunction(() => new Promise(r => { const y = scrollY; setTimeout(() => r(scrollY === y), 250) }))
+
+    // Held, then dragged onto the slot: the block is made.
+    const q = await dueDropPoint(page, at)
+    const d = (await dueChip(page).boundingBox())!
+    await touch('touchStart', d.x + 20, d.y + d.height / 2)
+    await page.waitForTimeout(500)
+    for (let i = 1; i <= 6; i++) await touch('touchMove', d.x + 20 + (q.x - d.x - 20) * i / 6, d.y + d.height / 2 + (q.y - d.y - d.height / 2) * i / 6)
+    await touch('touchEnd', q.x, q.y)
+    await expect.poll(() => blockCount(page, q.date, at, at + 60)).toBe(before + 1)
+  })
+})
+
+// OR-2: without dragging. «Planifica» beside a due task opens the dialog with the task, its day and a free hour.
+test('keyboard: «Planifica» beside a due task opens the dialog with the task, today and a free hour', async ({ page }) => {
+  const mobile = test.info().project.name.endsWith('-mobile')
+  const at = mobile ? 5 * 60 + 30 : 5 * 60
+  await page.goto('/planning?view=week')
+  await page.waitForLoadState('networkidle')
+  await hydrated(page)
+  const label = 'Planifica: Revisar l\'entrega'
+  for (let i = 0; i < 120 && !(await page.evaluate(n => document.activeElement?.getAttribute('aria-label') === n && !!(document.activeElement as HTMLElement).offsetParent, label)); i++) await page.keyboard.press('Tab')
+  await expect(page.locator(':focus')).toHaveAttribute('aria-label', label)
+  const box = (await page.locator(':focus').boundingBox())!
+  expect(Math.min(box.width, box.height), 'a target of 24 px').toBeGreaterThanOrEqual(24)
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'Planifica' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByRole('heading')).toContainText('Revisar l\'entrega')
+  const today = await page.evaluate(() => new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Andorra' }).slice(0, 10))
+  await expect(dialog.getByLabel('Data')).toHaveValue(today)
+  await expect(dialog.getByLabel('Durada (minuts)')).toHaveValue('60')
+  await expect(dialog.getByLabel('Inici')).toHaveValue(/^\d\d:(00|15|30|45)$/)
+  const before = await blockCount(page, today, at, at + 60)
+  await dialog.getByLabel('Inici').fill(hhmm(at))
+  await dialog.getByRole('button', { name: 'Planifica', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect.poll(() => blockCount(page, today, at, at + 60)).toBe(before + 1)
+  // The new block gets the focus, as a dropped one does.
+  await expect(page.locator(':focus')).toHaveAttribute('data-block', /.+/)
+  await expect(page.locator(':focus')).toContainText(`${hhmm(at)}–${hhmm(at + 60)}`)
+})
+
+// Judgement 01: another day keeps the due date (and the chip says the day), the hours scroll by themselves near the
+// bottom of what can be seen, and a block planned with «Planifica» gets the focus.
+test('dropped on another day: the due date stays and the chip says the day; the hours scroll near their bottom edge', async ({ page }) => {
+  test.skip(test.info().project.name.endsWith('-mobile'), 'the week: one column on a phone')
+  // A task of its own, due today with no block yet: its first block will be the one dropped here.
+  await page.goto('/planning?view=week')
+  const seen = (await (await page.request.get(`/api/v1/tasks/${new URL((await dueChip(page).getAttribute('href'))!, 'http://x').searchParams.get('task')}`)).json()) as { projectId: string, assigneeId: string, dueDate: string }
+  const title = `Preparar la retrospectiva ${test.info().project.name}`
+  expect((await page.request.post(`/api/v1/projects/${seen.projectId}/tasks`, { data: { title, assigneeId: seen.assigneeId, dueDate: seen.dueDate } })).ok()).toBe(true)
+  await page.reload()
+  await page.waitForLoadState('networkidle')
+  await hydrated(page)
+  const chip = page.locator('.plan-due-drag:visible').filter({ hasText: title }).first()
+  const href = (await chip.getAttribute('href'))!
+  const taskId = new URL(href, 'http://x').searchParams.get('task')!
+  const due = ((await (await page.request.get(`/api/v1/tasks/${taskId}`)).json()) as { dueDate: string }).dueDate
+  // Another day of this week than the due one (the day after, or before on a Sunday).
+  const other = await page.evaluate((d) => {
+    const cols = [...document.querySelectorAll<HTMLElement>('.plan-day')].map(c => c.dataset.date!)
+    const i = cols.indexOf(d)
+    return cols[i < 6 ? i + 1 : i - 1]!
+  }, due)
+  const at = 20 * 60 + 45
+  const p = await page.evaluate(({ m, date }) => {
+    const scroller = document.querySelector<HTMLElement>('.plan [role=region]')!
+    scroller.scrollTop = m - 120
+    document.querySelector('.plan-due-drag')!.scrollIntoView({ block: 'start' })
+    window.scrollBy(0, -8)
+    const r = document.querySelector<HTMLElement>(`.plan-day[data-date="${date}"]`)!.getBoundingClientRect()
+    return { x: r.left + 12, y: r.top + m + 2 }
+  }, { m: at, date: other })
+  const c = (await chip.boundingBox())!
+  await page.mouse.move(c.x + 20, c.y + c.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(p.x, p.y, { steps: 8 })
+  await expect(page.locator('.plan-due-ghost')).toContainText(`${hhmm(at)}–${hhmm(at + 60)}`)
+  await page.mouse.up()
+  await expect(page.locator(':focus')).toContainText(`${hhmm(at)}–${hhmm(at + 60)}`)
+  expect(((await (await page.request.get(`/api/v1/tasks/${taskId}`)).json()) as { dueDate: string }).dueDate).toBe(due)
+  // The chip is still under its due day and says the day and the time of its block, all inside the chip.
+  const weekday = await page.evaluate(d => new Intl.DateTimeFormat('ca', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`)), other)
+  await expect(chip.locator('.plan-due-meta .num')).toHaveText(`${weekday} ${hhmm(at)}`)
+  expect(await chip.evaluate((el) => {
+    const box = el.getBoundingClientRect()
+    return [...el.querySelectorAll('.plan-due-meta > *')].every((x) => {
+      const r = x.getBoundingClientRect()
+      return r.width === 0 || (r.left >= box.left - 0.5 && r.right <= box.right + 0.5)
+    })
+  }), 'the mark stays inside the chip').toBe(true)
+
+  // Near the bottom of the hours that can be seen, without scrolling anything first: they scroll by themselves.
+  await page.goto('/planning?view=week')
+  await page.waitForLoadState('networkidle')
+  await hydrated(page)
+  const scroller = page.locator('.plan [role=region]')
+  const top = await scroller.evaluate(el => el.scrollTop)
+  const edge = await scroller.evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: Math.min(r.bottom, innerHeight) - 10 }
+  })
+  const d = (await dueChip(page).boundingBox())!
+  await page.mouse.move(d.x + 20, d.y + d.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(edge.x, edge.y - 150, { steps: 6 }) // well inside first
+  await page.mouse.move(edge.x, edge.y, { steps: 4 })
+  await expect.poll(() => scroller.evaluate(el => el.scrollTop), { timeout: 3000 }).toBeGreaterThan(top + 30)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await expect(page.locator('#task-sheet-heading')).toHaveCount(0)
 })

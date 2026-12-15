@@ -772,6 +772,24 @@ criticades per Grok 4.7 i GPT 6.2 fins al 9/10 ([mapa](../product/plans/visual-r
 | [Calendari](../product/plans/recurring-invoices/decisions/02-service-periods.md) i [cicle de vida](../product/plans/recurring-invoices/decisions/05-contract-lifecycle.md) | INICIAL | Mensual a l’avançada per aniversari, sense fi. La represa omet les quotes passades. |
 | [Recuperació](../product/plans/recurring-invoices/decisions/07-recovery.md) i [avisos](../product/plans/recurring-invoices/decisions/08-notifications.md) | INICIAL | Esborrany per defecte i per a extres i retards. Avís fins a tres dies abans i quan hi ha incidències. |
 
+## Arrossegar venciments al calendari (v0.40.0)
+
+Encàrrec del propietari (2026-12-15): arrossegar els venciments de la fila «Vencen» de Planificació al calendari.
+Fast path: [brief](../product/features/plan-due-tasks.md), [spec](../product/specs/plan-due-tasks.md).
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| Què s'arrossega | CONFIRMAT (propietari, 2026-12-15) | tots els venciments de la fila «Vencen», de qualsevol dia visible, endarrerits inclosos |
+| En deixar anar | CONFIRMAT (propietari, 2026-12-15) | bloc d'1 h creat directament, sense finestreta; la durada es canvia després |
+| Venciment i triangle | CONFIRMAT (propietari, 2026-12-15) | el venciment no canvia mai; el triangle es queda amb l'hora del primer bloc de la setmana |
+| Sense arrossegar i mòbil | CONFIRMAT (propietari, 2026-12-15) | botó «Planifica» que obre «Nou bloc» amb la primera hora lliure; al tàctil, mantenir premut |
+| Persona i abast | CONFIRMAT (propietari, 2026-12-15) | el bloc és de la persona que es mira; Avui i Tasques queden fora |
+| Construcció ([spec](../product/specs/plan-due-tasks.md#decisions-locked)) | INICIAL | esdeveniments de punter (no drag-and-drop HTML5); 4 px o 350 ms per començar; autodesplaçament; `freeHour` (sobre `firstFree`) per a l'hora lliure; cap canvi a l'API |
+| Després del [judici 01](../product/v0.40.0/judge/01-code-ui-ux/verdict.md) | INICIAL | només es deixa anar sobre les hores que es veuen; un gest alhora; res mentre carreguen les dades de la persona; un sol avís per alta; la còpia porta l'interval; «Planifica» llegeix el dia d'una altra setmana i mai proposa una hora passada; el bloc nou rep el focus també amb teclat |
+| Després del [judici 02](../product/v0.40.0/judge/02-code-ui-ux/verdict.md) | INICIAL | la marca es parteix dins la pastilla i, a 1024 px, «Planifica» baixa a sota; al mòbil els avisos de tota l'app van sobre la barra de pestanyes; el focus només va al bloc nou si és a la vista; «Planifica» compta només l'última pulsació i el diàleg conserva la persona |
+| Noms a la setmana | CONFIRMAT (propietari, 2026-12-15) | a 1280 px els noms llargs de les pastilles poden acabar en punts; no es fa més alta la fila «Vencen» |
+| Després del [judici 03](../product/v0.40.0/judge/03-code-ui-ux/verdict.md) | INICIAL | sense P1; la graella passa a una columna a `48rem` (abans 767 px, que no coincidia amb el dibuix amb una lletra del navegador diferent de 16 px); al mòbil el bloc enfocat queda per sobre de l'avís |
+
 ## ADR
 
 ### ADR-1 — Persistència: Drizzle ORM (INICIAL)

@@ -11,18 +11,18 @@ const toasts = useToasts()
 const { weekStart, days, range } = useWeekRange('planning')
 const who = usePersistedRef('planning.who', '')
 const { data: users } = await useFetch('/api/v1/users')
-const { data: blocks, refresh: refreshBlocks, error } = await useFetch<Block[]>('/api/v1/planned-blocks', { query: computed(() => ({ ...range.value, userId: who.value || undefined })) })
+const { data: blocks, refresh: refreshBlocks, error, status: blocksStatus } = await useFetch<Block[]>('/api/v1/planned-blocks', { query: computed(() => ({ ...range.value, userId: who.value || undefined })) })
 interface Load { people: { userId: string, userName: string, days: { date: string, minutes: number }[] }[] }
 const { data: load, refresh: refreshLoad, error: loadError } = await useFetch<Load>('/api/v1/planning/load', { query: computed(() => ({ from: weekStart.value, to: addDays(weekStart.value, 7) })) })
 // Busy time of the viewed person's connected calendar (calendari-real 02): intervals only, never titles.
-const { data: calendarBusy, refresh: refreshBusy, error: busyError } = await useFetch<{ startsAt: string, endsAt: string, tentative: boolean }[]>('/api/v1/planned-blocks/busy', { query: computed(() => ({ ...range.value, userId: who.value || undefined })), default: () => [] })
+const { data: calendarBusy, refresh: refreshBusy, error: busyError, status: busyStatus } = await useFetch<{ startsAt: string, endsAt: string, tentative: boolean }[]>('/api/v1/planned-blocks/busy', { query: computed(() => ({ ...range.value, userId: who.value || undefined })), default: () => [] })
 // planning-calendar 03: the sessions really worked (drawn beside the blocks) and the open tasks due each day (above
 // the columns), both with the permissions of their own lists.
 interface Session { id: string, startedAt: string, endedAt: string | null, taskTitle: string | null }
 const { data: sessions, refresh: refreshSessions } = await useFetch<Session[]>('/api/v1/time-entries', { query: computed(() => ({ ...range.value, userId: who.value || undefined })), default: () => [] })
 interface Due { id: string, title: string, dueDate: string | null, projectName: string }
 const OPEN = 'pending,ready,in_progress,blocked,in_review'
-const { data: dueTasks, refresh: refreshDue } = await useFetch<Due[]>('/api/v1/tasks', { query: computed(() => ({ dueFrom: weekStart.value, dueBefore: addDays(weekStart.value, 6), assigneeId: who.value || me.value?.id, status: OPEN })), default: () => [] })
+const { data: dueTasks, refresh: refreshDue, status: dueStatus } = await useFetch<Due[]>('/api/v1/tasks', { query: computed(() => ({ dueFrom: weekStart.value, dueBefore: addDays(weekStart.value, 6), assigneeId: who.value || me.value?.id, status: OPEN })), default: () => [] })
 const refresh = () => Promise.all([refreshBlocks(), refreshLoad(), refreshBusy(), refreshSessions(), refreshDue()])
 const shownLoad = computed(() => load.value?.people.find(p => p.userId === (who.value || me.value?.id)))
 const loadOf = (date: string) => shownLoad.value?.days.find(d => d.date === date)?.minutes ?? 0
@@ -116,7 +116,7 @@ function cancelHold() {
   hold.value = null
 }
 function onDown(ev: PointerEvent, b: { id: string }, mode: 'move' | 'resize') {
-  if (ev.button !== 0) return
+  if (ev.button !== 0 || dueState.pressed || dueState.saving) return // one gesture at a time: a second finger does not start another
   const el = ev.currentTarget as HTMLElement
   const begin = () => {
     hold.value = null
@@ -247,7 +247,7 @@ function cancelDrawHold() {
 const gridCols = () => Number(grid.value ? getComputedStyle(grid.value).getPropertyValue('--plan-cols') : 7) || 7
 const slotUnder = (ev: PointerEvent) => slotAt(ev.clientY - (grid.value?.getBoundingClientRect().top ?? 0))
 function onDayDown(ev: PointerEvent, day: number) {
-  if (ev.button !== 0 || (ev.target as HTMLElement).closest('.plan-block')) return
+  if (ev.button !== 0 || dueState.pressed || dueState.saving || (ev.target as HTMLElement).closest('.plan-block')) return
   const el = ev.currentTarget as HTMLElement
   const slot = slotUnder(ev)
   const begin = () => {
@@ -361,22 +361,113 @@ async function onSlotKey(ev: KeyboardEvent) {
   await nextTick()
   cursorEl.value?.scrollIntoView({ block: 'nearest' })
 }
-async function onQuickSaved(id: string) {
-  const date = days.value[draft.value!.day]!
-  draft.value = null
-  await refresh()
+/** A block just created: the calendar reloads, shows its day and gives it the focus, unless the person has gone elsewhere meanwhile. */
+/** What the calendar shows: a new block gets the focus only if this has not changed since it was asked for. */
+const viewNow = () => [weekStart.value, who.value, focusDay.value, calView.value].join()
+/**
+ * A new block: the calendar reloads (unless it just did) and the block gets the focus, if the calendar still shows what
+ * it showed when the block was asked for and the block's day is in it. Otherwise the focus stays where it is.
+ */
+async function showCreated(id: string, date: string, view: string, reloaded = false) {
+  if (!reloaded) await refresh()
+  if (viewNow() !== view || !days.value.includes(date)) return
   focusOn(date)
   await nextTick()
   document.querySelector<HTMLElement>(`[data-block="${id}"]`)?.focus()
 }
-const { plan } = usePlanTask()
+async function onQuickSaved(id: string) {
+  const date = days.value[draft.value!.day]!
+  draft.value = null
+  await showCreated(id, date, viewNow())
+}
+const { plan, target: planTarget, saved: planSaved } = usePlanTask()
 // Another week or person: the draft belonged to the calendar that was shown.
 watch([weekStart, who], () => { cancelDrawHold(); draft.value = null })
+/** The view a plan dialog was opened from (its block gets the focus there). */
+let planView = ''
 function onQuickMore(task: { id: string, title: string } | null) {
   const d = draft.value!
   draft.value = null
-  plan({ taskId: task?.id, title: task?.title, userId: who.value || undefined, date: days.value[d.day], time: hhmm(d.start), duration: d.end - d.start })
+  planView = viewNow()
+  plan({ taskId: task?.id, title: task?.title, userId: who.value || undefined, userName: shownName.value, date: days.value[d.day], time: hhmm(d.start), duration: d.end - d.start })
 }
+
+// ---- due tasks onto the calendar (plan-due-tasks). A chip of «Vencen» dragged onto a slot makes a one-hour block of
+// that task there at once, for the person shown; its due date never changes (the gesture: `useDueDrag`). «Planifica»
+// beside it does the same through the plan dialog. Nothing starts while the person's data is still loading: a list of
+// the person shown before must not plan for the one shown now.
+const calendarReady = computed(() => [blocksStatus, busyStatus, dueStatus].every(x => x.value !== 'pending'))
+const gridGesture = () => !!(drag.value || hold.value || drawHold.value || draft.value?.drawing)
+const dueDrag = useDueDrag({ grid, scroller, focusDay, columns: gridCols, canStart: () => calendarReady.value && !gridGesture(), drop: dropDue })
+const { state: dueState, ghost: dueGhost } = dueDrag
+// Another week, person or view: a gesture or a «Planifica» still waiting belonged to what was shown.
+let planAsked = 0
+watch([weekStart, who, capacityMode, calView], () => { dueDrag.cancel(); planAsked++ })
+onBeforeUnmount(() => planAsked++)
+/** «11:00–12:00»: where a dragged due task would land. */
+const dueSlot = computed(() => `${hhmm(dueState.start)}–${hhmm(clickRange(dueState.start).end % 1440)}`)
+const announceCreated = useBlockCreatedToast()
+async function dropDue(task: { id: string, title: string }, day: number, start: number) {
+  const date = days.value[day]!
+  const slot = clickRange(start)
+  const startsAt = fromZoned(date, slot.start, tz.value)
+  const endsAt = new Date(startsAt.getTime() + (slot.end - slot.start) * 60000)
+  const other = who.value && who.value !== me.value?.id ? who.value : null
+  const name = shownName.value
+  const view = viewNow()
+  try {
+    const res = await $fetch<{ id: string, startsAt: string, hasOverlap: boolean, overlapsBusy?: boolean }>('/api/v1/planned-blocks', { method: 'POST', body: { taskId: task.id, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), ...(other ? { userId: other } : {}) } })
+    // The time the server kept (a slot that does not exist on a clock-change night moves).
+    const kept = toZoned(res.startsAt, tz.value)
+    const when = { title: task.title, day: formatLongDay(kept.date, locale.value).toLowerCase(), time: hhmm(kept.minutes), name }
+    announceCreated(t(other ? 'planning.dueDroppedFor' : 'planning.dueDropped', when), res)
+    await showCreated(res.id, kept.date, view)
+  }
+  catch (e) {
+    console.error('planning: due task drop failed', errorCode(e)) // the code only: no task, person or time
+    toasts.error(e)
+  }
+}
+/** When each due task is planned (its first block this week), for the chip and its tooltip. */
+const dueMarks = computed(() => new Map((dueTasks.value ?? []).map((x) => {
+  const m = plannedMark(x.id, blocks.value ?? [], tz.value)
+  if (!m) return [x.id, null]
+  const time = hhmm(m.minutes)
+  return [x.id, m.date === x.dueDate
+    ? { short: time, long: t('planning.dueBlockAt', { time }) }
+    : { short: `${weekdayShort(m.date)} ${time}`, long: t('planning.dueBlockOn', { day: formatLongDay(m.date, locale.value).toLowerCase(), time }) }]
+})))
+/** A due task of an earlier day (the copy in hand keeps «Vençuda»). */
+const dueLate = (id?: string) => (dueTasks.value ?? []).some(x => x.id === id && !!x.dueDate && x.dueDate < todayInTz(tz.value))
+const dueTitle = (x: Due) => [x.title, x.projectName, dueMarks.value.get(x.id)?.long].filter(Boolean).join(' · ')
+/** A day's blocks and busy time, in minutes: from the week shown, or asked for when the day is in another week. */
+async function takenOn(date: string) {
+  const i = days.value.indexOf(date)
+  if (i >= 0) return [...placed.value, ...busyPlaced.value].filter(p => p.day === i)
+  const query = { from: fromZoned(date, 0, tz.value).toISOString(), to: fromZoned(addDays(date, 1), 0, tz.value).toISOString(), userId: who.value || undefined }
+  const [own, busy] = await Promise.all([
+    $fetch<Block[]>('/api/v1/planned-blocks', { query }),
+    $fetch<{ startsAt: string, endsAt: string }[]>('/api/v1/planned-blocks/busy', { query }),
+  ])
+  return [...blockPieces(own, [date], tz.value), ...intervalPieces(busy, [date], tz.value)]
+}
+/** «Planifica»: the plan dialog with the task, its due day (today when overdue) and the first free hour of that day. */
+async function planDue(x: Due) {
+  if (!calendarReady.value) return // the person's data is loading (the button stays focusable, it only waits)
+  const today = todayInTz(tz.value)
+  const date = !x.dueDate || x.dueDate < today ? today : x.dueDate
+  const ask = ++planAsked
+  // Not known (the request failed): the workday start, and saving says if it overlaps.
+  const taken = await takenOn(date).catch(() => [])
+  // Only the last press counts, on the calendar it was made on, and never over a plan dialog already open.
+  if (ask !== planAsked || planTarget.value) return
+  const now = date === today ? toZoned(new Date(), tz.value).minutes : null
+  planView = viewNow()
+  plan({ taskId: x.id, title: x.title, userId: who.value || undefined, userName: shownName.value, date, time: hhmm(freeHour(taken, parseHhmm(workdayStart.value), now)), duration: 60 })
+}
+// A block planned through the dialog from this page gets the focus, as a dropped one does, if the calendar still shows
+// what it showed when the dialog was opened (`planView`; empty: opened from elsewhere, the palette or a shortcut).
+watch(planSaved, (v) => { if (v && planView) void showCreated(v.id, v.date, planView, true) })
 
 async function save(target: { id?: string, version?: number }, body: Record<string, unknown>) {
   // Optimistic move: the block lands where it was dropped right away; the server's answer (or a refresh) corrects it.
@@ -443,7 +534,7 @@ async function remove() {
     <CapacityView v-if="capacityMode" />
     <details v-if="!capacityMode" class="text-sm -mt-2 max-md:order-last max-md:mt-0">
       <summary class="cursor-pointer w-fit inline-flex items-center gap-2 font-medium muted hover:text-base-content"><AppIcon name="help" :size="16" />{{ t('planning.howTo') }}</summary>
-      <p class="mt-2 max-w-3xl">{{ t('planning.createHint') }} {{ t('planning.keyboardHint') }} {{ t('planning.touchHint') }} {{ t('planning.dueUnchanged') }}</p>
+      <p class="mt-2 max-w-3xl">{{ t('planning.createHint') }} {{ t('planning.dueDragHint') }} {{ t('planning.keyboardHint') }} {{ t('planning.touchHint') }} {{ t('planning.dueUnchanged') }}</p>
     </details>
 
     <details v-if="!capacityMode && (load?.people.length ?? 0) > 1" class="card bg-base-100 max-md:order-last">
@@ -505,11 +596,21 @@ async function remove() {
           <!-- Open tasks due each day (planning-calendar 03): a due date is not a block and does not add to the load. -->
           <div v-if="dueTasks?.length" class="grid grid-cols-[3rem_1fr] border-b border-(--edge)" :class="{ 'md:grid-cols-[3rem_repeat(7,1fr)]': calView === 'week' }">
             <div class="text-xs muted self-center pl-1.5">{{ t('planning.due') }}</div>
-            <ul v-for="(d, i) in days" :key="d" class="min-w-0 flex flex-col gap-1 p-1.5 border-l border-base-200" :class="{ 'max-md:hidden': i !== focusDay, 'md:hidden': !shown(i) }" :aria-label="`${t('planning.due')} · ${formatLongDay(d, locale)}`">
-              <li v-for="x in (dueOpen[d] ? dueOf(d) : dueOf(d).slice(0, 3))" :key="x.id" class="min-w-0">
-                <NuxtLink :to="sheetLink(x.id)" class="plan-due" :class="{ late: d < todayInTz(tz) }" :title="`${x.title} · ${x.projectName}`">
-                  <span class="plan-due-flag" aria-hidden="true" /><span class="truncate"><template v-if="d < todayInTz(tz)">{{ t('planning.overdue') }}: </template>{{ x.title }}</span>
+            <ul v-for="(d, i) in days" :key="d" class="plan-due-list min-w-0 flex flex-col gap-1 p-1.5 border-l border-base-200" :class="{ 'max-md:hidden': i !== focusDay, 'md:hidden': !shown(i) }" :aria-label="`${t('planning.due')} · ${formatLongDay(d, locale)}`" @click.capture="dueDrag.onClick">
+              <!-- plan-due-tasks: a chip is dragged onto the hours (a click still opens the task); «Planifica» beside it does the same without dragging.
+                   The name keeps its line; «Vençuda» and the planned time go under it when the column is narrow (main.css). -->
+              <li v-for="x in (dueOpen[d] ? dueOf(d) : dueOf(d).slice(0, 3))" :key="x.id" class="min-w-0 flex items-start gap-0.5">
+                <NuxtLink
+                  :to="sheetLink(x.id)" draggable="false" class="plan-due plan-due-drag flex-1 min-w-0 touch-pan-y select-none" :class="{ late: d < todayInTz(tz), 'plan-due-lifted': dueState.task?.id === x.id }" :title="dueTitle(x)"
+                  @pointerdown="dueDrag.onDown($event, x)" @touchmove="dueDrag.holdPage" @dragstart.prevent @contextmenu="dueState.active && $event.preventDefault()"
+                >
+                  <span class="plan-due-flag" aria-hidden="true" /><span class="plan-due-name truncate">{{ x.title }}</span>
+                  <span v-if="d < todayInTz(tz) || dueMarks.get(x.id)" class="plan-due-meta">
+                    <span v-if="d < todayInTz(tz)">{{ t('planning.overdue') }}</span>
+                    <template v-if="dueMarks.get(x.id)"><span class="num" aria-hidden="true">{{ dueMarks.get(x.id)!.short }}</span><span class="sr-only">, {{ dueMarks.get(x.id)!.long }}</span></template>
+                  </span>
                 </NuxtLink>
+                <button type="button" class="btn btn-ghost btn-xs btn-square shrink-0 muted" :aria-disabled="!calendarReady || undefined" :aria-label="`${t('planning.planTask')}: ${x.title}`" :title="t('planning.planTask')" @click="planDue(x)"><AppIcon name="plan" :size="14" /></button>
               </li>
               <li v-if="dueOf(d).length > 3 && !dueOpen[d]"><button type="button" class="link link-hover text-xs muted inline-flex items-center min-h-6" @click="dueOpen[d] = true">{{ t('planning.dueMore', { n: dueOf(d).length - 3 }) }}</button></li>
             </ul>
@@ -580,6 +681,11 @@ async function remove() {
                   v-if="draft" class="plan-draft absolute pointer-events-none z-20" :class="{ 'max-md:hidden': draft.day !== focusDay, 'md:hidden': !shown(draft.day) }" aria-hidden="true"
                   :style="{ top: `${draft.start * PX}px`, height: `${(draft.end - draft.start) * PX - 2}px`, left: `calc((${draft.day} - var(--plan-first)) * 100% / var(--plan-cols) + 3px)`, width: 'calc(100% / var(--plan-cols) - 18px)' }"
                 >{{ hhmm(draft.start) }}–{{ hhmm(draft.end % 1440) }} · {{ durationLabel(draft.end - draft.start) }}</div>
+                <!-- Where a dragged due task will land: one hour from the slot under the pointer (and there while it is saved). -->
+                <div
+                  v-if="dueState.task && dueState.day !== null" class="plan-draft absolute pointer-events-none z-20" :class="{ 'max-md:hidden': dueState.day !== focusDay, 'md:hidden': !shown(dueState.day) }" aria-hidden="true"
+                  :style="{ top: `${dueState.start * PX}px`, height: `${(clickRange(dueState.start).end - dueState.start) * PX - 2}px`, left: `calc((${dueState.day} - var(--plan-first)) * 100% / var(--plan-cols) + 3px)`, width: 'calc(100% / var(--plan-cols) - 18px)' }"
+                >{{ dueSlot }} · {{ dueState.task.title }}</div>
                 <QuickBlock
                   v-if="draft && !draft.drawing" :key="`${draft.day}-${draft.start}-${draft.end}`" :style="quickStyle" :date="days[draft.day]!" :start="draft.start" :end="draft.end"
                   :user-id="who || me?.id || ''" :person-name="shownName" :warnings="draftWarnings" @close="closeQuick" @saved="onQuickSaved" @more="onQuickMore"
@@ -621,5 +727,12 @@ async function remove() {
       </form>
       <form method="dialog" class="modal-backdrop"><button tabindex="-1">{{ t('common.close') }}</button></form>
     </dialog>
+    <!-- The due task being dragged follows the pointer, off it so the slot stays readable, and says where it would land
+         (in the body: nothing above it may move a fixed element; `useDueDrag` places it). -->
+    <Teleport to="body">
+      <div v-if="dueState.active" ref="dueGhost" class="plan-due plan-due-ghost" :class="{ 'opacity-60': dueState.day === null, touch: dueState.touch, late: dueLate(dueState.task?.id) }" aria-hidden="true">
+        <span class="plan-due-flag" /><span v-if="dueState.day !== null" class="num font-bold">{{ dueSlot }}</span><span class="truncate">{{ dueState.task?.title }}</span><span v-if="dueLate(dueState.task?.id)" class="font-bold">{{ t('planning.overdue') }}</span>
+      </div>
+    </Teleport>
   </div>
 </template>

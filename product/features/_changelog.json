@@ -1,4 +1,12 @@
 {
+  "v0.40.0": {
+    "status": "released",
+    "date": "2026-12-15",
+    "theme": "Arrossegar els venciments de la fila «Vencen» al calendari de Planificació",
+    "features": [
+      "plan-due-tasks"
+    ]
+  },
   "v0.39.0": {
     "status": "released",
     "date": "2026-12-13",

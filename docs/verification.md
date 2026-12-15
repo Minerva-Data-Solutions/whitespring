@@ -2,6 +2,24 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.40.0 — venciments al calendari
+
+| Àmbit | Verificació | Resultat |
+|---|---|---|
+| Geometria | `tests/planning-grid.test.ts`: la columna sota el punter (setmana, un dia i fora), la marca d'hora del triangle (el primer bloc de la tasca, qualsevol dia) i la primera hora lliure de «Planifica» (inici de jornada en quarts, ara arrodonit al quart, cap forat sense tornar a una hora passada, tard al vespre). 9 proves; amb `planning`, `planning-calendar` i `export`, 36 | En verd |
+| Arrossegar | `e2e/planning-create.spec.ts` (1280 px i 375 px): Esc a mig arrossegar no crea res ni obre la tasca; deixar anar a «Vencen» tampoc; deixar anar en una franja crea un bloc d'1 h amb el focus, el triangle es queda amb l'hora (i el `title` la frase) i un clic encara obre la fitxa. Deixar-lo anar un altre dia (tasca sense blocs): la còpia porta l'interval, el venciment no canvia (es rellegeix la tasca per l'API) i la marca diu el dia i l'hora exactes, dins la pastilla; prop de la vora de baix que es veu, les hores es desplacen soles. Al tàctil (CDP, 375 px): lliscar desplaça la pàgina i no arrossega; mantenir premut i arrossegar crea el bloc | En verd (15 proves, 2 omeses per mida) |
+| «Planifica» | Mateix fitxer: amb Tab fins a «Planifica: Revisar l'entrega» (24 px com a mínim), Retorn obre el diàleg amb la tasca, avui, 60 min i una hora en quarts; desar crea el bloc i el focus hi va | En verd |
+| Judici 03 | Cap P1 confirmat; els P2 confirmats (columna a `48rem`, avís sobre el bloc al mòbil, gestos durant el desament, agent al diàleg, còpia dins la pantalla) corregits ([veredicte](../product/v0.40.0/judge/03-code-ui-ux/verdict.md)) | Corregit |
+| Judici 02 | 1 P1 confirmat (la marca d'una vençuda planificada sortia de la pastilla a 1024–1280 px), corregit i comprovat a 1024, 1180, 1280 i 1440 px ([veredicte](../product/v0.40.0/judge/02-code-ui-ux/verdict.md)) | Corregit |
+| Judici 01 | Tres jutges, dues rondes: 4 P1 confirmats (nom de la pastilla, zona de deixar anar, dades d'una altra persona, «Planifica» des d'una altra setmana), tots corregits ([veredicte](../product/v0.40.0/judge/01-code-ui-ux/verdict.md)) | Corregit |
+| Accessibilitat | `e2e/a11y.spec.ts` › `planning`, `planning-dialog`, `planning-day`, `planning-quick` amb axe, clar i fosc, escriptori i 375 px | En verd (19 proves, base de dades acabada de sembrar) |
+| Tipus i build | `bun run typecheck`, `bun run build` | En verd |
+
+La bateria completa (`bun run test`) ha passat amb 1.485 proves de 149 fitxers (2 omeses). Playwright complet sobre la
+compilació de producció: 1.439 en verd, 50 omeses i 5 fallades. Quatre són `a11y` › `today-member` (una mida d'objectiu
+de la pàgina Avui d'un membre), que també falla a `main` amb la mateixa compilació: no és d'aquesta versió. La cinquena,
+`clients-redesign` › Kanban, passa sola, a la branca i a `main`.
+
 ## v0.39.0 — factures recurrents (publicada 2026-12-13)
 
 | Àmbit | Verificació | Resultat |
