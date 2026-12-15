@@ -363,7 +363,8 @@ test('dropped on another day: the due date stays and the chip says the day; the 
   await page.goto('/planning?view=week')
   await page.waitForLoadState('networkidle')
   await hydrated(page)
-  const chip = dueChip(page)
+  // A task with no block yet (seeded for this test): its first block will be the one dropped here.
+  const chip = page.locator('.plan-due-drag:visible').filter({ hasText: 'Preparar la retrospectiva' }).first()
   const href = (await chip.getAttribute('href'))!
   const taskId = new URL(href, 'http://x').searchParams.get('task')!
   const due = ((await (await page.request.get(`/api/v1/tasks/${taskId}`)).json()) as { dueDate: string }).dueDate
@@ -390,8 +391,16 @@ test('dropped on another day: the due date stays and the chip says the day; the 
   await page.mouse.up()
   await expect(page.locator(':focus')).toContainText(`${hhmm(at)}–${hhmm(at + 60)}`)
   expect(((await (await page.request.get(`/api/v1/tasks/${taskId}`)).json()) as { dueDate: string }).dueDate).toBe(due)
-  // The chip is still under its due day and, the next day's block being ahead, says when (with the day if it is the first).
-  if (other > due) await expect(dueChip(page).locator('.plan-due-meta .num')).toHaveText(/\d\d:\d\d$/)
+  // The chip is still under its due day and says the day and the time of its block, all inside the chip.
+  const weekday = await page.evaluate(d => new Intl.DateTimeFormat('ca', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`)), other)
+  await expect(chip.locator('.plan-due-meta .num')).toHaveText(`${weekday} ${hhmm(at)}`)
+  expect(await chip.evaluate((el) => {
+    const box = el.getBoundingClientRect()
+    return [...el.querySelectorAll('.plan-due-meta > *')].every((x) => {
+      const r = x.getBoundingClientRect()
+      return r.width === 0 || (r.left >= box.left - 0.5 && r.right <= box.right + 0.5)
+    })
+  }), 'the mark stays inside the chip').toBe(true)
 
   // Near the bottom of the hours that can be seen, without scrolling anything first: they scroll by themselves.
   await page.goto('/planning?view=week')

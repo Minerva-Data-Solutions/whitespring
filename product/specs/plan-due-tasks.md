@@ -40,18 +40,22 @@ Decisions de spec, INICIALS:
   punter (`lostpointercapture`, `pointercancel`) o sortir de la finestra cancel·len. Un sol gest alhora: cap altre
   dit, ni moure ni dibuixar blocs, mentre hi ha un venciment a la mà (`pointerId`), i al revés. Cap gest ni
   «Planifica» mentre carreguen blocs, ocupació o venciments (canviar de persona o setmana no planifica amb la llista
-  d'abans); canviar de setmana, persona o vista cancel·la el gest. El gest és a `app/composables/useDueDrag.ts`.
+  d'abans); canviar de setmana, persona o vista cancel·la el gest. Durant la premuda (també l'espera tàctil), moure,
+  deixar anar i cancel·lar s'escolten a la finestra, de manera que el gest acaba bé encara que la pastilla es torni a
+  pintar. El gest és a `app/composables/useDueDrag.ts`.
 - **Desar:** `POST /api/v1/planned-blocks` amb `{ taskId, startsAt, endsAt }` i `userId` quan es mira una altra
   persona. **Un sol avís** per alta (`useBlockCreatedToast`, també al diàleg): «Revisar l'entrega» planificada: dimecres,
   16 de desembre, a les 10:00.» (amb «per a {persona}» si és una altra), amb les notes de solapament o d'ocupació (i
-  llavors és d'avís). L'hora que diu és la que ha desat el servidor (una nit de canvi d'hora pot moure-la). Dins un
-  diàleg, els avisos van a dalt i no tapen els botons. En acabar, recarrega i posa el focus al bloc nou
-  (`data-block`), si la persona, la setmana i el dia no han canviat entretant. Mentre es desa, l'esborrany es queda i no
+  llavors és d'avís). L'hora que diu és la que ha desat el servidor (una nit de canvi d'hora pot moure-la). Al mòbil,
+  els avisos de tota l'app van sobre la barra de pestanyes. En acabar, recarrega i posa el focus al bloc nou
+  (`data-block`), si la vista (setmana, persona, dia i vista) és la mateixa que quan es va demanar i el dia hi és; si
+  no, el focus es queda on era. Mentre es desa, l'esborrany es queda i no
   comença cap altre gest. Un error surt com a toast, només amb el codi a la consola, i no crea res.
 - **Marca d'hora al triangle:** el primer bloc (pel començament) d'aquella tasca entre els blocs carregats de la setmana
   i de la persona que es mira, també si ja ha passat (judici 01: ho diu aquesta decisió). Mostra `10:00` si és el dia
   del venciment, i `dc 10:00` si és un altre dia. El nom de la tasca té la seva línia: quan la columna és estreta
-  (setmana a 1024–1280 px), «Vençuda» i la marca baixen a sota. El `title` i el text per a lectors de pantalla diuen
+  (setmana a 1024–1280 px), «Vençuda» i la marca baixen a sota, partides en línies si cal, sempre dins la pastilla;
+  encara més estreta (1024 px), «Planifica» baixa sota la pastilla. El `title` i el text per a lectors de pantalla diuen
   «planificada el dimecres, 16 de desembre, a les 10:00». Sense bloc a la setmana, cap marca. És només presentació:
   els blocs ja són a la pàgina.
 - **Botó «Planifica»:** la icona de planificar (calendari) de 24 × 24 px al costat del venciment, amb el nom «Planifica «títol»».
@@ -60,7 +64,10 @@ Decisions de spec, INICIALS:
   `firstFree` d'`app/utils/today.ts`, amb els blocs i l'ocupació d'aquell dia, llegits del servidor si el dia és d'una
   altra setmana): des de l'inici de jornada o, si és avui, des d'ara arrodonit al quart següent, sempre en quarts. Si
   no hi cap, aquest primer quart (mai una hora passada; desar avisa del solapament); si no hi cap ni una hora abans de
-  mitjanit, l'inici de jornada. En desar, el bloc nou rep el focus (també amb teclat). El diàleg diu «Planificar no
+  mitjanit, l'inici de jornada (com a molt 23:45). Només compta l'última pulsació, i mai substitueix un diàleg ja obert.
+  El diàleg conserva la persona que es mira i en diu el nom encara que la seva llista de persones no hagi arribat.
+  Mentre carreguen les dades el botó no es desactiva (no perd el focus): espera. En desar, l'avís diu l'hora desada i
+  el bloc nou rep el focus (també amb teclat) si és a la setmana que es veu. El diàleg diu «Planificar no
   canvia el venciment ni les hores registrades».
 - **El venciment continua sent un enllaç:** Retorn i un clic obren la fitxa, com ara. El venciment no és una parada de
   teclat nova a part de l'enllaç i el botó.

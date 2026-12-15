@@ -923,7 +923,7 @@
     "dueDropped": "«{title}» planificada: {day}, a les {time}.",
     "dueDroppedFor": "«{title}» planificada per a {name}: {day}, a les {time}.",
     "dueBlockAt": "planificada a les {time}",
-    "dueBlockOn": "planificada el {day} a les {time}",
+    "dueBlockOn": "planificada el {day}, a les {time}",
     "createdOverlap": "Se solapa amb un altre bloc.",
     "createdBusy": "Cau sobre una franja ocupada del calendari connectat.",
     "planUnchanged": "Planificar no canvia el venciment ni les hores registrades.",

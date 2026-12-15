@@ -578,7 +578,12 @@ kbd, .kbd { border: 1.5px solid var(--color-base-300); border-bottom-width: 2.5p
   .plan-due-drag { flex-wrap: wrap; align-items: flex-start; row-gap: 0; padding-block: 0.125rem; line-height: 1.25; }
   .plan-due-drag .plan-due-flag { margin-top: 0.25rem; }
   .plan-due-name { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
-  .plan-due-meta { flex-basis: 100%; padding-left: 0.875rem; }
+  .plan-due-meta { flex-basis: 100%; flex-wrap: wrap; row-gap: 0; padding-left: 0.875rem; }
+}
+/* Narrower still (the week at 1024 px): «Planifica» goes under the chip, so the name keeps the whole width. */
+@container (width < 6.5rem) {
+  .plan-due-list > li { flex-wrap: wrap; justify-content: flex-end; }
+  .plan-due-list > li > .plan-due { flex-basis: 100%; }
 }
 .plan-due-lifted { opacity: 0.45; }
 .due-dragging, .due-dragging * { cursor: grabbing !important; }

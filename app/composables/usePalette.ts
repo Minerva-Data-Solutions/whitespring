@@ -12,7 +12,8 @@ export function usePalette() {
   }
 }
 
-export interface PlanTarget { taskId?: string, title?: string, userId?: string, date?: string, time?: string, duration?: number }
+/** `userName`: who `userId` is, so the dialog can say it before its own list of people has loaded. */
+export interface PlanTarget { taskId?: string, title?: string, userId?: string, userName?: string, date?: string, time?: string, duration?: number }
 
 /**
  * Plan a block from anywhere (a task row, Today, the palette): one shared dialog mounted in the layout. `saved` is the

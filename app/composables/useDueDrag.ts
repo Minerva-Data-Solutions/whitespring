@@ -3,11 +3,11 @@
 // (`drop`). A press that does not move (4 px; on touch, released before the hold) stays a click and opens the task;
 // Esc, or letting go anywhere but the hours seen, makes nothing.
 
-export interface DueDragTask { id: string, title: string }
+export type DueDragTask = { id: string, title: string }
 
-interface Gesture {
+type Press = {
   task: DueDragTask
-  el: HTMLElement
+  chip: HTMLElement
   pointerId: number
   touch: boolean
   x: number
@@ -21,143 +21,166 @@ interface Gesture {
   cancelled: boolean
   timer?: ReturnType<typeof setTimeout>
 }
+type Band = { top: number, bottom: number }
 
 const HOLD_MS = 350
 const EDGE = 40 // px of the visible hours, top and bottom, where they scroll by themselves
 const EDGE_DELAY = 250 // ms in the band before scrolling starts, so aiming at the first slot does not throw the hours
 const SPEED = { min: 120, max: 720 } // px per second, deeper into the band is faster
 
+/** How far into an edge band the pointer is: negative at the top, positive at the bottom, 0 outside both. */
+function edgeDepth(y: number, band: Band) {
+  if (y < band.top || y >= band.bottom) return 0
+  if (y < band.top + EDGE) return y - (band.top + EDGE)
+  if (y >= band.bottom - EDGE) return y - (band.bottom - EDGE)
+  return 0
+}
+
 export function useDueDrag(opts: {
   grid: Ref<HTMLElement | undefined>
   scroller: Ref<HTMLElement | undefined>
   /** The first day shown when there is one column (a phone, the day view). */
   focusDay: Ref<number>
-  /** No new gesture while this is false (data still loading, a drop being saved). */
+  /** How many day columns the grid shows. */
+  columns: () => number
+  /** No new gesture while this is false (data still loading, another gesture on the grid). */
   canStart: () => boolean
   drop: (task: DueDragTask, day: number, start: number) => Promise<void>
 }) {
-  // What the page draws: the task in hand, and the day and slot it would land on (`day` null: nowhere).
-  const state = reactive({ task: null as DueDragTask | null, active: false, saving: false, day: null as number | null, start: 0 })
+  // What the page draws: the task in hand, and the day and slot it would land on (`day` null: nowhere). `pressed`
+  // covers the whole press, the touch hold included, so the grid starts no gesture of its own meanwhile.
+  const state = reactive({ task: null as DueDragTask | null, pressed: false, active: false, touch: false, saving: false, day: null as number | null, start: 0 })
   /** The copy that follows the pointer: moved here directly, so a pointer move does not render the page. */
   const ghost = ref<HTMLElement>()
-  let g: Gesture | null = null
+  let press: Press | null = null
   let frame = 0
   let swallowClick = false
 
-  const cols = () => Number(opts.grid.value ? getComputedStyle(opts.grid.value).getPropertyValue('--plan-cols') : 7) || 7
-  const mine = (ev: PointerEvent) => g !== null && ev.pointerId === g.pointerId
+  const mine = (ev: PointerEvent): boolean => press !== null && ev.pointerId === press.pointerId
 
   function onDown(ev: PointerEvent, task: DueDragTask) {
-    if (ev.button !== 0 || g || state.saving || !opts.canStart()) return
-    g = { task, el: ev.currentTarget as HTMLElement, pointerId: ev.pointerId, touch: ev.pointerType === 'touch', x: ev.clientX, y: ev.clientY, armed: false, edgeSince: 0, lastFrame: 0, cancelled: false }
+    if (ev.button !== 0 || press || state.saving || !opts.canStart()) return
+    const touch = ev.pointerType === 'touch'
+    press = { task, chip: ev.currentTarget as HTMLElement, pointerId: ev.pointerId, touch, x: ev.clientX, y: ev.clientY, armed: false, edgeSince: 0, lastFrame: 0, cancelled: false }
+    Object.assign(state, { pressed: true, touch })
     // Touch: the page keeps scrolling under a finger; the drag starts only after a short hold.
-    if (g.touch) g.timer = setTimeout(begin, HOLD_MS)
+    if (touch) press.timer = setTimeout(begin, HOLD_MS)
     else capture()
-    // Only while a chip is pressed: Esc cancels, and so does leaving the window (the release would never come).
+    // On the window while pressed, so the gesture goes on (and ends) even if the chip is re-rendered or removed.
+    // Esc cancels, and so does leaving the window (the release would never come).
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onCancel)
     window.addEventListener('keydown', onKey, true)
     window.addEventListener('blur', end)
   }
   function capture() {
-    try { g?.el.setPointerCapture(g.pointerId) }
+    try { press?.chip.setPointerCapture(press.pointerId) }
     catch { /* the pointer is already gone */ }
   }
   function begin() {
-    if (!g) return
+    if (!press) return
+    if (!opts.canStart()) return end() // the data changed during the hold
     capture()
-    Object.assign(state, { task: g.task, active: true, day: null })
+    Object.assign(state, { task: press.task, active: true, day: null })
     document.documentElement.classList.add('due-dragging')
     opts.scroller.value?.addEventListener('scroll', aim)
     frame = requestAnimationFrame(edgeScroll)
   }
   /** The drag stops showing: no ghost, no draft, no scrolling. */
   function stop() {
-    clearTimeout(g?.timer)
+    clearTimeout(press?.timer)
     cancelAnimationFrame(frame)
     opts.scroller.value?.removeEventListener('scroll', aim)
     document.documentElement.classList.remove('due-dragging')
-    Object.assign(state, { active: false })
+    state.active = false
     if (!state.saving) Object.assign(state, { task: null, day: null })
   }
   /** The press is over. */
   function end() {
     stop()
+    window.removeEventListener('pointermove', onMove)
+    window.removeEventListener('pointerup', onUp)
+    window.removeEventListener('pointercancel', onCancel)
     window.removeEventListener('keydown', onKey, true)
     window.removeEventListener('blur', end)
-    g = null
+    state.pressed = false
+    press = null
   }
 
   /** The part of the hours that can be seen: not under the tab bar, the header or out of the window. */
-  function visibleHours() {
-    const sc = opts.scroller.value!
-    const r = sc.getBoundingClientRect()
-    const x = r.left + r.width / 2
-    const seen = (y: number) => sc.contains(document.elementFromPoint(x, y))
-    let top = Math.max(r.top, 0)
-    let bottom = Math.min(r.bottom, innerHeight)
+  function visibleHours(): Band {
+    const scroller = opts.scroller.value!
+    const box = scroller.getBoundingClientRect()
+    const x = box.left + box.width / 2
+    const seen = (y: number) => scroller.contains(document.elementFromPoint(x, y))
+    let top = Math.max(box.top, 0)
+    let bottom = Math.min(box.bottom, innerHeight)
     while (bottom - top > 2 * EDGE && !seen(bottom - 1)) bottom -= 4
     while (bottom - top > 2 * EDGE && !seen(top + 1)) top += 4
     return { top, bottom }
   }
   /** The day column and slot under the pointer: only over the hours that can be seen (blocks included). */
   function aim() {
-    if (!g || !state.active) return
     const grid = opts.grid.value
-    const under = document.elementFromPoint(g.x, g.y)
-    if (!grid || !under || !grid.contains(under)) return void (state.day = null)
-    const gr = grid.getBoundingClientRect()
-    const n = cols()
-    state.day = columnAt(g.x - gr.left, gr.width, n, n === 1 ? opts.focusDay.value : 0)
-    if (state.day !== null) state.start = slotAt(g.y - gr.top)
+    if (!press || !state.active || !grid) return
+    const under = document.elementFromPoint(press.x, press.y)
+    if (!under || !grid.contains(under)) {
+      state.day = null
+      return
+    }
+    const box = grid.getBoundingClientRect()
+    const columns = opts.columns()
+    state.day = columnAt(press.x - box.left, box.width, columns, columns === 1 ? opts.focusDay.value : 0)
+    if (state.day !== null) state.start = slotAt(press.y - box.top)
   }
   function place() {
-    if (!g || !ghost.value) return
-    Object.assign(ghost.value.style, { left: `${g.x}px`, top: `${g.y}px` })
-    ghost.value.classList.toggle('touch', g.touch)
+    if (press && ghost.value) Object.assign(ghost.value.style, { left: `${press.x}px`, top: `${press.y}px` })
   }
   watch(ghost, place)
 
   function onMove(ev: PointerEvent) {
-    if (!mine(ev) || g!.cancelled) return
-    const d = g!
+    if (!press || !mine(ev) || press.cancelled) return
     if (!state.active) {
-      const moved = Math.max(Math.abs(ev.clientX - d.x), Math.abs(ev.clientY - d.y))
+      const moved = Math.max(Math.abs(ev.clientX - press.x), Math.abs(ev.clientY - press.y))
       // Touch moving before the hold: the person is scrolling.
-      if (d.touch) return moved > 8 ? end() : undefined
+      if (press.touch) {
+        if (moved > 8) end()
+        return
+      }
       if (moved <= 4) return
       begin()
     }
-    Object.assign(d, { x: ev.clientX, y: ev.clientY })
+    Object.assign(press, { x: ev.clientX, y: ev.clientY })
     aim()
     place()
   }
   function edgeScroll(now: number) {
-    const sc = opts.scroller.value
-    if (!g || !state.active || !sc) return
+    const scroller = opts.scroller.value
+    if (!press || !state.active || !scroller) return
     const band = visibleHours()
-    const inside = g.y >= band.top && g.y < band.bottom
-    if (inside && g.y >= band.top + EDGE && g.y < band.bottom - EDGE) g.armed = true
-    const depth = !g.armed || !inside ? 0 : g.y < band.top + EDGE ? -(band.top + EDGE - g.y) : g.y >= band.bottom - EDGE ? g.y - (band.bottom - EDGE) : 0
-    if (!depth) g.edgeSince = 0
-    else if (!g.edgeSince) g.edgeSince = now
-    else if (now - g.edgeSince >= EDGE_DELAY) {
+    if (press.y >= band.top + EDGE && press.y < band.bottom - EDGE) press.armed = true
+    const depth = press.armed ? edgeDepth(press.y, band) : 0
+    if (!depth) press.edgeSince = 0
+    else if (!press.edgeSince) press.edgeSince = now
+    else if (now - press.edgeSince >= EDGE_DELAY) {
       const speed = SPEED.min + (SPEED.max - SPEED.min) * Math.min(Math.abs(depth) / EDGE, 1)
-      sc.scrollTop += Math.sign(depth) * speed * Math.min(now - (g.lastFrame || now), 50) / 1000
+      scroller.scrollTop += Math.sign(depth) * speed * Math.min(now - (press.lastFrame || now), 50) / 1000
     }
-    g.lastFrame = now
+    press.lastFrame = now
     frame = requestAnimationFrame(edgeScroll)
   }
 
   async function onUp(ev: PointerEvent) {
-    if (!mine(ev)) return
-    const d = g!
+    if (!press || !mine(ev)) return
     const wasActive = state.active
     if (wasActive) {
-      Object.assign(d, { x: ev.clientX, y: ev.clientY })
+      Object.assign(press, { x: ev.clientX, y: ev.clientY })
       aim() // where it is let go, also after a wheel scroll without a move
     }
     // A click or a tap opens the task; the click that follows a drag (or one cancelled with Esc) must not.
-    if (wasActive || d.cancelled) blockClick()
-    const target = wasActive && state.day !== null ? { task: d.task, day: state.day, start: state.start } : null
+    if (wasActive || press.cancelled) blockClick()
+    const target = wasActive && state.day !== null ? { task: press.task, day: state.day, start: state.start } : null
     if (!target) return end()
     state.saving = true // the draft stays where it was dropped until the block is there
     end()
@@ -166,10 +189,6 @@ export function useDueDrag(opts: {
   }
   function onCancel(ev: PointerEvent) {
     if (mine(ev)) end()
-  }
-  /** The chip lost the pointer without a release (it left the page, the browser took the gesture): nothing is made. */
-  function onLost(ev: PointerEvent) {
-    if (mine(ev) && (state.active || g!.cancelled)) end()
   }
   function blockClick() {
     swallowClick = true
@@ -182,10 +201,10 @@ export function useDueDrag(opts: {
     ev.stopPropagation()
   }
   function onKey(ev: KeyboardEvent) {
-    if (ev.key !== 'Escape' || !state.active) return
+    if (ev.key !== 'Escape' || !press || !state.active) return
     ev.preventDefault()
     ev.stopPropagation()
-    g!.cancelled = true
+    press.cancelled = true
     stop()
   }
   /**
@@ -197,5 +216,5 @@ export function useDueDrag(opts: {
   }
   onBeforeUnmount(end)
 
-  return { state, ghost, onDown, onMove, onUp, onCancel, onLost, onClick, holdPage, cancel: end }
+  return { state, ghost, onDown, onClick, holdPage, cancel: end }
 }

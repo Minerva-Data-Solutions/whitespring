@@ -85,5 +85,7 @@ describe('planning grid', () => {
     expect(freeHour([{ start: 615, end: 1440 }], 540, 600)).toBe(615)
     // Not even an hour left before midnight: the workday start.
     expect(freeHour([], 540, 1430)).toBe(540)
+    // A workday start in the last quarter: 23:45, never 24:00.
+    expect(freeHour([], 1430, 1435)).toBe(1425)
   })
 })

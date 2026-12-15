@@ -109,7 +109,7 @@ export function plannedMark(taskId: string, blocks: { taskId: string, startsAt: 
  * warns of the overlap), never an hour already past; the workday start when not even that fits before midnight. `taken` are the day's blocks and busy time, in minutes; `now` is null on another day.
  */
 export function freeHour(taken: { start: number, end: number }[], workdayStart: number, now: number | null) {
-  const start = Math.ceil(workdayStart / SNAP) * SNAP
+  const start = Math.min(Math.ceil(workdayStart / SNAP) * SNAP, 1440 - SNAP) // the last quarter at most, never 24:00
   const from = now === null ? start : Math.max(start, Math.ceil((now + 1) / SNAP) * SNAP)
   if (from + 60 > 1440) return start
   const busy = taken.map(x => ({ startsAt: x.start * MINUTE, endsAt: x.end * MINUTE }))
