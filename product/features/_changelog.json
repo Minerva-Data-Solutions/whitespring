@@ -1,6 +1,6 @@
 {
   "v0.40.0": {
-    "status": "planned",
+    "status": "released",
     "theme": "Arrossegar els venciments de la fila «Vencen» al calendari de Planificació",
     "features": [
       "plan-due-tasks"
