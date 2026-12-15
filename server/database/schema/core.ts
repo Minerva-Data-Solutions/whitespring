@@ -80,12 +80,17 @@ export const legalEntities = pgTable('legal_entities', {
   // `whole_month`: whole), and the expense cost from which converting it into an asset is suggested (null = never).
   assetProration: text('asset_proration', { enum: ['daily', 'whole_month'] }).notNull().default('daily'),
   assetSuggestThreshold: numeric('asset_suggest_threshold', { precision: 14, scale: 2 }),
+  // Payroll (v0.41.0, payroll-dividends 4): the CASS percentages a new payroll proposes (general + retirement branches
+  // of the general regime), the company's data, editable; each payroll keeps its own copy.
+  payrollWorkerCassPercent: numeric('payroll_worker_cass_percent', { precision: 6, scale: 3 }).notNull().default('6.5'),
+  payrollEmployerCassPercent: numeric('payroll_employer_cass_percent', { precision: 6, scale: 3 }).notNull().default('15.5'),
   ...stamps(),
 }, t => [
   check('legal_entities_accent_color', sql`${t.accentColor} is null or ${t.accentColor} ~ '^#[0-9a-fA-F]{6}$'`),
   check('legal_entities_default_due_days', sql`${t.defaultDueDays} between 0 and 365`),
   check('legal_entities_asset_proration', sql`${t.assetProration} in ('daily', 'whole_month')`),
   check('legal_entities_asset_suggest_threshold', sql`${t.assetSuggestThreshold} is null or ${t.assetSuggestThreshold} > 0`),
+  check('legal_entities_payroll_cass', sql`${t.payrollWorkerCassPercent} between 0 and 100 and ${t.payrollEmployerCassPercent} between 0 and 100`),
 ])
 
 export const internalMemberships = pgTable('internal_memberships', {

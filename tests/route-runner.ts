@@ -41,6 +41,10 @@ import { convertExpenseToAssets } from '../server/services/accounting/expense-as
 import { invoiceRegister, paymentRegister } from '../server/services/accounting/sales-exports'
 import { accountingDashboard } from '../server/services/accounting/dashboard'
 import { createTreasuryMovement, deleteTreasuryMovement, getBankAccount, listAccountMovements } from '../server/services/accounting/treasury'
+import { createEmployee, listEmployees } from '../server/services/accounting/employees'
+import { createPartner, listPartners } from '../server/services/accounting/partners'
+import { createPayroll, deletePayroll, listPayrolls, previewPayroll, updatePayroll } from '../server/services/accounting/payroll'
+import { createDistribution, deleteDistribution, listDistributions } from '../server/services/accounting/distributions'
 import { listBankAccounts } from '../server/services/accounting/config'
 
 type Svc = (a: Actor, params: any, query: any, body: any, key?: string) => Promise<unknown>
@@ -119,6 +123,19 @@ const SERVICES: Partial<Record<keyof typeof routes, Svc>> = {
   exportAccountMovements: (a, p, { format: _f, ...q }) => listAccountMovements(a, p.id, q),
   createTreasuryMovement: (a, p, _q, b, k) => createTreasuryMovement(a, p.id, b, k),
   deleteTreasuryMovement: (a, p) => deleteTreasuryMovement(a, p.id),
+  // Payroll and dividends (v0.41.0): direct for agents with the flag; deleting waits for the person in the assistant.
+  listEmployees: (a, p, q) => listEmployees(a, p.id, q),
+  createEmployee: (a, p, _q, b, k) => createEmployee(a, p.id, b, k),
+  listPartners: (a, p, q) => listPartners(a, p.id, q),
+  createPartner: (a, p, _q, b, k) => createPartner(a, p.id, b, k),
+  previewPayroll: (a, _p, _q, b) => previewPayroll(a, b),
+  listPayrolls: (a, _p, q) => listPayrolls(a, q),
+  createPayroll: (a, _p, _q, b, k) => createPayroll(a, b, k),
+  updatePayroll: (a, p, _q, b) => updatePayroll(a, p.id, b),
+  deletePayroll: (a, p) => deletePayroll(a, p.id),
+  listDistributions: (a, _p, q) => listDistributions(a, q),
+  createDistribution: (a, _p, _q, b, k) => createDistribution(a, b, k),
+  deleteDistribution: (a, p) => deleteDistribution(a, p.id),
   // Accounting treasury (v0.29.0 OR-4): the dashboard.
   accountingDashboard: (a, _p, q) => accountingDashboard(a, q),
   // Accounting treasury (v0.29.0 OR-7): the accounts with their balances, as an agent reads them.

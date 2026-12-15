@@ -8,6 +8,8 @@
 //   transfer_out  a transfer leaving the account (− amount)
 //   transfer_in   a transfer arriving to the account (+ amount)
 //   adjustment    an adjustment of the account (signed amount: fees, contributions, corrections)
+//   payroll       a payroll paid from the account (− net; v0.41.0, payroll-dividends 9)
+//   distribution  a distribution to a partner paid from the account (− net; payroll-dividends 11)
 // Nothing is converted: a movement whose amount is not in the account's currency (a payment of an invoice in another
 // currency; a paid expense when the account is not in the company's currency, or an incomplete expense without a
 // known amount) does not add to it and is counted apart (`currencyMismatch`). A movement dated before the account's
@@ -35,7 +37,9 @@ import { requireAccounting } from './access'
 import { checkDayRange, today } from './documents'
 import { paidAmountSql, recordedExpense } from './expense-exports'
 
-export const MOVEMENT_TYPES = ['payment', 'expense', 'transfer_out', 'transfer_in', 'adjustment'] as const
+export const MOVEMENT_TYPES = ['payment', 'expense', 'transfer_out', 'transfer_in', 'adjustment', 'payroll', 'distribution'] as const
+/** The record a movement comes from, when it is not a manual one. */
+export type MovementDocumentKind = 'invoice' | 'expense' | 'payroll' | 'distribution'
 export type MovementType = typeof MOVEMENT_TYPES[number]
 
 /** Default range: the last 90 days up to today. */
@@ -103,7 +107,23 @@ const moves = (scope: SQL) => sql`
   select m.to_account_id, 'transfer_in', m.id, m.moved_on, m.created_at, m.amount, true,
          m.concept, null, null::uuid, null, m.account_id
     from treasury_movements m
-   where m.to_account_id in (${scope})`
+   where m.to_account_id in (${scope})
+  union all
+  select r.bank_account_id, 'payroll', r.id, r.paid_on, r.created_at, -r.net, (a.currency = le.currency),
+         e.name, 'payroll', r.id, to_char(r.period, 'YYYY-MM'), null::uuid
+    from payrolls r
+    join employees e on e.id = r.employee_id
+    join bank_accounts a on a.id = r.bank_account_id
+    join legal_entities le on le.id = r.legal_entity_id
+   where r.bank_account_id in (${scope}) and r.paid_on is not null
+  union all
+  select d.bank_account_id, 'distribution', d.id, d.paid_on, d.created_at, -d.net, (a.currency = le.currency),
+         p.name, 'distribution', d.id, null, null::uuid
+    from distributions d
+    join partners p on p.id = d.partner_id
+    join bank_accounts a on a.id = d.bank_account_id
+    join legal_entities le on le.id = d.legal_entity_id
+   where d.bank_account_id in (${scope})`
 
 type BalanceRow = { id: string, balance: string, beforeOpening: number, currencyMismatch: number }
 
@@ -145,7 +165,7 @@ export async function accountBalances(db: DbOrTx, legalEntityId: string, on: str
 
 export type AccountMovement = {
   type: MovementType, id: string, date: string, amount: string, balance: string, concept: string | null,
-  document: { kind: 'invoice' | 'expense', id: string, number: string | null } | null,
+  document: { kind: MovementDocumentKind, id: string, number: string | null } | null,
   counterAccount: { id: string, name: string } | null, createdAt: Date,
 }
 
@@ -157,7 +177,7 @@ export type AccountMovement = {
 export async function accountMovements(db: DbOrTx, accountId: string, from: string, to: string) {
   const [before] = await balanceRows(db, ofAccount(accountId), addDays(from, -1))
   if (!before) notFound()
-  const { rows } = await db.execute<{ type: MovementType, id: string, moved_on: string, created_at: Date, amount: string, concept: string | null, doc_kind: 'invoice' | 'expense' | null, doc_id: string | null, doc_number: string | null, counter_id: string | null, counter_name: string | null }>(sql`
+  const { rows } = await db.execute<{ type: MovementType, id: string, moved_on: string, created_at: Date, amount: string, concept: string | null, doc_kind: MovementDocumentKind | null, doc_id: string | null, doc_number: string | null, counter_id: string | null, counter_name: string | null }>(sql`
     with moves as (${moves(sql`select ${accountId}::uuid`)})
     select m.type, m.id, m.moved_on::text as moved_on, m.created_at, m.amount::text as amount, m.concept,
            m.doc_kind, m.doc_id, m.doc_number, m.counter_id, ca.name as counter_name
@@ -182,13 +202,15 @@ export async function accountMovements(db: DbOrTx, accountId: string, from: stri
 
 /**
  * Whether anything moves through an account (a payment, an expense paid from it — archived or to confirm too —, a
- * transfer or an adjustment): its currency is then fixed, or what is there would add up in another currency.
+ * transfer, an adjustment, a paid payroll or a distribution): its currency is then fixed, or what is there would add up in another currency.
  */
 export async function accountHasMovements(db: DbOrTx, accountId: string) {
   const { rows } = await db.execute<{ used: boolean }>(sql`select (
     exists (select 1 from invoice_payments where bank_account_id = ${accountId})
     or exists (select 1 from expenses where bank_account_id = ${accountId})
-    or exists (select 1 from treasury_movements where account_id = ${accountId} or to_account_id = ${accountId})) as used`)
+    or exists (select 1 from treasury_movements where account_id = ${accountId} or to_account_id = ${accountId})
+    or exists (select 1 from payrolls where bank_account_id = ${accountId})
+    or exists (select 1 from distributions where bank_account_id = ${accountId})) as used`)
   return rows[0]!.used
 }
 

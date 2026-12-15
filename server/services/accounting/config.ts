@@ -29,7 +29,7 @@ export function validIban(raw: string) {
 }
 
 const optText = (max: number) => z.string().trim().max(max).nullish().transform(v => (v === '' ? null : v))
-const Iban = z.string().refine(validIban, { message: 'invalid IBAN' }).transform(normalizeIban).meta({ description: 'IBAN; spaces are removed and the check digits verified' })
+export const Iban = z.string().refine(validIban, { message: 'invalid IBAN' }).transform(normalizeIban).meta({ description: 'IBAN; spaces are removed and the check digits verified' })
 const Bic = z.string().trim().toUpperCase().regex(/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/).nullish()
 export const BankAccountInput = z.object({
   name: z.string().trim().min(1).max(100).meta({ description: 'How the team calls it, e.g. «Compte principal»' }),
