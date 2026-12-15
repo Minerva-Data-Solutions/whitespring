@@ -15,6 +15,11 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | Accessibilitat | `e2e/a11y.spec.ts` › `planning`, `planning-dialog`, `planning-day`, `planning-quick` amb axe, clar i fosc, escriptori i 375 px | En verd (19 proves, base de dades acabada de sembrar) |
 | Tipus i build | `bun run typecheck`, `bun run build` | En verd |
 
+La bateria completa (`bun run test`) ha passat amb 1.485 proves de 149 fitxers (2 omeses). Playwright complet sobre la
+compilació de producció: 1.439 en verd, 50 omeses i 5 fallades. Quatre són `a11y` › `today-member` (una mida d'objectiu
+de la pàgina Avui d'un membre), que també falla a `main` amb la mateixa compilació: no és d'aquesta versió. La cinquena,
+`clients-redesign` › Kanban, passa sola, a la branca i a `main`.
+
 ## v0.39.0 — factures recurrents (publicada 2026-12-13)
 
 | Àmbit | Verificació | Resultat |
