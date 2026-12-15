@@ -21,7 +21,9 @@ function defaultTime(date: string) {
 watch(target, async (v) => {
   if (!v) return dialog.value?.close()
   const date = v.date ?? todayInTz(tz.value)
-  Object.assign(form, { taskId: v.taskId ?? '', title: v.title ?? '', userId: v.userId && v.userId !== me.value?.id ? v.userId : '', date, time: v.time ?? defaultTime(date), duration: v.duration ?? 60, note: '' })
+  // The person shown on Planning comes with a name; a task's assignee only if it is a person of the list (not an agent).
+  const person = v.userId && v.userId !== me.value?.id && (v.userName || users.value.some(u => u.id === v.userId))
+  Object.assign(form, { taskId: v.taskId ?? '', title: v.title ?? '', userId: person ? v.userId : '', date, time: v.time ?? defaultTime(date), duration: v.duration ?? 60, note: '' })
   await nextTick()
   dialog.value?.showModal()
 })

@@ -116,7 +116,7 @@ function cancelHold() {
   hold.value = null
 }
 function onDown(ev: PointerEvent, b: { id: string }, mode: 'move' | 'resize') {
-  if (ev.button !== 0 || dueState.pressed) return // one gesture at a time: a second finger does not start another
+  if (ev.button !== 0 || dueState.pressed || dueState.saving) return // one gesture at a time: a second finger does not start another
   const el = ev.currentTarget as HTMLElement
   const begin = () => {
     hold.value = null
@@ -247,7 +247,7 @@ function cancelDrawHold() {
 const gridCols = () => Number(grid.value ? getComputedStyle(grid.value).getPropertyValue('--plan-cols') : 7) || 7
 const slotUnder = (ev: PointerEvent) => slotAt(ev.clientY - (grid.value?.getBoundingClientRect().top ?? 0))
 function onDayDown(ev: PointerEvent, day: number) {
-  if (ev.button !== 0 || dueState.pressed || (ev.target as HTMLElement).closest('.plan-block')) return
+  if (ev.button !== 0 || dueState.pressed || dueState.saving || (ev.target as HTMLElement).closest('.plan-block')) return
   const el = ev.currentTarget as HTMLElement
   const slot = slotUnder(ev)
   const begin = () => {
@@ -383,9 +383,12 @@ async function onQuickSaved(id: string) {
 const { plan, target: planTarget, saved: planSaved } = usePlanTask()
 // Another week or person: the draft belonged to the calendar that was shown.
 watch([weekStart, who], () => { cancelDrawHold(); draft.value = null })
+/** The view a plan dialog was opened from (its block gets the focus there). */
+let planView = ''
 function onQuickMore(task: { id: string, title: string } | null) {
   const d = draft.value!
   draft.value = null
+  planView = viewNow()
   plan({ taskId: task?.id, title: task?.title, userId: who.value || undefined, userName: shownName.value, date: days.value[d.day], time: hhmm(d.start), duration: d.end - d.start })
 }
 
@@ -459,10 +462,12 @@ async function planDue(x: Due) {
   // Only the last press counts, on the calendar it was made on, and never over a plan dialog already open.
   if (ask !== planAsked || planTarget.value) return
   const now = date === today ? toZoned(new Date(), tz.value).minutes : null
+  planView = viewNow()
   plan({ taskId: x.id, title: x.title, userId: who.value || undefined, userName: shownName.value, date, time: hhmm(freeHour(taken, parseHhmm(workdayStart.value), now)), duration: 60 })
 }
-// A block planned through the dialog from this page gets the focus, as a dropped one does.
-watch(planSaved, (v) => { if (v) void showCreated(v.id, v.date, viewNow(), true) })
+// A block planned through the dialog from this page gets the focus, as a dropped one does, if the calendar still shows
+// what it showed when the dialog was opened (`planView`; empty: opened from elsewhere, the palette or a shortcut).
+watch(planSaved, (v) => { if (v && planView) void showCreated(v.id, v.date, planView, true) })
 
 async function save(target: { id?: string, version?: number }, body: Record<string, unknown>) {
   // Optimistic move: the block lands where it was dropped right away; the server's answer (or a refresh) corrects it.

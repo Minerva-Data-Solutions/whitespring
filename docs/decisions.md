@@ -787,6 +787,7 @@ Fast path: [brief](../product/features/plan-due-tasks.md), [spec](../product/spe
 | Construcció ([spec](../product/specs/plan-due-tasks.md#decisions-locked)) | INICIAL | esdeveniments de punter (no drag-and-drop HTML5); 4 px o 350 ms per començar; autodesplaçament; `freeHour` (sobre `firstFree`) per a l'hora lliure; cap canvi a l'API |
 | Després del [judici 01](../product/v0.40.0/judge/01-code-ui-ux/verdict.md) | INICIAL | només es deixa anar sobre les hores que es veuen; un gest alhora; res mentre carreguen les dades de la persona; un sol avís per alta; la còpia porta l'interval; «Planifica» llegeix el dia d'una altra setmana i mai proposa una hora passada; el bloc nou rep el focus també amb teclat |
 | Després del [judici 02](../product/v0.40.0/judge/02-code-ui-ux/verdict.md) | INICIAL | la marca es parteix dins la pastilla i, a 1024 px, «Planifica» baixa a sota; al mòbil els avisos de tota l'app van sobre la barra de pestanyes; el focus només va al bloc nou si és a la vista; «Planifica» compta només l'última pulsació i el diàleg conserva la persona |
+| Després del [judici 03](../product/v0.40.0/judge/03-code-ui-ux/verdict.md) | INICIAL | sense P1; la graella passa a una columna a `48rem` (abans 767 px, que no coincidia amb el dibuix amb una lletra del navegador diferent de 16 px); al mòbil el bloc enfocat queda per sobre de l'avís |
 
 ## ADR
 

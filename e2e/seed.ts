@@ -82,8 +82,6 @@ await createEntry(mia, { taskId: t1.id, startedAt: at(-3, 11), endedAt: at(-3, 1
   await createBlock(adm, { taskId: t3.id, startsAt: fromZoned(day, 14 * 60, tz), endsAt: fromZoned(day, 15 * 60, tz) })
   await createEntry(adm, { taskId: t3.id, startedAt: new Date(Date.now() - 70 * 60_000), endedAt: new Date(Date.now() - 10 * 60_000) })
   await createTask(adm, web.id, { title: 'Revisar l\'entrega', assigneeId: adm.userId, dueDate: day })
-  // plan-due-tasks: due today and with no block, for the drop on another day of the week (the chip says that day).
-  await createTask(adm, web.id, { title: 'Preparar la retrospectiva', assigneeId: adm.userId, dueDate: day })
   if (addDays(day, -1) >= monday) await createTask(adm, web.id, { title: 'Enviar l\'acta revisada', assigneeId: adm.userId, dueDate: addDays(day, -1) })
 }
 

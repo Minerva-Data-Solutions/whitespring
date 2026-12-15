@@ -549,7 +549,8 @@ kbd, .kbd { border: 1.5px solid var(--color-base-300); border-bottom-width: 2.5p
 
 /* Planning grid: seven day columns; on a phone, one day at a time (`--plan-focus`, set by the page). */
 .plan { --plan-cols: 7; --plan-first: 0; }
-@media (max-width: 767px) { .plan { --plan-cols: 1; --plan-first: var(--plan-focus, 0); } }
+/* The same breakpoint as the grid's `md:` (48rem, not 768 px): with a browser font size other than 16 px they would differ. */
+@media (width < 48rem) { .plan { --plan-cols: 1; --plan-first: var(--plan-focus, 0); } }
 /* planning-calendar 05: 60 px per hour, a line per hour and a softer one per half hour; the hours before the workday
    start dimmed; the line for now with its time; a «!» on a block that overlaps (text for screen readers). */
 .plan-day {
@@ -586,6 +587,10 @@ kbd, .kbd { border: 1.5px solid var(--color-base-300); border-bottom-width: 2.5p
   .plan-due-list > li > .plan-due { flex-basis: 100%; }
 }
 .plan-due-lifted { opacity: 0.45; }
+/* While a due task is dragged, toasts let the hours under them be aimed at; below 1024 px a focused block stays clear
+   of the toast that announces it (it sits on the tab bar). */
+.due-dragging .toast { visibility: hidden; }
+@media (width < 64rem) { .plan-block { scroll-margin-bottom: 8rem; } }
 .due-dragging, .due-dragging * { cursor: grabbing !important; }
 /* The copy in hand: above everything, beside the pointer (above the finger on touch) so the slot it aims at stays
    readable, and never catching the pointer. */

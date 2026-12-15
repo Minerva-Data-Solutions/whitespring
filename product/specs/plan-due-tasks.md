@@ -37,12 +37,14 @@ Decisions de spec, INICIALS:
   (mai sota la barra), després de 250 ms i només un cop el punter ha estat dins les hores, s'hi desplacen soles, de
   120 a 720 px/s segons com d'endins (per temps, no per fotograma). L'hora es recalcula quan les hores es desplacen i
   amb el punt on es deixa anar. Fora d'una columna no hi ha esborrany i, en deixar anar, no passa res. Esc, perdre el
-  punter (`lostpointercapture`, `pointercancel`) o sortir de la finestra cancel·len. Un sol gest alhora: cap altre
+  punter (`pointercancel`) o sortir de la finestra cancel·len. Un sol gest alhora: cap altre
   dit, ni moure ni dibuixar blocs, mentre hi ha un venciment a la mà (`pointerId`), i al revés. Cap gest ni
   «Planifica» mentre carreguen blocs, ocupació o venciments (canviar de persona o setmana no planifica amb la llista
   d'abans); canviar de setmana, persona o vista cancel·la el gest. Durant la premuda (també l'espera tàctil), moure,
   deixar anar i cancel·lar s'escolten a la finestra, de manera que el gest acaba bé encara que la pastilla es torni a
-  pintar. El gest és a `app/composables/useDueDrag.ts`.
+  pintar. Durant l'arrossegament els avisos no capturen el punter; mentre es desa, la
+  graella no comença cap gest. La graella passa a una columna a `48rem`, el mateix llindar que el dibuix (amb una lletra
+  del navegador que no sigui de 16 px, 767 px i `48rem` no coincideixen). El gest és a `app/composables/useDueDrag.ts`.
 - **Desar:** `POST /api/v1/planned-blocks` amb `{ taskId, startsAt, endsAt }` i `userId` quan es mira una altra
   persona. **Un sol avís** per alta (`useBlockCreatedToast`, també al diàleg): «Revisar l'entrega» planificada: dimecres,
   16 de desembre, a les 10:00.» (amb «per a {persona}» si és una altra), amb les notes de solapament o d'ocupació (i
@@ -66,7 +68,7 @@ Decisions de spec, INICIALS:
   no hi cap, aquest primer quart (mai una hora passada; desar avisa del solapament); si no hi cap ni una hora abans de
   mitjanit, l'inici de jornada (com a molt 23:45). Només compta l'última pulsació, i mai substitueix un diàleg ja obert.
   El diàleg conserva la persona que es mira i en diu el nom encara que la seva llista de persones no hagi arribat.
-  Mentre carreguen les dades el botó no es desactiva (no perd el focus): espera. En desar, l'avís diu l'hora desada i
+  Mentre carreguen les dades el botó queda apagat (`aria-disabled`, no `disabled`, perquè no perdi el focus) i una pulsació no fa res. En desar, l'avís diu l'hora desada i
   el bloc nou rep el focus (també amb teclat) si és a la setmana que es veu. El diàleg diu «Planificar no
   canvia el venciment ni les hores registrades».
 - **El venciment continua sent un enllaç:** Retorn i un clic obren la fitxa, com ara. El venciment no és una parada de

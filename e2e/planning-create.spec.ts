@@ -360,11 +360,15 @@ test('keyboard: «Planifica» beside a due task opens the dialog with the task, 
 // bottom of what can be seen, and a block planned with «Planifica» gets the focus.
 test('dropped on another day: the due date stays and the chip says the day; the hours scroll near their bottom edge', async ({ page }) => {
   test.skip(test.info().project.name.endsWith('-mobile'), 'the week: one column on a phone')
+  // A task of its own, due today with no block yet: its first block will be the one dropped here.
   await page.goto('/planning?view=week')
+  const seen = (await (await page.request.get(`/api/v1/tasks/${new URL((await dueChip(page).getAttribute('href'))!, 'http://x').searchParams.get('task')}`)).json()) as { projectId: string, assigneeId: string, dueDate: string }
+  const title = `Preparar la retrospectiva ${test.info().project.name}`
+  expect((await page.request.post(`/api/v1/projects/${seen.projectId}/tasks`, { data: { title, assigneeId: seen.assigneeId, dueDate: seen.dueDate } })).ok()).toBe(true)
+  await page.reload()
   await page.waitForLoadState('networkidle')
   await hydrated(page)
-  // A task with no block yet (seeded for this test): its first block will be the one dropped here.
-  const chip = page.locator('.plan-due-drag:visible').filter({ hasText: 'Preparar la retrospectiva' }).first()
+  const chip = page.locator('.plan-due-drag:visible').filter({ hasText: title }).first()
   const href = (await chip.getAttribute('href'))!
   const taskId = new URL(href, 'http://x').searchParams.get('task')!
   const due = ((await (await page.request.get(`/api/v1/tasks/${taskId}`)).json()) as { dueDate: string }).dueDate

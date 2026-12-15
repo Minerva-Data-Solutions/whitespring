@@ -66,11 +66,12 @@ export function useDueDrag(opts: {
     // Touch: the page keeps scrolling under a finger; the drag starts only after a short hold.
     if (touch) press.timer = setTimeout(begin, HOLD_MS)
     else capture()
-    // On the window while pressed, so the gesture goes on (and ends) even if the chip is re-rendered or removed.
+    // On the window while pressed, in the capture phase, so the gesture goes on (and ends) even if the chip is
+    // re-rendered or removed, or the release lands on something that stops it.
     // Esc cancels, and so does leaving the window (the release would never come).
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
-    window.addEventListener('pointercancel', onCancel)
+    window.addEventListener('pointermove', onMove, true)
+    window.addEventListener('pointerup', onUp, true)
+    window.addEventListener('pointercancel', onCancel, true)
     window.addEventListener('keydown', onKey, true)
     window.addEventListener('blur', end)
   }
@@ -99,9 +100,9 @@ export function useDueDrag(opts: {
   /** The press is over. */
   function end() {
     stop()
-    window.removeEventListener('pointermove', onMove)
-    window.removeEventListener('pointerup', onUp)
-    window.removeEventListener('pointercancel', onCancel)
+    window.removeEventListener('pointermove', onMove, true)
+    window.removeEventListener('pointerup', onUp, true)
+    window.removeEventListener('pointercancel', onCancel, true)
     window.removeEventListener('keydown', onKey, true)
     window.removeEventListener('blur', end)
     state.pressed = false
@@ -134,8 +135,15 @@ export function useDueDrag(opts: {
     state.day = columnAt(press.x - box.left, box.width, columns, columns === 1 ? opts.focusDay.value : 0)
     if (state.day !== null) state.start = slotAt(press.y - box.top)
   }
+  /** Beside the pointer (above the finger), but always inside the window so the slot it shows stays readable. */
   function place() {
-    if (press && ghost.value) Object.assign(ghost.value.style, { left: `${press.x}px`, top: `${press.y}px` })
+    const copy = ghost.value
+    if (!press || !copy) return
+    Object.assign(copy.style, { left: `${press.x}px`, top: `${press.y}px` })
+    const box = copy.getBoundingClientRect()
+    const dx = Math.min(0, innerWidth - 4 - box.right) || Math.max(0, 4 - box.left)
+    const dy = Math.min(0, innerHeight - 4 - box.bottom) || Math.max(0, 4 - box.top)
+    if (dx || dy) Object.assign(copy.style, { left: `${press.x + dx}px`, top: `${press.y + dy}px` })
   }
   watch(ghost, place)
 
@@ -150,6 +158,7 @@ export function useDueDrag(opts: {
       }
       if (moved <= 4) return
       begin()
+      if (!press) return // it could not start (the data changed meanwhile)
     }
     Object.assign(press, { x: ev.clientX, y: ev.clientY })
     aim()
@@ -214,7 +223,12 @@ export function useDueDrag(opts: {
   function holdPage(ev: TouchEvent) {
     if (state.active) ev.preventDefault()
   }
+  /** What was shown changed: the gesture ends, and a draft still being saved goes too (it belonged to that view). */
+  function cancel() {
+    end()
+    Object.assign(state, { task: null, day: null })
+  }
   onBeforeUnmount(end)
 
-  return { state, ghost, onDown, onClick, holdPage, cancel: end }
+  return { state, ghost, onDown, onClick, holdPage, cancel }
 }
