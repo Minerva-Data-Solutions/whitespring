@@ -15,4 +15,4 @@ venciment en deixar anar, canvis a l'API.
 | Canvis | [changelog](changelog.md) |
 | Proves | [docs/verification.md](../../docs/verification.md) |
 
-**Estat:** construïda (2026-12-15), pendent de fusionar i desplegar.
+**Estat:** publicada (2026-12-15): [PR #31](https://github.com/Minerva-Data-Solutions/whitespring/pull/31), release `v0.40.0`.
