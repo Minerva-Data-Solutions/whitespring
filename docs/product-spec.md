@@ -725,7 +725,7 @@ seu saldo. Res no es connecta al banc (ni conciliació, ni importació d'extract
 - **Navegació:** «Comptabilitat» és un grup propi del menú, entre «Projectes i clients» i «Empresa», amb quatre
   entrades: **Inici** (`/accounting`), **Vendes** (`/accounting/sales`: Factures, Pressupostos i Catàleg), **Despeses**
   (`/accounting/expenses`: Despeses, Proveïdors, Recurrents i Actius) i **Configuració** (`/accounting/settings`, la
-  d'abans, sense pestanyes). Cada entrada queda marcada també a les fitxes que en depenen (factura i pressupost →
+  d'abans, sense pestanyes); des de la v0.41.0, també **Personal i socis** (`/accounting/people`), després de Despeses. Cada entrada queda marcada també a les fitxes que en depenen (factura i pressupost →
   Vendes; despesa i actiu → Despeses; compte → Inici); al carril reduït el rètol diu «Comptabilitat · …». Cada pàgina
   recorda la seva pestanya al navegador, i `?tab=` i `?clientId=` funcionen com abans. Els enllaços antics
   `/accounting?tab=…` redirigeixen (també des del servidor) a la pàgina que té la pestanya, amb el client; `tab=config`
@@ -843,6 +843,40 @@ seu saldo. Res no es connecta al banc (ni conciliació, ni importació d'extract
   «transferència», «passa … del banc a la targeta», «comissió del banc», «moviments» o «registre de factures», i deixa
   pendent esborrar un moviment fins que la persona ho confirma.
 - Spec: [accounting-treasury](../product/specs/accounting-treasury.md).
+
+### Comptabilitat: nòmines i dividends (v0.41.0)
+Les nòmines que la societat paga i el que reparteix als socis, registrats tal com els diu la gestoria. Whitespring no
+calcula nòmines ni presenta la CASS ni l'IRPF: anota el que diu cada nòmina, comprova que quadra i en mou el net de la
+tresoreria.
+- **Qui:** només amb la marca de comptabilitat, al servidor, com la resta del mòdul (també per API, MCP i l'assistent).
+  Registrar, editar i pagar és directe també per als agents amb la marca; esborrar una nòmina o un dividend i arxivar
+  un empleat o un soci es confirmen. Els percentatges per defecte només els canvia una persona administradora.
+- **Personal i socis** (`/accounting/people`, una entrada nova del grup Comptabilitat): pestanyes **Nòmines**,
+  **Dividends**, **Empleats** i **Socis**; amb més d'una societat, un selector a dalt. Els formularis s'obren a la
+  mateixa pàgina, com els de Proveïdors.
+- **Empleats:** nom, NIA, document, número de la CASS, IBAN, correu, dates d'alta i baixa i, si cal, la persona de
+  l'equip que és (només un vincle: no dona accés). S'arxiven, mai s'esborren.
+- **Nòmina:** empleat, mes, tipus (ordinària, paga extra o liquidació; una sola ordinària per empleat i mes), brut,
+  CASS (base = el brut si no es diu; 6,5 % del treballador i 15,5 % de l'empresa per defecte, editables per nòmina i per
+  societat a Configuració › Nòmines; si la nòmina diu un altre import, mana), retenció d'IRPF (l'import de la nòmina,
+  mai calculat), altres deduccions amb concepte i notes. Mentre s'escriu, el servidor en dona la CASS, el **net**
+  (brut − CASS treballador − IRPF − altres, mai negatiu) i el **cost per a l'empresa** (brut + CASS empresa). «Ja s'ha
+  pagat» demana la data (mai futura) i el compte (actiu, de la societat i en la seva moneda): el net en surt a
+  tresoreria aquell dia («Nòmina pagada» als moviments del compte). La CASS i l'IRPF retinguts surten quan es liquiden
+  (avui, com un ajust). La llista d'un any té els totals del servidor i diu quines falten per pagar.
+- **Dividends:** soci, tipus (dividend, dividend a compte o altra distribució), exercici, data de pagament, brut,
+  retenció (0 per defecte) i el compte o la targeta d'on surt el net («Dividend pagat» als moviments). Socis: nom, NRT,
+  participació opcional (els actius sumen com a molt el 100 %) i persona de l'equip.
+- **Al resultat:** el cost d'una nòmina és **despesa de personal**: a l'Inici suma a les despeses pel mes de la nòmina
+  (a «Cobrat i pagat», el net pagat pel dia del pagament), amb una línia «Personal (nòmines)» a «Despeses per
+  categoria» i una frase que en diu l'import; al resum de despeses, un bloc a part. Un dividend **mai** és despesa ni
+  resta del resultat: l'Inici en diu l'import a part. Cap dels dos surt als llibres de factures rebudes ni de
+  retencions, ni a cap import d'IGI.
+- **Període tancat:** una nòmina d'un mes tancat no es crea, ni se'n canvien els imports, ni s'esborra (el pagament sí
+  que es pot anotar); un dividend d'una data tancada, tampoc.
+- **Agents i assistent:** totes les rutes són eines MCP (menys els percentatges per defecte); l'assistent les troba amb
+  «nòmina», «sou», «empleat», «CASS», «IRPF», «dividend», «repartiment» o «soci».
+- Spec: [payroll-dividends](../product/specs/payroll-dividends.md).
 
 ### Portal de client
 - Tot neix privat: publicar és una acció explícita amb autor i data (permís `publish`).

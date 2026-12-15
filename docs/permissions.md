@@ -47,6 +47,8 @@ L'administració **no és especial** pel que fa al contingut.
 | Amortització de la societat: prorrata i llindar de suggeriment (v0.28.0) | Amb la marca, només persones | No (la veu en lectura amb la marca) |
 | Inici de comptabilitat, saldos i moviments dels comptes, transferències i ajustos, registres de factures emeses i de cobraments (v0.29.0) | Amb la marca | Amb la marca (comptable) |
 | Comptes de tresoreria: crear i editar (tipus, saldo i data inicial, IBAN, moneda) (v0.29.0) | Amb la marca, només persones | No (els veu en lectura amb la marca) |
+| Empleats, socis, nòmines i dividends: registrar, editar, pagar, esborrar i arxivar (v0.41.0) | Amb la marca | Amb la marca (comptable) |
+| Percentatges de CASS per defecte de la societat (v0.41.0) | Amb la marca, només persones | No (els veu en lectura amb la marca) |
 | Veure la salut d'un projecte i la cartera (v0.30.0) | Dels projectes que veu; senyals d'economia amb «Imports» (des de la v0.38.0 no n'hi ha cap; la nota de «Ho sé…» només amb «Imports») | Igual |
 | Reconèixer o retirar un senyal de salut (v0.30.0) | Sí, només persones (auditat) | Només dels projectes dels quals és responsable |
 | Llindars de la salut dels projectes (v0.30.0) | Sí | No |
@@ -593,6 +595,27 @@ Comptabilitat.
 - **Auditoria:** `treasury_movement.create|delete` (societat, tipus, compte, compte de destí i data; mai l'import ni el
   concepte); `bank_account.create` (societat, tipus i noms de camps) i `bank_account.update` (noms de camps, també els
   nous; mai l'import ni l'IBAN).
+- **Avisos:** cap.
+- **Portal:** el client no en veu res.
+
+## Nòmines i dividends (v0.41.0)
+
+Spec: [payroll-dividends](../product/specs/payroll-dividends.md). Mateixa marca i mateixes regles que la resta de
+Comptabilitat.
+
+- **La marca, i res més:** les rutes d'empleats, socis, nòmines, dividends i els seus càlculs passen per
+  `requireAccounting`; sense la marca, `403 accounting_forbidden`, també amb «Imports», per a un admin sense la marca o
+  per a un agent sense la marca. La pàgina `/accounting/people` respon 404 i el menú no en té l'entrada.
+- **Directes, també per als agents:** registrar, editar i pagar una nòmina o un dividend, i crear o editar un empleat
+  o un soci, sense `approval`: anoten el que ja ha passat, com els moviments de tresoreria. `Idempotency-Key` per
+  crear. Esborrar una nòmina o un dividend i arxivar un empleat o
+  un soci porten `confirm: 'destructive'`.
+- **Percentatges de CASS per defecte:** un admin, persona, amb la marca (`requireAccountingAdmin` + `adminOnly` +
+  `personOnly`); un agent rep `403 agent_not_allowed` i l'eina MCP no s'ofereix. Llegir-los, qualsevol amb la marca.
+- **Persona de l'equip:** el vincle d'un empleat o un soci (`userId`) només accepta una persona interna activa
+  (`400 invalid_user`) i no dona cap accés.
+- **Auditoria:** `employee.*`, `partner.*`, `payroll.*`, `distribution.*` i `payroll_settings.update` diuen qui, què i
+  quan (camps canviats, mes, data, compte); **mai imports ni dades personals** (NIA, document, CASS, IBAN, NRT).
 - **Avisos:** cap.
 - **Portal:** el client no en veu res.
 
