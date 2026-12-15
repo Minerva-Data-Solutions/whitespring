@@ -12,7 +12,7 @@ import { onceByKey } from '../idempotency'
 import { dateOnly, text } from '../../utils/schemas'
 import { requireAccounting, requireAccountingAdmin } from './access'
 
-const Percent = z.string().trim().regex(/^\d{1,3}(\.\d{1,3})?$/).refine(v => Number(v) <= 100, { message: 'at most 100' })
+export const Percent = z.string().trim().regex(/^\d{1,3}(\.\d{1,3})?$/).refine(v => Number(v) <= 100, { message: 'at most 100' })
   .meta({ description: 'Exact percentage as a decimal string, up to 3 decimals, 0–100 (e.g. "4.5"). "0" is a real 0 % rate, not «no tax»' })
 export const TaxRateInput = z.object({
   name: text(100).meta({ description: 'How it shows on lines and documents, e.g. «IGI general»' }),

@@ -2,6 +2,25 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.41.0 — nòmines i dividends
+
+| Àmbit | Verificació | Resultat |
+|---|---|---|
+| Càlculs | `tests/payroll-dividends.test.ts`: CASS = base × percentatge arrodonit al cèntim (6,5 % i 15,5 % per defecte; un import enviat mana), net i cost per a l'empresa; `negative_net`, `net_mismatch` i `concept_required`; els percentatges de la societat i el càlcul sense desar; en editar, la CASS es torna a calcular si canvia la base o s'envia `null` | En verd (17 proves) |
+| Integritat | Mateix fitxer: una nòmina ordinària per empleat i mes (`409 duplicate_payroll`, també amb `Idempotency-Key`); empleat, soci i compte usables (actius, de la societat, en la seva moneda); pagament mai futur; `version` (`409 stale`); socis actius com a molt al 100 %; vincle només a una persona interna; període tancat (imports, mes i esborrat d'una nòmina; dividends per la data; el pagament sí) | En verd |
+| Tresoreria | Mateix fitxer: una nòmina pagada treu el net del compte i esborrar-la el torna; una pendent no mou res; un dividend pagat amb la targeta en treu el net; tots dos surten als moviments del compte | En verd |
+| Fora de l'IGI | Mateix fitxer: l'Inici compta el cost de personal (meritació pel mes, caixa pel net pagat) amb una fila «personnel» i mai els dividends; el resum de despeses ho posa a part; el llibre de factures rebudes, el de retencions i tots els imports d'impost no en tenen res | En verd |
+| Permisos i agents | Mateix fitxer: sense la marca (membre, admin o agent), `403 accounting_forbidden`; un agent amb la marca ho registra directament per MCP, sense proposta; esborrar és una acció confirmada; els percentatges no són eina MCP. `tests/contracts.test.ts` (formes de resposta), `tests/assistant.test.ts` (llista de rutes destructives) i `tests/assistant-coverage.test.ts` (frases) | En verd |
+| Auditoria | Mateix fitxer: qui, què i quan; cap import ni NIA, document, CASS, IBAN o NRT | En verd |
+| Fluxos e2e | `e2e/accounting-people.spec.ts` (1280 px i 375 px): «Personal i socis» des del menú; un empleat i un soci (focus al nom i de tornada a «Nou …»); una nòmina de 1.850 € amb el càlcul del servidor (120,25 · 1.729,75 · 286,75 · 2.136,75 €), l'error de deduccions excessives, pagada des del banc (el saldo baixa 1.729,75 €); un dividend de 810 € amb la targeta (el saldo baixa 810 €, «Dividend pagat» al compte); l'Inici en té el personal i els dividends a part; axe net amb cada formulari obert; sense desplaçament lateral | En verd |
+| Accessibilitat | `e2e/a11y.spec.ts` › `accounting-people-*` (les quatre pestanyes), `payroll-form`, `distribution-form`, `employee-form`, `partner-form` i `accounting-Configuració`, clar i fosc, escriptori i 375 px | En verd |
+| Regressió | Playwright de comptabilitat sobre la compilació de producció (`accounting`, `accounting-treasury`, `accounting-people` i les vistes axe de comptabilitat): 383 en verd. El menú i la paleta tenen l'entrada nova | En verd |
+| Tipus i build | `bun run typecheck`, `bun run build`, `bun run check:docs` | En verd |
+
+La bateria completa (`bun run test`) ha passat amb 1.507 proves de 150 fitxers (2 omeses); després del refactor final,
+els set fitxers que toca (108 proves) i `payroll-dividends` amb la prova nova (17) tornen a passar. Les captures són a
+[docs/screenshots/v0.41.0](screenshots/v0.41.0/README.md).
+
 ## v0.40.0 — venciments al calendari
 
 | Àmbit | Verificació | Resultat |

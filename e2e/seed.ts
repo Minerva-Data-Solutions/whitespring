@@ -480,6 +480,16 @@ await movement({ kind: 'transfer', accountId: mainAccount.id, toAccountId: cashB
 await movement({ kind: 'adjustment', accountId: mainAccount.id, movedOn: addDays(today, -33), amount: '-18.00', concept: 'Comissió de manteniment del compte' })
 await movement({ kind: 'adjustment', accountId: companyCard.id, movedOn: addDays(today, -150), amount: '-4.50', concept: 'Comissió per pagament en divises' })
 await movement({ kind: 'adjustment', accountId: mainAccount.id, movedOn: addDays(today, -2), amount: '2.35', concept: 'Interessos del compte' })
+// v0.41.0 payroll-dividends: an employee and a partner of Exemple Serveis, last month's payroll paid from the bank and a
+// dividend paid with the company card (fictitious names and amounts). The keyboard runs add their own.
+const { createEmployee } = await import('../server/services/accounting/employees')
+const { createPartner } = await import('../server/services/accounting/partners')
+const { createPayroll } = await import('../server/services/accounting/payroll')
+const { createDistribution } = await import('../server/services/accounting/distributions')
+const employee = await createEmployee(adm, exemple.id, routes.createEmployee.body.parse({ name: 'Empleada de Prova', nia: 'NIA-000001', startedOn: '2025-09-01' }))
+const partner = await createPartner(adm, exemple.id, routes.createPartner.body.parse({ name: 'Sòcia de Prova', sharePercent: '60' }))
+await createPayroll(adm, routes.createPayroll.body.parse({ employeeId: employee.id, period: prevMonth, gross: '1500.00', irpfWithholding: '45.00', paidOn: `${prevMonth}-28`, bankAccountId: mainAccount.id }))
+await createDistribution(adm, routes.createDistribution.body.parse({ partnerId: partner.id, fiscalYear: Number(today.slice(0, 4)) - 1, paidOn: addDays(today, -15), gross: '500.00', bankAccountId: companyCard.id }))
 await setExpensesPeriod(adm, exemple.id, { closedUntil: addDays(today, -60), reason: 'Trimestre presentat (prova)' })
 
 // v0.30.0 project health: «Llançament Beta» is at risk (an overdue milestone with open work); every project gets its

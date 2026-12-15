@@ -121,6 +121,10 @@ import { assetRegister, assetScheduleExport } from '../server/services/accountin
 import { invoiceRegister, paymentRegister } from '../server/services/accounting/sales-exports'
 import { accountingDashboard } from '../server/services/accounting/dashboard'
 import { createTreasuryMovement, deleteTreasuryMovement, getBankAccount, listAccountMovements } from '../server/services/accounting/treasury'
+import { createEmployee, listEmployees, updateEmployee } from '../server/services/accounting/employees'
+import { createPartner, listPartners, updatePartner } from '../server/services/accounting/partners'
+import { createPayroll, deletePayroll, getPayroll, getPayrollSettings, listPayrolls, previewPayroll, setPayrollSettings, updatePayroll } from '../server/services/accounting/payroll'
+import { createDistribution, deleteDistribution, getDistribution, listDistributions, previewDistribution, updateDistribution } from '../server/services/accounting/distributions'
 import { expenseRegister, expenseSummary, expenseWithholdings } from '../server/services/accounting/expense-exports'
 import { archiveExpense, confirmExpense, createExpense, getExpense, listExpenses, payExpense, previewExpense, restoreExpense, reviewExpense, unpayExpense, updateExpense } from '../server/services/accounting/expenses'
 import { calculate as calculateDocument, createInvoice, getInvoice, listInvoices, updateInvoice } from '../server/services/accounting/invoices'
@@ -352,6 +356,31 @@ beforeAll(async () => {
   r('listAccountMovements', await listAccountMovements(admin, bank.id, { from: paidOn, to: paidOn }))
   r('exportAccountMovements', await listAccountMovements(admin, till.id, { from: paidOn, to: paidOn }))
   r('deleteTreasuryMovement', await deleteTreasuryMovement(admin, fee.id))
+  // Payroll and dividends (v0.41.0): an employee and a partner, the settings, a paid payroll and a dividend (both
+  // edited, then a second one deleted), so the dashboard below has a personnel row and distributions.
+  r('listEmployees', await listEmployees(admin, ent.id))
+  const worker = r('createEmployee', await createEmployee(admin, ent.id, routes.createEmployee.body.parse({ name: 'Anna', nia: '123456A', iban: 'AD1200012030200359100100', startedOn: '2026-01-01' }))) as { id: string, version: number }
+  r('updateEmployee', await updateEmployee(admin, worker.id, routes.updateEmployee.body.parse({ email: 'anna@example.test', version: worker.version })))
+  r('listPartners', await listPartners(admin, ent.id))
+  const owner = r('createPartner', await createPartner(admin, ent.id, routes.createPartner.body.parse({ name: 'Sòcia', sharePercent: '60' }))) as { id: string, version: number }
+  r('updatePartner', await updatePartner(admin, owner.id, routes.updatePartner.body.parse({ sharePercent: '100', version: owner.version })))
+  r('getPayrollSettings', await getPayrollSettings(admin, ent.id))
+  r('setPayrollSettings', await setPayrollSettings(admin, ent.id, routes.setPayrollSettings.body.parse({ workerCassPercent: '6.5', employerCassPercent: '15.5' })))
+  r('previewPayroll', await previewPayroll(admin, routes.previewPayroll.body.parse({ legalEntityId: ent.id, gross: '2000' })))
+  const payroll = r('createPayroll', await createPayroll(admin, routes.createPayroll.body.parse({ employeeId: worker.id, period: paidOn.slice(0, 7), gross: '2000', irpfWithholding: '50', paidOn, bankAccountId: bank.id }))) as { id: string, version: number }
+  r('updatePayroll', await updatePayroll(admin, payroll.id, routes.updatePayroll.body.parse({ notes: 'Nòmina', version: payroll.version })))
+  r('getPayroll', await getPayroll(admin, payroll.id))
+  r('listPayrolls', await listPayrolls(admin, routes.listPayrolls.query.parse({ legalEntityId: ent.id })))
+  const extra = await createPayroll(admin, routes.createPayroll.body.parse({ employeeId: worker.id, period: paidOn.slice(0, 7), kind: 'extra', gross: '100' }))
+  r('deletePayroll', await deletePayroll(admin, extra.id))
+  r('previewDistribution', await previewDistribution(admin, routes.previewDistribution.body.parse({ legalEntityId: ent.id, gross: '500' })))
+  const dividend = r('createDistribution', await createDistribution(admin, routes.createDistribution.body.parse({ partnerId: owner.id, paidOn, gross: '500', fiscalYear: 2025, bankAccountId: till.id }))) as { id: string, version: number }
+  r('updateDistribution', await updateDistribution(admin, dividend.id, routes.updateDistribution.body.parse({ notes: 'Junta', version: dividend.version })))
+  r('getDistribution', await getDistribution(admin, dividend.id))
+  r('listDistributions', await listDistributions(admin, routes.listDistributions.query.parse({ legalEntityId: ent.id })))
+  const second = await createDistribution(admin, routes.createDistribution.body.parse({ partnerId: owner.id, paidOn, gross: '1', bankAccountId: till.id }))
+  r('deleteDistribution', await deleteDistribution(admin, second.id))
+  r('listAccountMovements', await listAccountMovements(admin, bank.id, { from: paidOn, to: paidOn }))
   // Accounting treasury OR-4: the dashboard, both bases (an issued invoice, its credit note, a payment, accounts).
   r('accountingDashboard', await accountingDashboard(admin, { legalEntityId: ent.id, from: '2026-01', to: '2026-12' }))
   r('accountingDashboard', await accountingDashboard(admin, { legalEntityId: ent.id, from: '2026-01', to: '2026-12', basis: 'cash', currency: 'USD' }))

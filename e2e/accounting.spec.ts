@@ -808,7 +808,7 @@ test('Comptabilitat is a menu group of four, and the old ?tab= links land on the
 
   if ((page.viewportSize()?.width ?? 1280) < 1024) await page.getByRole('button', { name: /^Més/ }).click()
   const group = page.getByRole('navigation', { name: 'Menú' }).getByRole('group', { name: 'Comptabilitat' })
-  await expect(group.getByRole('link')).toHaveText(['Inici', 'Vendes', 'Despeses', 'Configuració'])
+  await expect(group.getByRole('link')).toHaveText(['Inici', 'Vendes', 'Despeses', 'Personal i socis', 'Configuració'])
   await expect(group.getByRole('link', { name: 'Vendes' })).toHaveAttribute('aria-current', 'page')
   await expect(group.getByRole('link', { name: 'Inici' })).not.toHaveAttribute('aria-current', 'page')
 

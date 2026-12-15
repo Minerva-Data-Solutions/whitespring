@@ -13,13 +13,16 @@
 //                Assets (accounting-assets OR-4): the part of an expense turned into assets is an investment, not a
 //                cost — the costs leave it out and `investments` adds it up; `depreciation` is what the company's assets
 //                depreciate in the months the period touches (until the current month when `to` is omitted).
+//                Payrolls (v0.41.0, payroll-dividends 10): `personnel` adds up the payrolls of the months the period
+//                touches (gross, employer CASS and their sum, the cost); they are no expense record, so they are never in
+//                `categories`, `totals`, the register or the withholdings (no tax: out of the IGI).
 //
 // Each one reads in a single read-only REPEATABLE READ transaction (`snapshot`): its queries see the same moment, so an
 // edit committed meanwhile never mixes an expense's old totals with its new tax lines (or one count with another).
 import { and, asc, eq, inArray, isNotNull, isNull, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { snapshot, type DbOrTx } from '../../database'
-import { assets, expenseCategories, expenses, expenseTaxLines, legalEntities, suppliers, withholdingTypes } from '../../database/schema'
+import { assets, expenseCategories, expenses, expenseTaxLines, legalEntities, payrolls, suppliers, withholdingTypes } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { notFound } from '../errors'
 import { csvOf } from '../exports'
@@ -182,7 +185,8 @@ export const expenseWithholdingsCsv = (rows: Awaited<ReturnType<typeof expenseWi
 
 // ---- summary by category
 
-const sumOf = (c: AnyColumn) => sql<string>`coalesce(sum(${c}), 0)::numeric(18, 2)::text`
+/** The sum of a money column or expression as the API's decimal string: 0.00 with no rows. */
+export const sumOf = (c: AnyColumn | SQL) => sql<string>`coalesce(sum(${c}), 0)::numeric(18, 2)::text`
 
 /** An expense in the books: recorded (one «to confirm» is in none yet) and not archived (a mistake). */
 export const recordedExpense = and(eq(expenses.status, 'recorded'), isNull(expenses.archivedAt))!
@@ -235,12 +239,21 @@ async function summaryOf(db: DbOrTx, q: z.output<typeof ExpenseSummaryQuery>) {
   const countWhere = (where: SQL | undefined) => db.select({ n: sql<number>`count(*)::int` }).from(expenses).where(where).then(r => r[0]!.n)
   const scope = and(eq(expenses.legalEntityId, company.id), isNull(expenses.archivedAt), between(q.from, q.to))
   const investments = await investmentsOf(db, company.id, q.from, q.to)
+  const [personnel] = await db.select({
+    count: sql<number>`count(*)::int`, gross: sumOf(payrolls.gross), employerCass: sumOf(payrolls.employerCass),
+    cost: sumOf(sql`${payrolls.gross} + ${payrolls.employerCass}`),
+  }).from(payrolls).where(and(
+    eq(payrolls.legalEntityId, company.id),
+    q.from ? sql`${payrolls.period} >= date_trunc('month', ${q.from}::date)` : undefined,
+    q.to ? sql`${payrolls.period} <= ${q.to}::date` : undefined,
+  ))
   return {
     legalEntityId: company.id, currency: company.currency, from: q.from ?? null, to: q.to ?? null,
     categories: categories.map(({ id: categoryId, name, kind, ...t }) => ({ category: { id: categoryId, name, kind }, ...t })),
     totals: all!,
     entertainment: { year, ...entertainment! },
     investments,
+    personnel: personnel!,
     depreciation: await depreciationOf(db, company.id, q.from ? monthOf(q.from) : null, monthOf(q.to ?? day)),
     incompleteCount: await countWhere(and(recordedExpenses(company.id, q.from, q.to), isNull(expenses.total))),
     toConfirmCount: await countWhere(and(scope, eq(expenses.status, 'to_confirm'))),

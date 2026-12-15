@@ -160,7 +160,7 @@ describe('the year, to the cent (behaviour 2)', () => {
     const r = await read(w.accountant, w, YEAR)
     expect(AccountingDashboard.strict().safeParse(JSON.parse(JSON.stringify(r))).error).toBeUndefined()
     expect(r).toMatchObject({ legalEntity: { id: w.minerva.id, name: 'Minerva', currency: 'EUR' }, ...YEAR, basis: 'accrual', currency: 'EUR', today: '2026-12-03', expensesApply: true })
-    expect(r.figures).toEqual({ income: '3750.00', expenses: '1860.00', result: '1890.00', depreciation: '400.00', investments: '2400.00', adjustmentsIn: null, adjustmentsOut: null, recordedExpenses: '1460.00' })
+    expect(r.figures).toEqual({ income: '3750.00', expenses: '1860.00', result: '1890.00', depreciation: '400.00', investments: '2400.00', adjustmentsIn: null, adjustmentsOut: null, recordedExpenses: '1460.00', personnel: '0.00', distributions: '0.00' })
     // Something happened in the period (the home shows its figures, not its first steps).
     expect(r.hasActivity).toBe(true)
     // E6 and E7 have no rate: counted, never added.
@@ -176,9 +176,9 @@ describe('the year, to the cent (behaviour 2)', () => {
     expect([r.months[11]!.accrualCount, r.months[11]!.cashCount, r.months[1]!.accrualCount]).toEqual([1, 1, 1])
     expect(r.firstSteps).toBe(false)
     expect(r.expensesByCategory).toEqual([
-      { category: { id: w.rent.id, name: 'Lloguer' }, amount: '1100.00' },
-      { category: { id: w.hardware.id, name: 'Maquinari' }, amount: '200.00' },
-      { category: { id: w.software.id, name: 'Programari' }, amount: '160.00' },
+      { kind: 'category', category: { id: w.rent.id, name: 'Lloguer' }, amount: '1100.00' },
+      { kind: 'category', category: { id: w.hardware.id, name: 'Maquinari' }, amount: '200.00' },
+      { kind: 'category', category: { id: w.software.id, name: 'Programari' }, amount: '160.00' },
     ])
     expect(r.incomeByClient).toEqual([{ clientId: w.estudi.id, name: 'Estudi', amount: '2300.00' }, { clientId: w.botiga.id, name: 'Botiga', amount: '1450.00' }])
 
@@ -225,7 +225,7 @@ describe('the year, to the cent (behaviour 2)', () => {
     await year(w)
     const r = await read(w.accountant, w, { ...YEAR, basis: 'cash' })
     expect(AccountingDashboard.strict().safeParse(JSON.parse(JSON.stringify(r))).error).toBeUndefined()
-    expect(r.figures).toEqual({ income: '1325.00', expenses: '917.50', result: '407.50', depreciation: null, investments: null, adjustmentsIn: '25.00', adjustmentsOut: '12.50', recordedExpenses: '905.00' })
+    expect(r.figures).toEqual({ income: '1325.00', expenses: '917.50', result: '407.50', depreciation: null, investments: null, adjustmentsIn: '25.00', adjustmentsOut: '12.50', recordedExpenses: '905.00', personnel: '0.00', distributions: '0.00' })
     // E7 was paid without a known amount.
     expect([r.incompleteExpenses, r.unknownDepreciation]).toEqual([1, 0])
     expect(cols(r, 'income', 'expenses')).toEqual(cols(r, 'cashIn', 'cashOut'))
@@ -237,8 +237,8 @@ describe('the year, to the cent (behaviour 2)', () => {
     expect(r.months.map(m => m.net)).toEqual(r.months.map(m => m.result))
     // Categories + adjustments = expenses.
     expect(r.expensesByCategory).toEqual([
-      { category: { id: w.rent.id, name: 'Lloguer' }, amount: '805.00' },
-      { category: { id: w.software.id, name: 'Programari' }, amount: '100.00' },
+      { kind: 'category', category: { id: w.rent.id, name: 'Lloguer' }, amount: '805.00' },
+      { kind: 'category', category: { id: w.software.id, name: 'Programari' }, amount: '100.00' },
     ])
     expect(r.incomeByClient).toEqual([{ clientId: w.botiga.id, name: 'Botiga', amount: '1100.00' }, { clientId: w.estudi.id, name: 'Estudi', amount: '200.00' }])
     // The same as the payments register.
@@ -283,7 +283,7 @@ describe('one currency at a time (behaviour 3)', () => {
     const y = await year(w)
     const usd = await read(w.accountant, w, { ...YEAR, currency: 'USD' })
     expect(usd).toMatchObject({ currency: 'USD', expensesApply: false, incompleteExpenses: 0, expensesByCategory: [], incomeByClient: [{ clientId: w.estudi.id, name: 'Estudi', amount: '1000.00' }] })
-    expect(usd.figures).toEqual({ income: '1000.00', expenses: '0.00', result: '1000.00', depreciation: '0.00', investments: '0.00', adjustmentsIn: null, adjustmentsOut: null, recordedExpenses: null })
+    expect(usd.figures).toEqual({ income: '1000.00', expenses: '0.00', result: '1000.00', depreciation: '0.00', investments: '0.00', adjustmentsIn: null, adjustmentsOut: null, recordedExpenses: null, personnel: null, distributions: null })
     expect(usd.months.filter(m => m.income !== '0.00').map(m => [m.month, m.income])).toEqual([['2026-08', '1000.00']])
     expect(usd.receivables).toMatchObject({ currency: 'USD', total: '1000.00', count: 1, open: '0.00', overdue: '1000.00', overdueCount: 1 })
     expect(usd.receivables.aging[2]).toEqual({ fromDays: 61, toDays: 90, amount: '1000.00', count: 1 })
@@ -298,7 +298,7 @@ describe('one currency at a time (behaviour 3)', () => {
     expect(usd.accounts.map(a => [a.currency, a.balance])).toEqual([['USD', '95.00'], ['EUR', '482.50'], ['EUR', '325.00']])
 
     const usdCash = await read(w.accountant, w, { ...YEAR, currency: 'USD', basis: 'cash' })
-    expect(usdCash.figures).toEqual({ income: '100.00', expenses: '5.00', result: '95.00', depreciation: null, investments: null, adjustmentsIn: '0.00', adjustmentsOut: '5.00', recordedExpenses: null })
+    expect(usdCash.figures).toEqual({ income: '100.00', expenses: '5.00', result: '95.00', depreciation: null, investments: null, adjustmentsIn: '0.00', adjustmentsOut: '5.00', recordedExpenses: null, personnel: null, distributions: null })
 
     // A currency with nothing: zeros, every month still there.
     const gbp = await read(w.accountant, w, { ...YEAR, currency: 'GBP' })

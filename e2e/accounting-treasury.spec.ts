@@ -57,7 +57,8 @@ interface Outstanding { currency: string, total: string, overdue: string, overdu
 interface Month { month: string, cashIn: string, cashOut: string, net: string }
 interface Dashboard {
   legalEntity: { id: string, name: string, currency: string }, from: string, to: string, currency: string, expensesApply: boolean, hasActivity: boolean, figures: Figures & { recordedExpenses: string | null, depreciation: string | null },
-  months: Month[], cashTotals: { in: string, out: string, net: string }, receivables: Outstanding, expensesByCategory: { category: { id: string, name: string }, amount: string }[]
+  months: Month[], cashTotals: { in: string, out: string, net: string }, receivables: Outstanding
+  expensesByCategory: ({ kind: 'category', category: { id: string, name: string }, amount: string } | { kind: 'personnel', category: null, amount: string })[]
 }
 const dashboard = async (page: Page, q: Record<string, string> = {}) => {
   const res = await page.request.get(`/api/v1/accounting/dashboard?${new URLSearchParams(q)}`)
@@ -114,14 +115,15 @@ test('the «Comptabilitat» group marks its entry on every page and detail page;
     [`/accounting/expenses/${state.expenseId}`, 'Despeses'],
     ['/accounting/expenses/new', 'Despeses'],
     [`/accounting/assets/${state.assetId}`, 'Despeses'],
+    ['/accounting/people', 'Personal i socis'],
     ['/accounting/settings', 'Configuració'],
   ]
   const group = page.getByRole('navigation', { name: 'Menú' }).getByRole('group', { name: 'Comptabilitat' })
   for (const [path, entry] of pages) {
     await open(page, path)
     if (mobile(page)) await page.getByRole('button', { name: /^Més(?! accions)/ }).click() // a quote has «Més accions»
-    await expect(group.getByRole('link')).toHaveText(['Inici', 'Vendes', 'Despeses', 'Configuració'])
-    for (const name of ['Inici', 'Vendes', 'Despeses', 'Configuració']) {
+    await expect(group.getByRole('link')).toHaveText(['Inici', 'Vendes', 'Despeses', 'Personal i socis', 'Configuració'])
+    for (const name of ['Inici', 'Vendes', 'Despeses', 'Personal i socis', 'Configuració']) {
       if (name === entry) await expect(group.getByRole('link', { name, exact: true }), `${path} → ${name}`).toHaveAttribute('aria-current', 'page')
       else await expect(group.getByRole('link', { name, exact: true }), `${path} ≠ ${name}`).not.toHaveAttribute('aria-current')
     }
@@ -247,7 +249,7 @@ test('keyboard only: «Mostra la taula mensual» opens a chart\'s table; a figur
   // Expenses per category: a list (full names, amounts, bars), each row one link to the expenses of the period, named
   // «Mostra les despeses de …» (UI review round 4); under it, how they add up to the expenses of the period (with
   // depreciation apart).
-  const top = d.expensesByCategory[0]!
+  const top = d.expensesByCategory.find(c => c.kind === 'category')!
   const categories = page.getByRole('region', { name: 'Despeses per categoria', exact: true })
   await expect(categories.getByRole('listitem').filter({ hasText: top.category.name }).first()).toContainText(await fmt(page, top.amount, d.currency))
   const money = (a: string | null) => fmt(page, a!, d.currency)

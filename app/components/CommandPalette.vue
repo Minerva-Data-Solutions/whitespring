@@ -184,9 +184,9 @@ const pages = computed<Item[]>(() => [
   { id: 'p-time', label: t('nav.time'), keys: 'g h', group: t('palette.goTo'), run: go('/time') },
   { id: 'p-clients', label: t('nav.clients'), keys: 'g c', group: t('palette.goTo'), run: go('/clients') },
   ...(me.value?.canViewFinance ? [{ id: 'p-finance', label: t('nav.finance'), keys: 'g e', group: t('palette.goTo'), run: go('/finance') }] : []),
-  // Comptabilitat's four entries (accounting-treasury OR-1), each found by «comptabilitat» or by its own name.
+  // Comptabilitat's entries (accounting-treasury OR-1; «Personal i socis» since v0.41.0), each found by «comptabilitat» or by its own name.
   ...(me.value?.canManageAccounting
-    ? [['home', '/accounting', t('nav.accountingHome')], ['sales', '/accounting/sales', t('nav.accountingSales')], ['expenses', '/accounting/expenses', t('nav.accountingExpenses')], ['settings', '/accounting/settings', t('nav.accountingSettings')]].map(([k, path, name]) => ({
+    ? [['home', '/accounting', t('nav.accountingHome')], ['sales', '/accounting/sales', t('nav.accountingSales')], ['expenses', '/accounting/expenses', t('nav.accountingExpenses')], ['people', '/accounting/people', t('nav.accountingPeople')], ['settings', '/accounting/settings', t('nav.accountingSettings')]].map(([k, path, name]) => ({
         id: `p-accounting-${k}`, label: `${t('nav.groupAccounting')} · ${name}`, group: t('palette.goTo'), run: go(path!),
       }))
     : []),

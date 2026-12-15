@@ -203,7 +203,7 @@ describe('the summary', () => {
       entertainment: { year: 2026, count: 2, baseTotal: '100.00', deductibleTax: '0.00', nonDeductibleTax: '10.00', cost: '110.00' },
       incompleteCount: 1, toConfirmCount: 1,
       // No assets (accounting-assets OR-4: tests/asset-from-expense.test.ts).
-      investments: { count: 0, cost: '0.00' }, depreciation: { total: '0.00', byCategory: [], unknownCount: 0 },
+      investments: { count: 0, cost: '0.00' }, personnel: { count: 0, gross: '0.00', employerCass: '0.00', cost: '0.00' }, depreciation: { total: '0.00', byCategory: [], unknownCount: 0 },
     })
     // Without dates: everything, and this year's entertainment.
     expect((await expenseSummary(w.accountant, { legalEntityId: w.minerva.id })).entertainment).toMatchObject({ year: 2026, cost: '110.00' })

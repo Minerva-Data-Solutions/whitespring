@@ -283,6 +283,24 @@ afegeix els tres `CHECK`. Al final, una sentència escrita a mà posa l'`opening
 seu `created_at` a la zona horària de la instància (`instance_settings.timezone`; `UTC` si no n'hi ha): bancs amb saldo
 inicial 0 el dia que es van crear.
 
+### Nòmines i dividends (`payroll.ts`, v0.41.0, migració 0060)
+
+Spec: [payroll-dividends](../product/specs/payroll-dividends.md). Quatre taules per societat i dues columnes a
+`legal_entities` (`payroll_worker_cass_percent` i `payroll_employer_cass_percent`, `numeric(6,3)`, per defecte 6,5 i
+15,5, entre 0 i 100). Diners en `numeric(16,2)`, comptes en cèntims `BigInt`. Una nòmina o un dividend no és una
+despesa: no passen per `expenses`, ni pels llibres d'IGI ni de retencions. La tresoreria (`treasury.ts`) llegeix el net
+pagat de totes dues com a moviment del compte (`payroll`, `distribution`).
+
+| Taula | Què guarda | Regles |
+|---|---|---|
+| `employees` | `legal_entity_id`, `name`, `nia`, `id_document`, `cass_number`, `iban`, `email`, `started_on`, `ended_on`, `user_id` (persona interna, opcional), `notes`, `active`, `version` | `ended_on ≥ started_on`; s'arxiva, mai s'esborra; `user_id` amb `ON DELETE SET NULL` |
+| `partners` | `legal_entity_id`, `name`, `tax_id`, `share_percent` (`numeric(7,4)`, opcional), `email`, `user_id`, `notes`, `active`, `version` | participació entre 0 (exclòs) i 100; els actius d'una societat sumen com a molt 100 (al servei, amb un `pg_advisory_xact_lock` per societat) |
+| `payrolls` | `legal_entity_id`, `employee_id`, `period` (dia 1 del mes), `kind` (`ordinary` \| `extra` \| `settlement`), `gross`, `cass_base`, `worker_cass_percent`, `worker_cass`, `employer_cass_percent`, `employer_cass`, `irpf_withholding`, `other_deductions`, `other_deductions_concept`, `net`, `paid_on`, `bank_account_id`, `notes`, `created_by`, `version` | imports ≥ 0; `net = gross − worker_cass − irpf_withholding − other_deductions` (`CHECK`); pagada ⇔ `paid_on` i `bank_account_id`; una sola ordinària per empleat i mes (índex únic parcial); cost per a l'empresa = `gross + employer_cass`, calculat |
+| `distributions` | `legal_entity_id`, `partner_id`, `kind` (`dividend` \| `interim_dividend` \| `other`), `fiscal_year`, `paid_on`, `gross` (> 0), `withholding`, `net`, `bank_account_id`, `notes`, `created_by`, `version` | `net = gross − withholding` i ≥ 0; sempre pagat (data i compte obligatoris) |
+
+La migració 0060 és additiva (taules noves i dues columnes amb valor per defecte). Els dos moviments reals que ara són
+una despesa («Sous i salaris») i un ajust de tresoreria no es migren: ho fa una persona a mà.
+
 ### Portal de client (`portal.ts`)
 
 | Taula | Què guarda | Regles |

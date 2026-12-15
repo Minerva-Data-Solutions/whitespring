@@ -50,6 +50,8 @@ export const LegalEntity = z.object({
   foreignExemptionId: n(id).meta({ description: '«No tax» reason proposed for clients of other countries; null = none proposed' }),
   expensesClosedUntil: n(date).meta({ description: 'Expenses dated on or before this day have their fiscal fields locked; null = open' }),
   assetProration: AssetProration, assetSuggestThreshold: n(money).meta({ description: 'Expense cost (company currency) from which converting it into an asset is suggested; null = never' }),
+  payrollWorkerCassPercent: z.string().meta({ description: 'Worker\'s CASS percent new payrolls propose (payroll settings)' }),
+  payrollEmployerCassPercent: z.string().meta({ description: 'Company\'s CASS percent new payrolls propose (payroll settings)' }),
   ...stamps,
 }).meta({ id: 'LegalEntity' })
 /** Accounting (v0.26.0, accounting-invoicing OR-1; kinds and opening balance: v0.29.0, accounting-treasury OR-2). */
@@ -70,12 +72,12 @@ const notCounted = {
 }
 export const BankAccountDetail = TreasuryAccount.extend(notCounted).meta({ id: 'BankAccountDetail' })
 export const AccountMovement = z.object({
-  type: z.enum(['payment', 'expense', 'transfer_out', 'transfer_in', 'adjustment']).meta({ description: 'payment: an invoice payment received in it · expense: a recorded expense paid from it · transfer_out / transfer_in: a transfer leaving or arriving · adjustment: fees, contributions, corrections' }),
-  id: id.meta({ description: 'The payment, the expense or the manual movement (transfers and adjustments are deleted with DELETE /treasury-movements/{id})' }),
+  type: z.enum(['payment', 'expense', 'transfer_out', 'transfer_in', 'adjustment', 'payroll', 'distribution']).meta({ description: 'payment: an invoice payment received in it · expense: a recorded expense paid from it · transfer_out / transfer_in: a transfer leaving or arriving · adjustment: fees, contributions, corrections · payroll: the net of a payroll paid from it · distribution: the net of a dividend or distribution to a partner paid from it' }),
+  id: id.meta({ description: 'The payment, the expense, the payroll, the distribution or the manual movement (transfers and adjustments are deleted with DELETE /treasury-movements/{id})' }),
   date: date, amount: money.meta({ description: 'Signed: + in, − out, in the account\'s currency' }),
   balance: money.meta({ description: 'Balance after it' }),
-  concept: n(z.string()).meta({ description: 'Payment: the client; expense: the supplier, else its concept or category; transfer and adjustment: the concept typed' }),
-  document: n(z.object({ kind: z.enum(['invoice', 'expense']), id, number: n(z.string()) })).meta({ description: 'The invoice paid or the expense' }),
+  concept: n(z.string()).meta({ description: 'Payment: the client; expense: the supplier, else its concept or category; payroll: the employee; distribution: the partner; transfer and adjustment: the concept typed' }),
+  document: n(z.object({ kind: z.enum(['invoice', 'expense', 'payroll', 'distribution']), id, number: n(z.string()).meta({ description: 'Invoice or expense number; a payroll\'s month (YYYY-MM); null for a distribution' }) })).meta({ description: 'The invoice paid, the expense, the payroll or the distribution' }),
   counterAccount: n(z.object({ id, name: z.string() })).meta({ description: 'Transfer: the other account' }),
   createdAt: dt,
 }).meta({ id: 'AccountMovement' })
@@ -111,13 +113,15 @@ export const AccountingDashboard = z.object({
   expensesApply: z.boolean().meta({ description: 'false when `currency` is not the company\'s: expenses only exist in the company\'s currency, so expense figures are 0 because they do not apply (say so; do not read it as «no expenses»)' }),
   figures: z.object({
     income: money.meta({ description: 'accrual: base of issued invoices − credit notes by invoice date · cash: payments received + positive account adjustments' }),
-    expenses: money.meta({ description: 'accrual: cost of recorded expenses by document date without the part turned into assets, + depreciation · cash: expenses paid (what the bank charged, else what was payable) + negative account adjustments' }),
+    expenses: money.meta({ description: 'accrual: cost of recorded expenses by document date without the part turned into assets, + payrolls\' personnel cost by month (gross + employer CASS), + depreciation · cash: expenses paid (what the bank charged, else what was payable) + payrolls\' net paid + negative account adjustments. Never distributions to partners' }),
     result: money.meta({ description: 'income − expenses' }),
     depreciation: n(money).meta({ description: 'accrual: depreciation of the company\'s assets in the period (part of `expenses`); null in cash' }),
     investments: n(money).meta({ description: 'accrual: the part of the period\'s expenses turned into assets (not in `expenses`, informative); null in cash' }),
     adjustmentsIn: n(money).meta({ description: 'cash: positive account adjustments (part of `income`); null in accrual' }),
     adjustmentsOut: n(money).meta({ description: 'cash: negative account adjustments as a positive amount (part of `expenses`); null in accrual' }),
-    recordedExpenses: n(money).meta({ description: 'The expense records\' part of `expenses`, the sum of `expensesByCategory` (accrual: `expenses` − `depreciation`; cash: `expenses` − `adjustmentsOut`); null when expenses do not apply' }),
+    recordedExpenses: n(money).meta({ description: 'The records\' part of `expenses` (expenses and payrolls), the sum of `expensesByCategory` (accrual: `expenses` − `depreciation`; cash: `expenses` − `adjustmentsOut`); null when expenses do not apply' }),
+    personnel: n(money).meta({ description: 'The payrolls\' part of `expenses` (accrual: gross + employer CASS of the months; cash: the net paid); null when expenses do not apply' }),
+    distributions: n(money).meta({ description: 'Distributions to partners (dividends) of the period (accrual: gross; cash: the net paid), never in `expenses` nor `result`; null when `currency` is not the company\'s' }),
   }),
   cashTotals: z.object({
     in: money.meta({ description: 'Payments received + positive account adjustments in the period (the sum of `months[].cashIn`)' }),
@@ -138,8 +142,10 @@ export const AccountingDashboard = z.object({
   receivables: z.object({ currency: z.string(), ...Outstanding }).meta({ description: 'Today: what issued invoices of `currency` still owe' }),
   payables: z.object({ currency: z.string().meta({ description: 'The company\'s currency' }), ...Outstanding, incompleteCount: z.number().int().meta({ description: 'Unpaid expenses whose amount is not known yet: not added' }) })
     .meta({ description: 'Today: what the recorded, unpaid expenses still owe (payable amount)' }),
-  expensesByCategory: z.array(z.object({ category: z.object({ id, name: z.string() }), amount: money }))
-    .meta({ description: 'Expense records of the period per category (basis\'s amount), largest first; depreciation and adjustments are not in it' }),
+  expensesByCategory: z.array(z.object({
+    kind: z.enum(['category', 'personnel']).meta({ description: 'category: expenses of one expense category · personnel: the payrolls (no category)' }),
+    category: n(z.object({ id, name: z.string() })).meta({ description: 'null for the personnel row' }), amount: money,
+  })).meta({ description: 'Expense records of the period per category, and the payrolls as one personnel row (basis\'s amount), largest first; depreciation, adjustments and distributions are not in it' }),
   incomeByClient: z.array(z.object({ clientId: n(id).meta({ description: 'null: every other client together' }), name: n(z.string()), amount: money }))
     .meta({ description: 'Income of the period per client (basis\'s amount): the first five and the rest as one row' }),
   accounts: z.array(z.object({ id, name: z.string(), kind: z.enum(['bank', 'cash', 'card']), currency: z.string(), balance: accountBalance }))
@@ -458,6 +464,55 @@ export const AssetSettings = z.object({
   legalEntityId: id, currency: z.string().meta({ description: 'The company\'s currency: its assets and the threshold are in it' }),
   proration: AssetProration, suggestThreshold: n(money).meta({ description: 'Expense cost from which converting it into an asset is suggested; null = never' }),
 }).meta({ id: 'AssetSettings' })
+/** Payroll and dividends (v0.41.0, payroll-dividends). */
+const cassPercent = z.string().regex(/^\d{1,3}\.\d{3}$/).meta({ description: 'Exact percentage with 3 decimals, e.g. "6.500"' })
+const accountRef = z.object({ id, name: z.string(), kind: z.enum(['bank', 'cash', 'card']) })
+export const Employee = z.object({
+  id, legalEntityId: id, name: z.string(), nia: n(z.string()), idDocument: n(z.string()), cassNumber: n(z.string()), iban: n(z.string()),
+  email: n(z.string()), startedOn: n(date), endedOn: n(date), userId: n(uid).meta({ description: 'The person of the team this employee is (a link only)' }),
+  notes: n(z.string()), active: z.boolean(), version: z.number().int(), ...stamps,
+}).meta({ id: 'Employee' })
+export const Partner = z.object({
+  id, legalEntityId: id, name: z.string(), taxId: n(z.string()), sharePercent: n(z.string()).meta({ description: 'Share of the company; null = not said' }),
+  email: n(z.string()), userId: n(uid).meta({ description: 'The person of the team this partner is (a link only)' }),
+  notes: n(z.string()), active: z.boolean(), version: z.number().int(), ...stamps,
+}).meta({ id: 'Partner' })
+export const PayrollSettings = z.object({
+  legalEntityId: id, currency: z.string(), workerCassPercent: cassPercent, employerCassPercent: cassPercent,
+}).meta({ id: 'PayrollSettings' })
+const payrollAmounts = {
+  gross: money, cassBase: money, workerCassPercent: cassPercent, workerCass: money, employerCassPercent: cassPercent, employerCass: money,
+  irpfWithholding: money, otherDeductions: money,
+  net: money.meta({ description: 'gross − workerCass − irpfWithholding − otherDeductions: what the employee is paid' }),
+  employerCost: money.meta({ description: 'gross + employerCass: the cost for the company (personnel expense)' }),
+}
+export const PayrollCalculation = z.object({ legalEntityId: id, currency: z.string(), ...payrollAmounts }).meta({ id: 'PayrollCalculation' })
+export const Payroll = z.object({
+  id, legalEntityId: id, currency: z.string().meta({ description: 'The company\'s' }), employee: z.object({ id, name: z.string() }),
+  period: z.string().meta({ description: 'The month it accrues in, YYYY-MM' }), kind: z.enum(['ordinary', 'extra', 'settlement']),
+  ...payrollAmounts, otherDeductionsConcept: n(z.string()),
+  paidOn: n(date).meta({ description: 'null = not paid yet' }), bankAccount: n(accountRef).meta({ description: 'The account the net was paid from' }),
+  notes: n(z.string()), createdBy: uid, version: z.number().int(), ...stamps,
+}).meta({ id: 'Payroll' })
+export const PayrollList = z.object({
+  items: z.array(Payroll),
+  totals: z.object({
+    count: z.number().int(), gross: money, workerCass: money, employerCass: money, irpfWithholding: money, otherDeductions: money,
+    net: money, employerCost: money, unpaidCount: z.number().int().meta({ description: 'Not paid yet' }),
+  }).meta({ description: 'Every payroll that matches the filters (not only the ones listed)' }),
+}).meta({ id: 'PayrollList' })
+export const DistributionCalculation = z.object({ gross: money, withholding: money, net: money.meta({ description: 'gross − withholding' }) }).meta({ id: 'DistributionCalculation' })
+export const Distribution = z.object({
+  id, legalEntityId: id, currency: z.string().meta({ description: 'The company\'s' }), partner: z.object({ id, name: z.string() }),
+  kind: z.enum(['dividend', 'interim_dividend', 'other']), fiscalYear: n(z.number().int()), paidOn: date,
+  gross: money, withholding: money, net: money.meta({ description: 'gross − withholding: what left the account' }),
+  bankAccount: accountRef.meta({ description: 'The account or card it was paid from' }),
+  notes: n(z.string()), createdBy: uid, version: z.number().int(), ...stamps,
+}).meta({ id: 'Distribution' })
+export const DistributionList = z.object({
+  items: z.array(Distribution),
+  totals: z.object({ count: z.number().int(), gross: money, withholding: money, net: money }).meta({ description: 'Every distribution that matches the filters' }),
+}).meta({ id: 'DistributionList' })
 /** Accounting assets OR-2: a depreciation schedule (never stored: computed on every read). */
 const month = z.string().regex(/^\d{4}-\d{2}$/).meta({ description: 'A civil month, YYYY-MM' })
 export const AssetScheduleRow = z.object({
@@ -585,6 +640,10 @@ export const ExpenseSummary = z.object({
     .meta({ description: 'The whole year (of `to`, default this year) of the entertainment categories: the base of the 1 % limit, which the tax adviser applies' }),
   incompleteCount: z.number().int().meta({ description: 'Recorded expenses of the period left out for lack of an exchange rate' }),
   toConfirmCount: z.number().int().meta({ description: 'Expenses of the period still to confirm (not counted)' }),
+  personnel: z.object({
+    count: z.number().int().meta({ description: 'Payrolls' }), gross: money, employerCass: money,
+    cost: money.meta({ description: 'gross + employerCass: the personnel cost' }),
+  }).meta({ description: 'The payrolls of the months the period touches: personnel cost, apart from every expense figure above and from the IGI (no tax line)' }),
   investments: z.object({ count: z.number().int().meta({ description: 'Assets' }), cost: money })
     .meta({ description: 'The part of the period\'s expenses turned into assets (not archived): an investment, left out of every `cost` above' }),
   depreciation: z.object({

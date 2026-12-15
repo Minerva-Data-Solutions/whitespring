@@ -8,10 +8,15 @@
 //                       it off in the month of the credit note — leaving the invoice out as well would take it off twice
 //                       (the same rows as the register of issued invoices).
 //            expenses = the expense summary's cost (recorded, not archived, complete expenses by `issue_date`, without
-//                       the part turned into assets) + the depreciation of the company's assets in those months.
+//                       the part turned into assets) + the depreciation of the company's assets in those months
+//                       + the personnel cost of the payrolls by their month (gross + employer CASS; v0.41.0).
 //   cash     income   = payments of invoices by `paid_on` + positive adjustments of the accounts in that currency.
 //            expenses = recorded, not archived expenses paid by `paid_on` (what the bank charged, else what was payable)
-//                       + negative adjustments. Transfers never count (they move money between the company's accounts).
+//                       + the net of the payrolls paid by `paid_on` + negative adjustments. Transfers never count (they
+//                       move money between the company's accounts).
+// Distributions to partners (dividends) are never an expense nor part of the result, in either basis: `distributions`
+// says apart what was distributed in the period (accrual: gross; cash: the net paid), like transfers they are not a
+// result (payroll-dividends 12).
 // Expenses exist only in the company's currency: with another currency their figures are 0 and `expensesApply` is
 // false (in cash, that currency's adjustments still count: they are its own). An incomplete expense (no exchange rate
 // yet) adds nothing and is counted in `incompleteExpenses`, never as 0.
@@ -84,17 +89,17 @@ export async function accountingDashboard(actor: Actor, q: z.output<typeof Dashb
     const investments = expensesApply ? await investmentsOf(db, entity.id, range.from, range.to) : { count: 0, cost: '0.00' }
     const of = flows.of
 
-    const sum = { income: 0n, expenses: 0n, depreciation: 0n, cashIn: 0n, cashOut: 0n, adjustmentsIn: 0n, adjustmentsOut: 0n }
+    const sum = { income: 0n, expenses: 0n, depreciation: 0n, cashIn: 0n, cashOut: 0n, adjustmentsIn: 0n, adjustmentsOut: 0n, personnel: 0n, distributions: 0n }
     // Anything at all in the period, by either basis: records (whatever their amounts add up to), or depreciation.
     let moved = flows.records + flows.incomplete.accrual + flows.incomplete.cash + depreciation.unknownCount > 0
     const monthRows = months.map((month) => {
       const accrualIncome = of('invoices', month)
       const dep = depreciation.months.get(month) ?? 0n
-      const accrualExpenses = of('expenses', month) + dep
+      const accrualExpenses = of('expenses', month) + of('personnel', month) + dep
       const adjIn = of('adjustments_in', month)
       const adjOut = of('adjustments_out', month)
       const cashIn = of('payments', month) + adjIn
-      const cashOut = of('paid_expenses', month) + adjOut
+      const cashOut = of('paid_expenses', month) + of('paid_payrolls', month) + adjOut
       const income = basis === 'accrual' ? accrualIncome : cashIn
       const spent = basis === 'accrual' ? accrualExpenses : cashOut
       sum.income += income
@@ -104,9 +109,11 @@ export async function accountingDashboard(actor: Actor, q: z.output<typeof Dashb
       sum.cashOut += cashOut
       sum.adjustmentsIn += adjIn
       sum.adjustmentsOut += adjOut
+      sum.personnel += basis === 'accrual' ? of('personnel', month) : of('paid_payrolls', month)
+      sum.distributions += basis === 'accrual' ? of('distributions', month) : of('paid_distributions', month)
       if (dep) moved = true
-      const accrualCount = flows.count(['invoices', 'expenses'], month)
-      const cashCount = flows.count(['payments', 'paid_expenses', 'adjustments_in', 'adjustments_out'], month)
+      const accrualCount = flows.count(['invoices', 'expenses', 'personnel'], month)
+      const cashCount = flows.count(['payments', 'paid_expenses', 'paid_payrolls', 'adjustments_in', 'adjustments_out'], month)
       return {
         month, income: money(income), expenses: money(spent), result: money(income - spent), cashIn: money(cashIn), cashOut: money(cashOut), net: money(cashIn - cashOut),
         accrualCount, cashCount,
@@ -124,6 +131,8 @@ export async function accountingDashboard(actor: Actor, q: z.output<typeof Dashb
         investments: accrual ? fromCents(cents(investments.cost)) : null,
         adjustmentsIn: accrual ? null : money(sum.adjustmentsIn),
         adjustmentsOut: accrual ? null : money(sum.adjustmentsOut),
+        personnel: expensesApply ? money(sum.personnel) : null,
+        distributions: expensesApply ? money(sum.distributions) : null,
         // The records' part of `expenses` (what the categories add up to), so the home can say what is apart.
         recordedExpenses: expensesApply ? money(categories.reduce((s, c) => s + toCents(c.amount), 0n)) : null,
       },
@@ -167,9 +176,11 @@ const accrualInvoices = (r: Range) => sql`i.legal_entity_id = ${r.le} and i.curr
 const cashPayments = (r: Range) => sql`i.legal_entity_id = ${r.le} and i.currency = ${r.currency} and p.paid_on between ${r.from}::date and ${r.to}::date`
 
 /**
- * Every flow of the period by month and source, in one query: `invoices` (accrual income), `expenses` (accrual cost),
- * `payments`, `paid_expenses`, `adjustments_in` and `adjustments_out` (cash; `adjustments_out` positive). The expense
- * sources only with the company's currency. Also how many expenses are incomplete in each basis.
+ * Every flow of the period by month and source, in one query: `invoices` (accrual income), `expenses` and `personnel`
+ * (accrual cost), `payments`, `paid_expenses`, `paid_payrolls`, `adjustments_in` and `adjustments_out` (cash;
+ * `adjustments_out` positive), and `distributions` (gross) and `paid_distributions` (net, counted once, as
+ * `distributions`), which are no expense. The expense, payroll and distribution sources only with the company's
+ * currency (they exist only in it). Also how many expenses are incomplete in each basis.
  */
 async function monthlyFlows(db: DbOrTx, r: Range, expensesApply: boolean) {
   const month = (c: unknown) => sql`to_char(${c}, 'YYYY-MM')`
@@ -181,6 +192,18 @@ async function monthlyFlows(db: DbOrTx, r: Range, expensesApply: boolean) {
       union all
       select ${month(expenses.paidOn)}, 'paid_expenses', sum(${paidAmountSql})::text, count(${paidAmountSql})::int
         from ${expenses} where ${paidExpenses(r.le, r.from, r.to)} group by 1
+      union all
+      select to_char(r.period, 'YYYY-MM'), 'personnel', sum(r.gross + r.employer_cass)::text, count(*)::int
+        from payrolls r where r.legal_entity_id = ${r.le} and r.period between ${r.from}::date and ${r.to}::date group by 1
+      union all
+      select to_char(r.paid_on, 'YYYY-MM'), 'paid_payrolls', sum(r.net)::text, count(*)::int
+        from payrolls r where r.legal_entity_id = ${r.le} and r.paid_on between ${r.from}::date and ${r.to}::date group by 1
+      union all
+      select to_char(d.paid_on, 'YYYY-MM'), 'distributions', sum(d.gross)::text, count(*)::int
+        from distributions d where d.legal_entity_id = ${r.le} and d.paid_on between ${r.from}::date and ${r.to}::date group by 1
+      union all
+      select to_char(d.paid_on, 'YYYY-MM'), 'paid_distributions', sum(d.net)::text, 0
+        from distributions d where d.legal_entity_id = ${r.le} and d.paid_on between ${r.from}::date and ${r.to}::date group by 1
       union all
       select null, 'incomplete_accrual', null, count(*)::int
         from ${expenses} where ${and(recordedExpenses(r.le, r.from, r.to), isNull(expenses.total))}
@@ -222,13 +245,15 @@ async function monthlyFlows(db: DbOrTx, r: Range, expensesApply: boolean) {
   }
 }
 
-/** The company has never recorded anything: no invoice or credit note (drafts too), expense, payment or treasury
- *  movement, in any currency, and no account with an opening balance. */
+/** The company has never recorded anything: no invoice or credit note (drafts too), expense, payment, treasury
+ *  movement, payroll or distribution, in any currency, and no account with an opening balance. */
 async function nothingYet(db: DbOrTx, legalEntityId: string) {
   const { rows } = await db.execute<{ any: boolean }>(sql`
     select exists (select 1 from invoices where legal_entity_id = ${legalEntityId})
         or exists (select 1 from expenses where legal_entity_id = ${legalEntityId})
         or exists (select 1 from treasury_movements where legal_entity_id = ${legalEntityId})
+        or exists (select 1 from payrolls where legal_entity_id = ${legalEntityId})
+        or exists (select 1 from distributions where legal_entity_id = ${legalEntityId})
         or exists (select 1 from bank_accounts where legal_entity_id = ${legalEntityId} and opening_balance <> 0) as any`)
   return !rows[0]!.any
 }
@@ -310,18 +335,29 @@ async function payables(db: DbOrTx, legalEntityId: string, currency: string, day
   return { currency, ...outstanding(rows), incompleteCount: inc!.n }
 }
 
-/** Expenses of the period per expense category (the basis's amount), largest first; categories with nothing left out. */
+/**
+ * Expenses of the period per expense category (the basis's amount), and the payrolls as one «personnel» row (accrual:
+ * gross + employer CASS by month; cash: the net paid), largest first; rows with nothing left out.
+ */
 async function byCategory(db: DbOrTx, r: Range, basis: typeof DASHBOARD_BASES[number]) {
   const query = basis === 'accrual'
     ? sql`select c.id, c.name, sum(${expenseCostSql})::text as amount
             from ${expenses} join expense_categories c on c.id = ${expenses.categoryId}
-           where ${countedExpenses(r.le, r.from, r.to)} group by c.id, c.name`
+           where ${countedExpenses(r.le, r.from, r.to)} group by c.id, c.name
+          union all
+          select null, null, sum(p.gross + p.employer_cass)::text from payrolls p
+           where p.legal_entity_id = ${r.le} and p.period between ${r.from}::date and ${r.to}::date`
     : sql`select c.id, c.name, sum(${paidAmountSql})::text as amount
             from ${expenses} join expense_categories c on c.id = ${expenses.categoryId}
-           where ${paidExpenses(r.le, r.from, r.to)} and ${paidAmountSql} is not null group by c.id, c.name`
-  const { rows } = await db.execute<{ id: string, name: string, amount: string }>(sql`
-    select * from (${query}) t where amount::numeric <> 0 order by amount::numeric desc, name, id`)
-  return rows.map(c => ({ category: { id: c.id, name: c.name }, amount: fromCents(toCents(c.amount)) }))
+           where ${paidExpenses(r.le, r.from, r.to)} and ${paidAmountSql} is not null group by c.id, c.name
+          union all
+          select null, null, sum(p.net)::text from payrolls p
+           where p.legal_entity_id = ${r.le} and p.paid_on between ${r.from}::date and ${r.to}::date`
+  const { rows } = await db.execute<{ id: string | null, name: string | null, amount: string | null }>(sql`
+    select * from (${query}) t where coalesce(amount::numeric, 0) <> 0 order by amount::numeric desc, id is null, name, id`)
+  return rows.map(c => (c.id
+    ? { kind: 'category' as const, category: { id: c.id, name: c.name! }, amount: fromCents(toCents(c.amount!)) }
+    : { kind: 'personnel' as const, category: null, amount: fromCents(toCents(c.amount!)) }))
 }
 
 /** Income of the period per client (the basis's amount), the first five by amount and the rest as one «others» row. */

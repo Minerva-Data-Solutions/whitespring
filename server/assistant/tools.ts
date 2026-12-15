@@ -100,6 +100,11 @@ const SYNONYMS: Record<string, string[]> = {
   economia: ['finance'], marge: ['finance'], banc: ['bank'], bancs: ['bank'], bossa: ['hour', 'bank'], persona: ['user'], persones: ['user'],
   // Project health (v0.30.0 OR-5): «com van els projectes?», «quins estan en risc?», «la salut del projecte», «la cartera».
   salut: ['health'], risc: ['health', 'risk'], van: ['health'], cartera: ['portfolio', 'health'], canvis: ['changes'], canviat: ['changes'],
+  // Payroll and dividends (v0.41.0): a «nòmina» of an «empleat» (salary, CASS, IRPF); a «dividend» or «repartiment» to a «soci».
+  nomina: ['payroll'], nomines: ['payroll'], sou: ['payroll'], sous: ['payroll'], salari: ['payroll'], salaris: ['payroll'],
+  empleat: ['employee'], empleats: ['employee'], empleada: ['employee'], treballador: ['employee'], treballadors: ['employee'],
+  cass: ['cass', 'payroll'], irpf: ['irpf', 'payroll'], dividend: ['distribution', 'dividend'], dividends: ['distribution', 'dividend'],
+  repartiment: ['distribution'], soci: ['partner'], socis: ['partner'], socia: ['partner'], socies: ['partner'],
   notificacio: ['notification'], notificacions: ['notification'], avis: ['notification'], avisos: ['notification'], dispositiu: ['device', 'push'], dispositius: ['device', 'push'],
 }
 /**

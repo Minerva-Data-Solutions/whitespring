@@ -132,6 +132,12 @@ const CASES: [string, string, string][] = [
   ['Exporta els moviments de la caixa', 'exportAccountMovements', 'export account movements'],
   ['Esborra la transferència d\'ahir', 'deleteTreasuryMovement', 'delete treasury movement'],
   ['Exporta les factures emeses del trimestre', 'exportInvoiceRegister', 'issued invoices register quarter'],
+  // Payroll and dividends (v0.41.0).
+  ['Registra la nòmina de desembre d\'en Pol', 'createPayroll', 'create payroll'],
+  ['Quant hem pagat de sous aquest any?', 'listPayrolls', 'list payrolls'],
+  ['Registra el dividend de 810 € a en Pol', 'createDistribution', 'create distribution dividend'],
+  ['Quins socis tenim?', 'listPartners', 'list partners'],
+  ['Afegeix l\'Anna com a empleada', 'createEmployee', 'create employee'],
 ]
 
 describe('OR-1 the chat reaches everything', () => {
