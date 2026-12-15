@@ -81,3 +81,32 @@ export function clickRange(slot: number) {
 export function overlapping<T extends { start: number, end: number }>(range: { start: number, end: number }, items: T[]) {
   return items.filter(x => x.start < range.end && x.end > range.start)
 }
+
+/**
+ * The day column (index in the week) under a horizontal offset in the grid (plan-due-tasks): `cols` columns are shown,
+ * the first being day `first` (a phone and the day view show one). `null` outside the grid.
+ */
+export function columnAt(offsetX: number, width: number, cols: number, first: number, days = 7) {
+  if (width <= 0 || offsetX < 0 || offsetX >= width) return null
+  const day = first + Math.floor(offsetX / (width / cols))
+  return day >= 0 && day < days ? day : null
+}
+
+/** When a due task is planned, as its chip says it (plan-due-tasks): its first block among those given, any day. */
+export function plannedMark(taskId: string, blocks: { taskId: string, startsAt: string }[], tz: string) {
+  const first = blocks.filter(b => b.taskId === taskId).sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0]
+  if (!first) return null
+  const { date, minutes } = toZoned(first.startsAt, tz)
+  return { date, minutes }
+}
+
+/**
+ * The hour «Planifica» proposes on a day (plan-due-tasks): the first free hour (15-minute steps) from the workday start
+ * or, today, from the next quarter after now; with no free hour left, that start all the same (the dialog warns).
+ * `taken` are the day's blocks and busy time; `now` is null on another day.
+ */
+export function freeHour(taken: { start: number, end: number }[], workdayStart: number, now: number | null) {
+  const from = Math.min(Math.max(workdayStart, now === null ? 0 : Math.ceil((now + 1) / SNAP) * SNAP), 1440 - 60)
+  for (let s = from; s + 60 <= 1440; s += SNAP) if (!overlapping({ start: s, end: s + 60 }, taken).length) return s
+  return from
+}

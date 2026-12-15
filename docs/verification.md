@@ -2,6 +2,16 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.40.0 — venciments al calendari
+
+| Àmbit | Verificació | Resultat |
+|---|---|---|
+| Geometria | `tests/planning-grid.test.ts`: la columna sota el punter (setmana, un dia i fora), la marca d'hora del triangle (el primer bloc de la tasca, qualsevol dia) i la primera hora lliure de «Planifica» (inici de jornada, ara arrodonit al quart, cap forat, tard al vespre). 9 proves; amb `planning`, `planning-calendar` i `export`, 36 | En verd |
+| Arrossegar | `e2e/planning-create.spec.ts` (1280 px i 375 px): Esc a mig arrossegar no crea res ni obre la tasca; deixar anar a «Vencen» tampoc; deixar anar en una franja crea un bloc d'1 h amb el focus, el triangle es queda amb l'hora i un clic encara obre la fitxa. Al tàctil (CDP, 375 px): lliscar no arrossega; mantenir premut i arrossegar crea el bloc | En verd (14 proves) |
+| «Planifica» | Mateix fitxer: amb Tab fins a «Planifica: Revisar l'entrega» (24 px com a mínim), Retorn obre el diàleg amb la tasca, avui, 60 min i una hora en quarts; desar crea el bloc | En verd |
+| Accessibilitat | `e2e/a11y.spec.ts` › `planning`, `planning-dialog`, `planning-day`, `planning-quick` amb axe, clar i fosc, escriptori i 375 px | En verd (19 proves, base de dades acabada de sembrar) |
+| Tipus i build | `bun run typecheck`, `bun run build` | En verd |
+
 ## v0.39.0 — factures recurrents (publicada 2026-12-13)
 
 | Àmbit | Verificació | Resultat |

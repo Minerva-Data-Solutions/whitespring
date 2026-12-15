@@ -84,3 +84,9 @@ Proposta de Claude a partir del que ja fa Whitespring; el propietari les vol tot
     en línia en crear (`@persona`, dates al títol) i les dreceres personalitzables.
 18. **Inici de comptabilitat d'un cop d'ull** (captura d'Akaunting): per cobrar, per pagar i flux de caixa amb el nostre estil.
     → Planificada: [spec](specs/accounting-home-glance.md) (2026-12-07), v0.35.0.
+
+## 2026-12-15
+
+19. **Venciments al calendari:** arrossegar les tasques que vencen (els triangles de la fila «Vencen» de Planificació)
+    al calendari per fer-les a una hora.
+    → Planificada: [spec](specs/plan-due-tasks.md) (2026-12-15), v0.40.0.

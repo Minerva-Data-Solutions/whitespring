@@ -1,6 +1,6 @@
 // v0.15.0 OR-1 (planning-calendar): the planning grid's geometry, pure.
 import { describe, expect, it } from 'vitest'
-import { blockLayout, blockPieces, clickRange, draftRange, durationLabel, intervalPieces, openingScroll, overlapping, slotAt } from '../app/utils/planning-grid'
+import { blockLayout, blockPieces, clickRange, columnAt, draftRange, durationLabel, freeHour, intervalPieces, openingScroll, overlapping, plannedMark, slotAt } from '../app/utils/planning-grid'
 import { fromZoned } from '../shared/utils/tz'
 
 const tz = 'Europe/Andorra'
@@ -54,5 +54,33 @@ describe('planning grid', () => {
     const items = [{ start: 540, end: 600 }, { start: 660, end: 720 }, { start: 700, end: 800 }]
     expect(overlapping({ start: 600, end: 660 }, items)).toEqual([])
     expect(overlapping({ start: 590, end: 670 }, items)).toEqual([items[0], items[1]])
+  })
+  // v0.40.0 OR-1 (plan-due-tasks): dropping a due task on the calendar.
+  it('the day column under the pointer: seven on a wide week, the one shown on a phone or in the day view, none outside', () => {
+    expect([columnAt(0, 700, 7, 0), columnAt(99, 700, 7, 0), columnAt(100, 700, 7, 0), columnAt(699, 700, 7, 0)]).toEqual([0, 0, 1, 6])
+    expect([columnAt(-1, 700, 7, 0), columnAt(700, 700, 7, 0), columnAt(10, 0, 7, 0)]).toEqual([null, null, null])
+    expect([columnAt(0, 350, 1, 3), columnAt(349, 350, 1, 3)]).toEqual([3, 3])
+  })
+
+  it('a due task says when it is planned: its first block of the week, whichever day, and nothing without one', () => {
+    const blocks = [
+      { taskId: 't', startsAt: at('2026-11-18', 16) },
+      { taskId: 't', startsAt: at('2026-11-17', 10) },
+      { taskId: 'u', startsAt: at('2026-11-16', 8) },
+    ]
+    expect(plannedMark('t', blocks, tz)).toEqual({ date: '2026-11-17', minutes: 600 })
+    expect(plannedMark('x', blocks, tz)).toBeNull()
+  })
+
+  it('«Planifica» proposes the first free hour of the workday; today, not before now (next quarter)', () => {
+    const day = [{ start: 540, end: 600 }, { start: 615, end: 690 }]
+    expect(freeHour(day, 540, null)).toBe(690)
+    expect(freeHour([], 540, null)).toBe(540)
+    expect(freeHour([], 540, 611)).toBe(615)
+    expect(freeHour(day, 540, 480)).toBe(690)
+    // Nothing free after it: the workday start (or now) all the same, and the dialog warns of the overlap.
+    expect(freeHour([{ start: 540, end: 1440 }], 540, null)).toBe(540)
+    // Late at night there is still a whole hour to offer.
+    expect(freeHour([], 540, 1430)).toBe(1380)
   })
 })

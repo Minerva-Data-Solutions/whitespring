@@ -772,6 +772,20 @@ criticades per Grok 4.7 i GPT 6.2 fins al 9/10 ([mapa](../product/plans/visual-r
 | [Calendari](../product/plans/recurring-invoices/decisions/02-service-periods.md) i [cicle de vida](../product/plans/recurring-invoices/decisions/05-contract-lifecycle.md) | INICIAL | Mensual a l’avançada per aniversari, sense fi. La represa omet les quotes passades. |
 | [Recuperació](../product/plans/recurring-invoices/decisions/07-recovery.md) i [avisos](../product/plans/recurring-invoices/decisions/08-notifications.md) | INICIAL | Esborrany per defecte i per a extres i retards. Avís fins a tres dies abans i quan hi ha incidències. |
 
+## Arrossegar venciments al calendari (v0.40.0)
+
+Encàrrec del propietari (2026-12-15): arrossegar els venciments de la fila «Vencen» de Planificació al calendari.
+Fast path: [brief](../product/features/plan-due-tasks.md), [spec](../product/specs/plan-due-tasks.md).
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| Què s'arrossega | CONFIRMAT (propietari, 2026-12-15) | tots els venciments de la fila «Vencen», de qualsevol dia visible, endarrerits inclosos |
+| En deixar anar | CONFIRMAT (propietari, 2026-12-15) | bloc d'1 h creat directament, sense finestreta; la durada es canvia després |
+| Venciment i triangle | CONFIRMAT (propietari, 2026-12-15) | el venciment no canvia mai; el triangle es queda amb l'hora del primer bloc de la setmana |
+| Sense arrossegar i mòbil | CONFIRMAT (propietari, 2026-12-15) | botó «Planifica» que obre «Nou bloc» amb la primera hora lliure; al tàctil, mantenir premut |
+| Persona i abast | CONFIRMAT (propietari, 2026-12-15) | el bloc és de la persona que es mira; Avui i Tasques queden fora |
+| Construcció ([spec](../product/specs/plan-due-tasks.md#decisions-locked)) | INICIAL | esdeveniments de punter (no drag-and-drop HTML5); 4 px o 350 ms per començar; autodesplaçament; `firstFree` per a l'hora lliure; cap canvi a l'API |
+
 ## ADR
 
 ### ADR-1 — Persistència: Drizzle ORM (INICIAL)

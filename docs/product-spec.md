@@ -381,6 +381,11 @@ Cada projecte obert diu si **va bé**, està **en risc**, està **fora de pla** 
   - **Al costat dels blocs (v0.15.0):** les sessions reals, en una franja ratllada que no s'arrossega ni compta a la
     càrrega. A dalt, la fila «Vencen» amb les tasques obertes que vencen cada dia (vençudes en vermell i amb text, tres
     com a màxim i «+N més»); cada una obre la fitxa de tasca.
+  - **Venciments al calendari (v0.40.0):** un venciment de «Vencen» s'arrossega a una franja (al tàctil, mantenint-lo
+    premut) i en deixar-lo anar es crea al moment un bloc d'1 h de la tasca per a la persona que es mira, amb el focus.
+    El venciment no canvia: el triangle es queda i diu l'hora del primer bloc de la tasca a la setmana («10:00», o
+    «dc. 10:00» si és un altre dia). Esc o deixar-lo anar fora de les hores no creen res; un clic obre la fitxa. Al
+    costat, «Planifica» obre el diàleg amb la tasca, el dia (avui si està vençuda) i la primera hora lliure d'1 h.
   - **Crear (v0.15.0):** arrossegar sobre una franja buida (trams de 15 min) o un clic (1 h); al tàctil, mantenir premut
     i arrossegar, o un toc; amb el teclat, un cursor de franja (fletxes, Maj+↑↓ per allargar, Retorn).
     - S'obre «Nou bloc» al costat: quan i per a qui, un avís si se solapa amb un bloc o amb una franja ocupada, un
