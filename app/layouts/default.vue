@@ -108,6 +108,7 @@ const nav = computed<{ label: string, items: Item[] }[]>(() => [
     { to: '/accounting', label: t('nav.accountingHome'), icon: 'pie', exact: true, also: ['/accounting/accounts'] },
     { to: '/accounting/sales', label: t('nav.accountingSales'), icon: 'invoice', also: ['/accounting/invoices', '/accounting/quotes'] },
     { to: '/accounting/expenses', label: t('nav.accountingExpenses'), icon: 'wallet', also: ['/accounting/assets'] },
+    { to: '/accounting/people', label: t('nav.accountingPeople'), icon: 'user' },
     { to: '/accounting/settings', label: t('nav.accountingSettings'), icon: 'sliders' },
   ] as Item[]).map(i => ({ ...i, tip: `${t('nav.groupAccounting')} · ${i.label}` })) }] : []),
   { label: t('nav.groupAdmin'), items: [

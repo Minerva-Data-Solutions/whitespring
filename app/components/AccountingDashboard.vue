@@ -116,10 +116,12 @@ const accTotals = computed(() => (d.value
 const cashMeta = computed(() => (d.value ? `${shownRange.value} · ${d.value.currency} · ${t('accounting.dashboard.bases.cash')}` : ''))
 
 // ---- where it goes, where it comes from
-const categoryItems = computed<ChartItem[]>(() => (d.value?.expensesByCategory ?? []).map(c => ({
-  label: c.category.name, amount: c.amount, linkLabel: t(`accounting.dashboard.byCategory.open.${d.value!.basis}`, { name: c.category.name }),
-  to: spent(cash.value ? { categoryId: c.category.id, payment: 'paid' } : { categoryId: c.category.id, ...periodQ.value }),
-})))
+const categoryItems = computed<ChartItem[]>(() => (d.value?.expensesByCategory ?? []).map(c => (c.kind === 'personnel'
+  ? { label: t('accounting.dashboard.byCategory.personnel'), amount: c.amount, linkLabel: t('accounting.dashboard.byCategory.openPersonnel'), to: '/accounting/people' }
+  : {
+      label: c.category.name, amount: c.amount, linkLabel: t(`accounting.dashboard.byCategory.open.${d.value!.basis}`, { name: c.category.name }),
+      to: spent(cash.value ? { categoryId: c.category.id, payment: 'paid' } : { categoryId: c.category.id, ...periodQ.value }),
+    })))
 const clientItems = computed<ChartItem[]>(() => (d.value?.incomeByClient ?? []).map(c => ({
   label: c.name ?? t('accounting.dashboard.byClient.others'), amount: c.amount, linkLabel: c.name ? t('accounting.dashboard.byClient.open', { name: c.name }) : undefined,
   to: c.clientId ? sales(cash.value ? { clientId: c.clientId } : { clientId: c.clientId, status: issued, ...periodQ.value }) : undefined,

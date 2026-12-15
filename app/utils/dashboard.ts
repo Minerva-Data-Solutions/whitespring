@@ -13,6 +13,9 @@ export interface Dashboard {
   figures: {
     income: string, expenses: string, result: string, depreciation: string | null, investments: string | null
     adjustmentsIn: string | null, adjustmentsOut: string | null, recordedExpenses: string | null
+    /** Personnel cost (accrual: gross + employer CASS by month; cash: net paid) and what was distributed to partners
+     *  (never an expense), both null when expenses do not apply (payroll-dividends). */
+    personnel: string | null, distributions: string | null
   }
   /** The cash flow's totals, always cash (accounting-home-glance). */
   cashTotals: { in: string, out: string, net: string }
@@ -23,7 +26,8 @@ export interface Dashboard {
   months: { month: string, income: string, expenses: string, result: string, cashIn: string, cashOut: string, net: string, accrualCount: number, cashCount: number }[]
   receivables: Outstanding
   payables: Outstanding & { incompleteCount: number }
-  expensesByCategory: { category: { id: string, name: string }, amount: string }[]
+  /** Per expense category, and the payrolls as one `personnel` row without a category. */
+  expensesByCategory: ({ kind: 'category', category: { id: string, name: string }, amount: string } | { kind: 'personnel', category: null, amount: string })[]
   incomeByClient: { clientId: string | null, name: string | null, amount: string }[]
   accounts: { id: string, name: string, kind: 'bank' | 'cash' | 'card', currency: string, balance: string }[]
   unassigned: { payments: number, expenses: number, currencies: string[] }

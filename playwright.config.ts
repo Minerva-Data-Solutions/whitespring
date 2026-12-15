@@ -118,6 +118,10 @@ export default defineConfig({
     // sales registers, keyboard only.
     { name: 'accounting-treasury', testMatch: /accounting-treasury\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.46' } } },
     { name: 'accounting-treasury-mobile', testMatch: /accounting-treasury\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.47' } } },
+    // Payrolls and dividends (payroll-dividends, v0.41.0): an employee and a partner, a payroll paid from the bank with the
+    // server's calculation, a dividend paid with the card; balances and the home against the API, axe with each form open.
+    { name: 'accounting-people', testMatch: /accounting-people\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.100' } } },
+    { name: 'accounting-people-mobile', testMatch: /accounting-people\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.101' } } },
     // Project drafts (ui-review projectes ronda 4): cancelling «discard changes» keeps the work; failures keep a retry.
     { name: 'project-drafts', testMatch: /project-drafts\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.40' } } },
     { name: 'project-drafts-mobile', testMatch: /project-drafts\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.41' } } },

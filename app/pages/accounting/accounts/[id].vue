@@ -16,14 +16,14 @@ interface Detail {
   id: string, legalEntityId: string, name: string, kind: 'bank' | 'cash' | 'card', iban: string | null, currency: string,
   openingBalance: string, openingDate: string, active: boolean, balance: string, beforeOpening: number, currencyMismatch: number
 }
-type MovementType = 'payment' | 'expense' | 'transfer_out' | 'transfer_in' | 'adjustment'
+type MovementType = 'payment' | 'expense' | 'payroll' | 'distribution' | 'transfer_out' | 'transfer_in' | 'adjustment'
 interface Movement {
   type: MovementType, id: string, date: string, amount: string, balance: string, concept: string | null,
-  document: { kind: 'invoice' | 'expense', id: string, number: string | null } | null, counterAccount: { id: string, name: string } | null
+  document: { kind: 'invoice' | 'expense' | 'payroll' | 'distribution', id: string, number: string | null } | null, counterAccount: { id: string, name: string } | null
 }
 interface Movements { from: string, to: string, balanceBefore: string, balanceAfter: string, movements: Movement[] }
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const route = useRoute()
 const me = useMe()
 const toasts = useToasts()
@@ -58,6 +58,8 @@ function typeLabel(mv: Movement) {
 }
 function documentLabel(d: NonNullable<Movement['document']>) {
   if (d.kind === 'invoice') return t('accounting.account.invoice', { number: d.number ?? '' })
+  if (d.kind === 'payroll') return t('accounting.account.payroll', { month: d.number ? formatMonth(d.number, locale.value) : '' })
+  if (d.kind === 'distribution') return t('accounting.account.distribution')
   return d.number ? t('accounting.account.expense', { number: d.number }) : t('accounting.account.expenseNoNumber')
 }
 /** «Esborra l'ajust del 4 de des.: Comissió» / «Esborra la transferència a Caixa de l'oficina del 15 d'oct.» (rounds 5
@@ -69,7 +71,13 @@ const deleteLabel = (mv: Movement) => {
     : t(mv.type === 'transfer_out' ? 'accounting.account.deleteTransferOutLabel' : 'accounting.account.deleteTransferInLabel', { account: other(mv), date: day(mv.date) })
   return mv.concept ? t('accounting.account.deleteLabelConcept', { label, concept: mv.concept }) : label
 }
-const documentPath = (d: NonNullable<Movement['document']>) => (d.kind === 'invoice' ? `/accounting/invoices/${d.id}` : `/accounting/expenses/${d.id}`)
+const DOCUMENT_PATHS = {
+  invoice: (id: string) => `/accounting/invoices/${id}`,
+  expense: (id: string) => `/accounting/expenses/${id}`,
+  payroll: () => '/accounting/people?tab=payrolls',
+  distribution: () => '/accounting/people?tab=distributions',
+}
+const documentPath = (d: NonNullable<Movement['document']>) => DOCUMENT_PATHS[d.kind](d.id)
 
 async function reload() {
   await Promise.all([refresh(), query.value ? refreshList() : Promise.resolve()])

@@ -510,6 +510,21 @@ const VIEWS: View[] = [
   // Vendes with «Exporta» open; and the two lists a figure opens, with their filters open.
   { name: 'accounting-home', role: 'admin', path: '/accounting', act: homeDrawn },
   { name: 'accounting-home-cash', role: 'admin', path: '/accounting?basis=cash', act: homeDrawn },
+  // v0.41.0 payroll-dividends: Personal i socis with each tab, the payroll form with the server's calculation (CASS, net
+  // and cost) and the dividend form with its net; the payroll settings are in «accounting-Configuració».
+  ...['Nòmines', 'Dividends', 'Empleats', 'Socis'].map(tab => ({ name: `accounting-people-${tab}`, role: 'admin' as Role, path: '/accounting/people', tab })),
+  { name: 'payroll-form', role: 'admin', path: '/accounting/people', tab: 'Nòmines', open: 'Nova nòmina', act: async (page) => {
+    await page.getByRole('combobox', { name: 'Empleat' }).selectOption({ label: 'Empleada de Prova' })
+    await page.getByRole('textbox', { name: 'Brut', exact: true }).fill('1850')
+    await page.getByRole('checkbox', { name: 'Ja s\'ha pagat' }).check()
+    await page.locator('#payroll-form dl').getByText('Cost per a l\'empresa').waitFor()
+  } },
+  { name: 'distribution-form', role: 'admin', path: '/accounting/people', tab: 'Dividends', open: 'Nou dividend', act: async (page) => {
+    await page.getByRole('textbox', { name: 'Brut', exact: true }).fill('810')
+    await page.locator('#distribution-form').getByText('Net pagat').waitFor()
+  } },
+  { name: 'employee-form', role: 'admin', path: '/accounting/people', tab: 'Empleats', open: 'Nou empleat' },
+  { name: 'partner-form', role: 'admin', path: '/accounting/people', tab: 'Socis', open: 'Nou soci' },
   { name: 'accounting-home-usd', role: 'admin', path: '/accounting?currency=USD', act: async (page) => {
     // Expenses are only in euros: no result, said in words (and one line says there is nothing in dollars in the period).
     await page.getByText('Resultat no disponible: les despeses es registren en EUR.').first().waitFor()

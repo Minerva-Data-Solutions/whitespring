@@ -89,6 +89,7 @@ const expensesKey = chartFill('rose')
           <span>{{ g.text }} <NuxtLink :to="g.to" class="link font-semibold">{{ g.link }}</NuxtLink></span>
         </p>
         <p class="text-sm">{{ t(`accounting.dashboard.figures.${b}.resultHelp`) }}<template v-if="quiet"> <span class="muted">{{ t('accounting.dashboard.figures.quiet') }}</span></template></p>
+        <p v-if="amountSign(d.figures.distributions) > 0" class="text-meta muted">{{ t(`accounting.dashboard.figures.distributions.${b}`, { amount: m(d.figures.distributions) }) }}</p>
         <p v-if="overdue.length" class="overdue-line">
           <AppIcon name="warn" :size="14" class="mt-0.5 shrink-0" />
           <span>{{ t('accounting.dashboard.figures.overdue') }}
@@ -124,6 +125,7 @@ const expensesKey = chartFill('rose')
           </template>
           <p v-else-if="amountSign(d.figures.adjustmentsOut) > 0">{{ t('accounting.dashboard.figures.expensesCashAdjustments', { amount: m(d.figures.adjustmentsOut) }) }}</p>
           <p v-else>{{ t('accounting.dashboard.figures.expensesCash') }}</p>
+          <p v-if="amountSign(d.figures.personnel) > 0">{{ t(`accounting.dashboard.figures.personnel.${b}`, { amount: m(d.figures.personnel) }) }}</p>
         </div>
       </section>
       <!-- on a phone, what income and expenses count is one tap away -->
