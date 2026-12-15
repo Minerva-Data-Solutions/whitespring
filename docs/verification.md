@@ -2,7 +2,7 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.41.0 — nòmines i dividends
+## v0.41.0 — nòmines i dividends (publicada 2026-12-15)
 
 | Àmbit | Verificació | Resultat |
 |---|---|---|
@@ -20,6 +20,11 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 La bateria completa (`bun run test`) ha passat amb 1.507 proves de 150 fitxers (2 omeses); després del refactor final,
 els set fitxers que toca (108 proves) i `payroll-dividends` amb la prova nova (17) tornen a passar. Les captures són a
 [docs/screenshots/v0.41.0](screenshots/v0.41.0/README.md).
+
+Publicada el 2026-12-15: PR #32 fusionada a `main` (`22e050c`, també a `minerva`), etiqueta i release `v0.41.0`, i
+desplegament a Dokploy en 1 min 23 s. `/ready` respon 200, és a dir, les 61 migracions (fins a la `0060`) són aplicades;
+l'OpenAPI de producció ja publica les rutes d'empleats, socis, nòmines i dividends. Minervaly ha respost 200 durant
+tot el desplegament.
 
 ## v0.40.0 — venciments al calendari
 

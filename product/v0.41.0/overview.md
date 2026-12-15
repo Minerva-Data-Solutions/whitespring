@@ -16,4 +16,4 @@ i no pagats, migrar els dos moviments reals (ho fa una persona a mà).
 | Canvis | [changelog](changelog.md) |
 | Proves | [docs/verification.md](../../docs/verification.md#v0410--nòmines-i-dividends) |
 
-**Estat:** construïda (2026-12-15), pendent de revisar, fusionar i desplegar.
+**Estat:** publicada (2026-12-15): [PR #32](https://github.com/Minerva-Data-Solutions/whitespring/pull/32), release `v0.41.0`.

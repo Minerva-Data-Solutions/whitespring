@@ -1,7 +1,7 @@
 {
   "v0.41.0": {
-    "status": "unreleased",
-    "date": null,
+    "status": "released",
+    "date": "2026-12-15",
     "theme": "Nòmines i dividends a comptabilitat: empleats, socis, CASS, IRPF, pagament des de tresoreria, personal a resultats i dividends fora de resultats",
     "features": [
       "payroll-dividends"
