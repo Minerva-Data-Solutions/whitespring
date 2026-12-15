@@ -10,3 +10,9 @@ compose.override.yaml
 e2e/.state
 test-results
 playwright-report
+# Design rounds and judgements: the prototypes and reports are kept; their captures and measuring scripts stay local
+product/design/*/claude*/
+product/design/*/gpt/
+product/design/*/grok/
+product/design/*/actual-*.png
+product/v*/judge/*/shots/
