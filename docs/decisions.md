@@ -790,6 +790,26 @@ Fast path: [brief](../product/features/plan-due-tasks.md), [spec](../product/spe
 | Noms a la setmana | CONFIRMAT (propietari, 2026-12-15) | a 1280 px els noms llargs de les pastilles poden acabar en punts; no es fa més alta la fila «Vencen» |
 | Després del [judici 03](../product/v0.40.0/judge/03-code-ui-ux/verdict.md) | INICIAL | sense P1; la graella passa a una columna a `48rem` (abans 767 px, que no coincidia amb el dibuix amb una lletra del navegador diferent de 16 px); al mòbil el bloc enfocat queda per sobre de l'avís |
 
+## Nòmines i dividends (v0.41.0)
+
+Encàrrec del propietari (2026-12-15): nòmines i dividends a comptabilitat; totes les decisions les pren l'agent, amb
+criteri comptable andorrà, sense validar el pla. Fast path: [brief](../product/features/payroll-dividends.md),
+[spec](../product/specs/payroll-dividends.md#decisions-locked) (decisions 1–17). Els dos moviments reals que ara són
+una despesa i un ajust no es migren: ho farà una persona a mà a producció.
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| Model ([2](../product/specs/payroll-dividends.md#decisions-locked)) | INICIAL | quatre taules per societat (`employees`, `partners`, `payrolls`, `distributions`); una nòmina o un dividend no és una despesa i no fa servir `expenses` (IGI, proveïdor, llibre) |
+| Permisos ([3](../product/specs/payroll-dividends.md#decisions-locked)) | INICIAL | `requireAccounting`; registrar, editar i pagar és directe també per als agents (anota el que ja ha passat, com la tresoreria); esborrar i arxivar porten `confirm: 'destructive'`; els percentatges per defecte només els canvia una persona administradora |
+| CASS ([4–5](../product/specs/payroll-dividends.md#decisions-locked)) | INICIAL (cal confirmar amb la gestoria) | 6,5 % treballador i 15,5 % empresa (règim general, Llei 17/2008), editables per societat; base = brut si no es diu; un import de la nòmina mana sobre base × percentatge |
+| IRPF i deduccions ([6–7](../product/specs/payroll-dividends.md#decisions-locked)) | INICIAL | l'IRPF és l'import retingut que diu la nòmina, mai calculat; altres deduccions amb concepte; net = brut − CASS treballador − IRPF − altres, comprovat al servidor i a la BD |
+| Meritació i pagament ([8–9](../product/specs/payroll-dividends.md#decisions-locked)) | INICIAL | una nòmina ordinària per empleat i mes; pagada = data + compte de la societat en la seva moneda; treu el net del compte; la CASS i l'IRPF retinguts surten quan es liquiden (ajust) |
+| Despesa de personal ([10](../product/specs/payroll-dividends.md#decisions-locked)) | INICIAL | cost = brut + CASS empresa: a l'Inici suma a despeses pel mes (en caixa, el net pagat) amb una línia «Personal»; al resum de despeses, un bloc a part; mai als llibres d'IGI ni de retencions |
+| Dividends ([11–12](../product/specs/payroll-dividends.md#decisions-locked)) | INICIAL | sempre pagats (compte o targeta), retenció opcional (0 per defecte); mai despesa ni resultat ni IGI, en cap base; l'Inici en diu l'import a part |
+| Període tancat i auditoria ([13–14](../product/specs/payroll-dividends.md#decisions-locked)) | INICIAL | el període tancat guarda els imports d'una nòmina pel seu mes (el pagament es pot anotar) i els dividends per la data; l'auditoria mai copia imports ni dades personals |
+| Socis i equip ([15–16](../product/specs/payroll-dividends.md#decisions-locked)) | INICIAL | participació opcional, els socis actius sumen com a molt el 100 %; arxivats sense registres nous; vincle opcional a una persona interna que no dona accés |
+| UI ([17](../product/specs/payroll-dividends.md#decisions-locked)) | INICIAL | «Personal i socis» al menú de comptabilitat amb Nòmines · Dividends · Empleats · Socis; el servidor calcula CASS, net i cost mentre s'escriu; els percentatges, a Configuració › Nòmines |
+
 ## ADR
 
 ### ADR-1 — Persistència: Drizzle ORM (INICIAL)
