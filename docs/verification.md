@@ -20,6 +20,10 @@ compilació de producció: 1.439 en verd, 50 omeses i 5 fallades. Quatre són `a
 de la pàgina Avui d'un membre), que també falla a `main` amb la mateixa compilació: no és d'aquesta versió. La cinquena,
 `clients-redesign` › Kanban, passa sola, a la branca i a `main`.
 
+Publicada el 2026-12-15: PR #31 fusionada a `main` (`222344c`, també a `minerva`), etiqueta i release `v0.40.0`, i
+desplegament a Dokploy en uns 2 minuts. Producció serveix el CSS nou (la marca que es parteix, el llindar de `48rem`) i
+Minervaly ha respost 200 durant tot el desplegament.
+
 ## v0.39.0 — factures recurrents (publicada 2026-12-13)
 
 | Àmbit | Verificació | Resultat |
