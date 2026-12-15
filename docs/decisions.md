@@ -784,7 +784,8 @@ Fast path: [brief](../product/features/plan-due-tasks.md), [spec](../product/spe
 | Venciment i triangle | CONFIRMAT (propietari, 2026-12-15) | el venciment no canvia mai; el triangle es queda amb l'hora del primer bloc de la setmana |
 | Sense arrossegar i mòbil | CONFIRMAT (propietari, 2026-12-15) | botó «Planifica» que obre «Nou bloc» amb la primera hora lliure; al tàctil, mantenir premut |
 | Persona i abast | CONFIRMAT (propietari, 2026-12-15) | el bloc és de la persona que es mira; Avui i Tasques queden fora |
-| Construcció ([spec](../product/specs/plan-due-tasks.md#decisions-locked)) | INICIAL | esdeveniments de punter (no drag-and-drop HTML5); 4 px o 350 ms per començar; autodesplaçament; `firstFree` per a l'hora lliure; cap canvi a l'API |
+| Construcció ([spec](../product/specs/plan-due-tasks.md#decisions-locked)) | INICIAL | esdeveniments de punter (no drag-and-drop HTML5); 4 px o 350 ms per començar; autodesplaçament; `freeHour` (sobre `firstFree`) per a l'hora lliure; cap canvi a l'API |
+| Després del [judici 01](../product/v0.40.0/judge/01-code-ui-ux/verdict.md) | INICIAL | només es deixa anar sobre les hores que es veuen; un gest alhora; res mentre carreguen les dades de la persona; un sol avís per alta (a dalt dins un diàleg); la còpia porta l'interval; «Planifica» llegeix el dia d'una altra setmana i mai proposa una hora passada; el bloc nou rep el focus també amb teclat |
 
 ## ADR
 

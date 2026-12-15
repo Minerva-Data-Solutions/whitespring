@@ -5,7 +5,8 @@ const { t, locale } = useI18n()
 const tz = useTz()
 const me = useMe()
 const toasts = useToasts()
-const { target } = usePlanTask()
+const { target, saved } = usePlanTask()
+const announceCreated = useBlockCreatedToast()
 const dialog = ref<HTMLDialogElement>()
 const { data: users } = useLazyFetch<{ id: string, name: string }[]>('/api/v1/users', { default: () => [] })
 const form = reactive({ taskId: '', title: '', userId: '', date: '', time: '09:00', duration: 60, note: '' })
@@ -31,15 +32,14 @@ async function submit() {
     const mine = target.value // the opening this answer belongs to
     const planned = { date: form.date, time: form.time } // …and what it will say it planned
     const start = fromZoned(form.date, parseHhmm(form.time), tz.value)
-    const res = await $fetch<{ hasOverlap: boolean, overlapsBusy?: boolean }>('/api/v1/planned-blocks', { method: 'POST', body: {
+    const res = await $fetch<{ id: string, hasOverlap: boolean, overlapsBusy?: boolean }>('/api/v1/planned-blocks', { method: 'POST', body: {
       taskId: form.taskId, startsAt: start.toISOString(), endsAt: new Date(start.getTime() + form.duration * 60000).toISOString(),
       note: form.note || null, ...(form.userId ? { userId: form.userId } : {}),
     } })
-    toasts.success(t('planning.plannedAt', { date: formatDay(planned.date, locale.value, todayInTz(tz.value), false), time: planned.time }))
-    if (res.hasOverlap) toasts.warning(t('planning.overlap'))
-    if (res.overlapsBusy) toasts.warning(t('planning.busyWarning'))
+    announceCreated(t('planning.plannedAt', { date: formatDay(planned.date, locale.value, todayInTz(tz.value), false), time: planned.time }), res)
     if (target.value === mine) target.value = null
     await refreshNuxtData()
+    saved.value = { id: res.id, date: planned.date }
   }
   catch (e) { toasts.error(e) }
   finally { busy.value = false }
@@ -64,7 +64,7 @@ async function submit() {
         <label class="form-control"><span class="label">{{ t('planning.duration') }}</span><input v-model.number="form.duration" type="number" min="15" max="1440" step="15" required class="input input-sm w-full"></label>
       </div>
       <label class="form-control"><span class="label">{{ t('planning.note') }}</span><input v-model="form.note" maxlength="1000" class="input input-sm w-full"></label>
-      <p class="text-meta muted">{{ t('planning.dueUnchanged') }}</p>
+      <p class="text-meta muted">{{ t('planning.planUnchanged') }}</p>
       <div class="modal-action">
         <button type="button" class="btn btn-sm" @click="target = null">{{ t('common.cancel') }}</button>
         <button class="btn btn-primary btn-sm" :disabled="busy">{{ t('planning.planIt') }}</button>

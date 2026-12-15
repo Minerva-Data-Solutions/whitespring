@@ -33,7 +33,8 @@ onBeforeUnmount(() => observer?.disconnect())
 
 <template>
   <Teleport :to="host ?? 'body'" :disabled="!host">
-    <div class="toast toast-end z-50" aria-live="polite" role="status">
+    <!-- Inside a dialog the toasts go to the top: at the bottom they would cover its actions (a sheet on a phone). -->
+    <div class="toast toast-end z-50" :class="{ 'toast-top': host }" aria-live="polite" role="status">
       <span v-if="sending > 0" class="sr-only">{{ t('common.sending') }}</span>
       <div
         v-for="toast in toasts" :key="toast.id" class="alert text-sm max-w-sm" :class="cls[toast.kind]"

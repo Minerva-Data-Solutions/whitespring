@@ -1,6 +1,9 @@
 // Planning grid geometry (planning-calendar OR-1): what goes where, pure, so it can be tested apart from the page.
 // Minutes are local minutes of a day in the installation's zone; `px` is pixels per minute.
 import { parseHhmm, toZoned } from '../../shared/utils/tz'
+import { firstFree } from './today'
+
+const MINUTE = 60_000
 
 export const PX = 1 // 60 px per hour (planning-calendar 05)
 export const SNAP = 15
@@ -86,10 +89,10 @@ export function overlapping<T extends { start: number, end: number }>(range: { s
  * The day column (index in the week) under a horizontal offset in the grid (plan-due-tasks): `cols` columns are shown,
  * the first being day `first` (a phone and the day view show one). `null` outside the grid.
  */
-export function columnAt(offsetX: number, width: number, cols: number, first: number, days = 7) {
+export function columnAt(offsetX: number, width: number, cols: number, first: number) {
   if (width <= 0 || offsetX < 0 || offsetX >= width) return null
   const day = first + Math.floor(offsetX / (width / cols))
-  return day >= 0 && day < days ? day : null
+  return day >= 0 && day < 7 ? day : null
 }
 
 /** When a due task is planned, as its chip says it (plan-due-tasks): its first block among those given, any day. */
@@ -101,12 +104,15 @@ export function plannedMark(taskId: string, blocks: { taskId: string, startsAt: 
 }
 
 /**
- * The hour «Planifica» proposes on a day (plan-due-tasks): the first free hour (15-minute steps) from the workday start
- * or, today, from the next quarter after now; with no free hour left, that start all the same (the dialog warns).
- * `taken` are the day's blocks and busy time; `now` is null on another day.
+ * The hour «Planifica» proposes on a day (plan-due-tasks): the first free hour, in quarters, from the workday start
+ * or, today, from the next quarter after now. With none left that day, that first quarter all the same (saving it
+ * warns of the overlap), never an hour already past; the workday start when not even that fits before midnight. `taken` are the day's blocks and busy time, in minutes; `now` is null on another day.
  */
 export function freeHour(taken: { start: number, end: number }[], workdayStart: number, now: number | null) {
-  const from = Math.min(Math.max(workdayStart, now === null ? 0 : Math.ceil((now + 1) / SNAP) * SNAP), 1440 - 60)
-  for (let s = from; s + 60 <= 1440; s += SNAP) if (!overlapping({ start: s, end: s + 60 }, taken).length) return s
-  return from
+  const start = Math.ceil(workdayStart / SNAP) * SNAP
+  const from = now === null ? start : Math.max(start, Math.ceil((now + 1) / SNAP) * SNAP)
+  if (from + 60 > 1440) return start
+  const busy = taken.map(x => ({ startsAt: x.start * MINUTE, endsAt: x.end * MINUTE }))
+  const found = firstFree(busy, 60 * MINUTE, from * MINUTE, { from: from * MINUTE, to: 1440 * MINUTE })
+  return found.free ? found.at / MINUTE : from
 }

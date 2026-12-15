@@ -235,6 +235,9 @@ test('drag a due task onto the hours: a one-hour block at once, the due date sta
   await hydrated(page)
   const chip = dueChip(page)
   await expect(chip).toBeVisible()
+  // An earlier test may have planned this task earlier today already: that block stays the first.
+  const mark = chip.locator('.plan-due-meta .num')
+  const earlier = (await mark.count()) ? await mark.textContent() : null
   let p = await dueDropPoint(page, at)
   const count = () => blockCount(page, p.date, at, at + 60)
   const before = await count()
@@ -273,7 +276,10 @@ test('drag a due task onto the hours: a one-hour block at once, the due date sta
   await expect(page.locator(':focus')).toContainText(`${hhmm(at)}–${hhmm(at + 60)}`)
   expect(await count()).toBe(before + 1)
   await expect(page.locator('#task-sheet-heading')).toHaveCount(0)
-  await expect(dueChip(page).locator('.plan-due-at')).toHaveText(/^\d\d:\d\d$/)
+  // The chip says the time of the task's first block, and its tooltip what that time is.
+  const first = earlier && /^\d\d:\d\d$/.test(earlier) && earlier < hhmm(at) ? earlier : hhmm(at)
+  await expect(mark).toHaveText(first)
+  await expect(chip).toHaveAttribute('title', new RegExp(`planificada a les ${first}`))
 
   // A click on the chip still opens the task.
   await dueChip(page).click()
@@ -298,12 +304,16 @@ test.describe('touch', () => {
     const c = (await dueChip(page).boundingBox())!
     const from = { x: c.x + 20, y: c.y + c.height / 2 }
 
-    // A quick swipe: no drag, no block.
+    // A quick swipe up: the page scrolls, no drag, no block.
+    const scrolled = await page.evaluate(() => scrollY)
     await touch('touchStart', from.x, from.y)
-    for (let i = 1; i <= 4; i++) await touch('touchMove', from.x, from.y + i * 20)
-    await touch('touchEnd', from.x, from.y + 80)
+    for (let i = 1; i <= 4; i++) await touch('touchMove', from.x, from.y - i * 20)
+    await touch('touchEnd', from.x, from.y - 80)
     await page.waitForTimeout(300)
     await expect(page.locator('.plan-due-ghost')).toHaveCount(0)
+    expect(await page.evaluate(() => scrollY), 'the finger scrolled the page').toBeGreaterThan(scrolled)
+    // Until the page stops gliding: while it glides, the browser gives a new touch to the scroll, as it does to a person's.
+    await page.waitForFunction(() => new Promise(r => { const y = scrollY; setTimeout(() => r(scrollY === y), 250) }))
 
     // Held, then dragged onto the slot: the block is made.
     const q = await dueDropPoint(page, at)
@@ -341,4 +351,65 @@ test('keyboard: «Planifica» beside a due task opens the dialog with the task, 
   await dialog.getByRole('button', { name: 'Planifica', exact: true }).click()
   await expect(dialog).toBeHidden()
   await expect.poll(() => blockCount(page, today, at, at + 60)).toBe(before + 1)
+  // The new block gets the focus, as a dropped one does.
+  await expect(page.locator(':focus')).toHaveAttribute('data-block', /.+/)
+  await expect(page.locator(':focus')).toContainText(`${hhmm(at)}–${hhmm(at + 60)}`)
+})
+
+// Judgement 01: another day keeps the due date (and the chip says the day), the hours scroll by themselves near the
+// bottom of what can be seen, and a block planned with «Planifica» gets the focus.
+test('dropped on another day: the due date stays and the chip says the day; the hours scroll near their bottom edge', async ({ page }) => {
+  test.skip(test.info().project.name.endsWith('-mobile'), 'the week: one column on a phone')
+  await page.goto('/planning?view=week')
+  await page.waitForLoadState('networkidle')
+  await hydrated(page)
+  const chip = dueChip(page)
+  const href = (await chip.getAttribute('href'))!
+  const taskId = new URL(href, 'http://x').searchParams.get('task')!
+  const due = ((await (await page.request.get(`/api/v1/tasks/${taskId}`)).json()) as { dueDate: string }).dueDate
+  // Another day of this week than the due one (the day after, or before on a Sunday).
+  const other = await page.evaluate((d) => {
+    const cols = [...document.querySelectorAll<HTMLElement>('.plan-day')].map(c => c.dataset.date!)
+    const i = cols.indexOf(d)
+    return cols[i < 6 ? i + 1 : i - 1]!
+  }, due)
+  const at = 20 * 60 + 45
+  const p = await page.evaluate(({ m, date }) => {
+    const scroller = document.querySelector<HTMLElement>('.plan [role=region]')!
+    scroller.scrollTop = m - 120
+    document.querySelector('.plan-due-drag')!.scrollIntoView({ block: 'start' })
+    window.scrollBy(0, -8)
+    const r = document.querySelector<HTMLElement>(`.plan-day[data-date="${date}"]`)!.getBoundingClientRect()
+    return { x: r.left + 12, y: r.top + m + 2 }
+  }, { m: at, date: other })
+  const c = (await chip.boundingBox())!
+  await page.mouse.move(c.x + 20, c.y + c.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(p.x, p.y, { steps: 8 })
+  await expect(page.locator('.plan-due-ghost')).toContainText(`${hhmm(at)}–${hhmm(at + 60)}`)
+  await page.mouse.up()
+  await expect(page.locator(':focus')).toContainText(`${hhmm(at)}–${hhmm(at + 60)}`)
+  expect(((await (await page.request.get(`/api/v1/tasks/${taskId}`)).json()) as { dueDate: string }).dueDate).toBe(due)
+  // The chip is still under its due day and, the next day's block being ahead, says when (with the day if it is the first).
+  if (other > due) await expect(dueChip(page).locator('.plan-due-meta .num')).toHaveText(/\d\d:\d\d$/)
+
+  // Near the bottom of the hours that can be seen, without scrolling anything first: they scroll by themselves.
+  await page.goto('/planning?view=week')
+  await page.waitForLoadState('networkidle')
+  await hydrated(page)
+  const scroller = page.locator('.plan [role=region]')
+  const top = await scroller.evaluate(el => el.scrollTop)
+  const edge = await scroller.evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: Math.min(r.bottom, innerHeight) - 10 }
+  })
+  const d = (await dueChip(page).boundingBox())!
+  await page.mouse.move(d.x + 20, d.y + d.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(edge.x, edge.y - 150, { steps: 6 }) // well inside first
+  await page.mouse.move(edge.x, edge.y, { steps: 4 })
+  await expect.poll(() => scroller.evaluate(el => el.scrollTop), { timeout: 3000 }).toBeGreaterThan(top + 30)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await expect(page.locator('#task-sheet-heading')).toHaveCount(0)
 })

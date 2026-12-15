@@ -14,10 +14,14 @@ export function usePalette() {
 
 export interface PlanTarget { taskId?: string, title?: string, userId?: string, date?: string, time?: string, duration?: number }
 
-/** Plan a block from anywhere (a task row, Today, the palette): one shared dialog mounted in the layout. */
+/**
+ * Plan a block from anywhere (a task row, Today, the palette): one shared dialog mounted in the layout. `saved` is the
+ * last block it planned, so the page that opened it can show it (Planning gives it the focus).
+ */
 export function usePlanTask() {
   const target = useState<PlanTarget | null>('plan-task', () => null)
-  return { target, plan: (t: PlanTarget = {}) => { target.value = { ...t } } }
+  const saved = useState<{ id: string, date: string } | null>('plan-task-saved', () => null)
+  return { target, saved, plan: (t: PlanTarget = {}) => { target.value = { ...t } } }
 }
 
 /** Week navigation registered by the page that shows a week (Planning, Time), driven by ← / → / w. */

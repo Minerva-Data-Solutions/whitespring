@@ -62,7 +62,7 @@ describe('planning grid', () => {
     expect([columnAt(0, 350, 1, 3), columnAt(349, 350, 1, 3)]).toEqual([3, 3])
   })
 
-  it('a due task says when it is planned: its first block of the week, whichever day, and nothing without one', () => {
+  it('a due task says when it is planned: its first block, whichever day; nothing without one', () => {
     const blocks = [
       { taskId: 't', startsAt: at('2026-11-18', 16) },
       { taskId: 't', startsAt: at('2026-11-17', 10) },
@@ -72,15 +72,18 @@ describe('planning grid', () => {
     expect(plannedMark('x', blocks, tz)).toBeNull()
   })
 
-  it('«Planifica» proposes the first free hour of the workday; today, not before now (next quarter)', () => {
+  it('«Planifica» proposes the first free hour of the workday; today, from the next quarter after now', () => {
     const day = [{ start: 540, end: 600 }, { start: 615, end: 690 }]
     expect(freeHour(day, 540, null)).toBe(690)
     expect(freeHour([], 540, null)).toBe(540)
     expect(freeHour([], 540, 611)).toBe(615)
     expect(freeHour(day, 540, 480)).toBe(690)
-    // Nothing free after it: the workday start (or now) all the same, and the dialog warns of the overlap.
+    // A workday start off the quarter starts at the next one (the time field steps by 15 minutes).
+    expect(freeHour([], 550, null)).toBe(555)
+    // Nothing free from there on: the first quarter searched, never one already past (saving it warns of the overlap).
     expect(freeHour([{ start: 540, end: 1440 }], 540, null)).toBe(540)
-    // Late at night there is still a whole hour to offer.
-    expect(freeHour([], 540, 1430)).toBe(1380)
+    expect(freeHour([{ start: 615, end: 1440 }], 540, 600)).toBe(615)
+    // Not even an hour left before midnight: the workday start.
+    expect(freeHour([], 540, 1430)).toBe(540)
   })
 })
