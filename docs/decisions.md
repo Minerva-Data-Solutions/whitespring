@@ -810,6 +810,22 @@ una despesa i un ajust no es migren: ho farà una persona a mà a producció.
 | Socis i equip ([15–16](../product/specs/payroll-dividends.md#decisions-locked)) | INICIAL | participació opcional, els socis actius sumen com a molt el 100 %; arxivats sense registres nous; vincle opcional a una persona interna que no dona accés |
 | UI ([17](../product/specs/payroll-dividends.md#decisions-locked)) | INICIAL | «Personal i socis» al menú de comptabilitat amb Nòmines · Dividends · Empleats · Socis; el servidor calcula CASS, net i cost mentre s'escriu; els percentatges, a Configuració › Nòmines |
 
+## L'arbre de la feina (v0.42.0)
+
+Encàrrec del propietari (2026-12-16): un arbre que creix conforme es treballa, en 3D i que es pugui girar. Camí ràpid:
+[mapa i prototips](../product/plans/work-tree/map.md), [decisió 01](../product/plans/work-tree/decisions/01-concepte-nivells-i-aspecte.md),
+[spec](../product/specs/work-tree.md#decisions-locked).
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| Concepte | CONFIRMAT | un arbre per persona que creix amb el total d'hores registrades a l'empresa |
+| Nivells | CONFIRMAT | 10, a 0 · 5 · 25 · 75 · 200 · 500 · 1.000 · 2.000 · 4.000 · 8.000 h; cada un, un tram igual de creixement |
+| Aspecte | CONFIRMAT | 3D, es pot girar, model simplificat i arrodonit (prototip v3) |
+| Fulles d'avui | INICIAL | una per cada 15 minuts d'avui; la més nova creix amb el temporitzador |
+| Què compta | INICIAL | les sessions de la persona fins ara, menys les de l'àrea personal |
+| Qui el veu | INICIAL | només la persona (o un assistent que actua per ella); es pot amagar; per defecte es veu |
+| Tecnologia | INICIAL | WebGL propi, sense dependències, carregat a part; dibuixa només quan canvia alguna cosa |
+
 ## ADR
 
 ### ADR-1 — Persistència: Drizzle ORM (INICIAL)
