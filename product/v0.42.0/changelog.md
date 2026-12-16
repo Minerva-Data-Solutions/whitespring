@@ -1,8 +1,8 @@
 # Changelog — v0.42.0
 
-Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcció**.
+Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **publicada** (2026-12-16).
 
-## [0.42.0] — sense publicar
+## [0.42.0] — 2026-12-16
 
 ### Added
 
@@ -13,3 +13,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcci�
   persona ([brief](../features/work-tree.md)).
 - `GET /api/v1/me/tree` (també com a eina MCP) i el camp `tree` a `GET /api/v1/today`.
 - Configuració › Temps › «Mostra l'arbre a Avui» (`showWorkTree` a `PATCH /me/preferences`).
+- Migració `0061_work_tree`, només additiva (`user.show_work_tree`, per defecte `true`); cap variable nova.

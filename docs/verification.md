@@ -2,7 +2,7 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.42.0 — l'arbre de la feina (en construcció)
+## v0.42.0 — l'arbre de la feina (publicada 2026-12-16)
 
 | Àmbit | Verificació | Resultat |
 |---|---|---|
@@ -16,6 +16,11 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | Bateria i build | `bun run test` (1.519 en verd, 2 omeses), `bun run typecheck`, `bun run build` (el dibuix és un fitxer a part de 6,8 KB comprimit), `bun run check:docs` | En verd |
 | e2e completa | `bun run build && bun run test:e2e` sobre la branca | En verd (1.478; 50 omeses; 49,7 min) |
 | Revisió independent | Dues rondes de revisió de codi sobre la branca. La primera va trobar que, exactament a les 5 h, la llavor ja no es veia i el brot encara no: l'illa quedava buida fins al minut següent. Ara el brot neix amb una mida visible i una prova cobreix el llindar. La segona ronda no hi troba errors | Corregit |
+
+Publicada el 2026-12-16: PR #33 fusionada a `main` (`ecbf773`, també a `minerva`), etiqueta i release `v0.42.0`, i
+desplegament a Dokploy en 1 min 46 s. `/ready` respon 200, és a dir, les 62 migracions (fins a la `0061`) són aplicades;
+l'OpenAPI de producció ja publica `GET /me/tree`, que sense sessió respon 401. Minervaly ha respost 200 durant tot el
+desplegament.
 
 ## v0.41.0 — nòmines i dividends (publicada 2026-12-15)
 

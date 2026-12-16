@@ -14,4 +14,4 @@ en deu nivells (de la llavor a l'arbre centenari, 8.000 h), amb una fulla nova p
 | Canvis | [changelog](changelog.md) |
 | Proves | [docs/verification.md](../../docs/verification.md) |
 
-**Estat:** en construcció (2026-12-16).
+**Estat:** publicada (2026-12-16): [PR #33](https://github.com/Minerva-Data-Solutions/whitespring/pull/33), release `v0.42.0`.
