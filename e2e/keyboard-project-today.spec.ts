@@ -275,3 +275,34 @@ test('Today: J → S on the task list; with a timeline move, one ⌘Z undoes onl
     await page.request.patch('/api/v1/tasks', { data: { items, set: { status: 'done' } }, headers: { 'Idempotency-Key': `kf7-${Date.now()}` } })
   }
 })
+
+// v0.43.0: «Ara» shows only the work tree; its numbers and my hours of today are one tap or «Detall» away. A drag
+// only turns the tree, and closing the detail gives the focus back.
+test('the work tree in «Ara»: a drag turns it, a tap or «Detall» opens its numbers', async ({ page }) => {
+  await page.goto('/today')
+  await ready(page)
+  const tree = page.locator('.today-tree canvas')
+  await expect(tree).toBeVisible()
+  await expect(page.locator('#today-now').getByText('treballades a l\'empresa')).toBeHidden() // only in the detail
+  const detail = page.getByRole('dialog', { name: 'L\'arbre de la feina' })
+  const box = (await tree.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2, { steps: 6 })
+  await page.mouse.up()
+  await expect(detail).toBeHidden()
+  await tree.click()
+  await expect(detail).toBeVisible()
+  await expect(detail).toContainText('treballades a l\'empresa')
+  await expect(detail).toContainText('Registrat')
+  await page.keyboard.press('Escape')
+  await expect(detail).toBeHidden()
+  const more = page.getByRole('button', { name: 'Detall de l\'arbre i de les hores d\'avui' })
+  await more.focus()
+  await page.keyboard.press('Enter')
+  await expect(detail).toBeVisible()
+  const r = await new AxeBuilder({ page }).include('dialog[open]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+  expect(r.violations.map(v => `${v.impact} ${v.id}`)).toEqual([])
+  await page.keyboard.press('Escape')
+  await expect(more).toBeFocused()
+})
