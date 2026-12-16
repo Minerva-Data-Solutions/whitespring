@@ -69,6 +69,9 @@ const h = computed(() => props.day.hours)
 const registered = computed(() => h.value.registeredMinutes + (running.value ? Math.max(0, Math.floor((props.nowMs - ms(props.day.serverNow)) / 60_000)) : 0))
 const fill = computed(() => (h.value.workdayMinutes ? Math.min(100, h.value.plannedMinutes / h.value.workdayMinutes * 100) : 0))
 const over = computed(() => h.value.workdayMinutes != null && h.value.plannedMinutes > h.value.workdayMinutes)
+// L'arbre de la feina (v0.42.0), unless I hid it in my preferences.
+const me = useMe()
+const tree = computed(() => (me.value?.showWorkTree === false ? null : props.day.tree ?? null))
 </script>
 
 <template>
@@ -113,6 +116,8 @@ const over = computed(() => h.value.workdayMinutes != null && h.value.plannedMin
       <span class="text-sm"><strong>{{ t('today.now.after') }}</strong> · {{ t('today.now.inTime', { d: next.in }) }}</span>
       <span><strong class="num text-base">{{ next.range }}</strong> {{ next.label }}</span>
     </div>
+
+    <LazyTodayTree v-if="tree" class="flex-1" :tree="tree" :now-ms="nowMs" :server-now="day.serverNow" />
 
     <div class="rounded-[10px] bg-base-100 px-3 py-2.5 grid gap-1.5" role="group" :aria-label="t('today.hours.label')">
       <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 text-sm">

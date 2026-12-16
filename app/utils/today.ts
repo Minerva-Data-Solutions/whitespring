@@ -28,6 +28,8 @@ export interface TodayDay {
   now: { kind: 'running' | 'block' | 'busy' | 'suggest' | 'empty', taskId: string | null, since: string | null, blockId: string | null, busyUntil: string | null }
   next: { kind: 'block' | 'busy', startsAt: string, endsAt: string, blockId: string | null } | null
   hours: { workdayMinutes: number | null, plannedMinutes: number, pendingSpanMinutes: number, registeredMinutes: number }
+  /** L'arbre de la feina (v0.42.0); null for agents. */
+  tree?: import('#shared/utils/work-tree').WorkTree | null
   attention: TodayAttention[], attentionTotal: number
   timeline: { from: string, to: string, blocks: TodayBlock[], sessions: TodaySession[], busy: TodayBusy[] }
   conflicts: TodayConflict[], tasks: TodayTask[], toSchedule: string[]
