@@ -1,4 +1,12 @@
 {
+  "v0.42.0": {
+    "status": "planned",
+    "date": null,
+    "theme": "L'arbre de la feina",
+    "features": [
+      "work-tree"
+    ]
+  },
   "v0.41.0": {
     "status": "released",
     "date": "2026-12-15",
