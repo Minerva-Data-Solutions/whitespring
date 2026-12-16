@@ -62,6 +62,7 @@ import { generateVapidKeys, publicPushConfig } from '../server/services/push/vap
 import { completePasswordReset, createResetLink, peekPasswordReset } from '../server/services/password-reset'
 import { approveProposal, createProposal, editProposal, getProposal, listProposals, rejectProposal } from '../server/services/proposals'
 import { attention } from '../server/services/attention'
+import { getWorkTree } from '../server/services/work-tree'
 import { addParticipant, archiveThread, createThread, getThread, inbox, listMessages, listThreads, markThreadRead, postMessage } from '../server/services/agent-threads'
 import { taskBoard } from '../server/services/task-board'
 import { acceptSuggestion, getSuggestion, listSuggestions, rejectSuggestion, requestDescription, suggestDescription } from '../server/services/description-suggestions'
@@ -764,6 +765,7 @@ beforeAll(async () => {
   r('getThread', await getThread(admin, th.id))
   r('listThreads', await listThreads(admin))
   r('myAttention', await attention(admin))
+  r('myWorkTree', await getWorkTree(admin))
   // Descriptions with an agent (block-editor 04)
   r('requestDescription', await requestDescription(admin, { resource: { type: 'task', id: task.id }, agentId: bot.userId, instruction: 'Ordena-ho', quote: 'Build' }))
   const sug = r('suggestDescription', await suggestDescription(bot, { resource: { type: 'task', id: task.id }, body: '- [ ] Pas', baseVersion: (await getTask(admin, task.id)).version, note: 'Nota' })) as { id: string }

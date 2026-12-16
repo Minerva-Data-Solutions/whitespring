@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototip · L'arbre de la feina</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #2a2521; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'DM Sans', system-ui, sans-serif; font-size: 14px; color: var(--foreground, #2a2521); }
+  .wrap { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); max-width: 1120px; margin: 0 auto; }
+  @media (min-width: 980px) { .wrap { grid-template-columns: minmax(0, 560px) minmax(0, 1fr); align-items: start; } }
+
+  /* The «Ara» card, as it looks on Today (two themes). */
+  .card { border-radius: 14px; border: 1.5px solid var(--edge); padding: 16px; display: grid; gap: 12px; background: var(--card-bg); color: var(--card-fg); }
+  .theme-dark { --card-bg: #2E4A3E; --card-fg: #F2ECE0; --inner: #23392F; --edge: #1a2a23; --btn: #3a5a4c; --primary: #C9B6F2; --primary-fg: #1d1a2a; --muted: #cfd8cf; --meter: #C9B6F2; }
+  .theme-light { --card-bg: #DDE8D3; --card-fg: #342F2B; --inner: #FBF8F2; --edge: #342F2B; --btn: #FBF8F2; --primary: #4D5575; --primary-fg: #fff; --muted: #5d5650; --meter: #4D5575; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  h2 { margin: 0; font-size: 16px; }
+  .pill { border-radius: 999px; padding: 2px 10px; font-size: 13px; background: var(--inner); border: 1.5px solid var(--edge); font-variant-numeric: tabular-nums; }
+  .title { font-size: 20px; font-weight: 700; margin: 0; line-height: 1.2; }
+  .sub { font-size: 13px; margin: 4px 0 0; display: flex; gap: 8px; align-items: center; }
+  .badge { border: 1.5px solid var(--edge); border-radius: 6px; padding: 0 6px; font-size: 12px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .btn { font: inherit; font-weight: 600; min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1.5px solid var(--edge); background: var(--btn); color: inherit; cursor: pointer; }
+  .btn.primary { background: var(--primary); color: var(--primary-fg); box-shadow: 2px 2px 0 var(--edge); }
+  .btn.ghost { background: transparent; border-color: transparent; text-decoration: underline; }
+
+  /* The tree. */
+  .tree { position: relative; border-radius: 10px; background: var(--inner); overflow: hidden; }
+  .tree canvas { display: block; width: 100%; height: 270px; cursor: grab; touch-action: none; outline: none; }
+  .tree canvas:active { cursor: grabbing; }
+  .tree canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--primary); border-radius: 10px; }
+  .tree .lvl { position: absolute; left: 12px; top: 10px; pointer-events: none; display: grid; gap: 2px; }
+  .tree .lvl b { font-size: 15px; }
+  .tree .lvl span { font-size: 12px; color: var(--muted); }
+  .tree .today { position: absolute; right: 12px; top: 10px; font-size: 12px; font-weight: 600; pointer-events: none; display: flex; align-items: center; gap: 6px; }
+  .tree .today i { width: 10px; height: 10px; border-radius: 3px; background: #c4ec5a; border: 1.5px solid var(--edge); display: inline-block; }
+  .tree .foot { padding: 0 12px 10px; display: grid; gap: 4px; }
+  .tree .foot .bar { height: 8px; border-radius: 999px; border: 1.5px solid var(--edge); background: transparent; overflow: hidden; }
+  .tree .foot .bar div { height: 100%; background: #8fbf6f; transition: width .4s ease; }
+  .tree .foot p { margin: 0; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .tree .hint { position: absolute; right: 12px; top: 30px; font-size: 11px; color: var(--muted); pointer-events: none; }
+  .toast { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%) scale(.9); opacity: 0; background: var(--card-bg); border: 1.5px solid var(--edge); border-radius: 10px; padding: 8px 14px; font-weight: 700; box-shadow: 3px 3px 0 var(--edge); transition: opacity .3s, transform .3s; pointer-events: none; white-space: nowrap; }
+  .toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+  .hours { border-radius: 10px; background: var(--inner); padding: 10px 12px; display: grid; gap: 6px; font-size: 13px; }
+  .meter { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+  .meter .track { height: 12px; border-radius: 999px; border: 1.5px solid var(--edge); overflow: hidden; }
+  .meter .track div { height: 100%; width: 37%; background: var(--meter); }
+  .hours p { margin: 0; font-size: 12px; }
+
+  /* Simulation controls: not part of the product. */
+  .panel { border: 1.5px dashed var(--border, #b9b1a3); border-radius: 14px; padding: 16px; display: grid; gap: 14px; }
+  .panel h3 { margin: 0; font-size: 14px; }
+  .panel p.note { margin: 0; font-size: 12px; opacity: .8; }
+  .ctl { display: grid; gap: 6px; }
+  .ctl label { font-weight: 600; font-size: 13px; display: flex; justify-content: space-between; gap: 8px; }
+  .ctl input[type=range] { width: 100%; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font: inherit; font-size: 12px; border: 1.5px solid currentColor; background: transparent; color: inherit; border-radius: 999px; padding: 2px 10px; cursor: pointer; }
+  .chip[aria-pressed=true] { background: var(--foreground, #2a2521); color: var(--background, #fff); }
+
+  .levels { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+  @media (min-width: 980px) { .levels { grid-template-columns: repeat(10, minmax(0, 1fr)); } }
+  .lv { font: inherit; color: inherit; border: 1.5px solid var(--border, #b9b1a3); border-radius: 10px; padding: 6px; background: transparent; cursor: pointer; text-align: left; display: grid; gap: 2px; }
+  .lv img { width: 100%; aspect-ratio: 1; border-radius: 6px; background: #EFE8DA; }
+  .lv b { font-size: 12px; }
+  .lv span { font-size: 11px; opacity: .8; }
+  .lv small { font-size: 11px; opacity: .75; line-height: 1.25; }
+  .lv[aria-current=true] { border-color: var(--foreground, #2a2521); border-width: 2px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div class="wrap">
+  <section id="card" class="card theme-dark" aria-labelledby="h-now">
+    <div class="row"><h2 id="h-now">Ara</h2><span class="pill">● en marxa <b id="clock">1:47:14</b></span></div>
+    <div>
+      <p class="title">Marketing, ofertes i propostes</p>
+      <p class="sub">Minerva <span class="badge">En curs</span> <b>Prioritat Normal</b></p>
+    </div>
+    <div class="btns"><button class="btn primary" type="button">⏸ Atura</button><button class="btn" type="button">Canvia de tasca…</button><button class="btn ghost" type="button">Completa i atura</button></div>
+
+    <div class="tree">
+      <canvas id="c" tabindex="0" role="img" aria-label=""></canvas>
+      <div class="lvl"><b id="lvName">Nivell 5 · Arbre jove</b><span id="lvTotal">312 h a l'empresa</span></div>
+      <div class="today" id="todayTag"><i aria-hidden="true"></i><span id="todayTxt">+2 h 06 avui</span></div>
+      <div class="hint" aria-hidden="true">Arrossega per girar-lo</div>
+      <div class="foot"><div class="bar" aria-hidden="true"><div id="lvBar"></div></div><p id="lvNext">Falten 188 h per a «Arbre»</p></div>
+      <div class="toast" id="toast" role="status"></div>
+    </div>
+
+    <div class="hours">
+      <div class="meter"><div class="track"><div></div></div><b>3 h planificades de 8 h</b></div>
+      <p>5 h de la jornada sense planificar</p>
+      <p>Registrat <b id="regToday">2 h 06</b> · blocs pendents: <b>0 min</b> de franja</p>
+    </div>
+  </section>
+
+  <aside class="panel" aria-label="Simulació del prototip">
+    <h3>Simulació (no és part del producte)</h3>
+    <div class="ctl">
+      <label for="total">Hores totals a l'empresa <output id="totalOut">312 h</output></label>
+      <input id="total" type="range" min="0" max="1000" step="1">
+    </div>
+    <div class="ctl">
+      <label for="today">Hores registrades avui <output id="todayOut">2 h 06</output></label>
+      <input id="today" type="range" min="0" max="600" step="1" value="126">
+    </div>
+    <div class="ctl">
+      <span style="font-weight:600;font-size:13px">Temporitzador accelerat (1 s = 10 min)</span>
+      <div class="chips"><button class="chip" id="run" type="button" aria-pressed="false">▶ Simula hores</button></div>
+    </div>
+    <div class="ctl">
+      <span style="font-weight:600;font-size:13px">Persona (cada una té el seu arbre)</span>
+      <div class="chips" id="people"></div>
+    </div>
+    <div class="ctl">
+      <span style="font-weight:600;font-size:13px">Tema</span>
+      <div class="chips"><button class="chip" data-theme="dark" type="button" aria-pressed="true">Fosc (com la captura)</button><button class="chip" data-theme="light" type="button" aria-pressed="false">Clar</button></div>
+    </div>
+    <p class="note">Arrossega l'arbre per girar-lo; amb el focus a sobre, les fletxes també el giren i Inici el recentra. Doble clic: recentra. Si tens «reduir el moviment», no gira sol.</p>
+  </aside>
+
+  <div class="levels" id="levels" aria-label="Els 10 nivells"></div>
+</div>
+
+<script type="module">
+import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+
+// ── Levels: hours of registered work at the company. A full-time year is about 1.700 h. ──
+const LEVELS = [
+  { h: 0, name: 'Llavor', adds: 'Una llavor a terra' },
+  { h: 5, name: 'Brot', adds: 'Treu el cap' },
+  { h: 25, name: 'Plançó', adds: 'Tija i primeres fulles' },
+  { h: 75, name: 'Arbret', adds: 'Primeres branques' },
+  { h: 200, name: 'Arbre jove', adds: 'La copa s\'omple' },
+  { h: 500, name: 'Arbre', adds: 'Flors' },
+  { h: 1000, name: 'Arbre gran', adds: 'Fruits' },
+  { h: 2000, name: 'Arbre madur', adds: 'Arrels a la vista' },
+  { h: 4000, name: 'Arbre vell', adds: 'Pedres i molsa' },
+  { h: 8000, name: 'Arbre centenari', adds: 'Fulles daurades' },
+]
+const N = LEVELS.length - 1
+const levelOf = h => { let i = 0; while (i < N && h >= LEVELS[i + 1].h) i++; return i }
+// Growth 0…1: each level is an equal step, so the early levels come fast and the late ones take years.
+const growth = h => { if (h >= LEVELS[N].h) return 1; const i = levelOf(h); return (i + (h - LEVELS[i].h) / (LEVELS[i + 1].h - LEVELS[i].h)) / N }
+const fmtH = h => `${new Intl.NumberFormat('ca').format(Math.floor(h))} h`
+const fmtMin = m => { m = Math.round(m); const h = Math.floor(m / 60), r = m % 60; return h ? `${h} h ${String(r).padStart(2, '0')}` : `${r} min` }
+const clamp01 = x => Math.max(0, Math.min(1, x))
+
+// ── A seeded random generator: the same person always gets the same tree. ──
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
+
+// ── The whole life of one tree, planned once. Every piece has a birth (0…1): growing only ever adds, never reshuffles. ──
+const UP = new THREE.Vector3(0, 1, 0)
+const MAXD = 4, NSEG = [6, 5, 4, 3, 2], GAP = [0.045, 0.035, 0.03, 0.03, 0.03], DUR = [0.06, 0.05, 0.05, 0.05, 0.05], CHILD = [1, 0.7, 0.58, 0.45], JIT = [0.05, 0.06, 0.07, 0.08]
+const ANG = [[0.8, 0.35], [0.5, 0.4], [0.45, 0.4], [0.4, 0.4]], RATIO = [0.82, 0.74, 0.72, 0.7], LEAF = [0, 0.52, 0.5, 0.46, 0.4]
+function plan(seed) {
+  const r = rng(seed), segs = [], tips = []
+  let az = r() * 6.28
+  const lean = new THREE.Vector3(r() - 0.5, 0, r() - 0.5).multiplyScalar(0.25)
+  function branch(start, dir, depth, birth, nSeg, segLen, rBase) {
+    const pos = start.clone(), d = dir.clone()
+    for (let k = 0; k < nSeg; k++) {
+      d.add(new THREE.Vector3(r() - 0.5, (r() - 0.5) * 0.3, r() - 0.5).multiplyScalar(depth === 0 ? 0.16 : 0.38))
+      if (depth === 0) d.add(lean.clone().multiplyScalar(0.12)); else d.y += 0.06
+      d.normalize()
+      const len = segLen * (0.85 + r() * 0.3) * (1 - k / (nSeg * 2.4))
+      const end = pos.clone().addScaledVector(d, len)
+      const b = birth + k * GAP[depth]
+      segs.push({ a: pos.clone(), dir: d.clone(), len, depth, birth: b, dur: DUR[depth], r: rBase * (1 - (k / nSeg) * 0.65) })
+      if (depth === 0) for (const side of [-1, 1]) tips.push(tip(r, end, b + 0.01, 0.3, depth, b + 0.26, side))
+      if (depth < MAXD && k >= (depth === 0 ? 2 : 0) && r() < CHILD[depth]) {
+        const count = depth === 0 ? (k === nSeg - 1 ? 3 : 1) : (r() < 0.4 ? 2 : 1)
+        for (let c = 0; c < count; c++) {
+          az += 2.39996 + (r() - 0.5) * 0.6
+          const ang = ANG[depth][0] + r() * ANG[depth][1]
+          const perp = new THREE.Vector3().crossVectors(d, Math.abs(d.y) < 0.9 ? UP : new THREE.Vector3(1, 0, 0)).normalize().applyAxisAngle(d, az)
+          const cd = d.clone().multiplyScalar(Math.cos(ang)).addScaledVector(perp, Math.sin(ang)).normalize()
+          branch(end, cd, depth + 1, b + DUR[depth] + r() * JIT[depth], Math.max(1, NSEG[depth + 1] - (k > nSeg / 2 ? 1 : 0)), segLen * RATIO[depth], rBase * 0.58 * (1 - (k / nSeg) * 0.45))
+        }
+      }
+      if (depth >= 2 && (k === nSeg - 1 || r() < 0.45)) tips.push(tip(r, end, b + DUR[depth] * 0.6, LEAF[depth], depth))
+      else if (depth === 1 && k === nSeg - 1) tips.push(tip(r, end, b + DUR[depth] * 0.6, LEAF[1], depth))
+      pos.copy(end)
+    }
+  }
+  branch(new THREE.Vector3(0, 0, 0), UP.clone(), 0, 1 / N, NSEG[0], 0.5, 0.34)
+  const roots = Array.from({ length: 6 }, (_, i) => { const a = (i / 6) * 6.28 + r() * 0.6; return { dir: new THREE.Vector3(Math.cos(a), -0.22 - r() * 0.15, Math.sin(a)).normalize(), len: 0.9 + r() * 0.6, t: r() } })
+  const stones = Array.from({ length: 5 }, () => { const a = r() * 6.28, d = 1.05 + r() * 0.55; return { pos: new THREE.Vector3(Math.cos(a) * d, 0.04, Math.sin(a) * d), s: 0.09 + r() * 0.1, t: r(), rot: r() * 3 } })
+  return { segs, tips, roots, stones }
+}
+function tip(r, pos, birth, size, depth, until = null, side = 0) {
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(r() * 3, r() * 3, r() * 3))
+  const off = new THREE.Vector3(r() - 0.5, r() * 0.6 - 0.1, r() - 0.5).normalize()
+  return { pos: pos.clone(), birth, size, depth, until, side, q, shade: Math.floor(r() * 4), off,
+    flower: r() < 0.38 ? r() : null, fruit: r() < 0.2 ? r() : null, gold: r() < 0.3, order: r() }
+}
+
+// ── Colours per theme. ──
+const PAL = {
+  dark: { wood: '#7d5a3f', woodNew: '#b98d5c', leaf: ['#7fae67', '#6a9c58', '#93c07a', '#5b8c4f'], today: '#c4ec5a', flower: ['#E1C4E5', '#f4c9d6', '#fff6ee'], fruit: '#E0A93B', gold: ['#d9b44a', '#e9c763'], soil: '#6b4f3a', grass: '#7f9f6e', stone: '#a9a196', seed: '#9b7650', ink: '#141210' },
+  light: { wood: '#7a5a40', woodNew: '#b08a5f', leaf: ['#7fa86a', '#6c9a5c', '#97bd7c', '#5d8a52'], today: '#b7e24a', flower: ['#d9b3df', '#f0bfcf', '#fffaf3'], fruit: '#E0A93B', gold: ['#d4ad3f', '#e6c25e'], soil: '#8a6a4e', grass: '#A9C79A', stone: '#b9b1a3', seed: '#9b7650', ink: '#2a2521' },
+}
+
+// ── Shared geometry: a tapered six-sided log with its base at 0, a low-poly blob, a seed. ──
+const CYL = new THREE.CylinderGeometry(0.78, 1, 1, 6, 1).translate(0, 0.5, 0)
+const BLOB = new THREE.IcosahedronGeometry(1, 0)
+const BALL = new THREE.IcosahedronGeometry(1, 1)
+const STONE = new THREE.DodecahedronGeometry(1, 0)
+const solid = () => new THREE.MeshLambertMaterial({ flatShading: true })
+const inkMat = c => new THREE.MeshBasicMaterial({ color: c, side: THREE.BackSide })
+
+function makePlinth(pal) {
+  const g = new THREE.Group()
+  const soil = new THREE.Mesh(new THREE.CylinderGeometry(1.95, 1.7, 0.5, 9), new THREE.MeshLambertMaterial({ color: pal.soil, flatShading: true }))
+  soil.position.y = -0.31
+  const grass = new THREE.Mesh(new THREE.CylinderGeometry(1.97, 1.97, 0.1, 9), new THREE.MeshLambertMaterial({ color: pal.grass, flatShading: true }))
+  grass.position.y = -0.05
+  for (const m of [soil, grass]) { g.add(m); const e = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: pal.ink })); e.position.copy(m.position); g.add(e) }
+  return g
+}
+
+// Builds the tree at growth p. `p0` is the growth before today: what was born since is today's wood.
+function buildTree(P, p, p0, todayMin, pal) {
+  const root = new THREE.Group()
+  root.add(makePlinth(pal))
+  const s = 0.34 + 0.66 * Math.pow(p, 0.9)
+  const tree = new THREE.Group(); tree.scale.setScalar(s); root.add(tree)
+  const ow = 0.03 / s
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color()
+  let maxY = 0
+
+  // Seed (level 0 only), outside the tree's scale.
+  if (p < 1 / N) {
+    const seed = new THREE.Mesh(BALL, new THREE.MeshLambertMaterial({ color: pal.seed, flatShading: true }))
+    seed.scale.set(0.2, 0.15, 0.17); seed.position.y = 0.03
+    const out = new THREE.Mesh(BALL, inkMat(pal.ink)); out.scale.set(0.225, 0.175, 0.195); out.position.copy(seed.position)
+    root.add(seed, out)
+    maxY = 0.2
+  }
+
+  // Wood: trunk, branches and, from «Arbre madur», roots.
+  const segs = P.segs.filter(g => p > g.birth)
+  const rootOn = p >= 7 / N ? P.roots.filter(rt => p >= 7 / N + rt.t * 0.04) : []
+  const nW = segs.length + rootOn.length
+  if (nW) {
+    const wood = new THREE.InstancedMesh(CYL, solid(), nW), wInk = new THREE.InstancedMesh(CYL, inkMat(pal.ink), nW)
+    let i = 0
+    for (const g of segs) {
+      const grow = clamp01((p - g.birth) / g.dur), thick = 0.3 + 0.7 * clamp01((p - g.birth) / 0.45)
+      const r = g.r * thick, L = g.len * grow + (grow === 1 ? r * 0.4 : 0)
+      q.setFromUnitVectors(UP, g.dir)
+      wood.setMatrixAt(i, m.compose(g.a, q, sc.set(r, L, r)))
+      wInk.setMatrixAt(i, m.compose(v.copy(g.a).addScaledVector(g.dir, -ow * 0.5), q, sc.set(r + ow, L + ow, r + ow)))
+      wood.setColorAt(i, col.set(g.birth > p0 ? pal.woodNew : pal.wood))
+      maxY = Math.max(maxY, g.a.y + g.dir.y * L)
+      i++
+    }
+    for (const rt of rootOn) {
+      const grow = clamp01((p - 7 / N) / 0.15), r = 0.16 * (0.5 + 0.5 * grow)
+      q.setFromUnitVectors(UP, rt.dir)
+      wood.setMatrixAt(i, m.compose(v.set(0, 0.12, 0), q, sc.set(r, rt.len * grow, r)))
+      wInk.setMatrixAt(i, m.compose(v.set(0, 0.12, 0), q, sc.set(r + ow, rt.len * grow + ow, r + ow)))
+      wood.setColorAt(i, col.set(pal.wood)); i++
+    }
+    tree.add(wInk, wood)
+  }
+
+  // Leaves, flowers, fruit.
+  const leaves = P.tips.filter(t => p > t.birth && (t.until == null || p < t.until))
+  if (leaves.length) {
+    const lm = new THREE.InstancedMesh(BLOB, solid(), leaves.length), li = new THREE.InstancedMesh(BLOB, inkMat(pal.ink), leaves.length)
+    const deco = []
+    leaves.forEach((t, i) => {
+      const grow = clamp01((p - t.birth) / 0.08), full = 1 + 0.3 * clamp01((p - t.birth) / 0.4)
+      let size = t.size * (0.35 + 0.65 * grow) * full
+      const pos = t.depth === 0 ? v.copy(t.pos).add(new THREE.Vector3(t.side * size * 0.9, size * 0.2, 0)) : v.copy(t.pos)
+      const sy = t.depth === 0 ? 0.45 : 0.78
+      lm.setMatrixAt(i, m.compose(pos, t.q, sc.set(size, size * sy, size)))
+      li.setMatrixAt(i, m.compose(pos, t.q, sc.set(size + ow, size * sy + ow, size + ow)))
+      const gold = p >= 1 && t.gold
+      lm.setColorAt(i, col.set(gold ? pal.gold[t.shade % 2] : t.birth > p0 ? pal.today : pal.leaf[t.shade]))
+      maxY = Math.max(maxY, pos.y + size)
+      if (t.depth > 0 && t.flower != null && p >= 5 / N + t.flower * 0.08) deco.push({ pos: pos.clone().addScaledVector(t.off, size * 0.92), s: 0.075 + 0.04 * clamp01((p - 5 / N) / 0.1), c: pal.flower[Math.floor(t.flower * 30) % 3] })
+      if (t.depth > 0 && t.fruit != null && p >= 6 / N + t.fruit * 0.08) deco.push({ pos: pos.clone().add(new THREE.Vector3(t.off.x * size * 0.55, -size * 0.82, t.off.z * size * 0.55)), s: 0.085, c: pal.fruit })
+    })
+    tree.add(li, lm)
+    if (deco.length) {
+      const dm = new THREE.InstancedMesh(BLOB, solid(), deco.length), di = new THREE.InstancedMesh(BLOB, inkMat(pal.ink), deco.length)
+      deco.forEach((d, i) => { dm.setMatrixAt(i, m.compose(d.pos, q.identity(), sc.setScalar(d.s))); di.setMatrixAt(i, m.compose(d.pos, q, sc.setScalar(d.s + ow * 0.8))); dm.setColorAt(i, col.set(d.c)) })
+      tree.add(di, dm)
+    }
+  }
+
+  // Today's leaves: one per 15 minutes registered today, the last one growing while the timer runs.
+  const count = Math.min(48, Math.ceil(todayMin / 15))
+  if (count > 0) {
+    const host = leaves.filter(t => t.depth > 0).sort((a, b) => a.order - b.order)
+    const top = segs.length ? segs[segs.length - 1] : null
+    const tm = new THREE.InstancedMesh(BLOB, solid(), count), ti = new THREE.InstancedMesh(BLOB, inkMat(pal.ink), count)
+    const r = rng(7)
+    for (let i = 0; i < count; i++) {
+      const last = i === count - 1, frac = last && todayMin % 15 ? (todayMin % 15) / 15 : 1
+      const size = (0.11 / s) * (0.35 + 0.65 * frac)
+      let pos
+      if (host.length) { const h = host[(i * 7) % host.length]; const g = clamp01((p - h.birth) / 0.08); pos = h.pos.clone().add(new THREE.Vector3(r() - 0.5, r() * 0.7, r() - 0.5).normalize().multiplyScalar(h.size * (0.35 + 0.65 * g) * 0.95)) }
+      else if (top) pos = top.a.clone().addScaledVector(top.dir, top.len * clamp01((p - top.birth) / top.dur)).add(new THREE.Vector3((r() - 0.5) * 0.3, r() * 0.15, (r() - 0.5) * 0.3))
+      else pos = new THREE.Vector3((r() - 0.5) * 0.25 / s, (0.16 + r() * 0.1) / s, (r() - 0.5) * 0.25 / s)
+      const rq = new THREE.Quaternion().setFromEuler(new THREE.Euler(r() * 3, r() * 3, r() * 3))
+      tm.setMatrixAt(i, m.compose(pos, rq, sc.set(size, size * 0.7, size)))
+      ti.setMatrixAt(i, m.compose(pos, rq, sc.set(size + ow * 0.8, size * 0.7 + ow * 0.8, size + ow * 0.8)))
+      tm.setColorAt(i, col.set(pal.today))
+    }
+    tree.add(ti, tm)
+  }
+
+  // Stones and moss from «Arbre vell».
+  if (p >= 8 / N) for (const st of P.stones) {
+    if (p < 8 / N + st.t * 0.06) continue
+    const g = new THREE.Mesh(STONE, new THREE.MeshLambertMaterial({ color: st.t > 0.5 ? pal.stone : pal.leaf[3], flatShading: true }))
+    g.scale.set(st.s * 1.3, st.s * 0.8, st.s); g.position.copy(st.pos); g.rotation.y = st.rot
+    const o = new THREE.Mesh(STONE, inkMat(pal.ink)); o.scale.set(st.s * 1.3 + 0.025, st.s * 0.8 + 0.025, st.s + 0.025); o.position.copy(st.pos); o.rotation.y = st.rot
+    root.add(o, g)
+  }
+  return { root, height: maxY * s }
+}
+
+// Camera framing: close on a seed, far on an old tree, so you can tell the size from the soil it stands on.
+function frame(height) { const size = Math.max(height + 0.5, 1.4); return { y: Math.max(0.15, height * 0.42), dist: size * 1.6 + 2.2 } }
+
+function lights(scene) {
+  scene.add(new THREE.HemisphereLight('#fff6e8', '#5b4a3a', 2.1))
+  const sun = new THREE.DirectionalLight('#ffffff', 2.4); sun.position.set(4, 8, 5); scene.add(sun)
+}
+
+// ── State ──
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+const PEOPLE = [{ name: 'Persona A', seed: 11 }, { name: 'Persona B', seed: 2024 }, { name: 'Persona C', seed: 77 }]
+const state = { total: 312, today: 126, seed: PEOPLE[0].seed, theme: 'dark', running: false }
+let P = plan(state.seed)
+const toH = x => Math.round((Math.pow(10, x / 250) - 1) * 100) / 100
+const toX = h => Math.round(Math.log10(h + 1) * 250)
+
+// ── Main view ──
+const canvas = document.getElementById('c')
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+const scene = new THREE.Scene(); lights(scene)
+const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100)
+camera.position.set(6, 3.2, 8)
+const controls = new OrbitControls(camera, canvas)
+Object.assign(controls, { enableZoom: false, enablePan: false, enableDamping: !reduce, dampingFactor: 0.08, minPolarAngle: 0.85, maxPolarAngle: 1.5, rotateSpeed: 0.8, autoRotateSpeed: 0.7 })
+let current = null, want = { y: 1, dist: 8 }, lastLevel = levelOf(state.total), idleUntil = 0
+controls.addEventListener('start', () => { idleUntil = performance.now() + 6000 })
+
+function rebuild() {
+  if (current) { scene.remove(current); current.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.material) o.material.dispose?.() }) }
+  const p = growth(state.total), p0 = growth(Math.max(0, state.total - state.today / 60))
+  const t = buildTree(P, p, p0, state.today, PAL[state.theme])
+  current = t.root; scene.add(current)
+  want = frame(t.height)
+  if (snap) { controls.target.set(0, want.y, 0); recentre(); snap = false }
+  updateText()
+}
+let snap = true
+function updateText() {
+  const h = state.total, i = levelOf(h), next = LEVELS[i + 1]
+  document.getElementById('lvName').textContent = `Nivell ${i + 1} · ${LEVELS[i].name}`
+  document.getElementById('lvTotal').textContent = `${fmtH(h)} treballades a l'empresa`
+  document.getElementById('lvBar').style.width = `${next ? ((h - LEVELS[i].h) / (next.h - LEVELS[i].h)) * 100 : 100}%`
+  document.getElementById('lvNext').textContent = next ? `Falten ${fmtH(Math.ceil(next.h - h))} per a «${next.name}»` : 'Nivell màxim'
+  document.getElementById('todayTxt').textContent = `+${fmtMin(state.today)} avui`
+  document.getElementById('todayTag').style.visibility = state.today ? 'visible' : 'hidden'
+  document.getElementById('regToday').textContent = fmtMin(state.today)
+  document.getElementById('totalOut').textContent = fmtH(h)
+  document.getElementById('todayOut').textContent = fmtMin(state.today)
+  canvas.setAttribute('aria-label', `L'arbre de la teva feina: nivell ${i + 1} de 10, ${LEVELS[i].name}. ${fmtH(h)} a l'empresa, ${fmtMin(state.today)} avui.`)
+  document.querySelectorAll('.lv').forEach((b, k) => b.setAttribute('aria-current', String(k === i)))
+  if (i > lastLevel) { const el = document.getElementById('toast'); el.textContent = `Nou nivell: ${LEVELS[i].name}`; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 2200) }
+  lastLevel = i
+}
+
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight
+  if (canvas.width !== Math.floor(w * renderer.getPixelRatio())) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix() }
+}
+function loop(now) {
+  resize()
+  // Ease the framing towards the tree's new size, keeping the angle the person chose.
+  const k = reduce ? 1 : 0.08
+  controls.target.y += (want.y - controls.target.y) * k
+  const off = camera.position.clone().sub(controls.target), d = off.length()
+  off.setLength(d + (want.dist - d) * k); camera.position.copy(controls.target).add(off)
+  controls.autoRotate = !reduce && state.running && now > idleUntil
+  controls.update()
+  renderer.render(scene, camera)
+  requestAnimationFrame(loop)
+}
+
+// Keyboard: arrows turn and tilt, Home recentres.
+function recentre() { const off = new THREE.Vector3(0.6, 0.48, 0.8).setLength(want.dist); camera.position.copy(controls.target).add(off) }
+canvas.addEventListener('keydown', e => {
+  const off = camera.position.clone().sub(controls.target), sph = new THREE.Spherical().setFromVector3(off)
+  if (e.key === 'ArrowLeft') sph.theta -= 0.26; else if (e.key === 'ArrowRight') sph.theta += 0.26
+  else if (e.key === 'ArrowUp') sph.phi = Math.max(controls.minPolarAngle, sph.phi - 0.12); else if (e.key === 'ArrowDown') sph.phi = Math.min(controls.maxPolarAngle, sph.phi + 0.12)
+  else if (e.key === 'Home') { recentre(); e.preventDefault(); return } else return
+  e.preventDefault(); idleUntil = performance.now() + 6000
+  camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(sph))
+})
+canvas.addEventListener('dblclick', recentre)
+
+// ── Thumbnails of the ten levels ──
+function thumbs() {
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(220, 220); r.setPixelRatio(1)
+  const cam = new THREE.PerspectiveCamera(34, 1, 0.1, 100)
+  const box = document.getElementById('levels'); box.innerHTML = ''
+  LEVELS.forEach((lv, i) => {
+    const h = i === N ? 9000 : lv.h + (LEVELS[i + 1].h - lv.h) * 0.45
+    const sc = new THREE.Scene(); lights(sc)
+    const t = buildTree(P, growth(h), growth(h), 0, PAL.light); sc.add(t.root)
+    const f = frame(t.height); cam.position.set(0.6, 0.48, 0.8).setLength(f.dist).add(new THREE.Vector3(0, f.y, 0)); cam.lookAt(0, f.y, 0)
+    r.render(sc, cam)
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'lv'
+    b.innerHTML = `<img alt="" src="${r.domElement.toDataURL()}"><b>${i + 1} · ${lv.name}</b><span>${fmtH(lv.h)}</span><small>${lv.adds}</small>`
+    b.onclick = () => { state.total = Math.max(lv.h, h); document.getElementById('total').value = toX(state.total); lastLevel = levelOf(state.total); rebuild() }
+    box.appendChild(b)
+    t.root.traverse(o => o.isInstancedMesh && o.dispose())
+  })
+  r.dispose()
+}
+
+// ── Controls ──
+const total = document.getElementById('total'), today = document.getElementById('today')
+total.value = toX(state.total)
+total.oninput = () => { state.total = Math.max(state.today / 60, toH(+total.value)); lastLevel = levelOf(state.total); rebuild() }
+today.oninput = () => { const prev = state.today; state.today = +today.value; state.total = Math.max(0, state.total + (state.today - prev) / 60); total.value = toX(state.total); rebuild() }
+let tick = null
+document.getElementById('run').onclick = e => {
+  state.running = !state.running; e.currentTarget.setAttribute('aria-pressed', String(state.running)); e.currentTarget.textContent = state.running ? '⏸ Atura la simulació' : '▶ Simula hores'
+  clearInterval(tick)
+  if (state.running) tick = setInterval(() => { state.today = Math.min(600, state.today + 2); state.total += 2 / 60; today.value = state.today; total.value = toX(state.total); rebuild() }, 200)
+}
+const people = document.getElementById('people')
+PEOPLE.forEach((pp, i) => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = pp.name; b.setAttribute('aria-pressed', String(i === 0))
+  b.onclick = () => { state.seed = pp.seed; P = plan(pp.seed); people.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', String(x === b))); rebuild(); thumbs() }
+  people.appendChild(b)
+})
+document.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => {
+  state.theme = b.dataset.theme; document.getElementById('card').className = `card theme-${state.theme}`
+  document.querySelectorAll('[data-theme]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); rebuild()
+})
+
+rebuild(); thumbs(); requestAnimationFrame(loop)
+</script>
+</body>
+</html>

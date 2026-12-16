@@ -15,6 +15,7 @@ import { listSteps } from './pipeline/next-steps'
 import { countNewRequests } from './client-requests'
 import { countProposalsToApprove } from './proposals'
 import { loadDay } from './today-day'
+import { getWorkTree } from './work-tree'
 import { addDays, fromZoned, toZoned } from '../../shared/utils/tz'
 
 /** Each due group lists at most this many; its total comes apart, counted in the database. */
@@ -88,8 +89,10 @@ export async function getToday(actor: Actor, at?: Date) {
   const c = counts[0] ?? { overdue: 0, dueToday: 0, upcoming: 0 }
   const timing = summarize(today, [], blocks, [])
   const day = await loadDay(actor, { timezone, now, blocks, timer, blocked, blockedTotal: blockedTotal[0]?.n ?? 0, proposalsToApprove, newRequests, atRisk })
+  // L'arbre de la feina (v0.42.0) is a person's own: agents get none.
+  const tree = actor.kind === 'person' && actor.role !== 'client' ? await getWorkTree(actor, now) : null
   return {
-    ...day,
+    ...day, tree,
     today, timezone, blocks, due, blocked, timer, nextSteps,
     upcoming: coming, stepDays,
     summary: {

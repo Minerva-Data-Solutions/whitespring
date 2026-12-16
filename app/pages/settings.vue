@@ -92,6 +92,23 @@ async function saveOwnStart() {
   catch (e) { toasts.error(e) }
 }
 
+// ---- «L'arbre de la feina» on my Today (work-tree, v0.42.0): shown unless I hide it. Saved at once.
+const treeSaving = ref(false)
+async function saveWorkTree(e: Event) {
+  const box = e.target as HTMLInputElement
+  const on = box.checked
+  treeSaving.value = true
+  try {
+    me.value = await $fetch<Me>('/api/v1/me/preferences' as string, { method: 'PATCH', body: { showWorkTree: on } })
+    toasts.success(t(on ? 'settings.workTreeOn' : 'settings.workTreeOff'))
+  }
+  catch (err) {
+    box.checked = me.value?.showWorkTree !== false
+    toasts.error(err)
+  }
+  finally { treeSaving.value = false }
+}
+
 // ---- my keyboard: «Dreceres d'una tecla» (keyboard-first OR-9, WCAG 2.1.4). Saved at once; the shortcut registry reads
 // `me`, so it applies the moment the server answers.
 const singleKeySaving = ref(false)
@@ -420,6 +437,16 @@ const pushOn = computed(() => pushConfig.value?.enabled === true)
           <div><button class="btn btn-primary btn-sm">{{ t('common.save') }}</button></div>
         </fieldset>
       </form>
+      <section class="card bg-base-100" aria-labelledby="work-tree-title">
+        <div class="card-body gap-3">
+          <h2 id="work-tree-title" class="section-title">{{ t('settings.workTree') }}</h2>
+          <label class="label cursor-pointer justify-start gap-3 min-h-6">
+            <input type="checkbox" role="switch" class="toggle toggle-sm" :checked="me?.showWorkTree !== false" :disabled="treeSaving" :aria-busy="treeSaving" aria-describedby="work-tree-help" @change="saveWorkTree">
+            <span>{{ t('settings.workTreeShow') }}</span>
+          </label>
+          <p id="work-tree-help" class="text-sm">{{ t('settings.workTreeHelp') }}</p>
+        </div>
+      </section>
       <!-- Capacity (v0.19.0): what one can work. The admin may pick anyone; everyone else sees their own. -->
       <label v-if="isAdmin" class="form-control max-w-xs"><span class="label">{{ t('capacity.person') }}</span>
         <select v-model="capacityWho" class="select select-sm w-full">

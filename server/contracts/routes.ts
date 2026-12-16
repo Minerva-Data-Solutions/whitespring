@@ -243,6 +243,7 @@ const Me = z.object({
   canManageAccounting: z.boolean().meta({ description: 'Accounting module (invoices, quotes); not implied by canViewFinance' }),
   workdayStart: clockTime.nullable().meta({ description: 'My own workday start; null = the installation\'s (`/settings`)' }),
   singleKeyShortcuts: z.boolean().meta({ description: 'Letters, `/`, `?` and `g + letter` act as shortcuts in the app (default true); ⌘K, arrows, Enter and Esc always do' }),
+  showWorkTree: z.boolean().meta({ description: '«L\'arbre de la feina» shows on my Today (default true); `GET /me/tree` answers either way' }),
   theme: z.string().nullable().meta({ description: 'My chosen theme: a preset id (`auto`, `whitespring-light`, `whitespring-dark`, `dracula`, `nord`, `solarized-light`) or a theme uuid; null = the installation\'s (`defaultTheme` in `/settings`). Always null for client users' }),
   activeTheme: z.object({
     id: z.string().meta({ description: 'A preset id or a theme uuid' }),
@@ -431,10 +432,11 @@ export const routes = {
   exportPipeline: op({ method: 'get', path: '/exports/pipeline.csv', tag: 'Exports', auth: 'any', produces: 'text/csv', summary: 'All clients with stage, time in stage, sales owner, source and website as CSV' }),
   // ---- identity and access
   me: op({ method: 'get', path: '/me', tag: 'Access', auth: 'any', audience: 'all', summary: 'Current actor (person or agent) and its permissions', response: Me }),
-  updateMyPreferences: op({ method: 'patch', path: '/me/preferences', tag: 'Access', auth: 'any', personOnly: true, summary: 'Change my own preferences: my workday start (null = the installation\'s), whether single-key shortcuts are on and my theme (null = the installation\'s)', body: z.object({
-    workdayStart: clockTime.nullable(), singleKeyShortcuts: z.boolean(),
+  updateMyPreferences: op({ method: 'patch', path: '/me/preferences', tag: 'Access', auth: 'any', personOnly: true, summary: 'Change my own preferences: my workday start (null = the installation\'s), whether single-key shortcuts are on, my theme (null = the installation\'s) and whether my work tree shows on Today', body: z.object({
+    workdayStart: clockTime.nullable(), singleKeyShortcuts: z.boolean(), showWorkTree: z.boolean(),
     theme: z.string().min(1).max(64).nullable().meta({ description: 'A preset id (`auto`, `whitespring-light`, `whitespring-dark`, `dracula`, `nord`, `solarized-light`) or the uuid of a theme of mine or shared (`GET /themes`); null = the installation\'s default. Anything else: 400 theme_not_found' }),
   }).partial(), response: Me, errors: ['theme_not_found'] }),
+  myWorkTree: op({ method: 'get', path: '/me/tree', tag: 'Access', auth: 'any', summary: 'L\'arbre de la feina: my registered hours at the company (not my personal area) as a tree in ten levels, with today\'s minutes and how far the next level is. Only the person and assistants acting as them; company agents get 403', response: R.WorkTree }),
   myAttention: op({ method: 'get', path: '/me/attention', tag: 'Access', auth: 'any', summary: 'What waits for me, as counts: new client requests I can see, proposals waiting for a decision, conversations with unread messages (each count stops at 200)', response: R.Attention }),
   listOwnTokens: op({ method: 'get', path: '/me/tokens', tag: 'Access', auth: 'session', summary: 'My API tokens (never the secret)', response: z.array(ApiToken) }),
   createOwnToken: op({ method: 'post', path: '/me/tokens', tag: 'Access', auth: 'session', summary: 'Create a personal API token (1–365 days)', body: TokenInput, response: NewApiToken, errors: ['expiry_required', 'agent_not_allowed'] }),

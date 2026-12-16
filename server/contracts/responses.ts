@@ -1066,8 +1066,20 @@ export const TodayTeam = z.object({
   })),
   overloaded: z.number().int(),
 }).meta({ id: 'TodayTeam' })
+export const WorkTree = z.object({
+  totalMinutes: z.number().int().meta({ description: 'All my registered work up to now (the open session included), except my personal area' }),
+  todayMinutes: z.number().int().meta({ description: 'Of which, today in the installation time zone: one fresh leaf per 15 minutes' }),
+  level: z.number().int().min(1).max(10).meta({ description: 'Level 1–10; each starts at 0, 5, 25, 75, 200, 500, 1.000, 2.000, 4.000 and 8.000 h' }),
+  levelFromMinutes: z.number().int().meta({ description: 'Where this level starts' }),
+  nextLevelMinutes: n(z.number().int()).meta({ description: 'Where the next level starts; null on the last one' }),
+  growth: z.number().min(0).max(1).meta({ description: 'How grown the tree is, 0…1: each level an equal step' }),
+  growingNow: z.boolean().meta({ description: 'My timer is running on work that counts: the tree grows minute by minute' }),
+  seed: z.number().int().meta({ description: 'Stable per person: always the same tree shape' }),
+}).meta({ id: 'WorkTree', description: 'L\'arbre de la feina: my registered hours at the company as a tree that grows in ten levels. Only mine' })
+
 export const Today = z.object({
   ...dayFields,
+  tree: n(WorkTree).meta({ description: 'My work tree (v0.42.0); null for agents' }),
   today: date, timezone: z.string(), blocks: z.array(PlannedBlock), due: z.array(TaskListItem),
   blocked: z.array(z.object({ id, title: z.string(), projectId: id, projectName: z.string(), assigneeId: n(uid) })), timer: Timer,
   nextSteps: z.array(NextStep).meta({ description: 'My open next steps with clients: overdue, today and the next 7 days' }),
