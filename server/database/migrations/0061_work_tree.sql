@@ -1,0 +1,1 @@
+ALTER TABLE "user" ADD COLUMN "show_work_tree" boolean DEFAULT true NOT NULL;
