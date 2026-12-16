@@ -9,13 +9,13 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | Càlcul | `tests/work-tree.test.ts`: nivells a 0 · 5 · 25 · 75 · 200 · 500 · 1.000 · 2.000 · 4.000 · 8.000 h i creixement per trams iguals; suma les sessions de la persona fins ara (l'oberta, fins ara; una de futura, encara no), avui des de la mitjanit local (una sessió que travessa la mitjanit hi compta en part); mai l'àrea personal ni les hores d'una altra persona; un temporitzador en feina personal no fa créixer l'arbre | En verd (7 proves) |
 | Permisos | Mateix fitxer: agent d'empresa `403 agent_not_allowed` i `tree: null` a `GET /today`; usuari de client `403 forbidden`; un assistent connectat per la persona el llegeix com ella | En verd |
 | Preferència | Mateix fitxer: per defecte es veu; `PATCH /me/preferences` amb `showWorkTree: false` l'amaga i `GET /me` ho diu | En verd |
-| Dibuix | `tests/work-tree-scene.test.ts`: la mateixa llavor fa el mateix arbre; amb més hores només s'afegeix (volum i alçada mai baixen des de la primera copa); llavor al nivell 1, flors des del 6, fruits des del 7, fulles daurades només al 10; una fulla d'avui per cada 15 minuts (màxim 48) i la més nova creix; cap número infinit | En verd (5 proves) |
+| Dibuix | `tests/work-tree-scene.test.ts`: la mateixa llavor fa el mateix arbre; amb més hores només s'afegeix (volum i alçada mai baixen des de la primera copa); llavor al nivell 1 i, exactament a les 5 h, ja el brot (mai una illa buida); flors des del 6, fruits des del 7, fulles daurades només al 10; una fulla d'avui per cada 15 minuts (màxim 48) i la més nova creix; cap número infinit | En verd (5 proves) |
 | Contracte | `tests/contracts.test.ts`: `GET /me/tree` i `tree` a `GET /today` encaixen amb `WorkTree`; la ruta és eina MCP (`tests/mcp.test.ts`) | En verd |
 | A la pàgina | Instal·lació de desenvolupament amb dades fictícies (312 h): l'arbre es dibuixa en tema clar i fosc, al mòbil (390 px), en carregar la pàgina directament i navegant-hi, i es gira arrossegant-lo; Configuració › Temps l'amaga i el torna a mostrar a Avui | Comprovat amb captures |
 | Accessibilitat | `e2e/a11y.spec.ts` › `today`, `today-member` i els cinc temes a Avui, escriptori i mòbil, clar i fosc, sobre la compilació de producció; `e2e/keyboard-project-today.spec.ts` | En verd (25; 10 omeses per projecte) |
 | Bateria i build | `bun run test` (1.519 en verd, 2 omeses), `bun run typecheck`, `bun run build` (el dibuix és un fitxer a part de 6,8 KB comprimit), `bun run check:docs` | En verd |
-
-La bateria e2e completa queda per al final de la versió.
+| e2e completa | `bun run build && bun run test:e2e` sobre la branca | En verd (1.478; 50 omeses; 49,7 min) |
+| Revisió independent | Dues rondes de revisió de codi sobre la branca. La primera va trobar que, exactament a les 5 h, la llavor ja no es veia i el brot encara no: l'illa quedava buida fins al minut següent. Ara el brot neix amb una mida visible i una prova cobreix el llindar. La segona ronda no hi troba errors | Corregit |
 
 ## v0.41.0 — nòmines i dividends (publicada 2026-12-15)
 
