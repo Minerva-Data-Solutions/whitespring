@@ -13,4 +13,4 @@ targeta «Ara» deixa només l'arbre, i els números i les hores d'avui s'obren 
 | Canvis | [changelog](changelog.md) |
 | Proves | [docs/verification.md](../../docs/verification.md) |
 
-**Estat:** en construcció.
+**Estat:** publicada (2026-12-16): [PR #34](https://github.com/Minerva-Data-Solutions/whitespring/pull/34), release `v0.43.0`.

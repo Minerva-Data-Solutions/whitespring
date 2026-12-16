@@ -2,7 +2,7 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.43.0 — landing d'un dia i l'arbre amb detall (en construcció)
+## v0.43.0 — landing d'un dia i l'arbre amb detall (publicada 2026-12-16)
 
 | Àmbit | Verificació | Resultat |
 |---|---|---|
@@ -12,7 +12,9 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | A la pàgina | Build de producció amb dades fictícies: la landing en clar, fosc, 1440 i 390 px; el detall de l'arbre amb ratolí i amb el dit (full des de baix) | Comprovat amb captures |
 | Bateria i build | `bun run test` (1.518 en verd, 2 omeses; `asset-categories` va fallar una vegada perquè un UUID aleatori contenia «300», i en tornar-la a passar, en verd), `bun run typecheck`, `bun run build`, `bun run check:docs` | En verd |
 
-La bateria e2e completa queda per abans de publicar.
+La bateria e2e completa no s'ha passat: el propietari va demanar publicar com abans millor; només les tres famílies e2e que toca la versió.
+
+**Desplegament (2026-12-16):** Dokploy, uns 1,5 min; `/ready` 200; `https://whitespring.app/` i `/en` serveixen la landing nova (títol en català i en anglès, imatges i vídeo 200, cap error a la consola, l'arbre es dibuixa a 1440 i 390 px); a la instal·lació, `/` i `/en` redirigeixen a `/today`. Minervaly respon 200 tota l'estona.
 
 ## v0.42.0 — l'arbre de la feina (publicada 2026-12-16)
 
