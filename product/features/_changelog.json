@@ -1,4 +1,12 @@
 {
+  "v0.43.0": {
+    "status": "planned",
+    "date": "2026-12-16",
+    "theme": "Landing d'un dia, i l'arbre d'Avui més net",
+    "features": [
+      "landing-dia"
+    ]
+  },
   "v0.42.0": {
     "status": "released",
     "date": "2026-12-16",

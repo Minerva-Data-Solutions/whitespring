@@ -2,6 +2,18 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.43.0 — landing d'un dia i l'arbre amb detall (en construcció)
+
+| Àmbit | Verificació | Resultat |
+|---|---|---|
+| Adreces | `tests/site.test.ts`: `/en` i `/_i18n/…/en/…` es serveixen al web del producte; amb `LANDING=off`, `/en` obre l'app com `/` | En verd |
+| Landing | `e2e/landing.spec.ts` (escriptori i mòbil): títol nou, «Instal·lació» des del menú (dins «Menú» al mòbil), `/en` en anglès amb `lang="en"` i tornada al català, «Entra» a la instal·lació; axe a `/` i `/en`, clar i fosc | En verd (12) |
+| Arbre | `e2e/keyboard-project-today.spec.ts`: a «Ara» no hi ha els números; arrossegar el gira sense obrir res; un clic obre el detall; «Detall» amb el teclat l'obre, axe al diàleg, Esc torna el focus al botó | En verd |
+| A la pàgina | Build de producció amb dades fictícies: la landing en clar, fosc, 1440 i 390 px; el detall de l'arbre amb ratolí i amb el dit (full des de baix) | Comprovat amb captures |
+| Bateria i build | `bun run test` (1.518 en verd, 2 omeses; `asset-categories` va fallar una vegada perquè un UUID aleatori contenia «300», i en tornar-la a passar, en verd), `bun run typecheck`, `bun run build`, `bun run check:docs` | En verd |
+
+La bateria e2e completa queda per abans de publicar.
+
 ## v0.42.0 — l'arbre de la feina (publicada 2026-12-16)
 
 | Àmbit | Verificació | Resultat |

@@ -31,7 +31,7 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
 - Configuració, en dos grups de seccions amb adreça pròpia (`/settings?tab=…`): «El meu compte» (Avisos, Calendari, Accés per API) i «Empresa» (General, Àrees, Persones, Entitats de facturació, Preus per hora —v0.38.0, amb economia—, Tarifes, Agents, Importació, Integracions; segons el rol). General: empresa, marca, logotip, color primari (el text sobre el color es tria per contrast), moneda, zona horària, límits i text legal (`/legal`).
   Al peu, la versió que corre la instal·lació («Whitespring v0.31.1», v0.31.1; també `appVersion` a `GET /api/v1/settings`).
 - Menú: mostra què espera resposta (sol·licituds noves, propostes per decidir, converses sense llegir; `GET /api/v1/me/attention`), es pot reduir a un rail d'icones i, al mòbil, és una barra de pestanyes amb un calaix.
-- **Adreça de la instal·lació i web del producte (v0.28.1):** `LANDING=off` fa que `/` obri l'app («Avui», o l'inici de sessió). Les adreces de `LANDING_HOSTS` són el web del producte: a `/` hi ha la landing de Whitespring (sense entrar ni instal·lar res; el codi i la guia d'instal·lació) i qualsevol altre camí es redirigeix a `APP_URL` amb el mateix camí, perquè els enllaços ja enviats (portal, PDF, pujades, calendaris, `/mcp`) continuïn funcionant. La landing ensenya captures reals de l'app amb dades de mostra.
+- **Adreça de la instal·lació i web del producte (v0.28.1):** `LANDING=off` fa que `/` obri l'app («Avui», o l'inici de sessió). Les adreces de `LANDING_HOSTS` són el web del producte: a `/` hi ha la landing de Whitespring (sense entrar ni instal·lar res; el codi i la guia d'instal·lació) i qualsevol altre camí es redirigeix a `APP_URL` amb el mateix camí, perquè els enllaços ja enviats (portal, PDF, pujades, calendaris, `/mcp`) continuïn funcionant. La landing (v0.43.0) explica un dia de feina d'un estudi, de les 08:40 a les 19:00, amb captures reals de l'app amb dades de mostra (clar i fosc, retalls per al mòbil, un vídeo curt sense so que no es reprodueix amb «moviment reduït»), l'arbre de la feina a la portada (es gira i creix amb una barra d'hores), totes les funcions, les últimes versions i la instal·lació; en català a `/` i en anglès a `/en` (amb `LANDING=off`, totes dues obren l'app). Mapa: [landing-dia](../product/plans/landing-dia/map.md).
 - Spec: [nucli-intern](../product/specs/nucli-intern.md).
 
 ### Clients, projectes i tasques
@@ -371,9 +371,13 @@ Cada projecte obert diu si **va bé**, està **en risc**, està **fora de pla** 
     (0 h), Brot (5), Plançó (25), Arbret (75), Arbre jove (200), Arbre (500, flors), Arbre gran (1.000, fruits), Arbre
     madur (2.000, arrels), Arbre vell (4.000, pedres i molsa) i Arbre centenari (8.000, fulles daurades). Cada 15 minuts
     d'avui hi surt una fulla verd llima; mentre corre el temporitzador, la més nova creix i l'arbre es redibuixa cada
-    minut. A sobre, el nivell, les hores i les d'avui; a sota, una barra amb quant falta per al nivell següent; en
-    pujar-ne, «Nou nivell: …». Es gira arrossegant-lo (en horitzontal; al mòbil, en vertical la pàgina es desplaça), amb
-    les fletxes i Inici, o amb doble clic per recentrar. Cada persona té sempre el mateix arbre; només el veu ella i el
+    minut. A la targeta només hi ha l'arbre (v0.43.0); en pujar de nivell, «Nou nivell: …». Un toc o clic a l'arbre, o
+    el botó «Detall» de la cantonada, obren el detall (un diàleg; al mòbil, un full des de baix): les hores d'avui (la
+    mateixa caixa que, amb l'arbre amagat, és a la targeta), el nivell, les hores a l'empresa, les fulles d'avui, quant
+    falta per al nivell següent i els deu nivells (plegats); Esc o «Tanca» tornen el focus on era. Els avisos de la
+    jornada (sense jornada, o planificat per sobre) es queden a la targeta. Es gira arrossegant-lo (a partir de 6 px amb
+    ratolí i 10 px amb el dit; menys és un toc; al mòbil, en vertical la pàgina es desplaça) i amb les fletxes; Inici el
+    torna a posar com era. Cada persona té sempre el mateix arbre; només el veu ella i el
     pot amagar a Configuració › Temps. El calcula el servidor (`GET /api/v1/me/tree`, i `tree` a `GET /today`); el
     dibuix és un WebGL propi que es carrega a part i només dibuixa quan canvia alguna cosa. Spec:
     [work-tree](../product/specs/work-tree.md).

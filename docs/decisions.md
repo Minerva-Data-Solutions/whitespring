@@ -826,6 +826,20 @@ Encàrrec del propietari (2026-12-16): un arbre que creix conforme es treballa, 
 | Qui el veu | INICIAL | només la persona (o un assistent que actua per ella); es pot amagar; per defecte es veu |
 | Tecnologia | INICIAL | WebGL propi, sense dependències, carregat a part; dibuixa només quan canvia alguna cosa |
 
+## Landing d'un dia i l'arbre amb detall (v0.43.0)
+
+Encàrrecs del propietari (2026-12-16): una landing nova que ensenyi tot el que hi ha i «sigui xula» (disseny delegat), i
+a Avui, l'arbre sense el text i les barres que l'envolten, amb tot això en clicar-lo. Camí ràpid:
+[mapa](../product/plans/landing-dia/map.md).
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| Història | INICIAL | un dimecres de la Laia en set capítols, amb captures reals (dades fictícies) i l'arbre a la portada |
+| Idiomes | INICIAL | `/` en català i `/en` en anglès; l'anglès només té els textos de la landing; cap detecció d'idioma del navegador |
+| Tancament | CONFIRMAT | es publica la maqueta v2 amb les correccions de la ronda 2 (Grok 6,4 · GPT 7,4), sense ronda 3 |
+| «Ara» | CONFIRMAT | només l'arbre, més gran; un clic obre el detall i arrossegar el gira |
+| Detall de l'arbre | INICIAL | diàleg (full al mòbil) amb les hores d'avui, el nivell i els deu nivells; botó «Detall» sempre visible; avisos de la jornada a la targeta |
+
 ## ADR
 
 ### ADR-1 — Persistència: Drizzle ORM (INICIAL)
