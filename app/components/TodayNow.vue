@@ -67,7 +67,6 @@ const next = computed(() => {
 // Hours: what the server counted at `serverNow`, plus the minutes the open timer has run since.
 const h = computed(() => props.day.hours)
 const registered = computed(() => h.value.registeredMinutes + (running.value ? Math.max(0, Math.floor((props.nowMs - ms(props.day.serverNow)) / 60_000)) : 0))
-const fill = computed(() => (h.value.workdayMinutes ? Math.min(100, h.value.plannedMinutes / h.value.workdayMinutes * 100) : 0))
 const over = computed(() => h.value.workdayMinutes != null && h.value.plannedMinutes > h.value.workdayMinutes)
 // L'arbre de la feina (v0.42.0), unless I hid it in my preferences.
 const me = useMe()
@@ -117,19 +116,12 @@ const tree = computed(() => (me.value?.showWorkTree === false ? null : props.day
       <span><strong class="num text-base">{{ next.range }}</strong> {{ next.label }}</span>
     </div>
 
-    <LazyTodayTree v-if="tree" class="flex-1" :tree="tree" :now-ms="nowMs" :server-now="day.serverNow" />
-
-    <div class="rounded-[10px] bg-base-100 px-3 py-2.5 grid gap-1.5" role="group" :aria-label="t('today.hours.label')">
-      <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 text-sm">
-        <div class="meter-track" :class="{ unknown: h.workdayMinutes == null }" aria-hidden="true">
-          <div v-if="h.workdayMinutes" class="meter-fill" :class="{ over }" :style="{ width: `${fill}%` }" />
-        </div>
-        <span class="font-bold num">{{ h.workdayMinutes != null ? t('today.hours.plannedOf', { p: mins(h.plannedMinutes), w: mins(h.workdayMinutes) }) : t('today.hours.planned', { p: mins(h.plannedMinutes) }) }}</span>
-      </div>
+    <!-- With the tree on, the hours live in its detail; only a warning about the workday stays on the card. -->
+    <template v-if="tree">
+      <LazyTodayTree class="flex-1" :tree="tree" :now-ms="nowMs" :server-now="day.serverNow" :hours="h" :registered="registered" />
       <p v-if="h.workdayMinutes == null" class="text-xs">{{ t('today.hours.unknown') }} <NuxtLink :to="{ path: '/settings', query: { tab: 'time' } }" class="link">{{ t('today.hours.setIt') }}</NuxtLink></p>
-      <p v-else-if="!over" class="text-xs">{{ t('today.hours.free', { d: mins(h.workdayMinutes - h.plannedMinutes) }) }}</p>
-      <p v-else class="text-xs font-semibold"><span aria-hidden="true">⚠</span> {{ t('today.hours.over', { d: mins(h.plannedMinutes - h.workdayMinutes) }) }}</p>
-      <p class="text-xs">{{ t('today.hours.registered') }} <strong class="num">{{ mins(registered) }}</strong> · {{ t('today.hours.pending') }} <strong class="num">{{ mins(h.pendingSpanMinutes) }}</strong> {{ t('today.hours.ofSpan') }}</p>
-    </div>
+      <p v-else-if="over" class="text-xs font-semibold"><span aria-hidden="true">⚠</span> {{ t('today.hours.over', { d: mins(h.plannedMinutes - h.workdayMinutes) }) }}</p>
+    </template>
+    <TodayHours v-else :hours="h" :registered="registered" />
   </section>
 </template>

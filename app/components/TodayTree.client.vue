@@ -3,13 +3,13 @@
 // one fresh leaf per 15 minutes of today. The server says the totals (`day.tree`); while my timer runs on work that
 // counts, the minutes since the server's answer are added here, so the tree grows as I work. Loaded apart
 // (`LazyTodayTree`), client only; drawn only when something changes (a drag, a new minute, a level), never in a loop.
-import { createRenderer, LIGHTS, orbitCamera } from '~/utils/work-tree/gl'
-import { buildScene, frameTree, PALETTES, planTree } from '~/utils/work-tree/scene'
-import { treeLevel, type WorkTree } from '#shared/utils/work-tree'
+// v0.43.0: the card shows only the tree. A tap on it, or «Detall», opens its numbers and my hours of today.
+import type { TodayDay } from '~/utils/today'
+import { TREE_LEVEL_HOURS, treeLevel, type WorkTree } from '#shared/utils/work-tree'
 
-const props = defineProps<{ tree: WorkTree, nowMs: number, serverNow: string }>()
+const props = defineProps<{ tree: WorkTree, nowMs: number, serverNow: string, hours: TodayDay['hours'], registered: number }>()
 const { t } = useI18n()
-const hours = (m: number) => new Intl.NumberFormat('ca').format(Math.floor(m / 60))
+const wholeHours = (m: number) => new Intl.NumberFormat('ca').format(Math.floor(m / 60))
 const mins = (m: number) => shortDuration(Math.max(0, Math.round(m)))
 
 // Live minutes: what the server counted, plus the whole minutes my running timer has added since.
@@ -22,9 +22,10 @@ const toNext = computed(() => {
   const next = lv.value.nextLevelMinutes
   if (next == null) return null
   const left = next - total.value
-  return { left: left >= 600 ? t('today.tree.hours', { h: hours(left + 59) }) : mins(left), name: name(lv.value.level + 1), pct: ((total.value - lv.value.levelFromMinutes) / (next - lv.value.levelFromMinutes)) * 100 }
+  return { left: left >= 600 ? t('today.tree.hours', { h: wholeHours(left + 59) }) : mins(left), name: name(lv.value.level + 1), pct: ((total.value - lv.value.levelFromMinutes) / (next - lv.value.levelFromMinutes)) * 100 }
 })
-const label = computed(() => t('today.tree.alt', { level: lv.value.level, name: name(lv.value.level), total: hours(total.value), today: mins(today.value) }))
+const label = computed(() => t('today.tree.alt', { level: lv.value.level, name: name(lv.value.level), total: wholeHours(total.value), today: mins(today.value) }))
+const ladder = TREE_LEVEL_HOURS.map((h, i) => ({ level: i + 1, from: new Intl.NumberFormat('ca').format(h) }))
 
 // A new level while I watch: said once, politely.
 const levelUp = ref('')
@@ -34,139 +35,77 @@ watch(() => lv.value.level, (now, before) => {
   setTimeout(() => { levelUp.value = '' }, 3000)
 })
 
-// ── Drawing ──
+// The detail: a dialog in the middle on a wide screen, a sheet from below on a phone. Focus goes back where it was.
+const dialog = ref<HTMLDialogElement>()
+const opener = ref<HTMLElement | null>(null)
+function openDetail() {
+  opener.value = document.activeElement as HTMLElement | null
+  dialog.value?.showModal()
+}
+function closed() { opener.value?.focus?.() }
+
+// ── Drawing ── (shared with the landing's hero)
 const canvas = ref<HTMLCanvasElement>()
-const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
-const START = { yaw: 0.6, pitch: 0.36 }
-const view = { ...START, spin: 0, frame: { y: 0.5, dist: 5 }, want: { y: 0.5, dist: 5 }, ready: false }
-let renderer: ReturnType<typeof createRenderer> = null
-let scene: ReturnType<typeof buildScene> | null = null
-let base: 'light' | 'dark' = 'light'
-let plan = planTree(props.tree.seed)
-let queued = false
-let dragging = false
-
-/** Light or dark, from the colour actually behind the tree, so any theme (also one of my own) gets the right one. */
-function behind(el: HTMLElement): 'light' | 'dark' {
-  let node: HTMLElement | null = el
-  let color = ''
-  while (node) {
-    const c = getComputedStyle(node).backgroundColor
-    if (c && c !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(c)) { color = c; break }
-    node = node.parentElement
-  }
-  const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
-  if (!color || !probe) return 'light'
-  probe.fillStyle = color
-  probe.fillRect(0, 0, 1, 1)
-  const [r, g, b] = probe.getImageData(0, 0, 1, 1).data
-  return (0.2126 * r! + 0.7152 * g! + 0.0722 * b!) / 255 < 0.45 ? 'dark' : 'light'
-}
-
-function rebuild() {
-  const el = canvas.value
-  if (!el) return
-  base = behind(el)
-  scene = buildScene(plan, lv.value.growth, today.value, PALETTES[base])
-  view.want = frameTree(scene.height, el.clientWidth / Math.max(1, el.clientHeight))
-  if (!view.ready || reduce) { view.frame = { ...view.want }; view.ready = true }
-  request()
-}
-function request() {
-  if (queued || !renderer) return
-  queued = true
-  requestAnimationFrame(paint)
-}
-function paint() {
-  queued = false
-  const el = canvas.value
-  if (!el || !renderer || !scene) return
-  const dpr = Math.min(devicePixelRatio, 2), w = Math.round(el.clientWidth * dpr), h = Math.round(el.clientHeight * dpr)
-  if (!w || !h) return
-  if (el.width !== w || el.height !== h) { el.width = w; el.height = h }
-  let moving = false
-  if (!dragging && Math.abs(view.spin) > 1e-4) { view.yaw += view.spin; view.spin *= 0.92; moving = true }
-  for (const k of ['y', 'dist'] as const) {
-    const d = view.want[k] - view.frame[k]
-    if (Math.abs(d) > 1e-3) { view.frame[k] += d * 0.12; moving = true }
-  }
-  renderer.draw(scene.items, orbitCamera(view.frame, view.yaw, view.pitch, w / h), LIGHTS[base])
-  if (moving) request()
-}
-
-// Drag to turn it (a little inertia); a vertical swipe on a phone still scrolls the page (`touch-action: pan-y`).
-let lastX = 0, lastY = 0
-function down(e: PointerEvent) { dragging = true; lastX = e.clientX; lastY = e.clientY; view.spin = 0; canvas.value?.setPointerCapture(e.pointerId) }
-function move(e: PointerEvent) {
-  if (!dragging) return
-  const dx = e.clientX - lastX, dy = e.clientY - lastY
-  lastX = e.clientX; lastY = e.clientY
-  view.yaw -= dx * 0.012
-  view.spin = reduce ? 0 : -dx * 0.012
-  if (e.pointerType === 'mouse') view.pitch = Math.min(0.75, Math.max(0.12, view.pitch + dy * 0.006))
-  request()
-}
-function up() { dragging = false; request() }
-function recentre() { Object.assign(view, START, { spin: 0 }); request() }
-function key(e: KeyboardEvent) {
-  const turn = ({ ArrowLeft: [-0.3, 0], ArrowRight: [0.3, 0], ArrowUp: [0, 0.08], ArrowDown: [0, -0.08] } as Record<string, [number, number]>)[e.key]
-  if (e.key === 'Home') recentre()
-  else if (turn) { view.yaw += turn[0]; view.pitch = Math.min(0.75, Math.max(0.12, view.pitch + turn[1])); request() }
-  else return
-  e.preventDefault()
-}
-
-let resize: ResizeObserver | null = null
-let scheme: MediaQueryList | null = null
-// A `.client` component renders its template after it mounts: the canvas is there one tick later (Nuxt docs).
-onMounted(async () => {
-  await nextTick()
-  renderer = canvas.value ? createRenderer(canvas.value) : null
-  // Safari may drop the GPU context of a page in the background: draw again once it is given back.
-  canvas.value?.addEventListener('webglcontextlost', e => e.preventDefault())
-  canvas.value?.addEventListener('webglcontextrestored', () => { renderer = canvas.value ? createRenderer(canvas.value) : null; rebuild() })
-  resize = new ResizeObserver(rebuild)
-  if (canvas.value) resize.observe(canvas.value)
-  scheme = matchMedia('(prefers-color-scheme: dark)')
-  scheme.addEventListener('change', rebuild)
-  rebuild()
-})
-onBeforeUnmount(() => { resize?.disconnect(); scheme?.removeEventListener('change', rebuild); renderer?.dispose(); renderer = null })
-// Redrawn when a whole minute is added, the tree changes hands, or the theme changes (the colour behind it).
-watch(() => `${total.value}:${today.value}`, rebuild)
-watch(() => props.tree.seed, (seed) => { plan = planTree(seed); rebuild() })
+const { down, move, up, key, rebuild } = useTreeView(canvas, () => ({ seed: props.tree.seed, growth: lv.value.growth, todayMinutes: today.value }), { onTap: openDetail })
+// A theme of my own changes the colour behind the tree without changing the system's light or dark.
 const me = useMe()
 watch(() => me.value?.activeTheme?.id, () => nextTick(rebuild))
 </script>
 
 <template>
-  <div class="today-tree flex flex-col gap-1.5" role="group" :aria-label="t('today.tree.title')">
-    <div class="relative min-h-[190px] flex-1">
+  <div class="today-tree flex flex-col" role="group" :aria-label="t('today.tree.title')">
+    <div class="relative min-h-[220px] sm:min-h-[260px] flex-1">
       <canvas
         ref="canvas" class="tree-canvas absolute inset-0 size-full" tabindex="0" role="img" :aria-label="label" aria-describedby="tree-help"
-        @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @dblclick="recentre" @keydown="key"
+        @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @keydown="key"
       />
-      <p class="pointer-events-none absolute left-0 top-0 grid gap-0.5" aria-hidden="true">
-        <strong class="text-sm">{{ t('today.tree.level', { n: lv.level, name: name(lv.level) }) }}</strong>
-        <span class="text-xs num">{{ t('today.tree.total', { h: hours(total) }) }}</span>
-      </p>
-      <div class="pointer-events-none absolute right-0 top-0 grid justify-items-end gap-0.5 text-xs">
-        <p v-if="today > 0" class="flex items-center gap-1.5 font-semibold num" aria-hidden="true"><span class="tree-leaf" />{{ t('today.tree.today', { d: mins(today) }) }}</p>
-        <p id="tree-help" class="opacity-80">{{ t('today.tree.drag') }}</p>
-      </div>
+      <p id="tree-help" class="sr-only">{{ t('today.tree.keys') }}</p>
+      <button type="button" class="tree-more btn btn-ghost btn-sm absolute bottom-0 right-0" aria-haspopup="dialog" :aria-label="t('today.tree.detailLabel')" @click="openDetail">
+        {{ t('today.tree.detail') }}
+      </button>
       <p class="tree-up pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" :class="{ on: levelUp }" role="status">{{ levelUp }}</p>
     </div>
-    <div class="grid gap-1">
-      <div class="meter-track h-2" aria-hidden="true"><div class="meter-fill tree-fill" :style="{ width: `${toNext ? toNext.pct : 100}%` }" /></div>
-      <p class="text-xs num">{{ toNext ? t('today.tree.toNext', { left: toNext.left, name: toNext.name }) : t('today.tree.max') }}</p>
-    </div>
+
+    <dialog ref="dialog" class="modal modal-bottom sm:modal-middle" aria-labelledby="tree-detail-title" @close="closed">
+      <div class="modal-box max-w-md flex flex-col gap-4">
+        <div class="flex items-start justify-between gap-3">
+          <h2 id="tree-detail-title" class="text-lg font-bold">{{ t('today.tree.title') }}</h2>
+          <form method="dialog"><button class="btn btn-ghost btn-sm btn-square" :aria-label="t('common.close')"><AppIcon name="close" :size="18" /></button></form>
+        </div>
+
+        <section class="grid gap-2" aria-labelledby="tree-detail-today">
+          <h3 id="tree-detail-today" class="text-sm font-semibold">{{ t('today.hours.label') }}</h3>
+          <TodayHours :hours="props.hours" :registered="registered" />
+        </section>
+
+        <section class="grid gap-1.5" aria-labelledby="tree-detail-level">
+          <h3 id="tree-detail-level" class="text-sm font-semibold">{{ t('today.tree.level', { n: lv.level, name: name(lv.level) }) }}</h3>
+          <p class="text-sm num">{{ t('today.tree.total', { h: wholeHours(total) }) }}</p>
+          <p v-if="today > 0" class="flex items-center gap-1.5 text-sm num"><span class="tree-leaf" aria-hidden="true" />{{ t('today.tree.todayLong', { d: mins(today) }) }}</p>
+          <div class="meter-track h-2 mt-1" aria-hidden="true"><div class="meter-fill tree-fill" :style="{ width: `${toNext ? toNext.pct : 100}%` }" /></div>
+          <p class="text-xs num">{{ toNext ? t('today.tree.toNext', { left: toNext.left, name: toNext.name }) : t('today.tree.max') }}</p>
+          <details class="text-sm mt-1">
+            <summary class="cursor-pointer font-medium">{{ t('today.tree.ladder') }}</summary>
+            <ol class="mt-2 grid gap-1">
+              <li v-for="l in ladder" :key="l.level" class="flex justify-between gap-3 num" :class="{ 'font-bold': l.level === lv.level }" :aria-current="l.level === lv.level ? 'step' : undefined">
+                <span>{{ l.level }} · {{ name(l.level) }}</span><span>{{ t('today.tree.from', { h: l.from }) }}</span>
+              </li>
+            </ol>
+          </details>
+        </section>
+
+        <p class="text-xs"><NuxtLink :to="{ path: '/settings', query: { tab: 'time' } }" class="link">{{ t('today.tree.hide') }}</NuxtLink></p>
+      </div>
+      <form method="dialog" class="modal-backdrop"><button tabindex="-1">{{ t('common.close') }}</button></form>
+    </dialog>
   </div>
 </template>
 
 <style scoped>
-.tree-canvas { cursor: grab; touch-action: pan-y; border-radius: 10px; outline: none; }
+.tree-canvas { cursor: pointer; touch-action: pan-y; border-radius: 10px; outline: none; }
 .tree-canvas:active { cursor: grabbing; }
 .tree-canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--color-base-content); }
+.tree-more { min-height: 44px; }
 .tree-leaf { width: 10px; height: 10px; border-radius: 3px; background: #cdef6a; border: 1.5px solid var(--color-base-content); }
 .tree-fill { background: #8fb878; }
 .tree-up {

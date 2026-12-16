@@ -1,0 +1,275 @@
+{
+  "landing": {
+    "title": "Your team's day, from the first task to the invoice",
+    "description": "Tasks, hours, clients, a client portal and accounting in one open-source app you install on your own server.",
+    "skip": "Skip to content",
+    "nav": {
+      "label": "Sections",
+      "day": "A day",
+      "features": "Features",
+      "agents": "Agents and API",
+      "news": "What's new",
+      "install": "Install",
+      "menu": "Menu",
+      "menuLabel": "Sections menu",
+      "lang": "Language",
+      "github": "Source code on GitHub",
+      "githubStars": "Source code on GitHub, {n} stars",
+      "login": "Sign in",
+      "app": "Open the app"
+    },
+    "hero": {
+      "eyebrow": "Open-source software for studios, agencies and consultancies",
+      "title": "Your team's day, from the first task to the invoice",
+      "lead": "Tasks, hours, clients, a client portal and accounting in one app you install on your own server. The team knows what's next, and you know how every project is going.",
+      "ctaDay": "See a working day",
+      "ctaInstall": "How to install it"
+    },
+    "facts": {
+      "label": "In short",
+      "f1b": "Open source",
+      "f1": "Apache-2.0",
+      "f2b": "On your server",
+      "f2": "with Docker Compose",
+      "f3b": "No external",
+      "f3": "telemetry",
+      "f4b": "API and MCP",
+      "f4": "for your agents"
+    },
+    "tree": {
+      "title": "Laia's tree",
+      "level": "Level {n} · {name}",
+      "hours": "Hours she has logged",
+      "hoursOut": "{h} h",
+      "hint": "Drag to turn it",
+      "alt": "Laia's work tree in 3D: level {n}, {name}, with {h} h logged. Drag it or use the arrow keys to turn it.",
+      "note": "On Today, everyone has a tree of their own. It grows with the hours they log, through ten levels from a seed to a hundred-year-old tree, and every quarter of an hour today adds a lime-green leaf. Move the slider to watch it grow.",
+      "noGl": "This browser can't draw the tree in 3D. In the app, it lives on Today."
+    },
+    "heroShot": {
+      "alt": "The Today page first thing in the morning: the current task with its timer and tree, the quick list and the day in bands.",
+      "caption": "Real screenshots of the app, with sample data. The app's interface is in Catalan."
+    },
+    "day": {
+      "kicker": "A day with Whitespring",
+      "title": "From first thing to seven in the evening, without switching tools",
+      "lead": "Laia runs a four-person design studio. This is an ordinary Wednesday."
+    },
+    "morning": {
+      "time": "08:40",
+      "part": "Morning",
+      "title": "She opens Today and knows where to start",
+      "text": "One click starts the current task. «Needs attention» brings up what is late, blocked or waiting for her answer first, and the quick list keeps what isn't big enough to be a task.",
+      "p1": "Things that keep getting postponed come back for her to review",
+      "p2": "The day in bands: what's planned, what's done and what has no slot yet",
+      "p3": "On a phone, the same Today, made for a thumb",
+      "alt": "Today with «Needs attention» open: projects at risk, a new client request and proposals to review.",
+      "caption": "«Needs attention»: what's late or waiting for an answer, first."
+    },
+    "work": {
+      "time": "09:30",
+      "part": "Work",
+      "title": "She plans the week, and time counts itself",
+      "text": "The week is split into blocks per task, which she drags around and which sync with Google Calendar or iCloud. The timer Laia started at 08:36 keeps counting, even if she reloads or switches computers.",
+      "p1": "A planned block never counts as time worked",
+      "p2": "The week's due dates drag straight onto the calendar",
+      "p3": "One open timer at a time, never overlapping",
+      "altTimer": "The running timer on the task Disseny visual de la botiga, at 54 min, with the Pause button.",
+      "alt": "The week's plan: blocks per task from Monday to Friday, with the due dates on top.",
+      "caption": "The timer, always on top, and the week in blocks."
+    },
+    "projects": {
+      "time": "12:00",
+      "part": "Projects",
+      "title": "She sees the warning before the project runs over budget",
+      "text": "«Web i botiga en línia» has used 83 % of its budgeted hours. The warning fires at 80 %, the risk at 100 %. Laia checks what's left to do and decides whether to talk to the client or revise the budget.",
+      "p1": "No budget? It says so: it never makes up a zero",
+      "p2": "Budget revisions always keep the original",
+      "p3": "A timeline of every project, and templates with phases",
+      "alt": "The project Web i botiga en línia: the budget warning, 49 h 30 min of 60 h, and the open tasks.",
+      "caption": "The warning, 49 h 30 min of the 60 planned, and the tasks left."
+    },
+    "client": {
+      "time": "15:00",
+      "part": "Client",
+      "title": "The client approves the mockup, and sees only what was published",
+      "text": "Carla, from Fusteria Pujol, signs in to her portal, downloads the mockup and approves it. Meanwhile, Laia goes over the client board: every client with its stage and next step.",
+      "p1": "Everything starts private: publishing is an explicit action",
+      "p2": "Who approved what, and when, is on record",
+      "p3": "No cost, margin or internal hour ever reaches the portal",
+      "altPortal": "The portal the client sees: mockup v1, approved by Carla Pujol, and her requests.",
+      "captionPortal": "The portal as Carla sees it, with the mockup approved.",
+      "altBoard": "The studio's client board, by stage, with each client's next step.",
+      "captionBoard": "The studio's client board, which Carla doesn't see."
+    },
+    "money": {
+      "time": "17:30",
+      "part": "Money",
+      "title": "Invoices, expenses and cash, built for Andorra",
+      "text": "Laia issues the invoice for the mockup, saves the lunch receipt with a photo from her phone and checks how the month is going. There are quotes, recurring invoices, expenses, assets, accounts and payroll with IGI, CASS and IRPF, just as the accountant keeps them. Only whoever keeps the books gets in.",
+      "alt": "The accounting home: what is left to collect and to pay, and the year's cash flow, month by month.",
+      "caption": "The year's cash flow: December closes at +€1,861.92.",
+      "captionPhone": "To collect: four overdue invoices, €6,569.00."
+    },
+    "agents": {
+      "time": "18:15",
+      "part": "Agents",
+      "title": "An agent prepares the send; she approves it",
+      "text": "Laia's agents come in through the same API the app uses, under their own name in the audit log. They prepare drafts and propose; what the client sees, amounts and sends are approved by a person.",
+      "p1": "A documented /api/v1, with OpenAPI and stable errors",
+      "p2": "An MCP server to connect your assistant",
+      "p3": "A built-in assistant, optional, with the provider you choose",
+      "who": "Follow-up agent · proposes",
+      "what": "Send invoice F-2026-041 to Fusteria Pujol · €1,240.00",
+      "state": "To approve",
+      "stateNote": "in Proposals, for whoever keeps the books",
+      "api": "API detail",
+      "s1": "The agent can't send it: 403 approval_required",
+      "s2": "It proposes the send, with the amount and the recipient",
+      "s3t": "Laia approves it in Proposals",
+      "s3": "The send happens with the agent's name in the audit log",
+      "caption": "An illustration of a proposal's path. MCP lives at /mcp on your installation."
+    },
+    "yourway": {
+      "time": "18:45",
+      "part": "Her way",
+      "title": "Everything from the keyboard, in the studio's colours",
+      "text": "Laia finds anything with ⌘ K, even when she misspells it. There are light and dark themes, Dracula, Nord or one of your own with the company's brand. On a phone the app installs from the browser and sends notifications; on a Mac it lives in the menu bar.",
+      "keys": "Some shortcuts",
+      "k1": "Search and commands",
+      "k2": "Start or stop the timer",
+      "k3": "New task",
+      "k4": "All shortcuts",
+      "video": "Video",
+      "alt": "Quick search finds «Disseny visual de la botiga» from «dissny botga».",
+      "caption": "«dissny botga» finds «Disseny visual de la botiga».",
+      "light": "Light theme",
+      "dracula": "Dracula theme",
+      "altLight": "The task list in the light theme.",
+      "altDracula": "The task list in the Dracula theme."
+    },
+    "epilogue": {
+      "time": "19:00",
+      "text": "Laia stops the timer. Today she logged seven hours, and her tree has twenty-eight new leaves."
+    },
+    "features": {
+      "kicker": "Features",
+      "title": "Everything in it, at a glance",
+      "today": {
+        "k": "Today",
+        "h": "The current task, what needs attention and the day in bands",
+        "p": "With the work tree, the quick list and the workday."
+      },
+      "timer": {
+        "k": "Time",
+        "h": "A timer per task",
+        "p": "From any device, never overlapping."
+      },
+      "calendar": {
+        "k": "Calendar",
+        "h": "Google and iCloud",
+        "p": "Both ways, plus ICS feeds."
+      },
+      "budget": {
+        "k": "Projects",
+        "h": "Hours against budget",
+        "p": "49 h 30 min of 60 · 83 % · Warning"
+      },
+      "templates": {
+        "k": "Templates",
+        "h": "Phases, milestones and billing",
+        "p": "From a won offer to a project ready to go."
+      },
+      "clients": {
+        "k": "Clients",
+        "h": "Board, list and next steps",
+        "p": "A light CRM: stages, meetings, offers and what to do with each client."
+      },
+      "portal": {
+        "k": "Portal",
+        "h": "Versions to approve",
+        "p": "Deliverables, requests and documents."
+      },
+      "goals": {
+        "k": "Goals",
+        "h": "Team goals",
+        "p": "Tied to the tasks."
+      },
+      "accounting": {
+        "k": "Accounting",
+        "h": "Invoices, recurring, expenses, assets, treasury and payroll",
+        "p": "With IGI, CASS and IRPF, and the invoice and withholding ledgers for the accountant."
+      },
+      "automations": {
+        "k": "Automations",
+        "h": "Rules and webhooks",
+        "p": "«Task blocked → notify the owner»."
+      },
+      "exports": {
+        "k": "Exports",
+        "h": "CSV, JSON and ICS",
+        "p": "Your data leaves whenever you want."
+      },
+      "agents": {
+        "k": "Agents",
+        "h": "API, MCP and proposals a person approves",
+        "p": "They prepare drafts; what the client sees, amounts and sends are approved by someone on the team."
+      },
+      "devices": {
+        "k": "Phone and Mac",
+        "h": "An installable app with notifications, and the timer in the menu bar",
+        "p": "Installs from the browser, no app stores.",
+        "mac": "Download the Mac app"
+      }
+    },
+    "news": {
+      "kicker": "What's new",
+      "title": "The latest releases",
+      "lead": "Five releases in five days. The full list is on GitHub.",
+      "new": "New",
+      "all": "All releases on GitHub",
+      "v42d": "16 December",
+      "v42": "The work tree: a 3D tree on Today that grows with the hours",
+      "v41d": "15 December",
+      "v41": "Payroll and dividends in accounting, with CASS and IRPF",
+      "v40d": "15 December",
+      "v40": "Due dates drag onto the Planning calendar",
+      "v39d": "13 December",
+      "v39": "Recurring invoices for maintenance, services and contracts",
+      "v38d": "12 December",
+      "v38": "Projects with economics and risk, and Clients as a board and a list"
+    },
+    "install": {
+      "kicker": "Install",
+      "title": "It installs on your server in three steps",
+      "lead": "You need a server with Docker Compose and a domain with HTTPS. PostgreSQL is included.",
+      "guide": "Install guide",
+      "guideNote": "Every step, the variables and the backups.",
+      "s1t": "Start it",
+      "s1d": "Get the code, fill in the environment variables and bring the services up.",
+      "s2t": "Create the admin account",
+      "s2d": "It prints a one-time link, valid for an hour. There is no default password.",
+      "s3t": "Invite the team",
+      "s3d": "Invitation only, no public sign-up. Clients sign in to their portal.",
+      "s3w": "In Settings, under People"
+    },
+    "closing": {
+      "title": "Plant your team's first tree",
+      "text": "The code is open and the installation is yours: you decide where it's hosted, what it connects to and what gets published.",
+      "code": "View the code"
+    },
+    "footer": "Whitespring · Open-source software for service businesses · Apache-2.0",
+    "levels": {
+      "1": "Seed",
+      "2": "Sprout",
+      "3": "Seedling",
+      "4": "Sapling",
+      "5": "Young tree",
+      "6": "Tree",
+      "7": "Big tree",
+      "8": "Mature tree",
+      "9": "Old tree",
+      "10": "Hundred-year-old tree"
+    }
+  }
+}
