@@ -13,7 +13,7 @@ export type SiteRoute
 type Env = Record<string, string | undefined>
 
 /** What the product's site serves itself: the landing, its build files and pictures, and the two public reads it makes. */
-const LANDING_PATHS = new Set(['/', '/favicon.ico', '/robots.txt', '/api/v1/public/github', '/api/v1/settings/public'])
+const LANDING_PATHS = new Set(['/', '/en', '/favicon.ico', '/robots.txt', '/api/v1/public/github', '/api/v1/settings/public'])
 const LANDING_PREFIXES = ['/_nuxt/', '/_i18n/', '/landing/', '/icons/']
 
 const hostname = (host: string) => host.trim().toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '')
@@ -27,7 +27,7 @@ export function landingHosts(env: Env = process.env) {
   return (env.LANDING_HOSTS ?? '').split(',').map(hostname).filter(h => h && h !== app && h !== 'localhost')
 }
 
-/** Whether `/` of the installation shows the landing (default) or opens the app. */
+/** Whether `/` (and `/en`, v0.43.0) of the installation shows the landing (default) or opens the app. */
 export const landingOnApp = (env: Env = process.env) => env.LANDING?.trim().toLowerCase() !== 'off'
 
 /**
@@ -42,6 +42,6 @@ export function siteRoute(req: { host: string, path: string, method: string }, e
     // 308 keeps the method and body (a POST stays a POST); 301 is what search engines and calendar apps know best.
     return { kind: 'redirect', location: `${origin}${req.path}`, status: ['GET', 'HEAD'].includes(req.method) ? 301 : 308 }
   }
-  if (pathname === '/' && !landingOnApp(env) && ['GET', 'HEAD'].includes(req.method)) return { kind: 'redirect', location: '/today', status: 302 }
+  if ((pathname === '/' || pathname === '/en') && !landingOnApp(env) && ['GET', 'HEAD'].includes(req.method)) return { kind: 'redirect', location: '/today', status: 302 }
   return null
 }

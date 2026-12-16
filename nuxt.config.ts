@@ -28,7 +28,10 @@ export default defineNuxtConfig({
   i18n: {
     defaultLocale: 'ca',
     strategy: 'no_prefix',
-    locales: [{ code: 'ca', name: 'Català', file: 'ca.json' }],
+    // English holds only the landing's texts (`/en`, v0.43.0): the app stays in Catalan, so nothing picks a locale
+    // from the browser; the landing asks for English messages explicitly.
+    locales: [{ code: 'ca', name: 'Català', file: 'ca.json' }, { code: 'en', name: 'English', file: 'en.json' }],
+    detectBrowserLanguage: false,
   },
   runtimeConfig: {
     // Public source repository shown on the landing (owner/name). Empty hides the GitHub button. Env: NUXT_PUBLIC_GITHUB_REPO

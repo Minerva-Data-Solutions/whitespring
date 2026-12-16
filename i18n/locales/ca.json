@@ -387,11 +387,16 @@
       "title": "L'arbre de la feina",
       "level": "Nivell {n} · {name}",
       "total": "{h} h treballades a l'empresa",
-      "today": "+{d} avui",
+      "todayLong": "+{d} avui a l'empresa: una fulla nova per cada quart d'hora",
       "hours": "{h} h",
       "toNext": "Falten {left} per a «{name}»",
       "max": "Nivell màxim: l'arbre centenari",
-      "drag": "Arrossega'l per girar-lo",
+      "detail": "Detall",
+      "detailLabel": "Detall de l'arbre i de les hores d'avui",
+      "keys": "Arrossega'l o fes servir les fletxes per girar-lo; Inici el torna a posar com era. Un toc o «Detall» en mostren els números.",
+      "ladder": "Els deu nivells",
+      "from": "des de {h} h",
+      "hide": "Pots amagar l'arbre a Configuració, apartat Temps",
       "levelUp": "Nou nivell: {name}",
       "alt": "L'arbre de la teva feina: nivell {level} de 10, {name}. {total} h treballades a l'empresa, {today} avui. Fes-lo girar amb les fletxes; Inici el torna a posar com era.",
       "levels": {
@@ -3048,130 +3053,276 @@
     "calendar_provider_error": "El proveïdor del calendari ha respost amb un error. Torna-ho a provar d'aquí a una estona."
   },
   "landing": {
-    "title": "Operacions per a empreses de serveis",
+    "title": "El dia a dia de l'equip, de la primera tasca a la factura",
+    "description": "Tasques, hores, clients, portal i comptabilitat en una sola app oberta que s'instal·la al teu servidor.",
+    "skip": "Salta al contingut",
     "nav": {
-      "label": "Navegació principal",
+      "label": "Seccions",
+      "day": "Un dia",
       "features": "Funcions",
       "agents": "Agents i API",
+      "news": "Novetats",
       "install": "Instal·lació",
+      "menu": "Menú",
+      "menuLabel": "Menú de seccions",
+      "lang": "Idioma",
       "github": "Codi font a GitHub",
       "githubStars": "Codi font a GitHub, {n} estrelles",
       "login": "Entra",
       "app": "Obre l'app"
     },
-    "eyebrow": "Programari obert per a empreses de serveis",
-    "heroTitle": "Clients, projectes, planificació i hores, en un sol lloc",
-    "heroSub": "Whitespring porta el dia a dia d'un estudi o d'una consultora: què toca avui, quantes hores s'han dedicat respecte de les previstes, què veu el client i què queda per facturar. S'instal·la al teu servidor, i tu decideixes quines integracions externes actives.",
-    "ctaEnter": "Entra",
-    "ctaInstall": "Com s'instal·la",
-    "ctaCode": "Veure el codi",
-    "ctaGuide": "Guia d'instal·lació",
-    "shotsLabel": "Captures de l'app",
-    "shotToday": "La pàgina Avui de Whitespring: la tasca d'ara amb el temporitzador i la jornada, el que necessita atenció i el dia en franges, amb el planificat, el fet i el que queda per programar.",
-    "shotsNote": "Captures reals de l'app amb dades de mostra.",
-    "factsLabel": "En poques paraules",
-    "facts": {
-      "license": {
-        "title": "Codi obert",
-        "text": "Llicència Apache-2.0."
-      },
-      "oneInstall": {
-        "title": "Una instal·lació per empresa",
-        "text": "Al teu servidor, amb Docker Compose."
-      },
-      "noTelemetry": {
-        "title": "Sense telemetria externa",
-        "text": "No envia dades d'ús a ningú."
-      },
-      "optional": {
-        "title": "Serveis externs opcionals",
-        "text": "La feina diària funciona sense configurar IA, correu ni calendaris externs."
-      }
+    "hero": {
+      "eyebrow": "Programari obert per a estudis, agències i consultories",
+      "title": "El dia a dia de l'equip, de la primera tasca a la factura",
+      "lead": "Tasques, hores, clients, portal i comptabilitat en una sola app que s'instal·la al teu servidor. L'equip sap què toca, i tu, com va cada projecte.",
+      "ctaDay": "Mira un dia de feina",
+      "ctaInstall": "Com s'instal·la"
     },
-    "featuresTitle": "El que fa l'equip cada dia, i el que en veu el client",
-    "featuresSub": "Una sola eina per a la feina interna, la relació amb el client i els números de cada projecte.",
+    "facts": {
+      "label": "En poques paraules",
+      "f1b": "Codi obert",
+      "f1": "Apache-2.0",
+      "f2b": "Al teu servidor",
+      "f2": "amb Docker Compose",
+      "f3b": "Sense telemetria",
+      "f3": "externa",
+      "f4b": "API i MCP",
+      "f4": "per als teus agents"
+    },
+    "tree": {
+      "title": "L'arbre de la Laia",
+      "level": "Nivell {n} · {name}",
+      "hours": "Hores que ha registrat",
+      "hoursOut": "{h} h",
+      "hint": "Arrossega'l per girar-lo",
+      "alt": "L'arbre de la feina de la Laia, en 3D: nivell {n}, {name}, amb {h} h registrades. Arrossega'l o fes servir les fletxes per girar-lo.",
+      "note": "A Avui, cada persona té el seu arbre. Creix amb les hores que registra, en deu nivells, de la llavor a l'arbre centenari, i cada quart d'hora d'avui hi posa una fulla verd llima. Mou la barra per veure'l créixer.",
+      "noGl": "Aquest navegador no pot dibuixar l'arbre en 3D. A l'app, es veu a Avui."
+    },
+    "heroShot": {
+      "alt": "La pàgina Avui a primera hora: la tasca d'ara amb el temporitzador i l'arbre, la llista ràpida i el dia en franges.",
+      "caption": "Captures reals de l'app, amb dades de mostra."
+    },
+    "day": {
+      "kicker": "Un dia amb Whitespring",
+      "title": "De primera hora a les set de la tarda, sense canviar d'eina",
+      "lead": "La Laia porta un estudi de disseny de quatre persones. Així li va un dimecres qualsevol."
+    },
+    "morning": {
+      "time": "08:40",
+      "part": "Matí",
+      "title": "Obre Avui i ja sap per on començar",
+      "text": "Engega la tasca d'ara amb un clic. «Necessita atenció» li porta primer el que va tard, està bloquejat o espera la seva resposta, i la llista ràpida guarda el que no és prou gran per ser una tasca.",
+      "p1": "El que porta dies ajornant-se torna sol perquè ho revisi",
+      "p2": "El dia en franges: el planificat, el fet i el que encara no té lloc",
+      "p3": "Al mòbil, el mateix Avui, pensat per al dit",
+      "alt": "Avui amb «Necessita atenció» obert: projectes en risc, una sol·licitud nova i propostes per revisar.",
+      "caption": "«Necessita atenció»: el que va tard o espera resposta, primer."
+    },
+    "work": {
+      "time": "09:30",
+      "part": "Feina",
+      "title": "Planifica la setmana, i el temps compta sol",
+      "text": "La setmana es reparteix en blocs per tasca, que s'arrosseguen i es sincronitzen amb Google Calendar o iCloud. El temporitzador que la Laia ha engegat a les 08:36 segueix comptant, encara que recarregui o canviï d'ordinador.",
+      "p1": "Un bloc planificat mai compta com a hora feta",
+      "p2": "Els venciments de la setmana s'arrosseguen al calendari",
+      "p3": "Un sol temporitzador obert, sense solapaments",
+      "altTimer": "El temporitzador en marxa amb la tasca Disseny visual de la botiga, 54 min, i el botó Pausa.",
+      "alt": "La planificació de la setmana: blocs per tasca de dilluns a divendres i els venciments a dalt.",
+      "caption": "El temporitzador, sempre a dalt, i la setmana en blocs."
+    },
+    "projects": {
+      "time": "12:00",
+      "part": "Projectes",
+      "title": "Veu l'avís abans que el projecte se'n vagi de pressupost",
+      "text": "«Web i botiga en línia» ja porta el 83 % de les hores pressupostades. L'avís salta al 80 %, i el risc, al 100 %. La Laia mira què queda per fer i decideix si en parla amb el client o revisa el pressupost.",
+      "p1": "Sense pressupost, ho diu: mai s'inventa un zero",
+      "p2": "Les revisions del pressupost guarden sempre l'original",
+      "p3": "Línia de temps de tots els projectes, i plantilles amb fases",
+      "alt": "El projecte Web i botiga en línia: l'avís del pressupost, 49 h 30 min de 60 h, i les tasques obertes.",
+      "caption": "L'avís, 49 h 30 min de les 60 previstes i les tasques que queden."
+    },
+    "client": {
+      "time": "15:00",
+      "part": "Client",
+      "title": "La clienta aprova la maqueta, i només veu el que s'ha publicat",
+      "text": "La Carla, de Fusteria Pujol, entra al seu portal, descarrega la maqueta i l'aprova. Mentrestant, la Laia repassa el tauler de clients: cada client amb la seva etapa i el proper pas.",
+      "p1": "Tot neix privat: publicar és una acció explícita",
+      "p2": "Queda registrat qui ha aprovat què, i quan",
+      "p3": "Cap cost, marge ni hora interna arriba mai al portal",
+      "altPortal": "El portal que veu la clienta: la maqueta v1, aprovada per Carla Pujol, i les sol·licituds.",
+      "captionPortal": "El portal, tal com el veu la Carla, amb la maqueta aprovada.",
+      "altBoard": "El tauler de clients de l'estudi, per etapes, amb el proper pas de cada client.",
+      "captionBoard": "El tauler de clients de l'estudi, que la Carla no veu."
+    },
+    "money": {
+      "time": "17:30",
+      "part": "Diners",
+      "title": "Factures, despeses i caixa, pensat per a Andorra",
+      "text": "La Laia emet la factura de la maqueta, desa el tiquet del dinar amb una foto des del mòbil i mira com va el mes. Hi ha pressupostos, factures recurrents, despeses, actius, comptes i nòmines amb l'IGI, la CASS i l'IRPF, tal com els porta la gestoria. Només hi entra qui porta la comptabilitat.",
+      "alt": "L'inici de comptabilitat: el que queda per cobrar i per pagar, i el flux de caixa de l'any, mes a mes.",
+      "caption": "El flux de caixa de l'any: el desembre tanca amb +1.861,92 €.",
+      "captionPhone": "Per cobrar: quatre factures vençudes, 6.569,00 €."
+    },
+    "agents": {
+      "time": "18:15",
+      "part": "Agents",
+      "title": "Un agent prepara l'enviament; ella l'aprova",
+      "text": "Els agents de la Laia entren per la mateixa API que fa servir l'app, amb nom propi a l'auditoria. Preparen esborranys i proposen; el que veu el client, els imports i els enviaments els aprova una persona.",
+      "p1": "API /api/v1 documentada, amb OpenAPI i errors estables",
+      "p2": "Servidor MCP per connectar-hi el teu assistent",
+      "p3": "Assistent integrat, opcional, amb el proveïdor que triïs",
+      "who": "Agent de seguiment · proposa",
+      "what": "Enviar la factura F-2026-041 a Fusteria Pujol · 1.240,00 €",
+      "state": "Per aprovar",
+      "stateNote": "a Propostes, per a qui porta la comptabilitat",
+      "api": "Detall de l'API",
+      "s1": "L'agent no la pot enviar: 403 approval_required",
+      "s2": "Proposa l'enviament, amb l'import i el destinatari",
+      "s3t": "La Laia l'aprova a Propostes",
+      "s3": "L'enviament es fa amb el nom de l'agent a l'auditoria",
+      "caption": "Exemple il·lustratiu del recorregut d'una proposta. L'MCP és a /mcp de la teva instal·lació."
+    },
+    "yourway": {
+      "time": "18:45",
+      "part": "Al seu gust",
+      "title": "Tot amb el teclat, i amb els colors de l'estudi",
+      "text": "La Laia troba qualsevol cosa amb ⌘ K, encara que l'escrigui malament. Hi ha tema clar i fosc, Dracula, Nord o un de propi amb la marca de l'empresa. Al mòbil, l'app s'instal·la des del navegador i avisa; al Mac, viu a la barra de menús.",
+      "keys": "Algunes dreceres",
+      "k1": "Cerca i ordres",
+      "k2": "Engega o atura el temporitzador",
+      "k3": "Tasca nova",
+      "k4": "Totes les dreceres",
+      "video": "Vídeo",
+      "alt": "La cerca ràpida troba «Disseny visual de la botiga» escrivint «dissny botga».",
+      "caption": "«dissny botga» troba «Disseny visual de la botiga».",
+      "light": "Tema clar",
+      "dracula": "Tema Dracula",
+      "altLight": "La llista de tasques amb el tema clar.",
+      "altDracula": "La llista de tasques amb el tema Dracula."
+    },
+    "epilogue": {
+      "time": "19:00",
+      "text": "La Laia atura el temporitzador. Avui ha registrat set hores, i el seu arbre té vint-i-vuit fulles noves."
+    },
     "features": {
+      "kicker": "Funcions",
+      "title": "Tot el que hi ha, d'un cop d'ull",
       "today": {
-        "title": "Avui",
-        "text": "La tasca en curs, els venciments i l'agenda del dia, amb el que necessita atenció primer."
+        "k": "Avui",
+        "h": "La tasca d'ara, el que necessita atenció i el dia en franges",
+        "p": "Amb l'arbre de la feina, la llista ràpida i la jornada."
       },
       "timer": {
-        "title": "Temps per tasca",
-        "text": "Registra el temps de cada tasca. Pots recarregar la pàgina o continuar des d'un altre dispositiu sense perdre el registre."
+        "k": "Temps",
+        "h": "Temporitzador per tasca",
+        "p": "Des de qualsevol dispositiu, sense solapaments."
       },
-      "planning": {
-        "title": "Planificació setmanal",
-        "text": "Reserva temps per a cada tasca i sincronitza'l amb Google Calendar o iCloud. Els blocs planificats no compten com a hores treballades."
+      "calendar": {
+        "k": "Calendari",
+        "h": "Google i iCloud",
+        "p": "En els dos sentits, i fils ICS."
       },
       "budget": {
-        "title": "Hores i pressupost",
-        "text": "Compara les hores dedicades amb les previstes i consulta la capacitat de l'equip. Si falta el pressupost, ho indica."
+        "k": "Projectes",
+        "h": "Hores contra pressupost",
+        "p": "49 h 30 min de 60 · 83 % · Avís"
+      },
+      "templates": {
+        "k": "Plantilles",
+        "h": "Fases, fites i cobraments",
+        "p": "D'una oferta guanyada a un projecte preparat."
+      },
+      "clients": {
+        "k": "Clients",
+        "h": "Tauler, llista i propers passos",
+        "p": "Un CRM lleuger: etapes, reunions, ofertes i el que toca fer amb cada client."
       },
       "portal": {
-        "title": "Portal del client",
-        "text": "Comparteix actualitzacions, documents i versions per aprovar. El client només veu el que publiques."
+        "k": "Portal",
+        "h": "Versions per aprovar",
+        "p": "Lliurables, sol·licituds i documents."
       },
-      "pipeline": {
-        "title": "Clients i propostes",
-        "text": "Un CRM lleuger: etapes, reunions, propers passos i ofertes."
+      "goals": {
+        "k": "Objectius",
+        "h": "Objectius de l'equip",
+        "p": "Lligats a les tasques."
       },
       "accounting": {
-        "title": "Pressupostos i factures",
-        "text": "Amb número i impostos, cobraments, despeses i actius. Només per a qui porta la comptabilitat."
+        "k": "Comptabilitat",
+        "h": "Factures, recurrents, despeses, actius, tresoreria i nòmines",
+        "p": "Amb IGI, CASS i IRPF, i els llibres de factures i de retencions per a la gestoria."
       },
-      "install": {
-        "title": "Al mòbil i a l'escriptori",
-        "text": "Instal·la l'app des del navegador. Necessita connexió; les notificacions són opcionals.",
-        "download": "Baixa l'app de Mac"
+      "automations": {
+        "k": "Automatitzacions",
+        "h": "Regles i webhooks",
+        "p": "«Tasca bloquejada → avisa el responsable»."
+      },
+      "exports": {
+        "k": "Exportacions",
+        "h": "CSV, JSON i ICS",
+        "p": "Les dades surten quan vols."
+      },
+      "agents": {
+        "k": "Agents",
+        "h": "API, MCP i propostes que aprova una persona",
+        "p": "Preparen esborranys; el que veu el client, els imports i els enviaments els aprova algú de l'equip."
+      },
+      "devices": {
+        "k": "Al mòbil i al Mac",
+        "h": "App instal·lable amb avisos, i el temporitzador a la barra de menús",
+        "p": "S'instal·la des del navegador, sense botigues.",
+        "mac": "Baixa l'app de Mac"
       }
     },
-    "agentsTitle": "Treballa amb agents des de l'API i MCP",
-    "agentsSub": "L'app és un client més de la seva API. Els teus agents hi entren per les mateixes portes, amb permisos propis i amb nom propi a l'auditoria.",
-    "agents": {
-      "p1t": "API documentada.",
-      "p1d": "Cada funció és a /api/v1, amb OpenAPI i errors estables.",
-      "p2t": "Servidor MCP.",
-      "p2d": "Connecta-hi el teu assistent i treballa des del xat, amb OAuth si la instal·lació el té activat.",
-      "p3t": "Aprovació per a les accions sensibles.",
-      "p3d": "Els agents treballen amb els permisos assignats. Accions com publicar al portal, revisar el pressupost d'un projecte o emetre i enviar factures requereixen l'aprovació d'una persona.",
-      "codeTitle": "Algunes crides",
-      "mcpTitle": "MCP",
-      "mcpHost": "app.la-teva-empresa.cat",
-      "mcpNote": "L'adreça és la de la teva instal·lació."
+    "news": {
+      "kicker": "Novetats",
+      "title": "Les últimes versions",
+      "lead": "Cinc versions en cinc dies. La llista sencera és a GitHub.",
+      "new": "Nou",
+      "all": "Totes les versions a GitHub",
+      "v42d": "16 de desembre",
+      "v42": "L'arbre de la feina: un arbre en 3D a Avui que creix amb les hores",
+      "v41d": "15 de desembre",
+      "v41": "Nòmines i dividends a comptabilitat, amb la CASS i l'IRPF",
+      "v40d": "15 de desembre",
+      "v40": "Els venciments s'arrosseguen al calendari de Planificació",
+      "v39d": "13 de desembre",
+      "v39": "Factures recurrents per a manteniments, serveis i contractes",
+      "v38d": "12 de desembre",
+      "v38": "Projectes amb economia i risc, i Clients en tauler i llista"
     },
-    "installTitle": "S'instal·la al teu servidor",
-    "installSub": "Necessites un servidor amb Docker Compose i un domini amb HTTPS. PostgreSQL ja hi va inclòs.",
     "install": {
+      "kicker": "Instal·lació",
+      "title": "S'instal·la al teu servidor en tres passos",
+      "lead": "Necessites un servidor amb Docker Compose i un domini amb HTTPS. PostgreSQL ja hi va inclòs.",
+      "guide": "Guia d'instal·lació",
+      "guideNote": "Tots els passos, les variables i les còpies de seguretat.",
       "s1t": "Engega-ho",
-      "s1d": "Descarrega el codi, omple les variables d'entorn i aixeca els serveis.",
-      "s1c": "docker compose up -d --wait",
+      "s1d": "Baixa el codi, omple les variables d'entorn i aixeca els serveis.",
       "s2t": "Crea el compte d'administració",
-      "s2d": "L'ordre imprimeix un enllaç d'un sol ús, vàlid una hora. No hi ha cap contrasenya per defecte.",
-      "s2c": "docker compose exec app whitespring-bootstrap",
+      "s2d": "Imprimeix un enllaç d'un sol ús, vàlid una hora. No hi ha cap contrasenya per defecte.",
       "s3t": "Convida l'equip",
       "s3d": "Accés per invitació, sense registre públic. Els clients entren al seu portal.",
-      "s3c": "Des de Configuració → Persones"
+      "s3w": "A Configuració, apartat Persones"
+    },
+    "closing": {
+      "title": "Planta el primer arbre de l'equip",
+      "text": "El codi és obert i la instal·lació és teva: tu decideixes on s'allotja, què s'hi connecta i què es publica.",
+      "code": "Veure el codi"
     },
     "footer": "Whitespring · Programari obert per a empreses de serveis · Apache-2.0",
-    "groups": {
-      "work": "Organitza la feina",
-      "client": "Treballa amb el client",
-      "money": "Controla les hores i els imports"
-    },
-    "installNote": "Això és un resum: la guia d'instal·lació té tots els passos, les variables i les còpies de seguretat.",
-    "zoom": {
-      "today": "Amplia la captura d'Avui",
-      "planning": "Amplia la planificació",
-      "budget": "Amplia la llista de projectes",
-      "portal": "Amplia el portal"
-    },
-    "shots": {
-      "planning": "Planificació setmanal de Whitespring: blocs per tasca de dilluns a divendres, amb el projecte de cada bloc.",
-      "planningCaption": "La setmana, en blocs per tasca.",
-      "budget": "Llista de projectes de Whitespring amb l'estat, el venciment i les hores fetes de les previstes.",
-      "budgetCaption": "Cada projecte, amb les hores fetes de les previstes.",
-      "portal": "Portal del client de Whitespring: una versió del lliurable amb les accions d'aprovar-la o demanar canvis.",
-      "portalCaption": "El portal que veu el client, amb el contingut publicat."
+    "levels": {
+      "1": "Llavor",
+      "2": "Brot",
+      "3": "Plançó",
+      "4": "Arbret",
+      "5": "Arbre jove",
+      "6": "Arbre",
+      "7": "Arbre gran",
+      "8": "Arbre madur",
+      "9": "Arbre vell",
+      "10": "Arbre centenari"
     }
   },
   "api": {
