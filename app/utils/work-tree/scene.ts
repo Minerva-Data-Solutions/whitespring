@@ -103,20 +103,22 @@ export function buildScene(plan: TreePlan, growth: number, todayMinutes: number,
 
   if (p < 1 / LEVELS) items.push({ shape: 'ball', p: [0, GROUND + 0.04, 0], q: tilt(0.3), s: [0.17, 0.12, 0.13], c: pal.seed })
 
+  // The sprout starts at a visible size, so the tree never vanishes on the step from seed to sprout.
+  const sprout = (x: number, from = 0.25) => from + (1 - from) * ease(x)
   let tip: Vec | null = null
-  for (const t of plan.trunk) {
-    if (p <= t.birth) continue
-    const len = t.len * ease((p - t.birth) / t.dur)
+  plan.trunk.forEach((t, i) => {
+    if (p < t.birth) return
+    const len = t.len * (i === 0 ? sprout((p - t.birth) / t.dur) : ease((p - t.birth) / t.dur))
     log(t.a, t.dir, len, t.r * (0.3 + 0.7 * age(t.birth)))
     tip = add(t.a, mul(t.dir, len))
     height = Math.max(height, tip[1] * s + GROUND)
-  }
+  })
   for (const l of plan.limbs) if (p > l.birth) log(l.a, l.dir, l.len * ease((p - l.birth) / l.dur), l.r * (0.4 + 0.6 * age(l.birth)))
   for (const rt of plan.roots) if (p > rt.birth) log(rt.a, rt.dir, rt.len * ease((p - rt.birth) / rt.dur), rt.r)
 
   // The sprout's first two leaves, until the first puff of crown takes over.
   if (tip && p < 0.3) {
-    const g = ease((p - 1 / LEVELS) / 0.05) * (1 - clamp01((p - 0.27) / 0.03))
+    const g = sprout((p - 1 / LEVELS) / 0.05, 0.6) * (1 - clamp01((p - 0.27) / 0.03))
     for (const side of [-1, 1]) items.push({ shape: 'ball', p: W(add(tip, [side * 0.13, 0.03, 0])), q: tilt(side * 0.45), s: [0.15 * g * s, 0.05 * g * s, 0.09 * g * s], c: pal.leaf[0]! })
   }
 

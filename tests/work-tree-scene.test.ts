@@ -28,6 +28,11 @@ describe('work tree scene', () => {
     const plan = planTree(3), at = (g: number) => buildScene(plan, g, 0, pal).items.map(i => i.c)
     expect(at(0)).toContain(pal.seed)
     expect(at(1 / 9 + 0.01)).not.toContain(pal.seed)
+    // Exactly at five hours the seed has gone and the sprout already shows: the tree never disappears on a threshold.
+    const sprout = buildScene(plan, 1 / 9, 0, pal).items
+    expect(sprout.some(i => i.c === pal.seed)).toBe(false)
+    expect(sprout.some(i => i.c === pal.wood && i.s[1] > 0.05)).toBe(true)
+    expect(sprout.some(i => i.c === pal.leaf[0] && i.s[0] > 0.03)).toBe(true)
     expect(at(5 / 9 - 0.01).some(c => pal.flower.includes(c))).toBe(false)
     expect(at(6 / 9).some(c => pal.flower.includes(c))).toBe(true)
     expect(at(6 / 9 - 0.01)).not.toContain(pal.fruit)
