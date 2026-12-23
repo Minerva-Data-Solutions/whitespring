@@ -2,6 +2,23 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.44.0 — cinc espècies d'arbre i el bosc de l'equip (en curs)
+
+| Àmbit | Verificació | Resultat |
+|---|---|---|
+| Què veu l'equip | `tests/work-tree.test.ts`: `GET /team/trees` i `tree` a `GET /tasks/team` porten espècie, nivell i llavor, mai minuts ni creixement; de més a menys hores; qui l'amaga, qui és desactivat i els agents no hi surten; agent d'empresa `403 agent_not_allowed`, client `403 forbidden` | En verd |
+| Preferències | Mateix fitxer: alzina i visible per defecte; `treeSpecies` i `shareWorkTree` es desen a `PATCH /me/preferences`; canviar d'espècie no canvia ni el nivell ni les hores | En verd |
+| Dibuix | `tests/work-tree-scene.test.ts`, a les cinc espècies: mateixa llavor, mateix arbre; no s'escurça mai; flors des del 6, fruits des del 7, daurat només al 10; una fulla per quart d'hora (màxim 48), i totes troben lloc encara que l'arbre sigui jove; cap número infinit | En verd |
+| Inicials | `tests/initials.test.ts`: nom i cognom, sense les paraules del mig («Joana de la Font» → JF) | En verd |
+| A la pàgina | `e2e/work-tree.spec.ts` (1280 i 320 px): l'espècie es tria amb les fletxes i es desa; amagar-lo el treu d'Equip; el bosc s'obre, es dibuixa, no diu cap hora, passa axe i torna el focus | En verd (4) |
+| Aspecte | Build de producció amb dades fictícies: Equip, bosc, Configuració i Avui en clar i fosc a 1360 px, i a 320 px sense desplaçament lateral | Comprovat amb captures |
+| Rendiment | Construir un arbre adult en un Mac: 17–26 ms (el prototip, 40–110 ms); amb la CPU quatre vegades més lenta, 74–106 ms (145–225 ms). A la llista, un arbre per fotograma i amb menys detall | Mesurat |
+| Bateria i build | `bun run test` (1.527 en verd, 2 omeses), `bun run typecheck`, `bun run build`, `bun run check:docs` | En verd |
+| e2e completa | No executada en aquesta versió, per decisió del propietari (2026-12-23): els canvis són acotats. Sí que han passat els projectes `work-tree`, `work-tree-mobile` i `landing` (13 proves). Queden sense executar sobre aquesta versió les auditories d'accessibilitat, el teclat i les captures visuals |
+
+Les captures de la landing on surt l'arbre (`today`, `attention`) són les de la v0.43.0 amb l'arbre redibuixat amb el motor
+nou; la inicial de l'avatar hi continua sent una sola lletra.
+
 ## v0.43.0 — landing d'un dia i l'arbre amb detall (publicada 2026-12-16)
 
 | Àmbit | Verificació | Resultat |

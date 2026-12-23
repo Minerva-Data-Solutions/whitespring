@@ -795,16 +795,20 @@ Correus al client (v0.5.0, només amb SMTP): quan es publica una actualització 
 
 La URL del feed és una credencial de lectura que només veu els blocs propis entre −14 i +60 dies. Es pot regenerar (invalida l'anterior) i revocar. Un token desconegut, revocat o d'una persona desactivada respon igual (404).
 
-## L'arbre de la feina (v0.42.0)
+## L'arbre de la feina (v0.42.0, v0.44.0)
 
 Spec: [work-tree](../product/specs/work-tree.md).
 
-- **Només la persona:** `GET /api/v1/me/tree` i `tree` a `GET /today` són sempre de qui pregunta. Ningú, ni l'admin,
-  veu l'arbre o les hores totals d'una altra persona per aquí.
+- **Les hores, només la persona:** `GET /api/v1/me/tree` i `tree` a `GET /today` són sempre de qui pregunta. Ningú, ni
+  l'admin, veu les hores totals d'una altra persona per aquí.
+- **L'equip veu l'espècie i el nivell** (v0.44.0) de qui ho té activat (`shareWorkTree`, per defecte sí): `GET
+  /api/v1/team/trees` i `tree` a `GET /tasks/team`. Mai les hores, el creixement exacte ni les d'avui; el bosc diu l'ordre
+  per hores, no quantes. Amb la preferència apagada, la persona no surt al bosc i la seva fila no porta arbre, tampoc per
+  a l'admin ni per a ella mateixa.
 - Un assistent connectat per la persona (OAuth) el llegeix com ella; un agent d'empresa rep `403 agent_not_allowed` (i
-  `tree: null` a `GET /today`); un usuari de client, `403 forbidden`.
+  `tree: null` a `GET /today` i a `GET /tasks/team`); un usuari de client, `403 forbidden`.
 - Les hores de l'àrea personal no hi compten: el total no en revela res.
-- Amagar-lo (`showWorkTree`) és una preferència pròpia (`PATCH /me/preferences`, només persones).
+- Amagar-lo a Avui (`showWorkTree`) o a l'equip (`shareWorkTree`) i l'espècie (`treeSpecies`) són preferències pròpies (`PATCH /me/preferences`, només persones).
 
 ## Límit honest
 

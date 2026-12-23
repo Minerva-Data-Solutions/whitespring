@@ -5,6 +5,8 @@
 **v0.42.0**: funció nova i petita a Avui, amb una ruta de lectura nova (`GET /api/v1/me/tree`) i una preferència
 personal (una columna nova a `user`).
 
+**v0.44.0** (2026-12-23): cinc espècies per triar i els arbres de l'equip ([decisió 02](../plans/work-tree/decisions/02-especies-i-arbres-de-l-equip.md)).
+
 ## Plan
 
 Camí ràpid de pathfinder: [mapa](../plans/work-tree/map.md), decisió
@@ -44,8 +46,11 @@ res: aturar o interrompre una sessió no treu res.
   «reduir el moviment» no hi ha inèrcia.
 - R6. Es carrega a part, sense biblioteques, i només dibuixa quan alguna cosa canvia.
 - R7. Es pot amagar per persona; per defecte es veu.
+- R8 (v0.44.0). La persona tria l'espècie entre cinc; no canvia ni les hores ni el nivell.
+- R9 (v0.44.0). A Tasques › Equip i al bosc, l'equip veu l'espècie i el nivell de qui el mostra; mai les hores, el
+  creixement exacte ni les fulles d'avui. Cadascú el pot amagar a l'equip. Els agents i els clients no en veuen cap.
 
 ## Out of scope
 
-El bosc de l'equip, triar l'espècie, l'arbre a l'app de Mac i a la landing (v0.43.0), avisos per correu o push en
+Pujar una foto com a avatar, l'arbre a l'app de Mac, avisos per correu o push en
 pujar de nivell.

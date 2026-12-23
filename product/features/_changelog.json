@@ -1,4 +1,12 @@
 {
+  "v0.44.0": {
+    "status": "in-progress",
+    "date": "2026-12-23",
+    "theme": "Cinc espècies d'arbre i el bosc de l'equip",
+    "features": [
+      "work-tree"
+    ]
+  },
   "v0.43.0": {
     "status": "released",
     "date": "2026-12-16",

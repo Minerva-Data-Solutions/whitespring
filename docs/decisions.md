@@ -823,7 +823,7 @@ Encàrrec del propietari (2026-12-16): un arbre que creix conforme es treballa, 
 | Aspecte | CONFIRMAT | 3D, es pot girar, model simplificat i arrodonit (prototip v3) |
 | Fulles d'avui | INICIAL | una per cada 15 minuts d'avui; la més nova creix amb el temporitzador |
 | Què compta | INICIAL | les sessions de la persona fins ara, menys les de l'àrea personal |
-| Qui el veu | INICIAL | només la persona (o un assistent que actua per ella); es pot amagar; per defecte es veu |
+| Qui el veu | INICIAL | les hores, només la persona (o un assistent que actua per ella); es pot amagar; per defecte es veu. Des de la v0.44.0 l'equip en veu el nivell |
 | Tecnologia | INICIAL | WebGL propi, sense dependències, carregat a part; dibuixa només quan canvia alguna cosa |
 
 ## Landing d'un dia i l'arbre amb detall (v0.43.0)
@@ -839,6 +839,21 @@ a Avui, l'arbre sense el text i les barres que l'envolten, amb tot això en clic
 | Tancament | CONFIRMAT | es publica la maqueta v2 amb les correccions de la ronda 2 (Grok 6,4 · GPT 7,4), sense ronda 3 |
 | «Ara» | CONFIRMAT | només l'arbre, més gran; un clic obre el detall i arrossegar el gira |
 | Detall de l'arbre | INICIAL | diàleg (full al mòbil) amb les hores d'avui, el nivell i els deu nivells; botó «Detall» sempre visible; avisos de la jornada a la targeta |
+
+## Espècies i el bosc de l'equip (v0.44.0)
+
+Encàrrec del propietari (2026-12-23): arbres més realistes, minimalistes i coherents, uns quants models per triar i que a
+la llista de l'equip es vegi el de cadascú. Camí ràpid: [mapa](../product/plans/work-tree/map.md),
+[decisió 02](../product/plans/work-tree/decisions/02-especies-i-arbres-de-l-equip.md).
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| Espècies | CONFIRMAT | alzina (per defecte), bonsai, avet, pi pinyoner i cirerer; només canvien el dibuix |
+| Equip | CONFIRMAT | a Tasques › Equip, l'arbre i el nivell de cada persona |
+| Avatar | CONFIRMAT | inicials del nom i del cognom; la foto, en una altra versió |
+| Què veu l'equip | INICIAL | espècie i nivell, mai les hores; els clients i els agents, res |
+| Amagar-lo | INICIAL | cadascú decideix si l'equip el veu; per defecte sí |
+| Bosc | INICIAL | un botó a Equip; mateixa escala, de més a menys hores |
 
 ## ADR
 

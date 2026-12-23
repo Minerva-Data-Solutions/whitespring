@@ -251,6 +251,10 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
   sense data, amb les de projectes en espera o esborrany després; 3 per cel·la i «Mostra'n N més». Cada fila diu «N
   fetes aquesta setmana» (fetes des de dilluns, per `status_changed_at`). «Només incidències» (`issues=true`) deixa les
   vençudes i les bloquejades. Spec: [visual-redesign](../product/specs/visual-redesign.md).
+  Des de la v0.44.0 cada fila porta l'avatar (inicials de nom i cognom; un agent, en un quadrat), «Nivell 7 · Arbre gran»
+  i l'arbre de la persona, si el mostra. **«El bosc de l'equip»** obre un diàleg amb tots els arbres a la mateixa escala,
+  de més a menys hores, sense dir-ne quantes (`GET /team/trees`). «Mostra el meu arbre a l'equip» (Configuració › Temps,
+  per defecte sí) el treu dels dos llocs. Spec: [work-tree](../product/specs/work-tree.md).
 
 ### Temes (v0.34.0, publicada 2026-12-07)
 - **Triar:** Configuració › El meu compte › **Aparença** és un grup de botons d'opció, un per tema: «El de la
@@ -370,15 +374,16 @@ Cada projecte obert diu si **va bé**, està **en risc**, està **fora de pla** 
     que la persona ha registrat a l'empresa (totes, fins ara; no les de la seva àrea personal), en deu nivells: Llavor
     (0 h), Brot (5), Plançó (25), Arbret (75), Arbre jove (200), Arbre (500, flors), Arbre gran (1.000, fruits), Arbre
     madur (2.000, arrels), Arbre vell (4.000, pedres i molsa) i Arbre centenari (8.000, fulles daurades). Cada 15 minuts
-    d'avui hi surt una fulla verd llima; mentre corre el temporitzador, la més nova creix i l'arbre es redibuixa cada
+    d'avui hi surt una fulla nova; mentre corre el temporitzador, la més nova creix i l'arbre es redibuixa cada
     minut. A la targeta només hi ha l'arbre (v0.43.0); en pujar de nivell, «Nou nivell: …». Un toc o clic a l'arbre, o
     el botó «Detall» de la cantonada, obren el detall (un diàleg; al mòbil, un full des de baix): les hores d'avui (la
     mateixa caixa que, amb l'arbre amagat, és a la targeta), el nivell, les hores a l'empresa, les fulles d'avui, quant
     falta per al nivell següent i els deu nivells (plegats); Esc o «Tanca» tornen el focus on era. Els avisos de la
     jornada (sense jornada, o planificat per sobre) es queden a la targeta. Es gira arrossegant-lo (a partir de 6 px amb
     ratolí i 10 px amb el dit; menys és un toc; al mòbil, en vertical la pàgina es desplaça) i amb les fletxes; Inici el
-    torna a posar com era. Cada persona té sempre el mateix arbre; només el veu ella i el
-    pot amagar a Configuració › Temps. El calcula el servidor (`GET /api/v1/me/tree`, i `tree` a `GET /today`); el
+    torna a posar com era. Cada persona té sempre el mateix arbre i el pot amagar a
+    Configuració › Temps, on també en tria l'espècie (v0.44.0): Alzina, Bonsai, Avet, Pi pinyoner o Cirerer. Les hores
+    només les veu ella; l'equip, l'espècie i el nivell (vegeu Tasques › Equip). El calcula el servidor (`GET /api/v1/me/tree`, i `tree` a `GET /today`); el
     dibuix és un WebGL propi que es carrega a part i només dibuixa quan canvia alguna cosa. Spec:
     [work-tree](../product/specs/work-tree.md).
   - **Necessita atenció** (v0.33.1, un botó a la capçalera; al mòbil, una fila sencera): el comptador diu quantes coses esperen (to de sorra si n'hi ha una per respondre; el nom del botó ho diu en paraules: «6 coses esperen la teva resposta: 1 sol·licitud, 4 propostes, 1 bloquejada»). Obre un panell sota el botó amb els meus projectes fora de pla (primer) o en risc (v0.30.0: segons la lectura d'equip desada, com a molt d'una hora, amb el motiu més greu; fins a 5 i «Veure'ls tots a la cartera», `/projects?tab=portfolio&owner=me`; el comptador pren el to rosa si n'hi ha un fora de pla), les propostes per aprovar, les sol·licituds noves i les tasques bloquejades, cadascuna amb la seva acció; el focus va a la primera acció, ↑↓ Inici Fi es mouen entre accions, Esc o «Tanca» el tanquen i tornen el focus al botó, i un clic fora o sortir-ne amb Tab també el tanquen. El panell queda dins la columna del contingut i sobre la barra del mòbil; amb poc espai (un mòbil de costat) ocupa tot l'espai entre les barres. Les vençudes són a Tasques, no aquí.

@@ -5,7 +5,9 @@
 **v0.42.0** · brief [features/work-tree.md](../features/work-tree.md).
 
 **Dins:** R1–R7 del brief: servei, ruta, camp `tree` a `GET /today`, preferència, arbre a «Ara» i opció a
-Configuració › Temps. **Fora:** bosc de l'equip, espècies, app de Mac, landing.
+Configuració › Temps. **Fora:** app de Mac.
+
+**v0.44.0:** R8 i R9: espècies, arbres a Equip, bosc i dibuix nou.
 
 ## Decisions locked
 
@@ -27,8 +29,11 @@ Decisions de spec, INICIALS:
 - **`GET /today`** porta `tree` (el mateix objecte), o `null` per als agents.
 - **Preferència:** `user.show_work_tree boolean not null default true` (migració `0061_work_tree`), a `Me`
   (`showWorkTree`) i a `PATCH /me/preferences`. Amagar-lo no canvia el que respon l'API.
-- **Dibuix:** `app/utils/work-tree/scene.ts` (pur: pla de l'arbre i formes vives per a un creixement) i `gl.ts` (WebGL
-  propi: bola, tronc, terra i disc d'ombra; un sol shader de llum suau). `TodayTree.client.vue` es carrega a part
+- **Dibuix (v0.44.0):** `app/utils/work-tree/`, tot pur menys les dues últimes peces. `species.ts` fa el pla de tota la
+  vida d'un arbre (espècie + llavor); `crown.ts` descriu la copa com una distància (volums que es fonen) i la converteix
+  en triangles; `scene.ts` ajunta terra, fusta, copa, flors i fulles en una sola malla amb la llum ja calculada a cada
+  vèrtex; `gl.ts` la pinta d'una sola vegada; `pictures.ts` fa les imatges quietes (Equip, bosc, espècies) amb un sol
+  llenç WebGL amagat, una per fotograma. `TodayTree.client.vue` es carrega a part
   (`LazyTodayTree`) i espera un `nextTick` a `onMounted` (el `<canvas>` d'un component `.client` hi és un tic després).
 - **En directe:** l'app suma als minuts del servidor els minuts sencers des de `serverNow` mentre `growingNow`, i
   redibuixa només quan canvia un minut, la mida o el tema.
@@ -42,9 +47,23 @@ Decisions de spec, INICIALS:
 - **Sense WebGL:** el text i la barra es veuen igual; el llenç queda buit.
 - **Context perdut:** si Safari el llença, es torna a crear quan el retorna.
 
+Espècies i equip (v0.44.0), CONFIRMAT i INICIAL a la [decisió 02](../plans/work-tree/decisions/02-especies-i-arbres-de-l-equip.md):
+
+- **Espècie:** `user.tree_species` (`oak` per defecte, `bonsai`, `fir`, `pine`, `cherry`; check a la BD), `species` a
+  `WorkTree` i `treeSpecies` a `Me` i a `PATCH /me/preferences`.
+- **Què veu l'equip:** `SharedTree` = `{ species, level, seed }`. Ni minuts, ni creixement, ni avui. El dibuix fa servir
+  `levelGrowth(level)`, el punt mig del nivell.
+- **Mostrar-lo:** `user.share_work_tree` (per defecte `true`), `shareWorkTree` a `Me` i a `PATCH /me/preferences`.
+- **Rutes:** `GET /api/v1/team/trees` (`listTeamTrees`, etiqueta Access, `auth: 'any'`): les persones actives que el
+  mostren, de més a menys hores. `GET /tasks/team` porta `tree` a cada fila (null si l'amaga, per a un agent, per a
+  «Sense responsable» i quan qui pregunta és un agent d'empresa). Agents d'empresa: `403 agent_not_allowed`; clients: `403 forbidden`.
+- **Mateixa escala:** al bosc tots es miren des de la distància d'un arbre adult de la seva espècie, de manera que un de
+  jove es veu petit i cap espècie sembla més vella que una altra; a la llista, a mig camí, perquè un brot es distingeixi.
+
 ## Verification
 
 `tests/work-tree.test.ts` (servei, permisos, preferència, `GET /today`), `tests/work-tree-scene.test.ts` (el dibuix
-només creix, és estable per persona, una fulla per 15 minuts, flors i fruits als seus nivells) i
+només creix, és estable per persona, una fulla per 15 minuts, flors i fruits als seus nivells, a les cinc espècies),
+`tests/initials.test.ts`, `e2e/work-tree.spec.ts` (espècie amb el teclat, amagar-lo, Equip i bosc) i
 `tests/contracts.test.ts` (forma de la resposta). Captures a la instal·lació de desenvolupament: tema clar i fosc,
 mòbil, girat.
