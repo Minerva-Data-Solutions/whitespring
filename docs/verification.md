@@ -2,6 +2,17 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.45.0 — qui hi ha darrere de cada avís, i agents més clars (en curs)
+
+| Àmbit | Verificació | Resultat |
+|---|---|---|
+| Qui ha fet l'avís | `tests/notifications.test.ts`: una persona, un agent (amb el nom actual, també després de canviar-lo), ningú per a una regla i per al resum de venciments; `tests/client-notices.test.ts`: el portal no rep mai `actor` | En verd |
+| Avisos antics | L'`UPDATE` de la migració `0063_notice_actor` sobre la base de dades fictícia de les e2e: omple els que tenen un registre al darrere i coincideix amb el que desa el servidor | Comprovat a mà |
+| Agents | Build de producció amb dades fictícies, en clar i fosc a 1360 px i a 360 px: canviar el nom es desa i surt als avisos; cap desplaçament lateral | Comprovat amb captures |
+| Compilació | Etapa `build` del `Dockerfile` en un contenidor amb 3 GB de memòria: acaba bé, pic de 2,5 GB; amb 2 GB no n'hi ha prou | Mesurat |
+| Bateria | `bun run test` (1.528 en verd, 2 omeses), `bun run typecheck`, `bun run build`, `bun run check:docs` | En verd |
+| e2e | Només `notifications`, `navigation` i `work-tree`, en escriptori i mòbil (52 en verd, 5 omeses). La bateria completa no s'ha passat, per decisió del propietari | En verd |
+
 ## v0.44.0 — cinc espècies d'arbre i el bosc de l'equip (publicada 2026-12-23)
 
 | Àmbit | Verificació | Resultat |

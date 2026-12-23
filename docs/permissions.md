@@ -721,6 +721,8 @@ Spec: [visual-redesign](../product/specs/visual-redesign.md).
   porta cap import. «Desfés» és directe per a un agent (no mou diners ni publica) i queda auditat amb `undoOf`.
 - **Avisos:** marcar com a llegit amb ✓ o lliscant és la mateixa crida de sempre (`POST /me/notifications/read`), només
   per als avisos propis.
+- **Qui hi ha darrere (v0.45.0):** l'equip veu el nom i el tipus (persona, agent, client) de qui ha causat un avís seu; res
+  més d'aquell compte. Una regla d'automatització no surt a nom de qui la va crear. Al portal, `actor` no es retorna mai.
 - **Portal:** res d'això surt al portal; els usuaris de client reben 403 a totes aquestes rutes.
 
 ## Avui (v0.31.0)

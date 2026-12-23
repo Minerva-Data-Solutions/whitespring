@@ -36,7 +36,7 @@ Esquema vigent de PostgreSQL (migracions 0000–0058). La font és el codi: `ser
 | `api_tokens` | Tokens personals, d'agent i d'accés OAuth (`ws_…`, hash + prefix) | `read` \| `write`; mai s'esborren (`revoked_at`); `grant_id` per als d'OAuth |
 | `api_rate_windows` | Comptadors per token i minut | límits de peticions (v0.4.0) |
 | `email_outbox` | Correus pendents, enviats o fallits | s'escriu a la mateixa transacció que l'acció; reintents amb espera. v0.26.0 (migració 0047): `cc`, `to` amb diverses adreces separades per comes, i un adjunt (`attachment_file_id` → `files` + `attachment_name`, tots dos o cap): el worker el llegeix del disc en enviar i, si ja no hi és, la fila falla (`attachment_missing`) sense enviar-se |
-| `notifications` / `notification_preferences` | Avisos dins l'app (i per correu) per persona | `dedupe_key` els fa idempotents; tipus d'equip i de client separats |
+| `notifications` / `notification_preferences` | Avisos dins l'app (i per correu) per persona | `dedupe_key` els fa idempotents; tipus d'equip i de client separats; `actor_id` = qui ho va fer (v0.45.0), nul si ho va fer la instal·lació sola (un venciment, una regla) o si no consta |
 | `audit_events` | Qui (persona o token), quina acció, sobre què i quins canvis | append-only per convenció; accés, temps aliè, pressupostos, publicacions, propostes; des de la v0.33.0 també crear i canviar tasques (`task.create`, `task.update`, només els noms dels camps, mai els valors), que alimenta «Recents» de ⌘K |
 
 #### App instal·lable i push (v0.25.0, migració 0046)

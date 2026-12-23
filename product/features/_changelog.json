@@ -1,4 +1,13 @@
 {
+  "v0.45.0": {
+    "status": "in-progress",
+    "date": "2026-12-23",
+    "theme": "Qui hi ha darrere de cada avís, i agents més clars",
+    "features": [
+      "us-diari",
+      "acces-api"
+    ]
+  },
   "v0.44.0": {
     "status": "released",
     "date": "2026-12-23",

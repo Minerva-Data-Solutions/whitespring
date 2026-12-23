@@ -893,3 +893,12 @@ Tota capacitat de Whitespring ha de ser operable per API i per agents, amb el ma
 
 - Repositori, domini, servidor i credencials de Dokploy.
 - Proveïdor d'identitat compartit i API de Minervaly; capacitats reals d'Akaunting.
+
+## Avisos amb autor i agents (v0.45.0)
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| Qui surt a cada avís | CONFIRMAT (2026-12-23) | La persona, l'agent o el client que ho ha fet; el logotip de l'empresa si és automàtic. Ara amb inicials; amb foto quan es puguin pujar |
+| Avisos del portal | INICIAL | El client hi veu l'empresa, mai qui de l'equip ho ha publicat o respost |
+| Nom i pantalla dels agents | CONFIRMAT (2026-12-23) | L'admin els canvia el nom; una targeta per agent, amb els permisos explicats; desactivar demana confirmació |
+| Compilar amb Node, no amb Bun | INICIAL | Bun continua instal·lant; Nuxt es compila amb Node LTS i sense mapes de codi del servidor, per memòria ([Dockerfile](../Dockerfile)). Revisa la [decisió 02](../product/plans/primer-llancament/decisions/02-versions-i-runtime-de-l-stack.md) |
