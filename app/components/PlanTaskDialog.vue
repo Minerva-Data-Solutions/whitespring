@@ -8,7 +8,7 @@ const toasts = useToasts()
 const { target, saved } = usePlanTask()
 const announceCreated = useBlockCreatedToast()
 const dialog = ref<HTMLDialogElement>()
-const { data: users } = useLazyFetch<{ id: string, name: string }[]>('/api/v1/users', { default: () => [] })
+const { data: users } = useRead<{ id: string, name: string }[]>('/api/v1/users', { lazy: true, default: () => [] })
 const form = reactive({ taskId: '', title: '', userId: '', date: '', time: '09:00', duration: 60, note: '' })
 const busy = ref(false)
 

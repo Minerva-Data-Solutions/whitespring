@@ -10,7 +10,7 @@ const { money } = useFormat()
 const toasts = useToasts()
 const tz = useTz()
 const base = `/api/v1/projects/${props.projectId}/hour-bank`
-const { data, refresh, error } = await useFetch<Terms>(base)
+const { data, refresh, error } = await useRead<Terms>(base)
 const label = (m: string) => formatMonth(m, locale.value)
 const form = reactive({ validFrom: todayInTz(tz.value).slice(0, 7), hours: '', fee: '', reason: '' })
 // Unsaved: compared with a copy of the form as it opened (or after a confirmed save), every field included.

@@ -7,8 +7,8 @@ const { t, locale } = useI18n()
 const invalidAmount = computed(() => !!fields.value.amount && (!AMOUNT_RE.test(fields.value.amount) || !/[1-9]/.test(fields.value.amount)))
 const invalidCount = computed(() => !Number.isInteger(fields.value.count) || fields.value.count < 1 || fields.value.count > 1000)
 const invalidEnd = computed(() => !fields.value.endOn || fields.value.endOn < props.startOn || fields.value.endOn > '2200-12-31')
-const rates = useFetch<{ id: string, name: string, percent: string, active: boolean }[]>(() => `/api/v1/legal-entities/${props.entityId}/tax-rates`, { default: () => [], immediate: !!props.entityId })
-const reasons = useFetch<{ id: string, label: string, active: boolean }[]>(() => `/api/v1/legal-entities/${props.entityId}/tax-exemptions`, { default: () => [], immediate: !!props.entityId })
+const rates = useRead<{ id: string, name: string, percent: string, active: boolean }[]>(() => `/api/v1/legal-entities/${props.entityId}/tax-rates`, { default: () => [], immediate: !!props.entityId })
+const reasons = useRead<{ id: string, label: string, active: boolean }[]>(() => `/api/v1/legal-entities/${props.entityId}/tax-exemptions`, { default: () => [], immediate: !!props.entityId })
 const failed = computed(() => !!rates.error.value || !!reasons.error.value)
 const options = computed(() => [
   ...rates.data.value.filter(r => r.active).map(r => ({ value: `rate:${r.id}`, name: `${r.name} · ${formatPercent(r.percent, locale.value)}` })),

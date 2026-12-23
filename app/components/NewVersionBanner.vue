@@ -16,7 +16,7 @@ async function reload() {
 
 <template>
   <div role="status" data-new-version>
-    <div v-if="ready" class="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 sm:px-8 lg:px-10 py-2 text-sm border-b border-(--edge) bg-[var(--tone-sky)]">
+    <div v-if="ready" class="unfold flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 sm:px-8 lg:px-10 py-2 text-sm border-b border-(--edge) bg-[var(--tone-sky)]">
       <AppIcon name="spark" :size="18" class="shrink-0" />
       <p class="flex-1 min-w-48"><strong>{{ t('connection.newVersion') }}.</strong> {{ t('connection.newVersionText') }}</p>
       <button type="button" class="btn btn-sm" @click="reload">{{ t('connection.newVersionReload') }}</button>

@@ -94,7 +94,7 @@ defineExpose({ follow })
           </div>
           <p v-if="over === col.stage" class="text-meta font-semibold px-1">{{ t('crm.dropHere') }}</p>
           <p v-if="!col.clients.length" class="text-meta muted px-1">{{ t('pipeline.emptyColumn') }}</p>
-          <ul class="flex flex-col gap-2">
+          <TransitionGroup tag="ul" name="board" :css="false" class="flex flex-col gap-2">
             <li v-for="c in col.clients" :key="c.id">
               <article
                 :id="`card-${c.id}`" class="card bg-base-100 border border-(--edge) p-2.5 gap-2 text-sm" :aria-labelledby="`name-${c.id}`"
@@ -116,7 +116,7 @@ defineExpose({ follow })
                 </div>
               </article>
             </li>
-          </ul>
+          </TransitionGroup>
         </template>
       </section>
     </div>

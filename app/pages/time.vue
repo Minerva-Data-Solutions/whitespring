@@ -25,16 +25,22 @@ const who = computed({
   },
 })
 watch(() => route.query.week, (w) => { if (typeof w === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(w)) weekStart.value = mondayOf(w) }, { immediate: true })
-const { data: filterProject } = useLazyFetch<{ name: string }>(() => `/api/v1/projects/${qProject.value}`, { immediate: !!qProject.value, watch: [qProject] })
+const { data: filterProject } = useRead<{ name: string }>(() => `/api/v1/projects/${qProject.value}`, { lazy: true, immediate: !!qProject.value, watch: [qProject] })
 const clearProjectFilter = () => router.replace({ query: { ...route.query, projectId: undefined, issue: undefined } })
 const onlyReview = usePersistedRef('time.review', false)
-const { data: users } = await useFetch('/api/v1/users')
-const { data: entries, refresh, error } = await useFetch<Entry[]>('/api/v1/time-entries', {
-  query: computed(() => ({
-    ...range.value, userId: who.value || undefined, needsReview: onlyReview.value ? 'true' : undefined, projectId: qProject.value || undefined,
-    unvalued: qIssue.value === 'unvalued' ? 'true' : undefined, unpriced: qIssue.value === 'unpriced' ? 'true' : undefined,
-  })),
-})
+const [{ data: users }, { data: entries, refresh, error }, { data: totals, refresh: refreshTotals, error: totalsError }] = await Promise.all([
+  useRead('/api/v1/users'),
+  useRead<Entry[]>('/api/v1/time-entries', {
+    query: computed(() => ({
+      ...range.value, userId: who.value || undefined, needsReview: onlyReview.value ? 'true' : undefined, projectId: qProject.value || undefined,
+      unvalued: qIssue.value === 'unvalued' ? 'true' : undefined, unpriced: qIssue.value === 'unpriced' ? 'true' : undefined,
+    })),
+  }),
+  // Totals come from the API (split at local midnight, clipped to the week) — the same numbers an agent gets.
+  useRead('/api/v1/time-entries/totals', {
+    query: computed(() => ({ fromDate: weekStart.value, toDate: addDays(weekStart.value, 7), userId: who.value || undefined })),
+  }),
+])
 watch(() => timer.state.value?.current?.id, () => { refresh(); refreshTotals() })
 const forOther = computed(() => !!who.value && who.value !== me.value?.id)
 
@@ -50,10 +56,6 @@ const byDay = computed(() => {
 const tickNow = useState('timer-now', () => Date.now())
 const clockSkew = useState('timer-skew', () => 0)
 const seconds = (e: Entry) => e.durationSeconds ?? Math.max(0, (tickNow.value - clockSkew.value - new Date(e.startedAt).getTime()) / 1000)
-// Totals come from the API (split at local midnight, clipped to the week) — the same numbers an agent gets.
-const { data: totals, refresh: refreshTotals, error: totalsError } = await useFetch('/api/v1/time-entries/totals', {
-  query: computed(() => ({ fromDate: weekStart.value, toDate: addDays(weekStart.value, 7), userId: who.value || undefined })),
-})
 const dailyTotals = computed(() => new Map((totals.value?.days ?? []).map(d => [d.date, d.seconds])))
 const closedTotal = computed(() => totals.value?.totalSeconds ?? 0)
 const hasOpen = computed(() => (entries.value ?? []).some(e => !e.endedAt))

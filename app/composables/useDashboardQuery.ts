@@ -52,8 +52,8 @@ export function useDashboardQuery() {
   watch([range, () => prefs.value.basis, entityPref, currency], () => { if (rangeOk.value) asked.value = buildQuery() })
 
   // Lazy, and not awaited: the page shows its skeleton at once (the server still renders the answer).
-  const answer = useFetch<Dashboard>('/api/v1/accounting/dashboard', { query: asked, lazy: true })
-  const companies = useFetch<{ id: string, name: string, active: boolean }[]>('/api/v1/legal-entities', { default: () => [], lazy: true })
+  const answer = useRead<Dashboard>('/api/v1/accounting/dashboard', { query: asked, lazy: true })
+  const companies = useRead<{ id: string, name: string, active: boolean }[]>('/api/v1/legal-entities', { default: () => [], lazy: true })
   const { data, error, status, refresh } = answer
   const entities = companies.data
   const entityOptions = computed(() => entities.value.filter(e => e.active || e.id === data.value?.legalEntity.id))

@@ -8,7 +8,7 @@ interface Pref { kind: string, inApp: true, email: boolean, push?: boolean }
 const props = withDefaults(defineProps<{ base?: string, emailConfigured?: boolean | null, push?: boolean }>(), { base: '/api/v1/me', emailConfigured: null, push: false })
 const { t } = useI18n()
 const toasts = useToasts()
-const { data: prefs, refresh, error } = await useFetch<Pref[]>(`${props.base}/notification-preferences`, { default: () => [] })
+const { data: prefs, refresh, error } = await useRead<Pref[]>(`${props.base}/notification-preferences`, { default: () => [] })
 // One change at a time per switch: it shows what was asked while the request is on its way, then what the server says.
 const { ask, shown, busy, saved, anyBusy } = useAsked()
 async function send(p: Pref, change: { email: boolean } | { push: boolean }) {

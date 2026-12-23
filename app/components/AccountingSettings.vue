@@ -22,7 +22,7 @@ const toasts = useToasts()
 const me = useMe()
 const canEdit = computed(() => me.value?.role === 'admin')
 
-const { data: entities, refresh: refreshEntities, error: entitiesError } = await useFetch<Entity[]>('/api/v1/legal-entities', { default: () => [] })
+const { data: entities, refresh: refreshEntities, error: entitiesError } = await useRead<Entity[]>('/api/v1/legal-entities', { default: () => [] })
 const picked = ref<string>('')
 watchEffect(() => {
   if (!entities.value.some(e => e.id === picked.value)) picked.value = (entities.value.find(e => e.active) ?? entities.value[0])?.id ?? ''
@@ -92,7 +92,7 @@ async function uploadLogo() {
 }
 
 // ---- treasury accounts (bank, cash, card): one form to add or edit, opened on demand
-const { data: accounts, refresh: refreshAccounts, error: accountsError } = await useFetch<BankAccount[]>(() => `/api/v1/legal-entities/${picked.value}/bank-accounts`, { default: () => [], immediate: !!picked.value, watch: [picked] })
+const { data: accounts, refresh: refreshAccounts, error: accountsError } = await useRead<BankAccount[]>(() => `/api/v1/legal-entities/${picked.value}/bank-accounts`, { default: () => [], immediate: !!picked.value, watch: [picked] })
 const ACCOUNT_KINDS: AccountKind[] = ['bank', 'cash', 'card']
 const emptyAccount = () => ({ name: '', kind: 'bank' as AccountKind, holder: '', bankName: '', iban: '', bic: '', openingBalance: '', openingDate: '', isDefault: false })
 const account = reactive(emptyAccount())

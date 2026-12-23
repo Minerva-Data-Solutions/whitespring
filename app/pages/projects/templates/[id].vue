@@ -44,7 +44,7 @@ const id = String(route.params.id)
 const finance = computed(() => !!me.value?.canViewFinance)
 /** Quote lines are accounting: without the flag the API neither returns them nor takes them (omitted = kept). */
 const accounting = computed(() => !!me.value?.canManageAccounting)
-const { data: tpl, refresh, error } = await useFetch<Tpl>(`/api/v1/project-templates/${id}`)
+const { data: tpl, refresh, error } = await useRead<Tpl>(`/api/v1/project-templates/${id}`)
 useHead({ title: () => tpl.value?.name ?? t('projectTemplates.title') })
 const PRIORITIES = ['low', 'normal', 'high', 'urgent'] as const
 

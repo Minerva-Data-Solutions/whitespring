@@ -12,7 +12,7 @@ if (!me.value?.canManageAccounting) throw createError({ statusCode: 404, statusM
 const tabs = ['payrolls', 'distributions', 'employees', 'partners'] as const
 const tab = usePageTab('accounting.peopleTab', tabs)
 
-const { data: entities, refresh, error } = await useFetch<(PeopleEntity & { active: boolean })[]>('/api/v1/legal-entities', { default: () => [] })
+const { data: entities, refresh, error } = await useRead<(PeopleEntity & { active: boolean })[]>('/api/v1/legal-entities', { default: () => [] })
 const picked = usePersistedRef<string>('accounting.peopleEntity', '')
 watchEffect(() => {
   if (entities.value.length && !entities.value.some(e => e.id === picked.value)) picked.value = (entities.value.find(e => e.active) ?? entities.value[0])!.id

@@ -6,9 +6,9 @@ export interface QuickDraft { title: string, day: string, note: string, clientId
 const model = defineModel<QuickDraft>({ required: true })
 defineProps<{ withTitle?: boolean, withRepeat?: boolean }>()
 const { t } = useI18n()
-const { data: clients } = useFetch<{ id: string, name: string }[]>('/api/v1/clients', { default: () => [] })
-const { data: goalList } = useFetch<{ id: string, title: string, scope: 'company' | 'personal' }[]>('/api/v1/goals', { query: { state: 'open,to_close' }, default: () => [] })
-const { data: projects } = useFetch<{ id: string, name: string }[]>('/api/v1/projects', { query: { status: 'draft,active,on_hold' }, default: () => [] })
+const { data: clients } = useRead<{ id: string, name: string }[]>('/api/v1/clients', { default: () => [] })
+const { data: goalList } = useRead<{ id: string, title: string, scope: 'company' | 'personal' }[]>('/api/v1/goals', { query: { state: 'open,to_close' }, default: () => [] })
+const { data: projects } = useRead<{ id: string, name: string }[]>('/api/v1/projects', { query: { status: 'draft,active,on_hold' }, default: () => [] })
 </script>
 
 <template>

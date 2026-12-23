@@ -6,7 +6,7 @@
 export interface PaymentAccount { id: string, name: string, kind: 'bank' | 'cash' | 'card', iban: string | null, currency: string, active: boolean }
 
 export function usePaymentAccounts(entity: () => { id: string, currency: string }) {
-  const { data: accounts, refresh } = useFetch<PaymentAccount[]>(() => `/api/v1/legal-entities/${entity().id}/bank-accounts`, { default: () => [] })
+  const { data: accounts, refresh } = useRead<PaymentAccount[]>(() => `/api/v1/legal-entities/${entity().id}/bank-accounts`, { default: () => [] })
   const options = (currentId?: string | null) => accounts.value.filter(a => (a.active && a.currency === entity().currency) || a.id === currentId)
   return { accounts, options, refresh }
 }

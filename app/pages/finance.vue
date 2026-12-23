@@ -23,7 +23,7 @@ const tabs = ['summary', 'close'] as const
 const route = useRoute()
 if (route.query.tab === 'close' || route.query.tab === 'summary') tab.value = route.query.tab
 
-const { data, refresh, error } = await useFetch<{ projects: ProjectFinance[], totals: { currency: string, agreedAmount: string, accruedAmount: string, operatingCost: string, margin: string, complete: boolean, unknownAmounts: number }[] }>('/api/v1/finance/summary')
+const { data, refresh, error } = await useRead<{ projects: ProjectFinance[], totals: { currency: string, agreedAmount: string, accruedAmount: string, operatingCost: string, margin: string, complete: boolean, unknownAmounts: number }[] }>('/api/v1/finance/summary')
 </script>
 
 <template>

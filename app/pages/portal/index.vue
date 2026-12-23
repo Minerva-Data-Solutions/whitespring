@@ -3,7 +3,7 @@ definePageMeta({ layout: 'portal' })
 const { t } = useI18n()
 const { day } = useFormat()
 useHead({ title: t('portal.title') })
-const [{ data: who }, { data: projects }] = await Promise.all([useFetch('/api/v1/portal/me'), useFetch('/api/v1/portal/projects', { default: () => [] })])
+const [{ data: who }, { data: projects }] = await Promise.all([useRead('/api/v1/portal/me'), useRead('/api/v1/portal/projects', { default: () => [] })])
 const groups = computed(() => [
   { key: 'open', title: t('portal.projects'), list: projects.value.filter(p => !p.closed) },
   { key: 'closed', title: t('portal.closedProjects'), list: projects.value.filter(p => p.closed) },

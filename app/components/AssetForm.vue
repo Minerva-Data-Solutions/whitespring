@@ -35,8 +35,8 @@ const message = useErrorMessage()
 const tz = useTz()
 
 const [entitiesReq, categoriesReq] = await Promise.all([
-  useFetch<Entity[]>('/api/v1/legal-entities', { default: () => [] }),
-  useFetch<Category[]>('/api/v1/asset-categories', { default: () => [] }),
+  useRead<Entity[]>('/api/v1/legal-entities', { default: () => [] }),
+  useRead<Category[]>('/api/v1/asset-categories', { default: () => [] }),
 ])
 const entities = computed(() => entitiesReq.data.value.filter(e => e.active || e.id === props.asset?.legalEntity.id))
 const categories = computed(() => categoriesReq.data.value.filter(c => c.active || c.id === form.categoryId))

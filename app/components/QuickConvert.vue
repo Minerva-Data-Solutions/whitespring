@@ -4,8 +4,8 @@
 const props = defineProps<{ title: string, day: string | null }>()
 const emit = defineEmits<{ convert: [{ projectId: string, assigneeId: string | null, dueDate: string | null }], cancel: [] }>()
 const { t } = useI18n()
-const { data: projects } = useFetch<{ id: string, name: string }[]>('/api/v1/projects', { query: { status: 'draft,active,on_hold' }, default: () => [] })
-const { data: people } = useFetch<{ id: string, name: string }[]>('/api/v1/users', { default: () => [] })
+const { data: projects } = useRead<{ id: string, name: string }[]>('/api/v1/projects', { query: { status: 'draft,active,on_hold' }, default: () => [] })
+const { data: people } = useRead<{ id: string, name: string }[]>('/api/v1/users', { default: () => [] })
 const me = useMe()
 const form = reactive({ projectId: '', assigneeId: me.value?.id ?? '', dueDate: props.day ?? '' })
 </script>

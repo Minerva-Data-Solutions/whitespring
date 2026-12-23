@@ -16,8 +16,8 @@ interface QuoteItem { id: string, status: QuoteStatus, expired: boolean, number:
 interface InvoiceItem { id: string, kind: 'invoice' | 'credit_note', status: 'draft' | 'issued' | 'cancelled', number: string | null, currency: string, issueDate: string | null, total: string | null, netTotal: string, complete: boolean, paymentStatus: 'unpaid' | 'partial' | 'paid' | null, overdue: boolean, firstLine: string | null, lineCount: number }
 const LIMIT = 10
 const [{ data: quotes, error: qError, refresh: qRefresh }, { data: invoices, error: iError, refresh: iRefresh }] = await Promise.all([
-  useFetch<{ items: QuoteItem[], nextCursor: string | null }>('/api/v1/quotes', { query: { clientId: props.clientId, limit: LIMIT }, default: () => ({ items: [], nextCursor: null }) }),
-  useFetch<{ items: InvoiceItem[], nextCursor: string | null }>('/api/v1/invoices', { query: { clientId: props.clientId, limit: LIMIT }, default: () => ({ items: [], nextCursor: null }) }),
+  useRead<{ items: QuoteItem[], nextCursor: string | null }>('/api/v1/quotes', { query: { clientId: props.clientId, limit: LIMIT }, default: () => ({ items: [], nextCursor: null }) }),
+  useRead<{ items: InvoiceItem[], nextCursor: string | null }>('/api/v1/invoices', { query: { clientId: props.clientId, limit: LIMIT }, default: () => ({ items: [], nextCursor: null }) }),
 ])
 const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelled: 'pstatus-archived' } as const
 const summaryOf = useRowSummary()

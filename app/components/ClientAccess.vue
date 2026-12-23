@@ -8,7 +8,7 @@ const { t } = useI18n()
 const { day } = useFormat()
 const toasts = useToasts()
 const base = computed(() => `/api/v1/clients/${props.clientId}/access`)
-const { data, refresh } = await useFetch<{ users: AccessUser[], invitations: Pending[] }>(base, { default: () => ({ users: [], invitations: [] }) })
+const { data, refresh } = await useRead<{ users: AccessUser[], invitations: Pending[] }>(base, { default: () => ({ users: [], invitations: [] }) })
 
 const form = reactive({ email: '', allProjects: true, projectIds: [] as string[] })
 const link = ref('')

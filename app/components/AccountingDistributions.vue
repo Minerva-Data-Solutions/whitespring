@@ -17,8 +17,10 @@ const thisYear = Number(todayInTz(tz.value).slice(0, 4))
 const year = ref(thisYear)
 const years = computed(() => Array.from({ length: 6 }, (_, i) => thisYear - i))
 const query = computed(() => ({ legalEntityId: props.entity.id, from: `${year.value}-01-01`, to: `${year.value}-12-31` }))
-const { data: list, refresh, error, status } = await useFetch<List>('/api/v1/distributions', { query })
-const { data: partners } = await useFetch<Choice[]>(() => `/api/v1/legal-entities/${props.entity.id}/partners`, { default: () => [] })
+const [{ data: list, refresh, error, status }, { data: partners }] = await Promise.all([
+  useRead<List>('/api/v1/distributions', { query }),
+  useRead<Choice[]>(() => `/api/v1/legal-entities/${props.entity.id}/partners`, { default: () => [] }),
+])
 const { options: accounts } = usePaymentAccounts(() => props.entity)
 
 const { open: formOpen, editing, opener: newButton, openNew, edit, close } = useInlineForm<Distribution>({ resetOn: () => props.entity.id })

@@ -6,7 +6,7 @@ interface Service { id: string, name: string, description: string | null, archiv
 const model = defineModel<string>({ required: true })
 const props = defineProps<{ idPrefix: string }>()
 const { t } = useI18n()
-const { data, error, refresh } = await useFetch<Service[]>('/api/v1/project-templates', { default: () => [] })
+const { data, error, refresh } = await useRead<Service[]>('/api/v1/project-templates', { default: () => [] })
 const services = computed(() => data.value.filter(s => !s.archived || s.id === model.value))
 const name = computed(() => `${props.idPrefix}-service`)
 </script>

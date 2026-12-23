@@ -175,7 +175,7 @@ const dayLabel = (d: string) => formatLongDay(d, locale.value).toLocaleLowerCase
       <button type="button" class="btn btn-ghost btn-sm" :aria-label="`${t('quickList.to.noDay')}: ${item.title}`" @click="pick(null)">{{ t('quickList.to.noDay') }}</button>
       <button type="button" class="btn btn-ghost btn-sm" :aria-label="`${t('common.delete')}: ${item.title}`" @click="emit('remove', item, false)">{{ t('common.delete') }}</button>
     </div>
-    <form v-if="editing" :id="`qedit-${item.id}`" class="flex flex-col gap-3 border border-[var(--line)] rounded-box p-3" @submit.prevent="submitEdit">
+    <form v-if="editing" :id="`qedit-${item.id}`" class="unfold flex flex-col gap-3 border border-[var(--line)] rounded-box p-3" @submit.prevent="submitEdit">
       <QuickItemFields v-model="draft" with-title :with-repeat="!!item.series && applySeries" />
       <label v-if="item.series" class="flex items-center gap-2 text-sm"><input v-model="applySeries" type="checkbox" class="checkbox checkbox-sm"> {{ t('quickList.applySeries') }}</label>
       <div class="flex flex-wrap gap-2">

@@ -53,10 +53,10 @@ const { money, day } = useFormat()
 // ---- options (company data comes from the API; archived rates stay listed so saved lines keep their label)
 const entityId = computed(() => props.doc.legalEntity.id)
 const [ratesReq, exemptionsReq, banksReq, catalogReq] = await Promise.all([
-  useFetch<{ id: string, name: string, percent: string, active: boolean }[]>(() => `/api/v1/legal-entities/${entityId.value}/tax-rates`, { default: () => [] }),
-  useFetch<{ id: string, label: string, active: boolean }[]>(() => `/api/v1/legal-entities/${entityId.value}/tax-exemptions`, { default: () => [] }),
-  useFetch<{ id: string, name: string, kind: 'bank' | 'cash' | 'card', iban: string | null, active: boolean }[]>(() => `/api/v1/legal-entities/${entityId.value}/bank-accounts`, { default: () => [] }),
-  useFetch<{ id: string, name: string, description: string | null, unit: EditLine['unit'], unitPrice: string | null, currency: string }[]>('/api/v1/catalog-items', { query: { active: 'true' }, default: () => [] }),
+  useRead<{ id: string, name: string, percent: string, active: boolean }[]>(() => `/api/v1/legal-entities/${entityId.value}/tax-rates`, { default: () => [] }),
+  useRead<{ id: string, label: string, active: boolean }[]>(() => `/api/v1/legal-entities/${entityId.value}/tax-exemptions`, { default: () => [] }),
+  useRead<{ id: string, name: string, kind: 'bank' | 'cash' | 'card', iban: string | null, active: boolean }[]>(() => `/api/v1/legal-entities/${entityId.value}/bank-accounts`, { default: () => [] }),
+  useRead<{ id: string, name: string, description: string | null, unit: EditLine['unit'], unitPrice: string | null, currency: string }[]>('/api/v1/catalog-items', { query: { active: 'true' }, default: () => [] }),
 ])
 const { data: rates } = ratesReq
 const { data: exemptions } = exemptionsReq

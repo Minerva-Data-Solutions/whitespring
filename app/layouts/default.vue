@@ -152,6 +152,7 @@ async function signOut() {
   catch (e) { console.error('[auth] sign-out failed', e) }
   me.value = null
   await navigateTo('/login')
+  forgetAllReads()
 }
 </script>
 

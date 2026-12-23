@@ -6,7 +6,7 @@ interface Codex { available: boolean, connected: boolean, kind: 'device' | 'acce
 const { t, te } = useI18n()
 const toasts = useToasts()
 const { day } = useFormat()
-const { data: c, refresh } = await useFetch<Codex>('/api/v1/me/assistant/codex')
+const { data: c, refresh } = await useRead<Codex>('/api/v1/me/assistant/codex')
 const token = ref('')
 const busy = ref(false)
 let poll: ReturnType<typeof setInterval> | undefined

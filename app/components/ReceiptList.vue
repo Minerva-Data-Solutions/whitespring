@@ -29,7 +29,7 @@ const k = (key: string) => (forAsset.value ? `accounting.assets.files.${key}` : 
 const headingId = computed(() => (forAsset.value ? 'h-asset-files' : 'h-expense-receipts'))
 
 const showDetached = ref(false)
-const { data: receipts, refresh, error, status } = await useFetch<ExpenseFile[]>(() => filesUrl.value, {
+const { data: receipts, refresh, error, status } = await useRead<ExpenseFile[]>(() => filesUrl.value, {
   query: computed(() => (showDetached.value ? { includeDetached: 'true' } : {})), default: () => [],
 })
 const active = computed(() => receipts.value.filter(r => !r.detachedAt))

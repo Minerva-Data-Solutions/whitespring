@@ -15,7 +15,7 @@ const { t } = useI18n()
 const { day } = useFormat()
 const { sheetLink } = useTaskSheet()
 const issues = usePersistedRef('tasks.team.issues', false)
-const { data, error, refresh, pending } = useFetch<{ today: string, issues: number, rows: TeamRow[] }>('/api/v1/tasks/team', { query: computed(() => ({ issues: issues.value ? 'true' : undefined })) })
+const { data, error, refresh, pending } = useRead<{ today: string, issues: number, rows: TeamRow[] }>('/api/v1/tasks/team', { query: computed(() => ({ issues: issues.value ? 'true' : undefined })) })
 const SHOWN = 3
 const expanded = ref<Record<string, boolean>>({})
 const key = (r: TeamRow, col: 'todo' | 'doing') => `${r.person?.id ?? 'none'}:${col}`

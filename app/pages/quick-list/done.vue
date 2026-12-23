@@ -7,7 +7,7 @@ useHead({ title: t('quickList.historyTitle') })
 const toasts = useToasts()
 const from = ref('')
 const to = ref('')
-const { data, refresh, error } = await useFetch<Item[]>('/api/v1/quick-items', { query: computed(() => ({ status: 'done,missed', from: from.value || undefined, to: to.value || undefined })), default: () => [] })
+const { data, refresh, error } = await useRead<Item[]>('/api/v1/quick-items', { query: computed(() => ({ status: 'done,missed', from: from.value || undefined, to: to.value || undefined })), default: () => [] })
 const groups = computed(() => {
   const out: { day: string, items: Item[] }[] = []
   for (const it of data.value) {

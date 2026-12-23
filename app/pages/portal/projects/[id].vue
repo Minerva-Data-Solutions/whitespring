@@ -5,10 +5,10 @@ const { day } = useFormat()
 const route = useRoute()
 const pid = String(route.params.id)
 const [{ data: p, error, refresh }, { data: updates, error: updatesError, refresh: refreshUpdates }] = await Promise.all([
-  useFetch(`/api/v1/portal/projects/${pid}`),
-  useFetch(`/api/v1/portal/projects/${pid}/updates`, { default: () => [] }),
+  useRead(`/api/v1/portal/projects/${pid}`),
+  useRead(`/api/v1/portal/projects/${pid}/updates`, { default: () => [] }),
 ])
-const { data: deliverables, refresh: refreshDeliverables, error: deliverablesError } = await useFetch(`/api/v1/portal/projects/${pid}/deliverables`, { default: () => [] })
+const { data: deliverables, refresh: refreshDeliverables, error: deliverablesError } = await useRead(`/api/v1/portal/projects/${pid}/deliverables`, { default: () => [] })
 // A decision with a comment adds to the client thread: remount the threads so they show it.
 const threadKey = ref(0)
 async function decided() { await refreshDeliverables(); threadKey.value++ }

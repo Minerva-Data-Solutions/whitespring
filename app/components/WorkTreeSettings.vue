@@ -6,7 +6,7 @@ import { TREE_SPECIES, type TreeSpecies } from '#shared/utils/work-tree'
 const { t } = useI18n()
 const me = useMe()
 const toasts = useToasts()
-const { data: tree } = useLazyFetch('/api/v1/me/tree')
+const { data: tree } = useRead('/api/v1/me/tree', { lazy: true })
 
 const { ask, shown, busy } = useAsked()
 const isShown = computed(() => shown('show', me.value?.showWorkTree !== false))

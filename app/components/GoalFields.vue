@@ -5,7 +5,7 @@ export interface GoalDraft { scope: 'company' | 'personal', period: 'week' | 'mo
 const model = defineModel<GoalDraft>({ required: true })
 const props = defineProps<{ editing?: boolean, today: string }>()
 const { t, locale } = useI18n()
-const { data: people } = useFetch<{ id: string, name: string, kind?: string }[]>('/api/v1/users', { default: () => [] })
+const { data: people } = useRead<{ id: string, name: string, kind?: string }[]>('/api/v1/users', { default: () => [] })
 const persons = computed(() => people.value.filter(p => p.kind !== 'agent'))
 // Start of this period and the next one, so the choice is «this week / next week» rather than a raw date.
 const starts = computed(() => {

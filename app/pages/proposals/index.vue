@@ -7,7 +7,7 @@ const filter = usePersistedRef('proposals.filter', 'to_approve')
 // A link with `?filter=` (Today's «all proposals») opens exactly that set.
 const askedFilter = useRoute().query.filter
 useLinkFilters(() => { if (askedFilter === 'to_approve' || askedFilter === 'proposed' || askedFilter === 'all') filter.value = askedFilter })
-const { data: rows, refresh, error } = await useFetch<Row[]>('/api/v1/proposals', { query: computed(() => (filter.value === 'all' ? {} : { mine: filter.value })), default: () => [] })
+const { data: rows, refresh, error } = await useRead<Row[]>('/api/v1/proposals', { query: computed(() => (filter.value === 'all' ? {} : { mine: filter.value })), default: () => [] })
 const { when } = useFormat()
 </script>
 

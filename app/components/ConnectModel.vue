@@ -9,7 +9,7 @@ const groups = ['Projects', 'Tasks', 'Planning', 'Time', 'Proposals', 'Conversat
 const DEFAULT = ['Projects', 'Tasks', 'Planning', 'Time', 'Proposals', 'Conversations', 'Assist']
 const chosen = ref<string[]>([...DEFAULT])
 // OAuth (agents-actius 06): when the installation has it on, no token is needed.
-const { data: integrations } = await useFetch<{ key: string, status: string }[]>('/api/v1/integrations', { default: () => [] })
+const { data: integrations } = await useRead<{ key: string, status: string }[]>('/api/v1/integrations', { default: () => [] })
 const oauth = computed(() => integrations.value.some(i => i.key === 'mcp_oauth' && i.status === 'configured_mcp_oauth'))
 const claudeOAuth = computed(() => `claude mcp add --transport http whitespring "${url.value}"`)
 const codexOAuth = computed(() => `# ~/.codex/config.toml\n[mcp_servers.whitespring]\nurl = "${url.value}"`)

@@ -430,7 +430,7 @@ const planState = computed(() => (saving.value ? t('accounting.plan.saving') : c
       </dl>
       <p class="text-meta muted">{{ t('accounting.plan.netHelp') }}</p>
 
-      <form v-if="editing" ref="formEl" class="flex flex-col gap-3 border border-[var(--line)] rounded-box p-3" v-submit="save">
+      <form v-if="editing" ref="formEl" class="unfold flex flex-col gap-3 border border-[var(--line)] rounded-box p-3" v-submit="save">
         <!-- 409 stale: the rows stay; what changed is said, compared, and checked again before saving on the new version. -->
         <ConflictPanel v-if="conflict" id="plan-conflict" ref="conflictPanel" nested :title="t('accounting.plan.conflict.title')">
           <template #help>

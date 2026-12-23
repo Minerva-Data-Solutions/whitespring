@@ -27,8 +27,12 @@ const me = useMe()
 const finance = computed(() => !!me.value?.canViewFinance)
 const accounting = computed(() => !!me.value?.canManageAccounting)
 interface QuoteItem { id: string, status: QuoteStatus, expired: boolean, number: string | null, revision: number, version: number, currency: string, total: string | null, complete: boolean, plannedProject: { id: string } | null }
-// Only asked for with the flag: without it the route answers 403.
-const { data: quotes } = await useFetch<{ items: QuoteItem[] }>('/api/v1/quotes', { query: { clientId: props.client.id, limit: 200 }, default: () => ({ items: [] }), immediate: accounting.value })
+const [{ data: quotes }, { data: areas }, { data: people }] = await Promise.all([
+  // Only asked for with the flag: without it the route answers 403.
+  useRead<{ items: QuoteItem[] }>('/api/v1/quotes', { query: { clientId: props.client.id, limit: 200 }, default: () => ({ items: [] }), immediate: accounting.value }),
+  useRead<{ id: string, name: string, kind: string, archivedAt: string | null }[]>('/api/v1/areas', { default: () => [] }),
+  useRead<{ id: string, name: string }[]>('/api/v1/users', { default: () => [] }),
+])
 const quotesOf = (p: Planned) => quotes.value.items.filter(q => q.plannedProject?.id === p.id)
 const creatingQuote = ref<string | null>(null)
 async function createQuote(p: Planned) {
@@ -47,8 +51,6 @@ const pct = (p: string) => Number(p).toLocaleString(locale.value, { maximumFract
 const ago = (d: string) => Math.max(0, Math.round((Date.parse(todayInTz(tz.value)) - Date.parse(d)) / 86_400_000))
 const tz = useTz()
 const pinUndo = useClientUndo()
-const { data: areas } = await useFetch<{ id: string, name: string, kind: string, archivedAt: string | null }[]>('/api/v1/areas', { default: () => [] })
-const { data: people } = await useFetch<{ id: string, name: string }[]>('/api/v1/users', { default: () => [] })
 // A client's project lives in a business area, never in someone's personal one.
 const usableAreas = computed(() => areas.value.filter(a => !a.archivedAt && a.kind === 'business'))
 
@@ -146,7 +148,7 @@ const open = (p: Planned) => p.status === 'idea' || p.status === 'sent'
       <button type="button" class="btn btn-xs btn-primary" @click="moveClient">{{ t('planned.moveClient') }}</button>
       <button type="button" class="btn btn-xs btn-ghost" @click="offerMove = false">{{ t('planned.notNow') }}</button>
     </p>
-    <form v-if="showNew" id="new-planned" class="grid sm:grid-cols-2 gap-3 border border-[var(--line)] rounded-box p-3 bg-base-100" v-submit="create">
+    <form v-if="showNew" id="new-planned" class="unfold grid sm:grid-cols-2 gap-3 border border-[var(--line)] rounded-box p-3 bg-base-100" v-submit="create">
       <PlannedFields v-model="form" :finance="finance" id-prefix="new-offer" />
       <div class="sm:col-span-2 flex gap-2"><button class="btn btn-primary btn-sm">{{ t('common.save') }}</button><button type="button" class="btn btn-ghost btn-sm" @click="showNew = false">{{ t('common.cancel') }}</button></div>
     </form>

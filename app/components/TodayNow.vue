@@ -37,6 +37,7 @@ const why = computed(() => {
 })
 
 const busyAct = ref(false)
+const painted = useAfterPaint()
 async function act(fn: () => Promise<unknown>) {
   if (busyAct.value) return
   busyAct.value = true
@@ -118,7 +119,8 @@ const tree = computed(() => (me.value?.showWorkTree === false ? null : props.day
 
     <!-- With the tree on, the hours live in its detail; only a warning about the workday stays on the card. -->
     <template v-if="tree">
-      <LazyTodayTree class="flex-1" :tree="tree" :now-ms="nowMs" :server-now="day.serverNow" :hours="h" :registered="registered" />
+      <LazyTodayTree v-if="painted" class="flex-1" :tree="tree" :now-ms="nowMs" :server-now="day.serverNow" :hours="h" :registered="registered" />
+      <div v-else class="flex-1 min-h-[220px] sm:min-h-[260px]" />
       <p v-if="h.workdayMinutes == null" class="text-xs">{{ t('today.hours.unknown') }} <NuxtLink :to="{ path: '/settings', query: { tab: 'time' } }" class="link">{{ t('today.hours.setIt') }}</NuxtLink></p>
       <p v-else-if="over" class="text-xs font-semibold"><span aria-hidden="true">⚠</span> {{ t('today.hours.over', { d: mins(h.plannedMinutes - h.workdayMinutes) }) }}</p>
     </template>

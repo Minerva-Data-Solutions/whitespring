@@ -11,7 +11,7 @@ const { day } = useFormat()
 const tz = useTz()
 /** Instant → local clock time «14:35» in the installation's time zone. */
 const clock = (iso: string) => hhmm(toZoned(iso, tz.value).minutes)
-const { data: docs, refresh, error, status } = await useFetch<PlannedFile[]>(() => `/api/v1/planned-projects/${props.plannedId}/files`, { default: () => [] })
+const { data: docs, refresh, error, status } = await useRead<PlannedFile[]>(() => `/api/v1/planned-projects/${props.plannedId}/files`, { default: () => [] })
 const kb = (n: number) => (n < 1024 * 1024 ? `${Math.ceil(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`)
 
 const link = ref<{ url: string, expiresAt: string } | null>(null)

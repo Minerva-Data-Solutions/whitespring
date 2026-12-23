@@ -16,7 +16,7 @@ const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
 const toasts = useToasts()
 const { sheetLink } = useTaskSheet()
-const { data, error, refresh } = await useFetch<Chain>(`/api/v1/projects/${props.projectId}/chain` as string)
+const { data, error, refresh } = await useRead<Chain>(`/api/v1/projects/${props.projectId}/chain` as string)
 
 const closed = (x: ChainTask) => x.status === 'done' || x.status === 'cancelled'
 const byId = computed(() => new Map((data.value?.tasks ?? []).map(x => [x.id, x])))

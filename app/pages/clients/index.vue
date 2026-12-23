@@ -19,12 +19,14 @@ const inactive = usePersistedRef('clients.inactive', false)
 const attention = ref<'' | 'overdue' | 'no_step'>('')
 const service = ref('')
 const finance = computed(() => !!me.value?.canViewFinance)
-const { data: services } = await useFetch<{ id: string, name: string, archived: boolean }[]>('/api/v1/project-templates', { default: () => [] })
 const query = computed(() => ({
   ownerId: mine.value ? me.value?.id : undefined, includeInactive: inactive.value ? 'true' as const : undefined, templateId: service.value || undefined,
   q: q.value.trim() || undefined, attention: attention.value || undefined,
 }))
-const { data, refresh, error } = await useFetch('/api/v1/pipeline', { query })
+const [{ data: services }, { data, refresh, error }] = await Promise.all([
+  useRead<{ id: string, name: string, archived: boolean }[]>('/api/v1/project-templates', { default: () => [] }),
+  useRead('/api/v1/pipeline', { query }),
+])
 const stages = computed(() => (data.value?.stages ?? []) as BoardStage[])
 const counts = computed(() => data.value?.counts ?? { overdue: 0, withoutStep: 0, overdueSteps: 0 })
 const kanban = ref<{ follow: (s: string) => void } | null>(null)
@@ -36,6 +38,11 @@ const stepRef = (c: ClientCard) => (c.nextStep ? { ...c.nextStep, clientId: c.id
 const complete = (c: ClientCard) => dialogs.value?.open('complete', { id: c.id, name: c.name }, stepRef(c))
 const plan = (c: ClientCard) => dialogs.value?.open('plan', { id: c.id, name: c.name })
 const move = (c: ClientCard, s: string) => mover.value?.move(c, s)
+const BY_STAGE = { key: (s: BoardStage) => s.stage, items: (s: BoardStage) => s.clients, with: (s: BoardStage, clients: ClientCard[]) => ({ ...s, clients, count: s.count + clients.length - s.clients.length }) }
+function showMoved(id: string, stage: string) {
+  if (data.value) data.value = { ...data.value, stages: moveBetween(stages.value, BY_STAGE, id, stage, { stage }) as typeof data.value.stages }
+  kanban.value?.follow(stage)
+}
 
 const moreItems = computed(() => [
   { key: 'inactive', label: inactive.value ? t('crm.hideInactive') : t('pipeline.showInactive') },
@@ -70,7 +77,7 @@ const viewName = (v: View) => (v === 'kanban' ? t('pipeline.viewBoard') : v === 
         <button class="btn btn-primary btn-sm gap-2 max-sm:btn-square" :aria-label="t('clients.new')" :aria-expanded="showNew" aria-controls="new-client" @click="showNew = !showNew"><AppIcon name="plus" :size="16" /><span class="max-sm:sr-only">{{ t('clients.new') }}</span></button>
       </template>
     </PageHeader>
-    <form v-if="showNew" id="new-client" class="card raised bg-base-100" v-submit="create">
+    <form v-if="showNew" id="new-client" class="unfold card raised bg-base-100" v-submit="create">
       <div class="card-body gap-5">
         <h2 class="card-title">{{ t('clients.new') }}</h2>
         <div class="grid sm:grid-cols-2 gap-4 max-w-2xl">
@@ -116,7 +123,7 @@ const viewName = (v: View) => (v === 'kanban' ? t('pipeline.viewBoard') : v === 
         <ClientsList v-else :stages="stages" :finance="finance" @move="move" @complete="complete" @plan="plan" />
       </template>
     </div>
-    <ClientMover ref="mover" :reload="reload" @moved="(_, s) => kanban?.follow(s)" />
+    <ClientMover ref="mover" :reload="reload" @moving="showMoved" @moved="(_, s) => kanban?.follow(s)" />
     <StepDialog ref="dialogs" :reload="reload" />
   </div>
 </template>

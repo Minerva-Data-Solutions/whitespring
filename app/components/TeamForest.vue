@@ -4,7 +4,7 @@
 import type { SharedTree } from '#shared/utils/work-tree'
 
 const { t } = useI18n()
-const { data: trees, error, refresh, status } = useFetch<{ person: { id: string, name: string }, me: boolean, tree: SharedTree }[]>('/api/v1/team/trees', { immediate: false })
+const { data: trees, error, refresh, status } = useRead<{ person: { id: string, name: string }, me: boolean, tree: SharedTree }[]>('/api/v1/team/trees', { immediate: false })
 const dialog = ref<HTMLDialogElement>()
 const isOpen = ref(false)
 let opener: HTMLElement | null = null

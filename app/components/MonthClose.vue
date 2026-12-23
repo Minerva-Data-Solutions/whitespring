@@ -24,7 +24,7 @@ watch(month, m => router.replace({ query: { ...route.query, month: m } }))
 const label = (m: string) => formatMonth(m, locale.value)
 const heading = (m: string) => formatMonth(m, locale.value, true)
 
-const { data, refresh, error } = await useFetch<MonthList>('/api/v1/month-closes', { query: computed(() => ({ month: month.value })) })
+const { data, refresh, error } = await useRead<MonthList>('/api/v1/month-closes', { query: computed(() => ({ month: month.value })) })
 const selected = ref<GroupKey | null>(null)
 const keyOf = (k: GroupKey) => `${k.clientId}|${k.legalEntityId ?? ''}|${k.currency}`
 watch(month, () => { selected.value = null })

@@ -11,7 +11,7 @@ const { day, money } = useFormat()
 const toasts = useToasts()
 const tz = useTz()
 const base = `/api/v1/projects/${props.projectId}`
-const { data: prices, refresh, error: pricesError } = await useFetch<Price[]>(`${base}/hourly-rates`, { default: () => [] })
+const { data: prices, refresh, error: pricesError } = await useRead<Price[]>(`${base}/hourly-rates`, { default: () => [] })
 const totals = (m: Record<string, string>) => Object.entries(m).map(([c, v]) => `${v} ${c}`).join(' · ') || '—'
 
 // ---- contract type and rounding

@@ -2,7 +2,7 @@
 const { t } = useI18n()
 const id = String(useRoute().params.id)
 // Same key as ProposalDetail: one request, shared.
-const { data } = await useFetch<{ title: string }>(`/api/v1/proposals/${id}`, { key: `proposal-${id}` })
+const { data } = await useRead<{ title: string }>(`/api/v1/proposals/${id}`, { key: `proposal-${id}` })
 useHead({ title: () => data.value?.title ?? t('proposals.title') })
 </script>
 

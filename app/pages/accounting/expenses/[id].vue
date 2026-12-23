@@ -36,7 +36,7 @@ if (!me.value?.canManageAccounting) throw createError({ statusCode: 404, statusM
 const id = computed(() => String(route.params.id))
 /** A recorded expense in a closed period cannot be archived or restored (OR-7); one still to confirm can. */
 const ledgerClosed = computed(() => !!expense.value?.periodClosedUntil && expense.value.status === 'recorded')
-const { data: expense, error, refresh } = await useFetch<Expense>(() => `/api/v1/expenses/${id.value}` as string)
+const { data: expense, error, refresh } = await useRead<Expense>(() => `/api/v1/expenses/${id.value}` as string)
 const receiptFailedState = useState<{ expenseId: string, message: string } | null>('expense-receipt-failed', () => null)
 const receiptFailed = ref(receiptFailedState.value?.expenseId === id.value ? receiptFailedState.value.message : '')
 receiptFailedState.value = null

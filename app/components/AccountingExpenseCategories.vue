@@ -11,7 +11,7 @@ const { confirm } = useConfirm()
 
 const showArchived = ref(false)
 const query = computed(() => (showArchived.value ? {} : { active: 'true' }))
-const { data: categories, refresh, error } = await useFetch<Category[]>('/api/v1/expense-categories', { query, default: () => [] })
+const { data: categories, refresh, error } = await useRead<Category[]>('/api/v1/expense-categories', { query, default: () => [] })
 
 const form = reactive({ editing: null as Category | null, name: '', taxDeductiblePercent: '100', kind: 'general' as Category['kind'] })
 const formOpen = ref(false)
@@ -63,7 +63,7 @@ async function setActive(c: Category, active: boolean) {
         <div class="flex-1 min-w-48"><h2 id="h-categories" class="section-title">{{ t('accounting.categories.title') }}</h2><p class="text-sm muted mt-1">{{ t('accounting.categories.help') }}</p></div>
         <button ref="addButton" type="button" class="btn btn-sm gap-2" :aria-expanded="formOpen && !form.editing" aria-controls="category-form" @click="toggle"><AppIcon name="plus" :size="16" />{{ t('accounting.categories.add') }}</button>
       </div>
-      <form v-if="formOpen" id="category-form" ref="formEl" class="grid sm:grid-cols-2 gap-3 rounded-box border border-[var(--line)] p-3 sm:p-4" aria-labelledby="h-category-form" v-submit="save" @keydown.esc="close">
+      <form v-if="formOpen" id="category-form" ref="formEl" class="unfold grid sm:grid-cols-2 gap-3 rounded-box border border-[var(--line)] p-3 sm:p-4" aria-labelledby="h-category-form" v-submit="save" @keydown.esc="close">
         <h3 id="h-category-form" class="font-semibold sm:col-span-2">{{ form.editing ? t('accounting.categories.edit', { name: form.editing.name }) : t('accounting.categories.new') }}</h3>
         <label class="form-control sm:col-span-2"><span class="label">{{ t('common.name') }}</span><input v-model="form.name" required maxlength="100" class="input input-sm w-full"></label>
         <label class="form-control"><span class="label">{{ t('accounting.categories.deductible') }}</span>

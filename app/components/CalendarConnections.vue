@@ -3,7 +3,7 @@
 interface Row { userId: string, name: string, provider: 'google' | 'caldav', status: string, lastErrorCode: string | null, lastSyncedAt: string | null }
 const { t } = useI18n()
 const toasts = useToasts()
-const { data: rows, refresh, error } = await useFetch<Row[]>('/api/v1/calendar-connections', { default: () => [] })
+const { data: rows, refresh, error } = await useRead<Row[]>('/api/v1/calendar-connections', { default: () => [] })
 const fmt = useFormat()
 const when = (iso: string | null) => (iso ? fmt.when(iso) : t('calendar.never'))
 async function disconnect(r: Row) {

@@ -8,8 +8,12 @@ export default defineNuxtRouteMiddleware(async (to) => {
   if (!me.value) {
     const api = useRequestFetch()
     try {
-      me.value = await api<Me>('/api/v1/me')
-      if (me.value.role !== 'client') settings.value = await api<Settings>('/api/v1/settings')
+      // Asked together: only a client's account has no settings to read, and its answer is not looked at.
+      const settingsRead = api<Settings>('/api/v1/settings')
+      settingsRead.catch(() => {})
+      const account = await api<Me>('/api/v1/me')
+      if (account.role !== 'client') settings.value = await settingsRead
+      me.value = account
     }
     catch (e) {
       console.error('[auth] session check failed', errorCode(e))

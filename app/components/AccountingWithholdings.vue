@@ -9,7 +9,7 @@ const props = defineProps<{ entityId: string, canEdit: boolean }>()
 const { t, locale } = useI18n()
 const toasts = useToasts()
 
-const { data: types, refresh, error } = await useFetch<Withholding[]>(() => `/api/v1/legal-entities/${props.entityId}/withholding-types`, { default: () => [] })
+const { data: types, refresh, error } = await useRead<Withholding[]>(() => `/api/v1/legal-entities/${props.entityId}/withholding-types`, { default: () => [] })
 
 const form = reactive({ editing: null as Withholding | null, name: '', kind: 'professional' as Withholding['kind'], percent: '' })
 const formOpen = ref(false)

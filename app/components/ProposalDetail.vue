@@ -17,7 +17,7 @@ const toasts = useToasts()
 const props = withDefaults(defineProps<{ id: string, headingLevel?: 1 | 2 | 3 }>(), { headingLevel: 1 })
 const emit = defineEmits<{ changed: [status: string] }>()
 const id = props.id
-const { data: p, error, refresh } = await useFetch<Detail>(`/api/v1/proposals/${id}`, { key: `proposal-${id}` })
+const { data: p, error, refresh } = await useRead<Detail>(`/api/v1/proposals/${id}`, { key: `proposal-${id}` })
 const { when } = useFormat()
 const opLabel = (s: Step) => (te(`proposals.op.${s.operation}`) ? t(`proposals.op.${s.operation}`) : s.summary)
 const show = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v))

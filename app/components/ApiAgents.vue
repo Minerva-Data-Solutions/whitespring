@@ -4,9 +4,11 @@ import type { Agent } from './AgentCard.vue'
 
 const { t } = useI18n()
 const toasts = useToasts()
-const { data: agents, refresh, error } = await useFetch<Agent[]>('/api/v1/agents', { default: () => [] })
-// People who can be told about an agent's proposals (agents-actius 01).
-const { data: people } = await useFetch<{ id: string, name: string, kind: string }[]>('/api/v1/users', { default: () => [] })
+const [{ data: agents, refresh, error }, { data: people }] = await Promise.all([
+  useRead<Agent[]>('/api/v1/agents', { default: () => [] }),
+  // People who can be told about an agent's proposals (agents-actius 01).
+  useRead<{ id: string, name: string, kind: string }[]>('/api/v1/users', { default: () => [] }),
+])
 const sorted = computed(() => [...agents.value].sort((a, b) => Number(!!a.banned) - Number(!!b.banned)))
 
 const form = reactive({ name: '', scope: 'write' as 'read' | 'write', expiresInDays: 'never' })

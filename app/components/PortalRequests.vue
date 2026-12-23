@@ -4,7 +4,7 @@ interface Row { id: string, kind: 'question' | 'change' | 'issue', title: string
 const props = defineProps<{ projectId: string, closed: boolean }>()
 const { t } = useI18n()
 const toasts = useToasts()
-const { data: rows, refresh } = await useFetch<Row[]>(() => `/api/v1/portal/projects/${props.projectId}/requests`, { default: () => [] })
+const { data: rows, refresh } = await useRead<Row[]>(() => `/api/v1/portal/projects/${props.projectId}/requests`, { default: () => [] })
 const { day } = useFormat()
 const badge = { new: 'badge-info', in_progress: 'badge-warning', resolved: 'badge-success', discarded: 'badge-ghost' } as const
 const fresh = reactive({ open: false, kind: 'question' as Row['kind'], title: '', body: '' })

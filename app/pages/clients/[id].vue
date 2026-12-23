@@ -27,8 +27,10 @@ const id = String(route.params.id)
 const activity = ref<{ refresh: () => Promise<unknown> } | null>(null)
 const mover = ref<{ move: (c: { id: string, name: string, stage: string, version: number }, stage: string) => Promise<void> } | null>(null)
 const dialogs = ref<{ open: (m: 'plan' | 'complete' | 'edit' | 'convert', c: { id: string, name: string }, s?: StepRef | null) => Promise<void>, cancel: (c: { id: string, name: string }, s: StepRef) => Promise<void> } | null>(null)
-const { data: client, refresh: refreshClient, error } = await useFetch(`/api/v1/clients/${id}`)
-const { data: o, refresh: refreshOverview } = await useFetch<Overview>(`/api/v1/clients/${id}/overview`)
+const [{ data: client, refresh: refreshClient, error }, { data: o, refresh: refreshOverview }] = await Promise.all([
+  useRead(`/api/v1/clients/${id}`),
+  useRead<Overview>(`/api/v1/clients/${id}/overview`),
+])
 useHead({ title: () => client.value?.name ?? t('clients.title') })
 async function reload() { await Promise.all([refreshOverview(), refreshClient(), activity.value?.refresh()]) }
 

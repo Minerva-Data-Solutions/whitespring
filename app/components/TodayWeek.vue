@@ -17,6 +17,7 @@ const dayText = (d: TodayDay['week']['days'][number]) => {
     : t('today.week.alt', { day: who, h: hoursLabel(d.plannedMinutes) })
 }
 const ready = ref(false)
+const painted = useAfterPaint()
 </script>
 
 <template>
@@ -25,7 +26,7 @@ const ready = ref(false)
     <span class="text-xs muted">{{ known ? t('today.week.sub') : t('today.week.subUnknown') }}</span>
     <div class="relative mt-2 h-[140px]" aria-hidden="true">
       <div v-if="!ready" class="today-chart-ph absolute inset-0" />
-      <LazyTodayWeekPlot :days="week.days" :today="today" class="absolute inset-0" @ready="ready = true" />
+      <LazyTodayWeekPlot v-if="painted" :days="week.days" :today="today" class="absolute inset-0" @ready="ready = true" />
     </div>
     <p class="text-xs mt-1.5">
       <template v-if="!known">{{ t('today.week.unknown') }}</template>

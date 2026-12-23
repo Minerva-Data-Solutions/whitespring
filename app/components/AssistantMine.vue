@@ -3,7 +3,7 @@
 import type { AssistantStatus } from '~/composables/useAssistant'
 const { t } = useI18n()
 const toasts = useToasts()
-const { data: s, refresh } = await useFetch<AssistantStatus>('/api/v1/assistant')
+const { data: s, refresh } = await useRead<AssistantStatus>('/api/v1/assistant')
 async function accept() {
   try { await $fetch('/api/v1/assistant/notice' as string, { method: 'POST' }); await refresh() }
   catch (e) { toasts.error(e) }

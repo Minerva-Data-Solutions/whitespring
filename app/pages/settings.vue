@@ -44,22 +44,32 @@ useHead({ title: () => `${current.value.label} · ${t('settings.title')}` })
 
 // One change at a time per control, shown as asked while it is on its way (useAsked).
 const { ask, shown, busy, busyUnder, saved, anyBusy } = useAsked()
-const { data: areas, refresh: refreshAreas, error: areasError } = await useFetch('/api/v1/areas')
-const { data: users, refresh: refreshUsers, error: usersError } = await useFetch<{ id: string, name: string, kind?: string, email?: string | null, role?: string, banned?: boolean | null, canViewFinance?: boolean | null, canPublish?: boolean | null, canEditOthersTime?: boolean | null, canManageAccounting?: boolean | null }[]>('/api/v1/users', { query: { kind: 'all' } })
+const [
+  { data: areas, refresh: refreshAreas, error: areasError },
+  { data: users, refresh: refreshUsers, error: usersError },
+  { data: integrations, refresh: refreshIntegrations, error: integrationsError },
+  { data: feed, refresh: refreshFeed },
+  { data: invitations, refresh: refreshInvites, error: invitationsError },
+  { data: entities, refresh: refreshEntities, error: entitiesError },
+  { data: themeList },
+] = await Promise.all([
+  useRead('/api/v1/areas'),
+  useRead<{ id: string, name: string, kind?: string, email?: string | null, role?: string, banned?: boolean | null, canViewFinance?: boolean | null, canPublish?: boolean | null, canEditOthersTime?: boolean | null, canManageAccounting?: boolean | null }[]>('/api/v1/users', { query: { kind: 'all' } }),
+  useRead('/api/v1/integrations'),
+  useRead('/api/v1/calendar-feed'),
+  useRead('/api/v1/invitations', { immediate: isAdmin.value, default: () => [] }),
+  useRead('/api/v1/legal-entities', { immediate: isAdmin.value, default: () => [] }),
+  useThemes(),
+])
 const people = computed(() => users.value?.filter(u => u.kind !== 'agent') ?? [])
 /** Whose schedule and absences «Temps» shows: one's own; the admin may pick anyone (capacity, v0.19.0). */
 const capacityWho = ref(me.value?.id ?? '')
 const who = (u: { name: string, kind?: string }) => (u.kind === 'agent' ? `${u.name} (${t('api.agent')})` : u.name)
-const { data: integrations, refresh: refreshIntegrations, error: integrationsError } = await useFetch('/api/v1/integrations')
-const { data: feed, refresh: refreshFeed } = await useFetch('/api/v1/calendar-feed')
-const { data: invitations, refresh: refreshInvites, error: invitationsError } = await useFetch('/api/v1/invitations', { immediate: isAdmin.value, default: () => [] })
-const { data: entities, refresh: refreshEntities, error: entitiesError } = await useFetch('/api/v1/legal-entities', { immediate: isAdmin.value, default: () => [] })
 
 // ---- general
 const general = reactive({ companyName: '', brandName: '', appShortName: '', logoUrl: '', primaryColor: '#4d5575', timezone: '', currency: 'EUR', longSessionMinutes: 600, workdayStart: '09:00', legalText: '', quotaGb: 1, defaultTheme: 'auto' })
 watchEffect(() => settings.value && Object.assign(general, { ...settings.value, appShortName: settings.value.appShortName ?? '', logoUrl: settings.value.logoUrl ?? '', legalText: settings.value.legalText ?? '', quotaGb: (settings.value.clientFileQuotaBytes ?? 1e9) / 1e9, defaultTheme: settings.value.defaultTheme ?? 'auto' }))
 /** The installation's theme (themes OR-1, OR-3): the presets and every theme shared with the team. */
-const { data: themeList } = await useThemes()
 const sharedThemes = computed(() => (themeList.value ?? []).filter(x => !x.preset && x.shared))
 const defaultThemes = computed(() => [
   ...THEME_PRESET_IDS.map(id => ({ value: id as string, label: t(`settings.appearance.preset.${id}`) })),

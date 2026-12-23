@@ -24,7 +24,7 @@ const { day, when, money } = useFormat()
 const { confirm } = useConfirm()
 if (!me.value?.canManageAccounting) throw createError({ statusCode: 404, statusMessage: 'not_found' })
 const id = computed(() => String(route.params.id))
-const { data: asset, error, refresh } = await useFetch<Asset>(() => `/api/v1/assets/${id.value}` as string)
+const { data: asset, error, refresh } = await useRead<Asset>(() => `/api/v1/assets/${id.value}` as string)
 const title = computed(() => (asset.value ? `${asset.value.inventoryNumber} · ${asset.value.name}` : t('accounting.assets.title')))
 useHead({ title: () => title.value })
 

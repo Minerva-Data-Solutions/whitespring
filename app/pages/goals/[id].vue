@@ -17,7 +17,7 @@ const { confirm } = useConfirm()
 const tz = useTz()
 const me = useMe()
 const id = computed(() => route.params.id as string)
-const { data: g, refresh, error } = await useFetch<Detail>(() => `/api/v1/goals/${id.value}`)
+const { data: g, refresh, error } = await useRead<Detail>(() => `/api/v1/goals/${id.value}`)
 useHead({ title: computed(() => g.value?.title ?? t('goals.title')) })
 const open = computed(() => !!g.value && g.value.state !== 'closed' && !g.value.archivedAt)
 const announce = ref('')
@@ -84,7 +84,7 @@ async function addItem() {
   catch (e) { toasts.error(e) }
 }
 const q = ref('')
-const { data: found } = useFetch<{ id: string, title: string, projectName: string, status: string, version: number }[]>('/api/v1/tasks', { query: computed(() => ({ q: q.value || undefined, status: 'pending,ready,in_progress,blocked,in_review' })), immediate: false, watch: [q], default: () => [] })
+const { data: found } = useRead<{ id: string, title: string, projectName: string, status: string, version: number }[]>('/api/v1/tasks', { query: computed(() => ({ q: q.value || undefined, status: 'pending,ready,in_progress,blocked,in_review' })), immediate: false, watch: [q], default: () => [] })
 const candidates = computed(() => (q.value.trim().length < 2 ? [] : found.value.filter(x => !g.value?.tasks.some(y => y.id === x.id)).slice(0, 8)))
 async function linkTask(task: { id: string, title: string, version: number }, goalId: string | null) {
   try {
@@ -117,7 +117,7 @@ const periodLabel = computed(() => (!g.value ? '' : g.value.period === 'week' ? 
       </PageHeader>
       <p class="sr-only" role="status" aria-live="polite">{{ announce }}</p>
 
-      <form v-if="editing" class="card bg-base-100" @submit.prevent="save">
+      <form v-if="editing" class="unfold card bg-base-100" @submit.prevent="save">
         <div class="card-body gap-4">
           <GoalFields v-model="draft" editing :today="todayInTz(tz)" />
           <div class="flex gap-2"><button class="btn btn-primary btn-sm">{{ t('common.save') }}</button><button type="button" class="btn btn-ghost btn-sm" @click="editing = false">{{ t('common.cancel') }}</button></div>

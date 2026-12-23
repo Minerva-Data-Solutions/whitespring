@@ -5,7 +5,7 @@ import type { Counts } from './PeriodCounts.vue'
 interface Due { period: 'week' | 'month', startsOn: string, endsOn: string, company: { counts: Counts, goals: number }, personal: { counts: Counts, goals: number, items: { done: number, missed: number, waiting: number } } | null }
 const { t, locale } = useI18n()
 const toasts = useToasts()
-const { data, refresh } = useFetch<Due[]>('/api/v1/goals/summary/due', { default: () => [] })
+const { data, refresh } = useRead<Due[]>('/api/v1/goals/summary/due', { default: () => [] })
 const label = (s: Due) => (s.period === 'week' ? t('goals.summaryLastWeek', { range: formatDayRange(s.startsOn, s.endsOn, locale.value) }) : t('goals.summaryLastMonth', { month: new Intl.DateTimeFormat(locale.value, { month: 'long', timeZone: 'UTC' }).format(new Date(`${s.startsOn}T00:00:00Z`)) }))
 async function dismiss(s: Due) {
   try {

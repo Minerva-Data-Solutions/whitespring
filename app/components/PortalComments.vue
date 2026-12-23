@@ -4,7 +4,7 @@ const props = defineProps<{ deliverableId: string, readOnly?: boolean }>()
 const { t } = useI18n()
 const { day } = useFormat()
 const toasts = useToasts()
-const { data: list, refresh } = await useFetch(() => `/api/v1/portal/deliverables/${props.deliverableId}/comments`, { default: () => [] })
+const { data: list, refresh } = await useRead(() => `/api/v1/portal/deliverables/${props.deliverableId}/comments`, { default: () => [] })
 const body = ref('')
 async function send() {
   try {

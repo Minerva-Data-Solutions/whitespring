@@ -3,7 +3,7 @@
 interface Grant { id: string, clientId: string, clientName: string, scope: 'read' | 'write', redirectHost: string | null, createdAt: string, lastUsedAt: string | null, revokedAt: string | null }
 const { t } = useI18n()
 const toasts = useToasts()
-const { data: grants, refresh, error } = await useFetch<Grant[]>('/api/v1/me/oauth-grants', { default: () => [] })
+const { data: grants, refresh, error } = await useRead<Grant[]>('/api/v1/me/oauth-grants', { default: () => [] })
 const { when } = useFormat()
 async function revoke(g: Grant) {
   try { await $fetch(`/api/v1/me/oauth-grants/${g.id}` as string, { method: 'DELETE' }); toasts.success(t('oauth.revoked')) }

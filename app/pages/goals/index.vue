@@ -25,8 +25,10 @@ const isPast = computed(() => start.value < startOf(period.value, today.value))
 const label = computed(() => (period.value === 'week'
   ? formatDayRange(start.value, addDays(start.value, 6), locale.value)
   : formatMonth(start.value.slice(0, 7), locale.value)))
-const { data, refresh, error } = await useFetch<GoalItem[]>('/api/v1/goals', { query: computed(() => ({ period: period.value, start: start.value, scope: scope.value || undefined })), default: () => [] })
-const { data: pending, refresh: refreshPending } = await useFetch<GoalItem[]>('/api/v1/goals', { query: { state: 'to_close' }, default: () => [] })
+const [{ data, refresh, error }, { data: pending, refresh: refreshPending }] = await Promise.all([
+  useRead<GoalItem[]>('/api/v1/goals', { query: computed(() => ({ period: period.value, start: start.value, scope: scope.value || undefined })), default: () => [] }),
+  useRead<GoalItem[]>('/api/v1/goals', { query: { state: 'to_close' }, default: () => [] }),
+])
 const earlier = computed(() => pending.value.filter(g => g.startsOn !== start.value || g.period !== period.value))
 async function reload() { await Promise.all([refresh(), refreshPending()]) }
 
@@ -55,7 +57,7 @@ async function create() {
       <template #actions><button type="button" class="btn btn-primary btn-sm gap-2" :aria-expanded="creating" aria-controls="new-goal" @click="creating ? (creating = false) : openNew()"><AppIcon name="plus" :size="16" />{{ t('goals.new') }}</button></template>
     </PageHeader>
 
-    <form v-if="creating" id="new-goal" class="card bg-base-100" @submit.prevent="create">
+    <form v-if="creating" id="new-goal" class="unfold card bg-base-100" @submit.prevent="create">
       <div class="card-body gap-4">
         <h2 class="card-title">{{ t('goals.new') }}</h2>
         <GoalFields v-model="draft" :today="today" />

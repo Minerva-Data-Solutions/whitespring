@@ -9,7 +9,7 @@ const props = defineProps<{ projectId: string, canPublish: boolean, portalEnable
 const { t } = useI18n()
 const { day } = useFormat()
 const toasts = useToasts()
-const { data: updates, refresh, error } = await useFetch<Update[]>(() => `/api/v1/projects/${props.projectId}/updates`, { default: () => [] })
+const { data: updates, refresh, error } = await useRead<Update[]>(() => `/api/v1/projects/${props.projectId}/updates`, { default: () => [] })
 
 const open = ref(false)
 const editing = ref<Update | null>(null)
@@ -70,7 +70,7 @@ const badge = { draft: 'badge-ghost', published: 'badge-info', withdrawn: 'badge
     </div>
     <div class="grid gap-4 items-start" :class="{ 'lg:grid-cols-[minmax(0,1fr)_24rem]': open }">
       <!-- The form comes first in the reading order (phones: above the history); on a wide screen it sits on the right. -->
-      <form v-if="open" id="update-form" class="card raised bg-base-100 lg:order-2" v-submit="save" @keydown.esc.prevent="escClose">
+      <form v-if="open" id="update-form" class="unfold card raised bg-base-100 lg:order-2" v-submit="save" @keydown.esc.prevent="escClose">
         <div class="card-body gap-3">
           <h2 class="card-title">{{ editing ? t('updates.editDraft') : t('updates.new') }}</h2>
           <label class="form-control"><span class="label">{{ t('updates.title') }} ({{ t('common.optional') }})</span><input id="update-title" v-model="form.title" maxlength="200" class="input input-sm w-full"></label>

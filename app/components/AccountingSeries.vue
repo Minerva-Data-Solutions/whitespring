@@ -10,7 +10,7 @@ const { t } = useI18n()
 const toasts = useToasts()
 const errorMessage = useErrorMessage()
 
-const { data: series, refresh, error } = await useFetch<Series[]>(() => `/api/v1/legal-entities/${props.entityId}/number-series`, { default: () => [] })
+const { data: series, refresh, error } = await useRead<Series[]>(() => `/api/v1/legal-entities/${props.entityId}/number-series`, { default: () => [] })
 const drafts = reactive<Record<string, Draft>>({})
 watch(series, (list) => {
   for (const s of list) drafts[s.id] = { pattern: s.pattern, nextNumber: s.nextNumber, resetYearly: s.resetYearly, reason: '', preview: s.nextPreview, problem: '', saving: false }

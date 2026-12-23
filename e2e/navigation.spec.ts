@@ -176,6 +176,8 @@ test('a Settings list that fails to load says so and recovers — it never passe
   let fail = true
   await page.route('**/api/v1/integrations', r => (fail ? r.fulfill({ status: 500, json: { statusCode: 500, data: { code: 'generic' } } }) : r.fallback()))
   await page.route('**/api/v1/users?**', r => (fail ? r.fulfill({ status: 500, json: { statusCode: 500, data: { code: 'generic' } } }) : r.fallback()))
+  // Past the moment in which Today's own reading of the team counts as current (utils/read-memory.ts): it is asked again.
+  await page.waitForTimeout(3100)
   await go(page, '/settings?tab=integrations')
   await expect(page.getByRole('alert').getByText('No s\'han pogut carregar les dades')).toBeVisible()
   await expect(page.getByText('No configurat')).toHaveCount(0)

@@ -12,7 +12,7 @@ interface OpenTask { id: string, title: string, status: string, dueDate: string 
 const { t, locale } = useI18n()
 const { day } = useFormat()
 const { sheetLink } = useTaskSheet()
-const { data, error, refresh, pending } = useFetch<{ today: string, items: Item[] }>('/api/v1/projects/timeline')
+const { data, error, refresh, pending } = useRead<{ today: string, items: Item[] }>('/api/v1/projects/timeline')
 
 const MONTHS = 5
 const offset = ref(0)

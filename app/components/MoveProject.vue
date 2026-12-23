@@ -27,7 +27,7 @@ const busy = ref(false)
 let key = ''
 let seq = 0
 
-const { data: areas } = useLazyFetch<Area[]>('/api/v1/areas', { default: () => [] })
+const { data: areas } = useRead<Area[]>('/api/v1/areas', { lazy: true, default: () => [] })
 /** Where it may go (the server checks again): an open business area you belong to (or open to all), or your own personal one. */
 const choices = computed(() => areas.value.filter(a => a.id !== props.area.id && !a.archivedAt && (a.kind === 'personal' || a.isMember || a.visibility === 'all_internal')))
 const areaName = (a: { name: string, kind: string }) => (a.kind === 'personal' ? t('settings.personal') : a.name)

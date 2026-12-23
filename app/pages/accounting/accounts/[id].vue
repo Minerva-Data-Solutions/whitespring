@@ -41,10 +41,12 @@ const range = ref(dayPeriod('last90', todayInTz(tz.value)))
 const rangeOk = computed(() => dayRangeOk(range.value.from, range.value.to))
 const query = computed(() => (rangeOk.value ? { ...range.value } : null))
 
-const { data: account, error, refresh } = await useFetch<Detail>(() => `/api/v1/bank-accounts/${id.value}` as string)
-const { data: list, error: listError, refresh: refreshList, status: listStatus } = await useFetch<Movements>(() => `/api/v1/bank-accounts/${id.value}/movements` as string, {
-  query: computed(() => query.value ?? {}), immediate: rangeOk.value, watch: false,
-})
+const [{ data: account, error, refresh }, { data: list, error: listError, refresh: refreshList, status: listStatus }] = await Promise.all([
+  useRead<Detail>(() => `/api/v1/bank-accounts/${id.value}` as string),
+  useRead<Movements>(() => `/api/v1/bank-accounts/${id.value}/movements` as string, {
+    query: computed(() => query.value ?? {}), immediate: rangeOk.value, watch: false,
+  }),
+])
 watch(query, (q) => { if (q) void refreshList() })
 const exportHref = computed(() => (query.value ? `/api/v1/bank-accounts/${id.value}/movements/export?${new URLSearchParams(query.value)}` : ''))
 const title = computed(() => account.value?.name ?? t('accounting.account.fallbackTitle'))

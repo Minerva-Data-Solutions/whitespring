@@ -14,7 +14,7 @@ const message = useErrorMessage()
 const { day, when } = useFormat()
 const { confirm } = useConfirm()
 
-const { data: links, error, refresh } = await useFetch<ShareLink[]>(() => `${props.base}/share-links` as string, { default: () => [] })
+const { data: links, error, refresh } = await useRead<ShareLink[]>(() => `${props.base}/share-links` as string, { default: () => [] })
 const active = computed(() => links.value.filter(l => l.status === 'active'))
 
 const DAYS = [1, 7, 14, 30] as const

@@ -19,7 +19,7 @@ const status = computed({
   },
 })
 const kind = ref('')
-const { data: rows, refresh, error } = await useFetch<Row[]>('/api/v1/requests', { query: computed(() => ({ status: status.value || undefined, kind: kind.value || undefined, projectId: props.projectId })), default: () => [] })
+const { data: rows, refresh, error } = await useRead<Row[]>('/api/v1/requests', { query: computed(() => ({ status: status.value || undefined, kind: kind.value || undefined, projectId: props.projectId })), default: () => [] })
 const { day } = useFormat()
 const badge = { new: 'badge-info', in_progress: 'badge-warning', resolved: 'badge-success', discarded: 'badge-ghost' } as const
 

@@ -16,8 +16,10 @@ const KINDS = ['meeting', 'call', 'note', 'email'] as const
 // Exposed before the first `await` (Vue drops what is exposed after it); filled once the fetches exist.
 const reload = { list: async () => {} }
 defineExpose({ refresh: () => reload.list() })
-const { data: feed, refresh, error } = await useFetch<{ total: number, items: Item[] }>(`/api/v1/clients/${props.clientId}/feed`, { query: { limit: 100 }, default: () => ({ total: 0, items: [] }) })
-const { data: people } = await useFetch<{ id: string, name: string, kind: string }[]>('/api/v1/users', { default: () => [] })
+const [{ data: feed, refresh, error }, { data: people }] = await Promise.all([
+  useRead<{ total: number, items: Item[] }>(`/api/v1/clients/${props.clientId}/feed`, { query: { limit: 100 }, default: () => ({ total: 0, items: [] }) }),
+  useRead<{ id: string, name: string, kind: string }[]>('/api/v1/users', { default: () => [] }),
+])
 const persons = computed(() => people.value.filter(p => p.kind !== 'agent'))
 const emit = defineEmits<{ stepCreated: [], changed: [] }>()
 reload.list = async () => { await refresh() }
@@ -111,7 +113,7 @@ async function archive(a: Activity) {
     <div class="flex flex-wrap gap-1.5" role="group" :aria-label="t('activity.log')">
       <button v-for="k in KINDS" :key="k" type="button" class="btn btn-sm gap-1.5" :class="{ 'pick-on': open && form.kind === k }" :aria-expanded="open && form.kind === k" aria-controls="new-activity" @click="logKind(k)"><AppIcon name="plus" :size="14" />{{ t(`activity.kind.${k}`) }}</button>
     </div>
-      <form v-if="open" id="new-activity" class="grid sm:grid-cols-2 gap-4 border border-[var(--line)] rounded-box p-4 bg-base-100" v-submit="save">
+      <form v-if="open" id="new-activity" class="unfold grid sm:grid-cols-2 gap-4 border border-[var(--line)] rounded-box p-4 bg-base-100" v-submit="save">
         <fieldset class="sm:col-span-2 flex flex-wrap gap-x-4 gap-y-2" :disabled="saving">
           <legend class="label">{{ t('activity.kindLabel') }}</legend>
           <label v-for="k in KINDS" :key="k" class="flex items-center gap-2 text-sm"><input v-model="form.kind" type="radio" name="activity-kind" :value="k" class="radio radio-sm"> {{ t(`activity.kind.${k}`) }}</label>

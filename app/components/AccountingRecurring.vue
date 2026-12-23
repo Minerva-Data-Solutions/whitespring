@@ -31,9 +31,9 @@ const tz = useTz()
 const showArchived = ref(false)
 const query = computed(() => (showArchived.value ? {} : { active: 'true' }))
 const [listReq, entitiesReq, categoriesReq] = await Promise.all([
-  useFetch<Recurring[]>('/api/v1/recurring-expenses', { query, default: () => [] }),
-  useFetch<Entity[]>('/api/v1/legal-entities', { default: () => [] }),
-  useFetch<Category[]>('/api/v1/expense-categories', { default: () => [] }),
+  useRead<Recurring[]>('/api/v1/recurring-expenses', { query, default: () => [] }),
+  useRead<Entity[]>('/api/v1/legal-entities', { default: () => [] }),
+  useRead<Category[]>('/api/v1/expense-categories', { default: () => [] }),
 ])
 const { data: items, refresh, error, status } = listReq
 const entities = computed(() => entitiesReq.data.value.filter(e => e.active || e.id === form.editing?.legalEntity.id))
@@ -51,8 +51,10 @@ const formEl = ref<HTMLFormElement | null>(null)
 const newButton = ref<HTMLButtonElement>()
 const linesList = ref<HTMLElement | null>(null)
 
-const { data: rates } = await useFetch<Rate[]>(() => `/api/v1/legal-entities/${form.legalEntityId || '00000000-0000-0000-0000-000000000000'}/tax-rates`, { default: () => [], immediate: !!form.legalEntityId, watch: [() => form.legalEntityId] })
-const { data: withholdings } = await useFetch<Withholding[]>(() => `/api/v1/legal-entities/${form.legalEntityId || '00000000-0000-0000-0000-000000000000'}/withholding-types`, { default: () => [], immediate: !!form.legalEntityId, watch: [() => form.legalEntityId] })
+const [{ data: rates }, { data: withholdings }] = await Promise.all([
+  useRead<Rate[]>(() => `/api/v1/legal-entities/${form.legalEntityId || '00000000-0000-0000-0000-000000000000'}/tax-rates`, { default: () => [], immediate: !!form.legalEntityId, watch: [() => form.legalEntityId] }),
+  useRead<Withholding[]>(() => `/api/v1/legal-entities/${form.legalEntityId || '00000000-0000-0000-0000-000000000000'}/withholding-types`, { default: () => [], immediate: !!form.legalEntityId, watch: [() => form.legalEntityId] }),
+])
 const categoryOptions = computed(() => categoriesReq.data.value.filter(c => c.active || c.id === form.categoryId))
 const rateOptions = (l: EditTaxLine) => rates.value.filter(r => r.active || l.rate === `rate:${r.id}`)
 const withholdingOptions = computed(() => withholdings.value.filter(w => w.active || w.id === form.withholdingTypeId))
@@ -141,7 +143,7 @@ const periodText = (r: Pick<Recurring, 'periodUnit' | 'every'>) => t(`accounting
         <button ref="newButton" type="button" class="btn btn-primary btn-sm gap-2" :aria-expanded="formOpen && !form.editing" aria-controls="recurring-form" @click="openNew"><AppIcon name="plus" :size="16" />{{ t('accounting.recurring.new') }}</button>
       </div>
 
-      <form v-if="formOpen" id="recurring-form" ref="formEl" class="flex flex-col gap-4 rounded-box border border-[var(--line)] p-3 sm:p-4" aria-labelledby="h-recurring-form" v-submit="save" @keydown.esc="closeForm">
+      <form v-if="formOpen" id="recurring-form" ref="formEl" class="unfold flex flex-col gap-4 rounded-box border border-[var(--line)] p-3 sm:p-4" aria-labelledby="h-recurring-form" v-submit="save" @keydown.esc="closeForm">
         <h3 id="h-recurring-form" class="font-semibold">{{ form.editing ? t('accounting.recurring.edit', { name: who(form.editing) }) : t('accounting.recurring.new') }}</h3>
         <div class="grid sm:grid-cols-2 gap-3">
           <label v-if="!form.editing && entities.length > 1" class="form-control"><span class="label">{{ t('accounting.entity') }}</span>

@@ -12,8 +12,10 @@ const me = useMe()
 const settings = useSettings()
 const toasts = useToasts()
 const { confirm } = useConfirm()
-const { data: themes } = await useThemes()
-const { data: archived } = await useArchivedThemes()
+const [{ data: themes }, { data: archived }] = await Promise.all([
+  useThemes(),
+  useArchivedThemes(),
+])
 
 const editor = ref<{ openNew: (base?: 'light' | 'dark') => void, openEdit: (theme: Theme) => void, openImport: () => void }>()
 const own = computed(() => (themes.value ?? []).filter(x => !x.preset))

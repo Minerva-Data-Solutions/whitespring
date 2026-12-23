@@ -8,6 +8,6 @@ const { t } = useI18n()
 <template>
   <span v-if="busy || saved" class="text-meta muted font-normal inline-flex items-center gap-1.5 whitespace-nowrap" aria-hidden="true" data-asked-state>
     <template v-if="busy"><span class="loading loading-spinner loading-xs" />{{ t('common.saving') }}</template>
-    <template v-else><AppIcon name="check" :size="14" />{{ t('common.saved') }}</template>
+    <template v-else><AppIcon name="check" :size="14" class="saved-tick" />{{ t('common.saved') }}</template>
   </span>
 </template>

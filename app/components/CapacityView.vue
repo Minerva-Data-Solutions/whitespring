@@ -10,10 +10,10 @@ interface Day { date: string, scheduledSeconds: number | null, availableSeconds:
 const { t, locale } = useI18n()
 const { sheetLink } = useTaskSheet()
 const weeks = usePersistedRef<4 | 6 | 8>('capacity.weeks', 6)
-const { data, error, refresh } = await useFetch<{ weeks: string[], people: Person[] }>('/api/v1/capacity', { query: computed(() => ({ weeks: weeks.value })) })
+const { data, error, refresh } = await useRead<{ weeks: string[], people: Person[] }>('/api/v1/capacity', { query: computed(() => ({ weeks: weeks.value })) })
 const selected = ref<{ userId: string, name: string, week: string } | null>(null)
 const detailHeading = ref<HTMLElement>()
-const { data: detail, error: detailError, refresh: refreshDetail } = await useFetch<{ days: Day[] }>(() => `/api/v1/capacity/${selected.value?.userId ?? ''}`, {
+const { data: detail, error: detailError, refresh: refreshDetail } = await useRead<{ days: Day[] }>(() => `/api/v1/capacity/${selected.value?.userId ?? ''}`, {
   query: computed(() => ({ week: selected.value?.week })), immediate: false, watch: false,
 })
 async function open(p: Person, w: Week) {

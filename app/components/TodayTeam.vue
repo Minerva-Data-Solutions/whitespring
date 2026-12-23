@@ -5,7 +5,7 @@
 export interface TeamPerson { userId: string, name: string, plannedMinutes: number, workdayMinutes: number | null, absent: boolean, holiday: boolean, state: 'off' | 'unknown' | 'over' | 'free' | 'ok' }
 defineProps<{ today: string }>()
 const { t } = useI18n()
-const { data, error, refresh } = useFetch<{ date: string, people: TeamPerson[], overloaded: number }>('/api/v1/today/team', { key: 'today-team' })
+const { data, error, refresh } = useRead<{ date: string, people: TeamPerson[], overloaded: number }>('/api/v1/today/team', { key: 'today-team' })
 const open = ref(true)
 onMounted(() => { if (!window.matchMedia('(min-width: 640px)').matches) open.value = false })
 const notes = computed(() => (data.value?.people ?? []).filter(p => p.state !== 'ok').map(p => ({ id: p.userId, state: p.state, text: line(p) })))
@@ -19,6 +19,7 @@ function line(p: TeamPerson) {
 const full = (p: TeamPerson) => (p.workdayMinutes != null && p.state !== 'off' ? `${t('today.team.of', { name: p.name, h: hoursLabel(p.plannedMinutes), w: hoursLabel(p.workdayMinutes) })} ${line(p)}` : line(p))
 const glyph = { off: '—', unknown: '?', over: '⚠', free: '○', ok: '✓' } as const
 const ready = ref(false)
+const painted = useAfterPaint()
 const height = computed(() => Math.max(60, (data.value?.people.length ?? 1) * 30 + 24))
 </script>
 
@@ -34,7 +35,7 @@ const height = computed(() => Math.max(60, (data.value?.people.length ?? 1) * 30
       <template v-else>
         <div class="relative mt-2" :style="{ height: `${height}px` }" aria-hidden="true">
           <div v-if="!ready" class="today-chart-ph absolute inset-0" />
-          <LazyTodayTeamPlot v-if="open" :people="data.people" :height="height" class="absolute inset-0" @ready="ready = true" />
+          <LazyTodayTeamPlot v-if="open && painted" :people="data.people" :height="height" class="absolute inset-0" @ready="ready = true" />
         </div>
         <p v-if="notes.length" class="text-xs mt-2 flex flex-wrap gap-x-3 gap-y-1" aria-hidden="true">
           <span v-for="n in notes" :key="n.id" :class="{ 'font-semibold': n.state === 'over' }">{{ glyph[n.state] }} {{ n.text }}</span>

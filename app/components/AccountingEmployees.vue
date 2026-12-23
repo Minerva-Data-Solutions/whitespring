@@ -19,8 +19,10 @@ const { confirm } = useConfirm()
 
 const showArchived = ref(false)
 const query = computed(() => (showArchived.value ? {} : { active: 'true' }))
-const { data: employees, refresh, error, status } = await useFetch<Employee[]>(() => `/api/v1/legal-entities/${props.entityId}/employees`, { query, default: () => [] })
-const { data: people } = await useFetch<Person[]>('/api/v1/users', { default: () => [] })
+const [{ data: employees, refresh, error, status }, { data: people }] = await Promise.all([
+  useRead<Employee[]>(() => `/api/v1/legal-entities/${props.entityId}/employees`, { query, default: () => [] }),
+  useRead<Person[]>('/api/v1/users', { default: () => [] }),
+])
 const personOf = (id: string | null) => (id ? people.value.find(p => p.id === id) ?? null : null)
 
 const blank = () => ({ name: '', nia: '', idDocument: '', cassNumber: '', iban: '', email: '', startedOn: '', endedOn: '', userId: '', notes: '' })
@@ -77,7 +79,7 @@ const facts = (e: Employee) => [
         <button ref="newButton" type="button" class="btn btn-primary btn-sm gap-2" :aria-expanded="formOpen && !editing" aria-controls="employee-form" @click="openNew"><AppIcon name="plus" :size="16" />{{ t('accounting.employees.new') }}</button>
       </div>
 
-      <form v-if="formOpen" id="employee-form" ref="formEl" class="flex flex-col gap-3 rounded-box border border-[var(--line)] p-3 sm:p-4" aria-labelledby="h-employee-form" v-submit="save" @keydown.esc="closeForm">
+      <form v-if="formOpen" id="employee-form" ref="formEl" class="unfold flex flex-col gap-3 rounded-box border border-[var(--line)] p-3 sm:p-4" aria-labelledby="h-employee-form" v-submit="save" @keydown.esc="closeForm">
         <h3 id="h-employee-form" class="font-semibold">{{ editing ? t('accounting.employees.edit', { name: editing.name }) : t('accounting.employees.new') }}</h3>
         <div class="grid sm:grid-cols-2 gap-3">
           <label class="form-control sm:col-span-2"><span class="label">{{ t('accounting.employees.name') }}</span><input v-model="form.name" required maxlength="200" class="input input-sm w-full" autocomplete="off"></label>

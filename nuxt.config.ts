@@ -33,6 +33,8 @@ export default defineNuxtConfig({
     locales: [{ code: 'ca', name: 'Català', file: 'ca.json' }, { code: 'en', name: 'English', file: 'en.json' }],
     detectBrowserLanguage: false,
   },
+  // The app reads its API with `useRead` (app/composables/useRead.ts): like `useFetch`, each call gets its key here.
+  optimization: { keyedComposables: [{ name: 'useRead', source: '~/composables/useRead', argumentLength: 3 }] },
   runtimeConfig: {
     // Public source repository shown on the landing (owner/name). Empty hides the GitHub button. Env: NUXT_PUBLIC_GITHUB_REPO
     // Download page of the Mac app (v0.32.0), shown in Settings → API access and on the landing. Empty hides it.
@@ -46,7 +48,7 @@ export default defineNuxtConfig({
   sourcemap: false,
   nitro: {
     // Build-time gzip and brotli copies of the static files (`/_nuxt/**`, `public/`): the server picks one by
-    // `Accept-Encoding`, at no runtime cost. Rendered pages and API responses are not compressed here.
+    // `Accept-Encoding`, at no runtime cost. Pages and API answers are compressed as they leave (server/plugins/compress.ts).
     compressPublicAssets: true,
     // Nitro types every route path for `$fetch`; past ~190 paths, matching a plain string against all of them exceeds
     // TypeScript's depth. Pages infer what they read (GET); writes name their own types, so paths without a GET are

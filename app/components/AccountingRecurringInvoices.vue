@@ -19,10 +19,10 @@ const query = computed(() => ({
   ...Object.fromEntries(Object.entries(filters.value).filter(([, value]) => value)),
   limit, offset: offset.value,
 }))
-const companies = useFetch<RecurringEntity[]>('/api/v1/legal-entities', { default: () => [] })
+const companies = useRead<RecurringEntity[]>('/api/v1/legal-entities', { default: () => [] })
 const { data: entities, error: entitiesError, refresh: reloadEntities } = companies
 const active = computed(() => entities.value.filter(e => e.active))
-const contracts = useFetch<{ items: RecurringInvoice[], total: number }>('/api/v1/recurring-invoices', {
+const contracts = useRead<{ items: RecurringInvoice[], total: number }>('/api/v1/recurring-invoices', {
   query, default: () => ({ items: [], total: 0 }),
 })
 const { data: page, refresh, error, status } = contracts

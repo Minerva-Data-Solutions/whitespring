@@ -6,11 +6,22 @@ const toasts = useToasts()
 const me = useMe()
 const timer = useTimer()
 const id = String(route.params.id)
-const { data: project, refresh, error } = await useFetch(`/api/v1/projects/${id}`, { query: { health: 'true' } })
-// Every task of the project, a page at a time (ui-review B4): the list groups subtasks under their parent and filters
-// in place (search, status, person), so a project of more than one page is read whole.
-const { items: tasks, refresh: reloadTasks, error: tasksError } = await useTaskPages(`project-tasks-${id}`, () => ({ projectId: id }), { all: true })
-const { data: summary, refresh: reloadSummary, error: summaryError } = await useFetch(`/api/v1/projects/${id}/summary`)
+const [
+  { data: project, refresh, error },
+  { items: tasks, refresh: reloadTasks, error: tasksError },
+  { data: summary, refresh: reloadSummary, error: summaryError },
+  { data: users },
+  { data: finance, refresh: refreshFinance, error: financeError },
+] = await Promise.all([
+  useRead(`/api/v1/projects/${id}`, { query: { health: 'true' } }),
+  // Every task of the project, a page at a time (ui-review B4): the list groups subtasks under their parent and filters
+  // in place (search, status, person), so a project of more than one page is read whole.
+  useTaskPages(`project-tasks-${id}`, () => ({ projectId: id }), { all: true }),
+  useRead(`/api/v1/projects/${id}/summary`),
+  // Agents can be task assignees and members, never project owners.
+  useRead('/api/v1/users', { query: { kind: 'all' } }),
+  useRead(`/api/v1/projects/${id}/finance-summary`, { immediate: !!me.value?.canViewFinance }),
+])
 /** The header's health (level and main reason, the server's reading for me), apart from the project's data: the first
  *  read brings it, and then only these reads change it, the last one started winning — with the counters (solving the
  *  task behind «En risc»), after the health card acknowledges or withdraws a signal, and after every read of the project
@@ -40,8 +51,6 @@ const board = ref<{ refresh: () => Promise<unknown> } | null>(null)
 const refreshTasks = () => Promise.all([reloadTasks(), refreshSummary(), board.value?.refresh()])
 /** A card moved on the board: the board already reloaded itself; the list and the counters follow. */
 const afterBoardMove = () => Promise.all([reloadTasks(), refreshSummary()])
-// Agents can be task assignees and members, never project owners.
-const { data: users } = await useFetch('/api/v1/users', { query: { kind: 'all' } })
 const people = computed(() => users.value?.filter(u => u.kind !== 'agent') ?? [])
 // The people the tasks are assigned to: each becomes a role when the project is saved as a template.
 const assignees = computed(() => [...new Map((tasks.value ?? []).filter(x => x.assigneeId && x.assigneeName && x.status !== 'cancelled').map(x => [x.assigneeId!, { id: x.assigneeId!, name: x.assigneeName! }])).values()])
@@ -126,7 +135,6 @@ function reveal() {
 }
 onMounted(() => nextTick(reveal))
 watch(navTab, () => nextTick(reveal))
-const { data: finance, refresh: refreshFinance, error: financeError } = await useFetch(`/api/v1/projects/${id}/finance-summary`, { immediate: !!me.value?.canViewFinance })
 const taskOptions = usePersistedRef('project.taskOptions', false)
 // Task filters shared by «Llista» and «Tauler»: search and person apply to both; status is the list's (board = columns).
 // They live in the address — `status` (`open`, the default and left out; `all`; or one status), `person` (an id or
@@ -208,14 +216,18 @@ async function createTask() {
 
 /** Sends one change of a task; `true` when the server accepted it. Either way the list is reloaded (a refused change goes back to what it was). */
 async function patchTask(task: { id: string, version: number }, patch: Record<string, unknown>) {
-  let accepted = false
   try {
-    await $fetch(`/api/v1/tasks/${task.id}` as string, { method: 'PATCH', body: { version: task.version, ...patch } })
-    accepted = true
+    // The server's answer goes into the row at once; the lists that depend on it are read again behind it.
+    const saved = toTaskRef(await $fetch<TaskRef>(`/api/v1/tasks/${task.id}` as string, { method: 'PATCH', body: { version: task.version, ...patch } }))
+    tasks.value = mergeTaskRows(tasks.value ?? [], [saved], { nameOf: uid => users.value?.find(u => u.id === uid)?.name }).rows
+    void refreshTasks()
+    return true
   }
-  catch (e) { toasts.error(e) }
-  await refreshTasks()
-  return accepted
+  catch (e) {
+    toasts.error(e)
+    await refreshTasks()
+    return false
+  }
 }
 
 async function setStatus(task: { id: string, version: number }, status: string) {

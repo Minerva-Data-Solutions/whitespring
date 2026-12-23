@@ -1,12 +1,12 @@
 // The themes a person can choose (themes OR-3): `GET /themes` under one key, so El meu compte › Aparença and the
 // admin's «Tema per defecte» read the same list and one `refreshThemes()` after a change updates both.
 export function useThemes() {
-  return useFetch<Theme[]>('/api/v1/themes', { key: 'themes', default: () => [] })
+  return useRead<Theme[]>('/api/v1/themes', { key: 'themes', default: () => [] })
 }
 
 /** My archived themes (only on demand: the «Arxivats» list). */
 export function useArchivedThemes() {
-  return useFetch<Theme[]>('/api/v1/themes', { key: 'themes-archived', query: { archived: 'true' }, default: () => [] })
+  return useRead<Theme[]>('/api/v1/themes', { key: 'themes-archived', query: { archived: 'true' }, default: () => [] })
 }
 
 /**

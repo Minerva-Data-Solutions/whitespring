@@ -11,10 +11,12 @@ const { t } = useI18n()
 const toasts = useToasts()
 const { day } = useFormat()
 
-const { data: s, refresh, error } = await useFetch<Settings>('/api/v1/assistant/settings')
 const thisMonth = new Date().toISOString().slice(0, 7)
 const month = ref(thisMonth)
-const { data: usage } = await useFetch<Usage>('/api/v1/assistant/usage', { query: computed(() => ({ month: month.value })) })
+const [{ data: s, refresh, error }, { data: usage }] = await Promise.all([
+  useRead<Settings>('/api/v1/assistant/settings'),
+  useRead<Usage>('/api/v1/assistant/usage', { query: computed(() => ({ month: month.value })) }),
+])
 
 const form = reactive({ enabled: false, codexEnabled: false, monthlyLimit: '', personLimit: '', retentionDays: '' as string | number, accept: false })
 watch(s, (v) => {

@@ -20,7 +20,7 @@ const query = computed(() => ({
   assigneeId: props.involved || props.mine ? undefined : props.assigneeId || undefined, mine: props.mine && !props.involved ? 'true' : undefined,
   q: props.q || undefined, dueFrom: props.dueFrom, dueBefore: props.dueBefore, priority: props.priority || undefined,
 }))
-const { data, error, refresh, status: loadState } = useFetch<{ columns: Column[] }>('/api/v1/task-board', { query })
+const { data, error, refresh, status: loadState } = useRead<{ columns: Column[] }>('/api/v1/task-board', { query })
 const openClosed = usePersistedRef<string[]>('board.openClosed', [])
 const CLOSED = ['done', 'cancelled']
 const folded = (s: string) => !narrow.value && CLOSED.includes(s) && !openClosed.value.includes(s)
@@ -34,7 +34,8 @@ onMounted(() => { media = window.matchMedia('(max-width: 767px)'); onMedia(); me
 onBeforeUnmount(() => media?.removeEventListener('change', onMedia))
 const current = usePersistedRef('board.current', 'pending')
 // ---- moving (task-board 03): drag with a mouse, or «Mou…» (keyboard, touch). Same PATCH with `version`; the move is
-// announced, the focus follows the card, and a refusal (409 stale…) reloads so the card is back where it really is.
+// shown at once with the focus on the card, announced when the server accepts it, and a refusal (409 stale…) reloads so
+// the card is back where it really is.
 const announce = ref('')
 const openMenu = ref<string | null>(null)
 const undo = ref<{ card: BoardCard, from: string, version: number } | null>(null)
@@ -44,24 +45,30 @@ async function focusCard(id: string, status: string) {
   const el = document.getElementById(`board-card-${id}`) ?? document.getElementById(`board-col-${status}`)
   el?.focus()
 }
+/** The new reading moved the card again (a refusal, a fold): follow it, unless the person has gone on to something else. */
+const keepFocus = (id: string, status: string) => (document.activeElement === document.body ? focusCard(id, status) : undefined)
+const BY_STATUS = { key: (c: Column) => c.status, items: (c: Column) => c.tasks, with: (c: Column, tasks: BoardCard[]) => ({ ...c, tasks, count: c.count + tasks.length - c.tasks.length }) }
 async function move(card: BoardCard, status: string, opts: { undoing?: boolean } = {}) {
   openMenu.value = null
   if (status === card.status) return
   const from = card.status
+  if (data.value) data.value = { ...data.value, columns: moveBetween(data.value.columns, BY_STATUS, card.id, status, { status }) }
+  if (narrow.value) current.value = status // on a phone the view follows the card
+  void focusCard(card.id, status)
   try {
     const r = await $fetch<{ version: number }>(`/api/v1/tasks/${card.id}` as string, { method: 'PATCH', body: { version: card.version, status } })
     announce.value = t('board.moved', { title: card.title, from: statusName(from), to: statusName(status) })
     undo.value = status === 'cancelled' && !opts.undoing ? { card: { ...card, status, version: r.version }, from, version: r.version } : null
-    if (narrow.value) current.value = status // on a phone the view follows the card
     emit('changed')
     await refresh()
-    await focusCard(card.id, status)
+    await keepFocus(card.id, status)
     await timer.afterStatusChange(card.id, status)
   }
   catch (e) {
     toasts.error(e)
+    if (narrow.value) current.value = from
     await refresh()
-    await focusCard(card.id, from)
+    await keepFocus(card.id, from)
   }
 }
 async function undoCancel() {
@@ -269,7 +276,7 @@ defineExpose({ refresh })
                 </button>
               </div>
             </template>
-            <ul v-else class="flex flex-col gap-2" :aria-label="columnLabel(col)">
+            <TransitionGroup v-else tag="ul" name="board" :css="false" class="flex flex-col gap-2" :aria-label="columnLabel(col)">
               <li
                 v-for="card in col.tasks" :key="card.id" class="relative" :class="{ 'opacity-50': dragging?.id === card.id }" :draggable="fine"
                 @dragstart="dragging = card" @dragend="dragging = null; over = null"
@@ -292,7 +299,7 @@ defineExpose({ refresh })
                   <li v-for="s in TASK_STATUSES.filter(x => x !== card.status)" :key="s"><button type="button" class="min-h-9" @click="move(card, s)">{{ statusName(s) }}</button></li>
                 </ul>
               </li>
-            </ul>
+            </TransitionGroup>
             <p v-if="col.truncated" class="text-meta muted">{{ t('board.truncated', { shown: col.tasks.length, n: col.count }) }}</p>
           </template>
         </section>

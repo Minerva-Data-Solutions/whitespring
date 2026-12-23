@@ -811,6 +811,7 @@ html { scroll-padding-top: 5rem; }
 .today-items > [role="row"]:last-child { border-bottom: 0; }
 .today-check { width: 40px; height: 44px; display: grid; place-items: center; cursor: pointer; }
 .today-check > span { width: 20px; height: 20px; border: 1.5px solid var(--edge-ink); border-radius: 5px; background: var(--color-base-100); }
+.today-check[aria-checked="true"] > span { background: var(--color-primary); box-shadow: inset 0 0 0 2px var(--color-base-100); }
 .today-check:focus-visible { outline: 3px solid var(--focus); outline-offset: -2px; border-radius: 8px; }
 .today-pop > summary::-webkit-details-marker { display: none; }
 .today-popover { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; background: var(--surface-raised); border: 1.5px solid var(--edge); border-radius: 10px; box-shadow: 3px 3px 0 var(--shadow-ink); padding: 0.625rem; display: grid; gap: 0.375rem; min-width: min(320px, calc(100vw - 4rem)); font-size: 0.8125rem; }
@@ -1004,6 +1005,13 @@ button.sk-key[aria-pressed="true"] { outline: 3px solid var(--focus); outline-of
 .notice-dot { transition: scale var(--dur-pop) var(--ease-out), opacity var(--dur-pop) var(--ease-out); }
 .notice-seen { scale: .6; opacity: 0; }
 .notice-row:not(.notice-held) { transition: transform var(--dur-pop) var(--ease-out); }
+/* A row that is done with (a notice read, a task completed) fades while the rows below close the gap (`foldRow`). */
+.fold-leave-active { height: var(--h); overflow: clip; pointer-events: none; transition: height var(--dur-panel) var(--ease-drawer), padding var(--dur-panel) var(--ease-drawer), opacity var(--dur-quick) var(--ease-out), transform var(--dur-panel) var(--ease-out) !important; }
+.fold-leave-to { height: 0; min-height: 0 !important; padding-block: 0 !important; border-width: 0 !important; opacity: 0; }
+.notice-row.fold-leave-to { transform: translateX(-2rem); } /* towards the edge a swipe pushes it to */
+/* A card dropped in another column: the ones it leaves and the ones it joins glide to make room.
+   Only the glide (`:css="false"`): the card itself is never in two columns at once, so the focus finds it. */
+.board-move { transition: transform var(--dur-pop) var(--ease-out); }
 /* A new notice while the page is open: the bell swings once, from where it hangs. */
 .bell-ring { transform-origin: 50% 10%; animation: bell-ring 600ms var(--ease-out); }
 @keyframes bell-ring { 20% { rotate: 14deg; } 45% { rotate: -10deg; } 70% { rotate: 5deg; } }
@@ -1013,6 +1021,15 @@ button.sk-key[aria-pressed="true"] { outline: 3px solid var(--focus); outline-of
 /* What a disclosure opens (an agent's settings, a form) settles into place from its button. */
 .unfold { transition: opacity var(--dur-pop) var(--ease-out), translate var(--dur-pop) var(--ease-out); }
 @starting-style { .unfold { opacity: 0; translate: 0 -6px; } }
+/* A disclosure in the page opens and closes at the pace of what is under it (browsers that can measure its content; the
+   others jump, as always). What it holds is only cut while it moves, so menus and focus rings inside are whole. */
+details:has(> summary.disclosure), .today-fold { interpolate-size: allow-keywords; }
+:is(details:has(> summary.disclosure), .today-fold)::details-content { block-size: 0; overflow: clip; transition: block-size var(--dur-pop) var(--ease-drawer), content-visibility var(--dur-pop) allow-discrete, overflow var(--dur-pop) step-start allow-discrete; }
+:is(details:has(> summary.disclosure), .today-fold)[open]::details-content { block-size: auto; overflow: visible; transition: block-size var(--dur-panel) var(--ease-drawer), content-visibility var(--dur-panel) allow-discrete, overflow var(--dur-panel) step-end allow-discrete; }
+/* «Desat»: the tick lands. */
+.saved-tick { transition: scale var(--dur-pop) var(--ease-out); }
+@starting-style { .saved-tick { scale: .7; } }
+.today-check > span { transition: background-color var(--dur-quick) ease, box-shadow var(--dur-quick) ease; }
 /* The team's forest, opened now and then: its trees come up one after another (`--i`, at most a third of a second). */
 .forest-tree { transition: opacity 300ms var(--ease-out) calc(min(var(--i), 8) * 40ms), translate 300ms var(--ease-out) calc(min(var(--i), 8) * 40ms); }
 @starting-style { .forest-tree { opacity: 0; translate: 0 10px; } }
@@ -1020,8 +1037,9 @@ button.sk-key[aria-pressed="true"] { outline: 3px solid var(--focus); outline-of
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 200ms; animation-timing-function: var(--ease-drawer); }
 @media (prefers-reduced-motion: reduce) {
   .modal, :is(.modal.modal-open, .modal[open], .modal:target), .modal-box, .task-sheet[open], .task-sheet[open]::backdrop, .today-popover, .plan-quick, .att-panel, .popover.menu, [data-notice-panel], [data-board-menu],
-  .notice-dot, .notice-row, .toast-leave-active, .unfold, .forest-tree,
+  .notice-dot, .notice-row, .fold-leave-active, .board-move, .saved-tick, .today-check > span, .toast-leave-active, .unfold, .forest-tree,
   :root, .today-now, .status-pill, .pick-on, .nav-item, .nav-tab, .badge, .meter-fill, .owed-bar > *, .tl-b, .btn, .dropdown-content { transition: none !important; }
+  :is(details:has(> summary.disclosure), .today-fold)::details-content { transition: none !important; }
   .modal-box { scale: none; translate: none; }
   .bell-ring { animation: none; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }

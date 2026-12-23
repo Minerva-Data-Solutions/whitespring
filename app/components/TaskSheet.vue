@@ -81,7 +81,7 @@ function note(state: 'saving' | 'saved' | '') {
 }
 const milestones = ref<{ id: string, title: string }[]>([])
 const goals = ref<{ id: string, title: string }[]>([])
-const { data: users } = useLazyFetch<{ id: string, name: string, kind?: string }[]>('/api/v1/users', { query: { kind: 'all' }, default: () => [] })
+const { data: users } = useRead<{ id: string, name: string, kind?: string }[]>('/api/v1/users', { lazy: true, query: { kind: 'all' }, default: () => [] })
 const who = (u: { name: string, kind?: string }) => (u.kind === 'agent' ? `${u.name} (${t('api.agent')})` : u.name)
 let opener: HTMLElement | null = null
 let changed = false

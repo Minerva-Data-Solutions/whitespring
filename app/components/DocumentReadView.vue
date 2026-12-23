@@ -19,7 +19,7 @@ const { t, locale } = useI18n()
 const { money, day } = useFormat()
 
 // The account printed on the document (by id: its name and IBAN come from the company's accounts).
-const { data: banks, error: banksError, refresh: refreshBanks } = await useFetch<{ id: string, name: string, iban: string | null }[]>(
+const { data: banks, error: banksError, refresh: refreshBanks } = await useRead<{ id: string, name: string, iban: string | null }[]>(
   () => `/api/v1/legal-entities/${props.doc.legalEntity.id}/bank-accounts`, { default: () => [], immediate: !!props.doc.bankAccountId },
 )
 const bank = computed(() => banks.value.find(b => b.id === props.doc.bankAccountId) ?? null)

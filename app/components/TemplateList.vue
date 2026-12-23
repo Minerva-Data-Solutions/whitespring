@@ -8,7 +8,7 @@ const { t } = useI18n()
 const toasts = useToasts()
 const q = usePersistedRef('templates.q', '')
 const archived = usePersistedRef('templates.archived', false)
-const { data, refresh, error } = await useFetch<Item[]>('/api/v1/project-templates', { query: computed(() => ({ q: q.value || undefined, archived: archived.value ? 'true' : undefined })), default: () => [] })
+const { data, refresh, error } = await useRead<Item[]>('/api/v1/project-templates', { query: computed(() => ({ q: q.value || undefined, archived: archived.value ? 'true' : undefined })), default: () => [] })
 
 const showNew = defineModel<boolean>('showNew', { default: false })
 // Opening focuses the name; closing gives the focus back to «Nova plantilla» (the name is kept for next time).
@@ -29,7 +29,7 @@ async function create() {
 
 <template>
   <div class="flex flex-col gap-4 sm:gap-6">
-    <form v-if="showNew" id="new-template" class="card raised bg-base-100" v-submit="create">
+    <form v-if="showNew" id="new-template" class="unfold card raised bg-base-100" v-submit="create">
       <div class="card-body gap-4">
         <h2 class="card-title">{{ t('projectTemplates.new') }}</h2>
         <p class="text-sm muted">{{ t('projectTemplates.newHelp') }}</p>

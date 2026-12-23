@@ -10,7 +10,7 @@ const toasts = useToasts()
 const tz = useTz()
 const today = computed(() => todayInTz(tz.value))
 
-const { data: period, refresh, error } = await useFetch<Period>(() => `/api/v1/legal-entities/${props.entityId}/expenses-period`)
+const { data: period, refresh, error } = await useRead<Period>(() => `/api/v1/legal-entities/${props.entityId}/expenses-period`)
 const form = reactive({ closedUntil: '', reason: '' })
 watch(period, (p) => { form.closedUntil = p?.closedUntil ?? ''; form.reason = '' }, { immediate: true })
 

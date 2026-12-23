@@ -9,7 +9,7 @@ const { t, locale } = useI18n()
 const toasts = useToasts()
 
 const url = () => `/api/v1/legal-entities/${props.entityId}/payroll-settings`
-const { data: settings, refresh, error } = await useFetch<Settings>(url)
+const { data: settings, refresh, error } = await useRead<Settings>(url)
 const form = reactive({ worker: '', employer: '' })
 watch(settings, (s) => {
   if (s) Object.assign(form, { worker: plainDecimal(s.workerCassPercent), employer: plainDecimal(s.employerCassPercent) })

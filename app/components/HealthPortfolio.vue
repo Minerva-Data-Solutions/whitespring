@@ -20,7 +20,7 @@ const owner = computed({
   get: () => str(route.query.owner),
   set: v => void router.replace({ query: { ...route.query, owner: v || undefined } }),
 })
-const { data: people } = useFetch<{ id: string, name: string }[]>('/api/v1/users', { default: () => [] })
+const { data: people } = useRead<{ id: string, name: string }[]>('/api/v1/users', { default: () => [] })
 
 const items = ref<Row[]>([])
 const next = ref<string | null>(null)

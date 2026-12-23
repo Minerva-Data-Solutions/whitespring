@@ -35,7 +35,7 @@ const refocus = () => nextTick(() => heading.value?.focus())
 onMounted(() => heading.value?.focus())
 
 const query = computed(() => ({ month: props.month, clientId: props.groupKey.clientId, currency: props.groupKey.currency, ...(props.groupKey.legalEntityId ? { legalEntityId: props.groupKey.legalEntityId } : {}) }))
-const { data: g, refresh, error } = await useFetch<Group>('/api/v1/month-closes/group', { query })
+const { data: g, refresh, error } = await useRead<Group>('/api/v1/month-closes/group', { query })
 const title = computed(() => g.value ? [g.value.client.name, g.value.legalEntity?.name ?? t('monthClose.noEntity'), g.value.currency].join(' · ') : '')
 const projectName = (p: Ref) => p.name || t('monthClose.detail.privateProject')
 const hours = (s: number) => formatDuration(s)

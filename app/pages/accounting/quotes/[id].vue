@@ -20,9 +20,18 @@ const { confirm } = useConfirm()
 const message = useErrorMessage()
 if (!me.value?.canManageAccounting) throw createError({ statusCode: 404, statusMessage: 'not_found' })
 const id = computed(() => String(route.params.id))
-const { data: quote, error, refresh } = await useFetch<QuoteDocument>(() => `/api/v1/quotes/${id.value}` as string)
-const { data: revisions, refresh: refreshRevisions } = await useFetch<QuoteRevision[]>(() => `/api/v1/quotes/${id.value}/revisions` as string, { default: () => [] })
-const { data: integrations } = await useFetch<{ key: string, status: string }[]>('/api/v1/integrations', { default: () => [] })
+const [
+  { data: quote, error, refresh },
+  { data: revisions, refresh: refreshRevisions },
+  { data: integrations },
+  { data: areas, error: areasError, status: areasStatus, refresh: refreshAreas },
+] = await Promise.all([
+  useRead<QuoteDocument>(() => `/api/v1/quotes/${id.value}` as string),
+  useRead<QuoteRevision[]>(() => `/api/v1/quotes/${id.value}/revisions` as string, { default: () => [] }),
+  useRead<{ key: string, status: string }[]>('/api/v1/integrations', { default: () => [] }),
+  // The areas are only needed to win the planned project: if they cannot be read, only that option waits (with a retry).
+  useRead<{ id: string, name: string, kind: string, archivedAt: string | null }[]>('/api/v1/areas', { default: () => [] }),
+])
 const pdfReady = computed(() => integrations.value.some(i => i.key === 'pdf' && i.status === 'configured_pdf'))
 // A sent revision's stored PDF downloads without Typst; only drafts (preview) need it.
 const storedPdf = computed(() => quote.value?.status !== 'draft' && !!quote.value?.pdfSha256)
@@ -111,8 +120,6 @@ const summary = computed<SummaryItem[]>(() => {
 
 // ---- the client's answer
 const finance = computed(() => !!me.value?.canViewFinance)
-// The areas are only needed to win the planned project: if they cannot be read, only that option waits (with a retry).
-const { data: areas, error: areasError, status: areasStatus, refresh: refreshAreas } = await useFetch<{ id: string, name: string, kind: string, archivedAt: string | null }[]>('/api/v1/areas', { default: () => [] })
 const usableAreas = computed(() => areas.value.filter(a => !a.archivedAt && a.kind === 'business'))
 const canWin = computed(() => finance.value && !areasError.value && usableAreas.value.length > 0)
 const winHelp = computed(() => {

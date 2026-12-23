@@ -26,12 +26,12 @@ export async function useDocumentList<T>(kind: DocumentKind, filters: Ref<Record
   function clearFilters(all = false) { filters.value = cleared(!all) }
   const url = `/api/v1/${kind}`
   // Nothing is awaited until the end: the watcher below must belong to the calling component.
-  const entitiesReq = useFetch<{ id: string, name: string, active: boolean }[]>('/api/v1/legal-entities', { default: () => [] })
+  const entitiesReq = useRead<{ id: string, name: string, active: boolean }[]>('/api/v1/legal-entities', { default: () => [] })
   const { data: entities } = entitiesReq
   const activeEntities = computed(() => entities.value.filter(e => e.active))
 
   const query = computed(() => Object.fromEntries(Object.entries(filters.value).map(([k, v]) => [k, String(v ?? '').trim()]).filter(([, v]) => v)))
-  const pageReq = useFetch<{ items: T[], nextCursor: string | null }>(url, { query, default: () => ({ items: [], nextCursor: null }) })
+  const pageReq = useRead<{ items: T[], nextCursor: string | null }>(url, { query, default: () => ({ items: [], nextCursor: null }) })
   const { data: page, error, status, refresh } = pageReq
   const more = ref([]) as Ref<T[]>
   const cursor = ref<string | null>(null)

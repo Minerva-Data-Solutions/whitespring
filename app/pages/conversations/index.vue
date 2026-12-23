@@ -10,8 +10,10 @@ const route = useRoute()
 const toasts = useToasts()
 useHead({ title: t('conversations.title') })
 const archived = ref(false)
-const { data: rows, refresh, error } = await useFetch<Row[]>('/api/v1/threads', { query: computed(() => ({ archived: archived.value ? 'true' : undefined })), default: () => [] })
-const { data: users } = await useFetch<{ id: string, name: string, kind: string }[]>('/api/v1/users', { query: { kind: 'agent' }, default: () => [] })
+const [{ data: rows, refresh, error }, { data: users }] = await Promise.all([
+  useRead<Row[]>('/api/v1/threads', { query: computed(() => ({ archived: archived.value ? 'true' : undefined })), default: () => [] }),
+  useRead<{ id: string, name: string, kind: string }[]>('/api/v1/users', { query: { kind: 'agent' }, default: () => [] }),
+])
 const agents = computed(() => users.value.filter(u => u.kind === 'agent'))
 const { when } = useFormat()
 

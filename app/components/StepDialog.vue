@@ -18,7 +18,7 @@ const client = ref<{ id: string, name: string }>({ id: '', name: '' })
 const step = ref<StepRef | null>(null)
 const opener = ref<HTMLElement | null>(null)
 const saving = ref(false)
-const { data: users } = useLazyFetch<{ id: string, name: string, kind: string }[]>('/api/v1/users', { default: () => [] })
+const { data: users } = useRead<{ id: string, name: string, kind: string }[]>('/api/v1/users', { lazy: true, default: () => [] })
 const persons = computed(() => users.value.filter(u => u.kind !== 'agent'))
 const projects = ref<{ id: string, name: string, status: string }[]>([])
 

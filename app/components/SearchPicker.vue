@@ -76,7 +76,7 @@ let timer: ReturnType<typeof setTimeout> | undefined
 onBeforeUnmount(() => clearTimeout(timer))
 
 const query = computed(() => (src.local ? {} : { limit: LIMIT, ...(term.value ? { q: term.value } : {}), ...(props.anyLabel ? {} : src.activeOnly), ...props.params }))
-const fetched = useFetch<Found[]>(src.url, { query, default: () => [], ...(src.transform ? { transform: src.transform as (raw: Found[]) => Found[] } : {}) })
+const fetched = useRead<Found[]>(src.url, { query, default: () => [], ...(src.transform ? { transform: src.transform as (raw: Found[]) => Found[] } : {}) })
 const { status, error: failed, refresh } = fetched
 /** A local source: deactivated ones only on a list filter. */
 const found = computed(() => (src.local && !props.anyLabel ? fetched.data.value.filter(f => !f.banned) : fetched.data.value))

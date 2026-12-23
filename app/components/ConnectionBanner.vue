@@ -14,7 +14,7 @@ async function reload() {
   stale.value = false
   await refreshNuxtData()
 }
-const strip = 'flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 sm:px-8 lg:px-10 py-2 text-sm border-b border-(--edge)'
+const strip = 'unfold flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 sm:px-8 lg:px-10 py-2 text-sm border-b border-(--edge)'
 </script>
 
 <template>

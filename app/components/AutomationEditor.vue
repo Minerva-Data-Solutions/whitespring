@@ -14,15 +14,17 @@ const props = defineProps<{ projectId: string | null, rule: Rule | null }>()
 const emit = defineEmits<{ saved: [rule: Rule], cancel: [], dirty: [dirty: boolean] }>()
 const { t } = useI18n()
 const toasts = useToasts()
-const { data: cat } = await useFetch<Catalog>('/api/v1/automations/catalog')
-const { data: people } = await useFetch<{ id: string, name: string, kind: string }[]>('/api/v1/users', { default: () => [] })
+const [{ data: cat }, { data: people }, { data: allUsers }, { data: threads }, { data: hooksAll }] = await Promise.all([
+  useRead<Catalog>('/api/v1/automations/catalog'),
+  useRead<{ id: string, name: string, kind: string }[]>('/api/v1/users', { default: () => [] }),
+  // Agents to open a conversation with, and my open conversations (the rule runs as me, so only mine can be used).
+  useRead<{ id: string, name: string, kind: string, banned?: boolean | null }[]>('/api/v1/users', { query: { kind: 'all' }, default: () => [] }),
+  useRead<{ id: string, title: string }[]>('/api/v1/threads', { default: () => [] }),
+  // Webhook destinations are added by admins; everyone sees the names of the enabled ones.
+  useRead<{ id: string, name: string, status: string }[]>('/api/v1/webhooks', { default: () => [] }),
+])
 const persons = computed(() => people.value.filter(p => p.kind !== 'agent'))
-// Agents to open a conversation with, and my open conversations (the rule runs as me, so only mine can be used).
-const { data: allUsers } = await useFetch<{ id: string, name: string, kind: string, banned?: boolean | null }[]>('/api/v1/users', { query: { kind: 'all' }, default: () => [] })
 const agents = computed(() => allUsers.value.filter(u => u.kind === 'agent' && !u.banned))
-const { data: threads } = await useFetch<{ id: string, title: string }[]>('/api/v1/threads', { default: () => [] })
-// Webhook destinations are added by admins; everyone sees the names of the enabled ones.
-const { data: hooksAll } = await useFetch<{ id: string, name: string, status: string }[]>('/api/v1/webhooks', { default: () => [] })
 const hooks = computed(() => hooksAll.value.filter(h => h.status === 'enabled'))
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v))

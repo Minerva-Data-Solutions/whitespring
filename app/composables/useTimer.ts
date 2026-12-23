@@ -23,26 +23,34 @@ export function useTimer() {
   }
   const elapsed = computed(() => state.value?.current ? (now.value - skew.value - new Date(state.value.current.startedAt).getTime()) / 1000 : 0)
 
+  /** What the server answered to a start or a stop is on screen at once; the whole state (the hour bank…) follows. */
+  function answered(change: Partial<TimerState>) {
+    now.value = Date.now()
+    if (state.value) state.value = { ...state.value, longRunning: false, hourBank: null, ...change }
+    void refresh()
+  }
+  const send = (action: 'start' | 'switch', taskId: string) => $fetch<Entry>(`/api/v1/timer/${action}` as string, { method: 'POST', body: { taskId }, headers: { 'Idempotency-Key': key() } })
+
   async function start(taskId: string) {
     try {
-      await $fetch('/api/v1/timer/start' as string, { method: 'POST', body: { taskId }, headers: { 'Idempotency-Key': key() } })
+      answered({ current: await send('start', taskId) })
+      return
     }
     catch (e) {
-      if (errorCode(e) !== 'timer_running') return toasts.error(e)
+      if (errorCode(e) !== 'timer_running') { toasts.error(e); return refresh() }
       const running = state.value?.current?.taskTitle ?? ''
       if (!await confirm({ title: t('timer.switch'), text: t('timer.switchConfirm', { task: running }), confirmLabel: t('timer.switch') })) return
-      try { await $fetch('/api/v1/timer/switch' as string, { method: 'POST', body: { taskId }, headers: { 'Idempotency-Key': key() } }) }
-      catch (e2) { toasts.error(e2) }
+      try { answered({ current: await send('switch', taskId) }) }
+      catch (e2) { toasts.error(e2); await refresh() }
     }
-    await refresh()
   }
   async function stop() {
     try {
       const res = await $fetch<{ stopped: Entry | null }>('/api/v1/timer/stop', { method: 'POST', headers: { 'Idempotency-Key': key() } })
       if (res.stopped?.needsReview) toasts.warning(t('timer.longRunning'))
+      answered({ current: null, last: res.stopped ?? state.value?.last ?? null })
     }
-    catch (e) { toasts.error(e) }
-    await refresh()
+    catch (e) { toasts.error(e); await refresh() }
   }
   /** Completing or cancelling the running task offers to stop the timer; it never stops silently. */
   async function afterStatusChange(taskId: string, status: string) {

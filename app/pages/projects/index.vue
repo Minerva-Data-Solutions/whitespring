@@ -18,10 +18,12 @@ const qSent = ref(q.value)
 let qTimer: ReturnType<typeof setTimeout> | undefined
 watch(q, (v) => { clearTimeout(qTimer); qTimer = setTimeout(() => { qSent.value = v }, 250) })
 onBeforeUnmount(() => clearTimeout(qTimer))
-const { data, refresh, error } = await useFetch('/api/v1/projects', { query: computed(() => ({ status: status.value || undefined, areaId: areaId.value || undefined, q: qSent.value || undefined, sort: sort.value, health: 'mine' as const })) })
-const { data: areas } = await useFetch('/api/v1/areas')
 const usableAreas = computed(() => (areas.value ?? []).filter(a => a.isMember && !a.archivedAt))
-const { data: clients } = await useFetch('/api/v1/clients', { query: { status: 'active' } })
+const [{ data, refresh, error }, { data: areas }, { data: clients }] = await Promise.all([
+  useRead('/api/v1/projects', { query: computed(() => ({ status: status.value || undefined, areaId: areaId.value || undefined, q: qSent.value || undefined, sort: sort.value, health: 'mine' as const })) }),
+  useRead('/api/v1/areas'),
+  useRead('/api/v1/clients', { query: { status: 'active' } }),
+])
 
 // «Projectes» and «Plantilles» (project-templates OR-5). `?tab=templates` opens the latter; `?template=<id>` opens the
 // new-project form with that template chosen.
@@ -147,7 +149,7 @@ async function createFromTemplate() {
       <HealthPortfolio />
     </div>
     <div v-else id="projects-panel-projects" role="tabpanel" aria-labelledby="projects-tab-projects" class="flex flex-col gap-4 sm:gap-6">
-      <form v-if="showNew" id="new-project" class="card raised bg-base-100" v-submit="create">
+      <form v-if="showNew" id="new-project" class="unfold card raised bg-base-100" v-submit="create">
         <div class="card-body gap-5">
           <h2 class="card-title">{{ t('projects.new') }}</h2>
           <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">

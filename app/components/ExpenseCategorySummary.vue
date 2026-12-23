@@ -21,7 +21,7 @@ const { money } = useFormat()
 
 const open = ref(false)
 const query = computed(() => ({ legalEntityId: props.legalEntityId, ...(props.from ? { from: props.from } : {}), ...(props.to ? { to: props.to } : {}) }))
-const { data: summary, error, status, refresh } = useFetch<Summary>('/api/v1/expenses/summary', { query, immediate: false, watch: false })
+const { data: summary, error, status, refresh } = useRead<Summary>('/api/v1/expenses/summary', { query, immediate: false, watch: false })
 watch([open, query], ([o]) => { if (o) void refresh() })
 </script>
 

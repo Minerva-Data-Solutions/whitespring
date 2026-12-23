@@ -48,8 +48,8 @@ const api = useApi()
 
 // ---- options
 const [entitiesReq, categoriesReq] = await Promise.all([
-  useFetch<Entity[]>('/api/v1/legal-entities', { default: () => [] }),
-  useFetch<Category[]>('/api/v1/expense-categories', { default: () => [] }),
+  useRead<Entity[]>('/api/v1/legal-entities', { default: () => [] }),
+  useRead<Category[]>('/api/v1/expense-categories', { default: () => [] }),
 ])
 const entities = computed(() => entitiesReq.data.value.filter(e => e.active || e.id === props.expense?.legalEntity.id))
 const categories = computed(() => categoriesReq.data.value.filter(c => c.active || c.id === form.categoryId))
@@ -85,8 +85,10 @@ const companyCurrency = computed(() => entity.value?.currency ?? props.expense?.
 const currency = computed(() => (form.currency.trim() || companyCurrency.value).toUpperCase())
 const foreign = computed(() => !!companyCurrency.value && currency.value !== companyCurrency.value)
 
-const { data: rates } = await useFetch<Rate[]>(() => `/api/v1/legal-entities/${form.legalEntityId || '00000000-0000-0000-0000-000000000000'}/tax-rates`, { default: () => [], immediate: !!form.legalEntityId, watch: [() => form.legalEntityId] })
-const { data: withholdings } = await useFetch<Withholding[]>(() => `/api/v1/legal-entities/${form.legalEntityId || '00000000-0000-0000-0000-000000000000'}/withholding-types`, { default: () => [], immediate: !!form.legalEntityId, watch: [() => form.legalEntityId] })
+const [{ data: rates }, { data: withholdings }] = await Promise.all([
+  useRead<Rate[]>(() => `/api/v1/legal-entities/${form.legalEntityId || '00000000-0000-0000-0000-000000000000'}/tax-rates`, { default: () => [], immediate: !!form.legalEntityId, watch: [() => form.legalEntityId] }),
+  useRead<Withholding[]>(() => `/api/v1/legal-entities/${form.legalEntityId || '00000000-0000-0000-0000-000000000000'}/withholding-types`, { default: () => [], immediate: !!form.legalEntityId, watch: [() => form.legalEntityId] }),
+])
 const withholdingOptions = computed(() => withholdings.value.filter(w => w.active || w.id === form.withholdingTypeId))
 
 // A new expense takes the supplier's defaults: its category (if none chosen) and its withholding (if of this company).

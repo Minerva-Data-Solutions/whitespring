@@ -10,19 +10,28 @@ const toasts = useToasts()
 
 const { weekStart, days, range } = useWeekRange('planning')
 const who = usePersistedRef('planning.who', '')
-const { data: users } = await useFetch('/api/v1/users')
-const { data: blocks, refresh: refreshBlocks, error, status: blocksStatus } = await useFetch<Block[]>('/api/v1/planned-blocks', { query: computed(() => ({ ...range.value, userId: who.value || undefined })) })
 interface Load { people: { userId: string, userName: string, days: { date: string, minutes: number }[] }[] }
-const { data: load, refresh: refreshLoad, error: loadError } = await useFetch<Load>('/api/v1/planning/load', { query: computed(() => ({ from: weekStart.value, to: addDays(weekStart.value, 7) })) })
-// Busy time of the viewed person's connected calendar (calendari-real 02): intervals only, never titles.
-const { data: calendarBusy, refresh: refreshBusy, error: busyError, status: busyStatus } = await useFetch<{ startsAt: string, endsAt: string, tentative: boolean }[]>('/api/v1/planned-blocks/busy', { query: computed(() => ({ ...range.value, userId: who.value || undefined })), default: () => [] })
 // planning-calendar 03: the sessions really worked (drawn beside the blocks) and the open tasks due each day (above
 // the columns), both with the permissions of their own lists.
 interface Session { id: string, startedAt: string, endedAt: string | null, taskTitle: string | null }
-const { data: sessions, refresh: refreshSessions } = await useFetch<Session[]>('/api/v1/time-entries', { query: computed(() => ({ ...range.value, userId: who.value || undefined })), default: () => [] })
 interface Due { id: string, title: string, dueDate: string | null, projectName: string }
 const OPEN = 'pending,ready,in_progress,blocked,in_review'
-const { data: dueTasks, refresh: refreshDue, status: dueStatus } = await useFetch<Due[]>('/api/v1/tasks', { query: computed(() => ({ dueFrom: weekStart.value, dueBefore: addDays(weekStart.value, 6), assigneeId: who.value || me.value?.id, status: OPEN })), default: () => [] })
+const [
+  { data: users },
+  { data: blocks, refresh: refreshBlocks, error, status: blocksStatus },
+  { data: load, refresh: refreshLoad, error: loadError },
+  { data: calendarBusy, refresh: refreshBusy, error: busyError, status: busyStatus },
+  { data: sessions, refresh: refreshSessions },
+  { data: dueTasks, refresh: refreshDue, status: dueStatus },
+] = await Promise.all([
+  useRead('/api/v1/users'),
+  useRead<Block[]>('/api/v1/planned-blocks', { query: computed(() => ({ ...range.value, userId: who.value || undefined })) }),
+  useRead<Load>('/api/v1/planning/load', { query: computed(() => ({ from: weekStart.value, to: addDays(weekStart.value, 7) })) }),
+  // Busy time of the viewed person's connected calendar (calendari-real 02): intervals only, never titles.
+  useRead<{ startsAt: string, endsAt: string, tentative: boolean }[]>('/api/v1/planned-blocks/busy', { query: computed(() => ({ ...range.value, userId: who.value || undefined })), default: () => [] }),
+  useRead<Session[]>('/api/v1/time-entries', { query: computed(() => ({ ...range.value, userId: who.value || undefined })), default: () => [] }),
+  useRead<Due[]>('/api/v1/tasks', { query: computed(() => ({ dueFrom: weekStart.value, dueBefore: addDays(weekStart.value, 6), assigneeId: who.value || me.value?.id, status: OPEN })), default: () => [] }),
+])
 const refresh = () => Promise.all([refreshBlocks(), refreshLoad(), refreshBusy(), refreshSessions(), refreshDue()])
 const shownLoad = computed(() => load.value?.people.find(p => p.userId === (who.value || me.value?.id)))
 const loadOf = (date: string) => shownLoad.value?.days.find(d => d.date === date)?.minutes ?? 0

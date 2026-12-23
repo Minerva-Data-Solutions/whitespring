@@ -44,9 +44,9 @@ function clearFilters(all = false) {
 const query = computed(() => Object.fromEntries(Object.entries(filters.value).map(([k, v]) => [k, String(v ?? '').trim()]).filter(([, v]) => v)))
 
 const [entitiesReq, categoriesReq, pageReq] = await Promise.all([
-  useFetch<{ id: string, name: string, active: boolean }[]>('/api/v1/legal-entities', { default: () => [] }),
-  useFetch<{ id: string, name: string, active: boolean }[]>('/api/v1/expense-categories', { default: () => [] }),
-  useFetch<Page>('/api/v1/expenses', { query, default: () => ({ items: [], nextCursor: null, summary: { totals: [], incompleteCount: 0 } }) }),
+  useRead<{ id: string, name: string, active: boolean }[]>('/api/v1/legal-entities', { default: () => [] }),
+  useRead<{ id: string, name: string, active: boolean }[]>('/api/v1/expense-categories', { default: () => [] }),
+  useRead<Page>('/api/v1/expenses', { query, default: () => ({ items: [], nextCursor: null, summary: { totals: [], incompleteCount: 0 } }) }),
 ])
 const entities = entitiesReq.data
 const categories = categoriesReq.data

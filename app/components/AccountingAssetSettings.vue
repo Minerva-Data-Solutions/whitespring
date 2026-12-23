@@ -12,7 +12,7 @@ const { t, locale } = useI18n()
 const toasts = useToasts()
 const { confirm } = useConfirm()
 
-const { data: settings, refresh, error } = await useFetch<Settings>(() => `/api/v1/legal-entities/${props.entityId}/asset-settings`)
+const { data: settings, refresh, error } = await useRead<Settings>(() => `/api/v1/legal-entities/${props.entityId}/asset-settings`)
 const form = reactive({ proration: 'daily' as Settings['proration'], threshold: '' })
 watch(settings, (s) => {
   if (!s) return

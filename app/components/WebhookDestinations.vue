@@ -7,8 +7,10 @@ interface Delivery { id: string, type: string, ruleName: string | null, status: 
 const { t } = useI18n()
 const toasts = useToasts()
 const { confirm } = useConfirm()
-const { data: list, refresh } = await useFetch<Destination[]>('/api/v1/webhooks', { default: () => [] })
-const { data: integrations } = await useFetch<{ key: string, status: string }[]>('/api/v1/integrations', { default: () => [] })
+const [{ data: list, refresh }, { data: integrations }] = await Promise.all([
+  useRead<Destination[]>('/api/v1/webhooks', { default: () => [] }),
+  useRead<{ key: string, status: string }[]>('/api/v1/integrations', { default: () => [] }),
+])
 const available = computed(() => integrations.value.find(i => i.key === 'webhooks')?.status === 'configured_webhooks')
 
 const form = reactive({ name: '', url: '', headerName: '', headerValue: '' })

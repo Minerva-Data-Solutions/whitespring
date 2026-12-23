@@ -8,7 +8,7 @@ const { t, locale } = useI18n()
 const { day } = useFormat()
 const toasts = useToasts()
 const tz = useTz()
-const { data: rows, refresh, error } = await useFetch<Row[]>('/api/v1/work-schedules', { query: computed(() => (props.userId ? { userId: props.userId } : {})), default: () => [] })
+const { data: rows, refresh, error } = await useRead<Row[]>('/api/v1/work-schedules', { query: computed(() => (props.userId ? { userId: props.userId } : {})), default: () => [] })
 const weekdays = computed(() => Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(locale.value, { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 10, 16 + i)))))
 const form = reactive({ validFrom: todayInTz(tz.value), hours: [8, 8, 8, 8, 8, 0, 0].map(String) })
 // Hours with at most two decimals: what the field accepts back.

@@ -4,7 +4,7 @@
 // «Desfés» (the server reverts it and retires it from «Activitat»). Rendered once per page; parents call `move()`.
 export interface MovableClient { id: string, name: string, stage: string, version: number }
 const props = defineProps<{ reload: () => Promise<unknown> }>()
-const emit = defineEmits<{ moved: [id: string, stage: string] }>()
+const emit = defineEmits<{ /** On its way: the page can already show it there. */ moving: [id: string, stage: string], moved: [id: string, stage: string] }>()
 const { t } = useI18n()
 const toasts = useToasts()
 const pinUndo = useClientUndo()
@@ -31,6 +31,8 @@ async function move(c: MovableClient, stage: string, extra: { lostReason?: strin
     dialog.value?.showModal()
     return
   }
+  emit('moving', c.id, stage)
+  refocus(opener, `move-${c.id}-button`)
   try {
     await $fetch(`/api/v1/clients/${c.id}/stage` as string, { method: 'POST', body: { stage, version: c.version, ...(extra.lostReason ? { lostReason: extra.lostReason, lostNote: extra.lostNote || null } : {}) } })
     const text = t('pipeline.moved', { name: c.name, from: stageName(c.stage), to: stageName(stage) })
@@ -39,9 +41,14 @@ async function move(c: MovableClient, stage: string, extra: { lostReason?: strin
     const revert = await pinUndo(c.id, e => e.action === 'stage' && e.to === stage)
     toasts.success(text, { action: { label: t('crm.undo'), run: () => undo(c, revert) } })
     await props.reload()
-    refocus(opener, `move-${c.id}-button`)
+    if (document.activeElement === document.body) refocus(opener, `move-${c.id}-button`)
   }
-  catch (e) { toasts.error(e); await props.reload() }
+  catch (e) {
+    toasts.error(e)
+    emit('moving', c.id, c.stage) // back where it was
+    await props.reload()
+    if (document.activeElement === document.body) refocus(opener, `move-${c.id}-button`)
+  }
 }
 async function undo(c: MovableClient, revert: () => Promise<void>) {
   try {

@@ -220,7 +220,8 @@ test('Today: J → S on the task list; with a timeline move, one ⌘Z undoes onl
     // A task change, then a block moved on the timeline: ⌘Z undoes the move only; the task stays as it is.
     await row.focus()
     await pick(page, 's', 'rev')
-    await expect(toast(page).getByText('Estat: En revisió')).toBeVisible()
+    // The first change's toast may still be there: the server says when the second one is done.
+    await expect.poll(async () => (await task(page.request, a)).status).toBe('in_review')
     const el = page.locator(`[data-bid="${block.id}"]`)
     await expect(el).toHaveAttribute('aria-label', at(start))
     await el.focus()

@@ -17,8 +17,10 @@ const { confirm } = useConfirm()
 
 const showArchived = ref(false)
 const query = computed(() => (showArchived.value ? {} : { active: 'true' }))
-const { data: partners, refresh, error, status } = await useFetch<Partner[]>(() => `/api/v1/legal-entities/${props.entityId}/partners`, { query, default: () => [] })
-const { data: people } = await useFetch<Person[]>('/api/v1/users', { default: () => [] })
+const [{ data: partners, refresh, error, status }, { data: people }] = await Promise.all([
+  useRead<Partner[]>(() => `/api/v1/legal-entities/${props.entityId}/partners`, { query, default: () => [] }),
+  useRead<Person[]>('/api/v1/users', { default: () => [] }),
+])
 const personOf = (id: string | null) => (id ? people.value.find(p => p.id === id) ?? null : null)
 
 const SHARE_PATTERN = String.raw`\d{1,3}([.,]\d{1,4})?`
@@ -79,7 +81,7 @@ const facts = (p: Partner) => [
         <button ref="newButton" type="button" class="btn btn-primary btn-sm gap-2" :aria-expanded="formOpen && !editing" aria-controls="partner-form" @click="openNew"><AppIcon name="plus" :size="16" />{{ t('accounting.partners.new') }}</button>
       </div>
 
-      <form v-if="formOpen" id="partner-form" ref="formEl" class="flex flex-col gap-3 rounded-box border border-[var(--line)] p-3 sm:p-4" aria-labelledby="h-partner-form" v-submit="save" @keydown.esc="closeForm">
+      <form v-if="formOpen" id="partner-form" ref="formEl" class="unfold flex flex-col gap-3 rounded-box border border-[var(--line)] p-3 sm:p-4" aria-labelledby="h-partner-form" v-submit="save" @keydown.esc="closeForm">
         <h3 id="h-partner-form" class="font-semibold">{{ editing ? t('accounting.partners.edit', { name: editing.name }) : t('accounting.partners.new') }}</h3>
         <div class="grid sm:grid-cols-2 gap-3">
           <label class="form-control sm:col-span-2"><span class="label">{{ t('accounting.partners.name') }}</span><input v-model="form.name" required maxlength="200" class="input input-sm w-full" autocomplete="off"></label>

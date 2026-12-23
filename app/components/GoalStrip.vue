@@ -4,7 +4,7 @@
 // there are none. Loaded on its own, so a failure never hides Today.
 import type { GoalItem } from './GoalCard.vue'
 const { t } = useI18n()
-const { data, refresh, error } = useFetch<GoalItem[]>('/api/v1/goals/active', { default: () => [] })
+const { data, refresh, error } = useRead<GoalItem[]>('/api/v1/goals/active', { default: () => [] })
 const toClose = computed(() => data.value.filter(g => g.state === 'to_close').length)
 // One to close goes straight to it; several, to the goals page where they are listed first.
 const toCloseLink = computed(() => { const c = data.value.filter(g => g.state === 'to_close'); return c.length === 1 ? `/goals/${c[0]!.id}` : '/goals' })

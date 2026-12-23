@@ -63,7 +63,7 @@ test('tasks «Equip»: one row per person, «Per fer» and «En marxa»', async 
   await ready(page)
   const team = page.locator('[data-task-team]')
   await expect(team).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Equip' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Equip', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(team.getByRole('region', { name: /Admin E2E/ })).toBeVisible()
   await fits(page)
 })

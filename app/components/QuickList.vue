@@ -9,7 +9,7 @@ interface List { today: string, decide: Item[], days: { day: string, items: Item
 const { t, locale } = useI18n()
 const toasts = useToasts()
 const { confirm } = useConfirm()
-const { data, refresh, error } = useFetch<List>('/api/v1/quick-list')
+const { data, refresh, error } = useRead<List>('/api/v1/quick-list')
 const announce = ref('')
 const title = ref('')
 const more = ref(false)
@@ -138,10 +138,27 @@ function onMoreClosed() {
   resetExtra()
   moreButton.value?.focus()
 }
+// Ticked today, a row folds away where it is and the focus goes to the next one (v0.46.0): «Fet avui» stays folded and
+// only counts one more. Shown at once; the server is told behind it.
+const folding = ref(false)
 async function toggle(it: Item) {
+  const done = it.status === 'open'
+  const now = openToday.value, at = now.findIndex(x => x.id === it.id)
+  const leaves = done && at >= 0
   try {
-    await $fetch(`/api/v1/quick-items/${it.id}/${it.status === 'open' ? 'done' : 'undo'}` as string, { method: 'POST', body: { version: it.version } })
-    await after(it.id, t(it.status === 'open' ? 'quickList.markedDone' : 'quickList.reopened', { title: it.title }))
+    const saved = $fetch(`/api/v1/quick-items/${it.id}/${done ? 'done' : 'undo'}` as string, { method: 'POST', body: { version: it.version } })
+    if (leaves) {
+      const had = document.activeElement?.id === `qi-${it.id}`
+      const next = now[at + 1] ?? now[at - 1]
+      folding.value = true
+      data.value = { ...data.value!, days: data.value!.days.map((d, i) => (i ? d : { ...d, items: d.items.map(x => (x.id === it.id ? { ...x, status: 'done' as const } : x)) })) }
+      await nextTick()
+      if (had) document.getElementById(next ? `qi-${next.id}` : 'quick-new')?.focus({ preventScroll: true })
+    }
+    await saved
+    if (!leaves) return await after(it.id, t(done ? 'quickList.markedDone' : 'quickList.reopened', { title: it.title }))
+    announce.value = t('quickList.markedDone', { title: it.title })
+    await refresh()
   }
   catch (e) { toasts.error(e); await refresh() }
 }
@@ -266,13 +283,14 @@ const zone = (key: string, day: string | null) => ({
 
         <div :class="{ 'outline outline-2 outline-dashed outline-[var(--focus)] rounded-box': over === 'today' }" v-bind="zone('today', data.today)">
           <p v-if="!todayGroup?.items.length" class="text-sm muted">{{ t('quickList.emptyToday') }}</p>
-          <ul v-else-if="openToday.length" id="quick-today" class="rows" :aria-label="t('quickList.to.today')">
+          <!-- Only a tick folds a row: any other reading replaces the rows in place. -->
+          <TransitionGroup v-else id="quick-today" tag="ul" name="fold" :css="folding" class="rows" :aria-label="t('quickList.to.today')" @before-leave="foldRow" @after-leave="folding = false">
             <QuickItem
               v-for="it in openToday" :key="`${it.id}-${it.version}`" :item="it" :today="data.today"
               @toggle="toggle" @move="toDay" @reorder="(i, d) => reorder(todayGroup!.items, i, d)" @save="save" @stop="stop" @convert="convert" @remove="remove"
               @dragstart="dragging = $event" @dragend="dragging = null; over = null" @dragover.prevent @drop.prevent.stop="dropOn(data.today, 'today', it)"
             />
-          </ul>
+          </TransitionGroup>
           <details v-if="doneToday.length" class="mt-1">
             <summary class="disclosure cursor-pointer font-semibold py-1 text-sm">{{ t('quickList.doneToday') }} <span class="badge badge-sm num">{{ doneToday.length }}</span></summary>
             <ul class="rows">

@@ -8,7 +8,7 @@ interface Bank { endMonth: string | null, terms: { validFrom: string }[], months
 const props = defineProps<{ projectId: string, currency: string }>()
 const { t, locale } = useI18n()
 const { money } = useFormat()
-const { data: bank, error, refresh } = await useFetch<Bank>(`/api/v1/projects/${props.projectId}/hour-bank`)
+const { data: bank, error, refresh } = await useRead<Bank>(`/api/v1/projects/${props.projectId}/hour-bank`)
 const label = (m: string) => formatMonth(m, locale.value, true)
 const hours = (s: number) => formatDuration(s)
 const available = (m: Month) => m.includedSeconds + m.carriedSeconds

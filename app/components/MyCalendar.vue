@@ -8,7 +8,7 @@ const { t, te } = useI18n()
 const toasts = useToasts()
 const route = useRoute()
 interface Mine { available: { google: boolean, caldav: boolean }, connection: Conn | null }
-const { data, refresh, error } = await useFetch<Mine>('/api/v1/me/calendar')
+const { data, refresh, error } = await useRead<Mine>('/api/v1/me/calendar')
 const conn = computed(() => data.value?.connection ?? null)
 const fmt = useFormat()
 const when = (iso: string | null) => (iso ? fmt.when(iso) : t('calendar.never'))

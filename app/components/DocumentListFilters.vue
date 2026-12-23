@@ -21,7 +21,7 @@ const { t } = useI18n()
       </button>
       <button v-if="count" type="button" class="btn btn-ghost btn-sm" @click="emit('clear')">{{ t('accounting.filters.clear') }}</button>
     </div>
-    <div v-if="open" :id="props.id" role="group" :aria-label="t('accounting.filters.title')" class="flex flex-wrap items-end gap-3 rounded-box border border-[var(--line)] p-3 sm:p-4">
+    <div v-if="open" :id="props.id" role="group" :aria-label="t('accounting.filters.title')" class="unfold flex flex-wrap items-end gap-3 rounded-box border border-[var(--line)] p-3 sm:p-4">
       <slot />
     </div>
   </div>

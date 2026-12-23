@@ -10,8 +10,10 @@ const { t, locale } = useI18n()
 const tz = useTz()
 const me = useMe()
 useHead({ title: t('today.title') })
-const { data, refresh, error } = await useFetch<TodayDay>('/api/v1/today')
-const { data: people } = await useFetch<{ id: string, name: string }[]>('/api/v1/users', { default: () => [] })
+const [{ data, refresh, error }, { data: people }] = await Promise.all([
+  useRead<TodayDay>('/api/v1/today'),
+  useRead<{ id: string, name: string }[]>('/api/v1/users', { default: () => [] }),
+])
 const timer = useTimer()
 const { plan } = usePlanTask()
 const isAdmin = computed(() => me.value?.role === 'admin')

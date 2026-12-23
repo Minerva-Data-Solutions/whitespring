@@ -7,7 +7,7 @@ const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
 const toasts = useToasts()
 const SOURCES = ['referral', 'website', 'social', 'event', 'other'] as const
-const { data: people } = await useFetch<{ id: string, name: string, kind: string }[]>('/api/v1/users', { default: () => [] })
+const { data: people } = await useRead<{ id: string, name: string, kind: string }[]>('/api/v1/users', { default: () => [] })
 const persons = computed(() => people.value.filter(p => p.kind !== 'agent'))
 
 const form = reactive({ salesOwnerId: '', source: '', website: '' })

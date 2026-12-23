@@ -12,7 +12,7 @@ const toasts = useToasts()
 const { confirm } = useConfirm()
 const { sheetLink } = useTaskSheet()
 const { signalName, detail, solveLink, dated } = useHealth()
-const { data, refresh, error } = useFetch<ProjectHealthView>(() => `/api/v1/projects/${props.projectId}/health`)
+const { data, refresh, error } = useRead<ProjectHealthView>(() => `/api/v1/projects/${props.projectId}/health`)
 
 const counting = computed(() => data.value?.signals.filter(s => s.state === 'active') ?? [])
 const acknowledged = computed(() => data.value?.signals.filter(s => s.state === 'acknowledged') ?? [])

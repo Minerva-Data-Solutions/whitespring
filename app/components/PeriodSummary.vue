@@ -6,8 +6,8 @@ const props = defineProps<{ period: 'week' | 'month', start: string }>()
 const { t } = useI18n()
 const me = useMe()
 const q = (scope: string) => computed(() => ({ period: props.period, start: props.start, scope }))
-const { data: company, error } = useFetch<Summary>('/api/v1/goals/summary', { query: q('company') })
-const { data: mine } = useFetch<Summary>('/api/v1/goals/summary', { query: q('personal'), immediate: me.value?.kind !== 'agent' })
+const { data: company, error } = useRead<Summary>('/api/v1/goals/summary', { query: q('company') })
+const { data: mine } = useRead<Summary>('/api/v1/goals/summary', { query: q('personal'), immediate: me.value?.kind !== 'agent' })
 </script>
 
 <template>

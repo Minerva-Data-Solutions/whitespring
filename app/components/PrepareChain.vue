@@ -35,7 +35,7 @@ const props = defineProps<{
 const { t, locale } = useI18n()
 const toasts = useToasts()
 const message = useErrorMessage()
-const { data: people } = await useFetch<{ id: string, name: string }[]>('/api/v1/users', { default: () => [] })
+const { data: people } = await useRead<{ id: string, name: string }[]>('/api/v1/users', { default: () => [] })
 
 // ---------- State: what is sent; the last good answer: what is drawn
 const state = reactive({ startDate: props.initialStart ?? '', roles: {} as Record<string, string | null>, milestones: [] as Phase[], tasks: [] as Edit[] })

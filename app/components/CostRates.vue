@@ -8,7 +8,7 @@ const props = defineProps<{ people: { id: string, name: string, banned?: boolean
 const { t } = useI18n()
 const { day, money } = useFormat()
 const toasts = useToasts()
-const { data: rates, refresh } = await useFetch<Rate[]>('/api/v1/cost-rates', { default: () => [] })
+const { data: rates, refresh } = await useRead<Rate[]>('/api/v1/cost-rates', { default: () => [] })
 
 const today = new Date().toISOString().slice(0, 10)
 const form = reactive({ editing: null as Rate | null, userId: '', hourlyAmount: '', currency: props.defaultCurrency, validFrom: today, validTo: '' })

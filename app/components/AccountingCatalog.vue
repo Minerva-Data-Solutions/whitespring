@@ -15,7 +15,7 @@ const defaultCurrency = computed(() => settings.value?.currency ?? '')
 const showArchived = ref(false)
 const q = ref('')
 const query = computed(() => ({ ...(showArchived.value ? {} : { active: 'true' }), ...(q.value.trim() ? { q: q.value.trim() } : {}) }))
-const { data: items, refresh, error, status } = await useFetch<Item[]>('/api/v1/catalog-items', { query, default: () => [] })
+const { data: items, refresh, error, status } = await useRead<Item[]>('/api/v1/catalog-items', { query, default: () => [] })
 
 const form = reactive({ editing: null as Item | null, name: '', description: '', unit: 'hour' as Item['unit'], unitPrice: '', currency: defaultCurrency.value })
 const formEl = ref<HTMLFormElement | null>(null)
@@ -77,7 +77,7 @@ async function setActive(i: Item, active: boolean) {
         <button ref="newButton" type="button" class="btn btn-primary btn-sm gap-2" :aria-expanded="formOpen && !form.editing" aria-controls="item-form" @click="openNew"><AppIcon name="plus" :size="16" />{{ t('accounting.newItem') }}</button>
       </div>
 
-      <form v-if="formOpen" id="item-form" ref="formEl" class="flex flex-col gap-3 rounded-box border border-[var(--line)] p-3 sm:p-4" aria-labelledby="h-item-form" v-submit="save" @keydown.esc="closeForm">
+      <form v-if="formOpen" id="item-form" ref="formEl" class="unfold flex flex-col gap-3 rounded-box border border-[var(--line)] p-3 sm:p-4" aria-labelledby="h-item-form" v-submit="save" @keydown.esc="closeForm">
         <h3 id="h-item-form" class="font-semibold">{{ form.editing ? t('accounting.editItem', { name: form.editing.name }) : t('accounting.newItem') }}</h3>
         <div class="grid sm:grid-cols-2 gap-3">
           <label class="form-control sm:col-span-2"><span class="label">{{ t('common.name') }}</span><input v-model="form.name" required maxlength="200" class="input input-sm w-full"></label>

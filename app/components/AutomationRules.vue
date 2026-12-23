@@ -12,7 +12,12 @@ const { t, te } = useI18n()
 const toasts = useToasts()
 const { confirm } = useConfirm()
 const query = computed(() => (props.projectId ? { projectId: props.projectId } : {}))
-const { data: rules, refresh, error } = await useFetch<ListRule[]>('/api/v1/automations', { query, default: () => [] })
+const [{ data: rules, refresh, error }, { data: people }, { data: hooks }] = await Promise.all([
+  useRead<ListRule[]>('/api/v1/automations', { query, default: () => [] }),
+  // People and agents by name (agent messages), and webhook destinations by name: a rule says who and where.
+  useRead<{ id: string, name: string }[]>('/api/v1/users', { query: { kind: 'all' }, default: () => [] }),
+  useRead<{ id: string, name: string }[]>('/api/v1/webhooks', { default: () => [] }),
+])
 // The installation view lists installation rules only; project rules live on their project.
 const shown = computed(() => rules.value.filter(r => (props.projectId ? r.projectId === props.projectId : r.scope === 'installation')))
 
@@ -45,9 +50,6 @@ function returnFocus() { void nextTick(() => document.getElementById(opener ?? '
 const tests = reactive<Record<string, TestResult>>({})
 const runs = reactive<Record<string, Run[] | undefined>>({})
 const k = (s: string) => s.replace(/\./g, '_')
-// People and agents by name (agent messages), and webhook destinations by name: a rule says who and where.
-const { data: people } = await useFetch<{ id: string, name: string }[]>('/api/v1/users', { query: { kind: 'all' }, default: () => [] })
-const { data: hooks } = await useFetch<{ id: string, name: string }[]>('/api/v1/webhooks', { default: () => [] })
 // Values as people read them: statuses and priorities in Catalan, people by name.
 function val(v: string | null) {
   if (v == null) return t('automations.unassigned')

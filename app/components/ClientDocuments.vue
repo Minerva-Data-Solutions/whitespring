@@ -5,7 +5,7 @@ const props = defineProps<{ projectId: string, tasks: { id: string, title: strin
 const { t } = useI18n()
 const toasts = useToasts()
 const showArchived = ref(false)
-const { data: docs, refresh, error } = await useFetch<Doc[]>(() => `/api/v1/projects/${props.projectId}/client-documents`, { query: computed(() => ({ archived: showArchived.value ? 'true' : undefined })), default: () => [] })
+const { data: docs, refresh, error } = await useRead<Doc[]>(() => `/api/v1/projects/${props.projectId}/client-documents`, { query: computed(() => ({ archived: showArchived.value ? 'true' : undefined })), default: () => [] })
 const { day } = useFormat()
 const kb = (n: number) => (n < 1024 * 1024 ? `${Math.ceil(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`)
 const linkPick = reactive<Record<string, string>>({})

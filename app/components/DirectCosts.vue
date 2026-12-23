@@ -11,7 +11,7 @@ const { t } = useI18n()
 const { day, money } = useFormat()
 const toasts = useToasts()
 const me = useMe()
-const { data: costs, refresh, error } = await useFetch<Cost[]>(() => `/api/v1/projects/${props.projectId}/direct-costs`, { default: () => [] })
+const { data: costs, refresh, error } = await useRead<Cost[]>(() => `/api/v1/projects/${props.projectId}/direct-costs`, { default: () => [] })
 const form = reactive({ description: '', amount: '', incurredOn: new Date().toISOString().slice(0, 10), rebillable: false })
 // Unsaved: compared with the form as it opened (or after a cost was added), every field included.
 let formInitial = JSON.stringify(form)

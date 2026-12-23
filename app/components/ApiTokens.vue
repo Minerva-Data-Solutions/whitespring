@@ -6,7 +6,7 @@ const props = withDefaults(defineProps<{ base: string, allowNoExpiry?: boolean, 
 const { t } = useI18n()
 const toasts = useToasts()
 
-const { data: tokens, refresh, error } = await useFetch<ApiToken[]>(() => props.base, { default: () => [] })
+const { data: tokens, refresh, error } = await useRead<ApiToken[]>(() => props.base, { default: () => [] })
 const form = reactive({ name: '', scope: 'read' as 'read' | 'write', expiresInDays: '90' })
 const secret = ref('')
 

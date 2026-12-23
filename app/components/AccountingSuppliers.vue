@@ -22,14 +22,16 @@ const api = useApi()
 const showArchived = ref(false)
 const q = ref('')
 const query = computed(() => ({ ...(showArchived.value ? {} : { active: 'true' }), ...(q.value.trim() ? { q: q.value.trim() } : {}) }))
-const { data: suppliers, refresh, error, status } = await useFetch<Supplier[]>('/api/v1/suppliers', { query, default: () => [] })
-const { data: categories } = await useFetch<Category[]>('/api/v1/expense-categories', { default: () => [] })
-// A withholding type belongs to one company: the choice is grouped by company.
-const { data: withholdings } = await useAsyncData('supplier-withholdings', async () => {
-  const entities = await api<Entity[]>('/api/v1/legal-entities')
-  const lists = await Promise.all(entities.map(e => api<Withholding[]>(`/api/v1/legal-entities/${e.id}/withholding-types` as string)))
-  return entities.map((entity, i) => ({ entity, types: lists[i]! })).filter(g => g.types.length)
-}, { default: () => [] })
+const [{ data: suppliers, refresh, error, status }, { data: categories }, { data: withholdings }] = await Promise.all([
+  useRead<Supplier[]>('/api/v1/suppliers', { query, default: () => [] }),
+  useRead<Category[]>('/api/v1/expense-categories', { default: () => [] }),
+  // A withholding type belongs to one company: the choice is grouped by company.
+  useAsyncData('supplier-withholdings', async () => {
+    const entities = await api<Entity[]>('/api/v1/legal-entities')
+    const lists = await Promise.all(entities.map(e => api<Withholding[]>(`/api/v1/legal-entities/${e.id}/withholding-types` as string)))
+    return entities.map((entity, i) => ({ entity, types: lists[i]! })).filter(g => g.types.length)
+  }, { default: () => [] }),
+])
 const categoryName = (id: string | null) => categories.value.find(c => c.id === id)?.name
 const withholdingName = (id: string | null) => {
   for (const g of withholdings.value) {
@@ -118,7 +120,7 @@ const place = (s: Supplier) => [s.city, s.country].filter(Boolean).join(' · ')
         <button ref="newButton" type="button" class="btn btn-primary btn-sm gap-2" :aria-expanded="formOpen && !form.editing" aria-controls="supplier-form" @click="openNew"><AppIcon name="plus" :size="16" />{{ t('accounting.suppliers.new') }}</button>
       </div>
 
-      <form v-if="formOpen" id="supplier-form" ref="formEl" class="flex flex-col gap-3 rounded-box border border-[var(--line)] p-3 sm:p-4" aria-labelledby="h-supplier-form" v-submit="save" @keydown.esc="closeForm">
+      <form v-if="formOpen" id="supplier-form" ref="formEl" class="unfold flex flex-col gap-3 rounded-box border border-[var(--line)] p-3 sm:p-4" aria-labelledby="h-supplier-form" v-submit="save" @keydown.esc="closeForm">
         <h3 id="h-supplier-form" class="font-semibold">{{ form.editing ? t('accounting.suppliers.edit', { name: form.editing.name }) : t('accounting.suppliers.new') }}</h3>
         <div class="grid sm:grid-cols-2 gap-3">
           <label class="form-control"><span class="label">{{ t('common.name') }}</span><input v-model="form.name" required maxlength="200" class="input input-sm w-full"></label>

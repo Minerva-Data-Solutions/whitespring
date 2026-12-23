@@ -8,7 +8,7 @@ interface Deliverable { id: string, title: string, description: string | null, a
 const props = defineProps<{ projectId: string, canPublish: boolean, portalEnabled: boolean }>()
 const { t } = useI18n()
 const toasts = useToasts()
-const { data: list, refresh, error } = await useFetch<Deliverable[]>(() => `/api/v1/projects/${props.projectId}/deliverables`, { default: () => [] })
+const { data: list, refresh, error } = await useRead<Deliverable[]>(() => `/api/v1/projects/${props.projectId}/deliverables`, { default: () => [] })
 
 const fresh = reactive({ title: '', description: '' })
 const uploading = ref<string | null>(null)
@@ -86,7 +86,7 @@ async function loadHistory(d: Deliverable, e: Event) {
       <p class="text-sm muted flex-1 basis-64">{{ portalEnabled ? t('deliverables.help') : t('deliverables.portalOff') }}</p>
       <button v-if="!creating" id="deliverable-new" type="button" class="btn btn-sm gap-2" :aria-expanded="creating" aria-controls="deliverable-form" @click="openCreate"><AppIcon name="plus" :size="16" />{{ t('deliverables.new') }}</button>
     </div>
-    <form v-if="creating" id="deliverable-form" class="card raised bg-base-100" v-submit="create" @keydown.esc.prevent="escCreate">
+    <form v-if="creating" id="deliverable-form" class="unfold card raised bg-base-100" v-submit="create" @keydown.esc.prevent="escCreate">
       <div class="card-body gap-3">
         <h2 class="card-title">{{ t('deliverables.new') }}</h2>
         <p class="text-sm muted">{{ t('projectView.newDeliverableHelp') }}</p>

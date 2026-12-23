@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appTextsPath } from '#shared/utils/app-texts'
 import { APP_SURFACE } from '#shared/utils/installed-app'
 
 const settings = useSettings()
@@ -31,13 +32,17 @@ useHead({
   ],
   // The installed app (installable-app OR-1): one manifest for everyone; the same icon is the tab's favicon and the
   // iOS home-screen icon; the window takes the surface tone of each theme.
-  link: () => (product
-    ? [{ key: 'icon', rel: 'icon', type: 'image/png', sizes: '192x192', href: '/icons/icon-192.png' }]
-    : [
-        { key: 'manifest', rel: 'manifest', href: '/manifest.webmanifest' },
-        { key: 'icon', rel: 'icon', type: 'image/png', sizes: '192x192', href: pub.value?.appIcons.png192 ?? '/icons/icon-192.png' },
-        { key: 'apple-touch-icon', rel: 'apple-touch-icon', href: pub.value?.appIcons.png180 ?? '/icons/apple-touch-icon.png' },
-      ]),
+  // The texts first: the app cannot wake up without them, and its scripts only find out where they are once they run.
+  link: () => [
+    { key: 'texts', rel: 'preload', as: 'fetch', crossorigin: 'anonymous', fetchpriority: 'high', href: appTextsPath('ca') },
+    ...(product
+      ? [{ key: 'icon', rel: 'icon', type: 'image/png', sizes: '192x192', href: '/icons/icon-192.png' } as const]
+      : [
+          { key: 'manifest', rel: 'manifest', href: '/manifest.webmanifest' } as const,
+          { key: 'icon', rel: 'icon', type: 'image/png', sizes: '192x192', href: pub.value?.appIcons.png192 ?? '/icons/icon-192.png' } as const,
+          { key: 'apple-touch-icon', rel: 'apple-touch-icon', href: pub.value?.appIcons.png180 ?? '/icons/apple-touch-icon.png' } as const,
+        ]),
+  ],
   meta: () => [
     // No `key` here: the head manager tells the two apart by `media`, and a key would duplicate them on hydration.
     // «Automàtic» has one per system scheme; any other theme, its own surface.

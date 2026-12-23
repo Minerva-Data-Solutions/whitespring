@@ -10,7 +10,7 @@ const toasts = useToasts()
 const tz = useTz()
 const me = useMe()
 const today = todayInTz(tz.value)
-const { data: list, refresh, error } = await useFetch<Absence[]>('/api/v1/absences', { query: computed(() => ({ userId: props.userId, from: addDays(today, -31) })), default: () => [] })
+const { data: list, refresh, error } = await useRead<Absence[]>('/api/v1/absences', { query: computed(() => ({ userId: props.userId, from: addDays(today, -31) })), default: () => [] })
 const mine = computed(() => props.userId === me.value?.id)
 const form = reactive({ startsOn: today, endsOn: today, wholeDay: true, hours: '', note: '' })
 

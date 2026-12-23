@@ -16,18 +16,25 @@ const timer = useTimer()
 const { plan } = usePlanTask()
 const { sheetLink } = useTaskSheet()
 const time = (iso: string) => hhmm(toZoned(iso, tz.value).minutes)
-const list = computed(() => props.day.tasks.filter(x => x.id !== props.day.now.taskId))
+// Closed here a moment ago: out of the list at once, without waiting for Today to be read again.
+const closed = ref<string | null>(null)
+watch(() => props.day, () => { closed.value = null })
+const list = computed(() => props.day.tasks.filter(x => x.id !== props.day.now.taskId && x.id !== closed.value))
 const asking = ref<string | null>(null)
+/** Being completed: its box is ticked while the server is told. */
+const ticked = ref<string | null>(null)
 
 async function setStatus(task: TodayTask, status: string) {
   if (asking.value) return
   asking.value = task.id
+  ticked.value = status === 'done' ? task.id : null
   let ok = false
   try {
     await $fetch(`/api/v1/tasks/${task.id}` as string, { method: 'PATCH', body: { version: task.version, status } })
     ok = true
+    if (status === 'done' || status === 'cancelled') closed.value = task.id
   }
-  catch (e) { toasts.error(e) }
+  catch (e) { toasts.error(e); ticked.value = null }
   finally { asking.value = null }
   if (ok) {
     emit('changed', status === 'done' ? t('today.tasks.doneSaid', { title: task.title }) : t('today.tasks.statusSaid', { title: task.title, status: t(`tasks.status.${status}`) }))
@@ -71,9 +78,9 @@ const ahead = computed(() => {
     <div v-else ref="box" class="mt-1" v-on="rows.containerEvents" @focusin="tl.onFocusin">
       <TaskSelectionBar :count="tl.count.value" :busy="tl.keys.busy.value" class="py-2 border-b border-[var(--line)]" @run="tl.runOnSelection" @clear="tl.clearSelection" />
       <!-- An APG grid with row focus (useActiveRow): the list is one Tab stop, each task a row, its parts its cells. -->
-      <div class="today-items" v-bind="rows.gridProps.value" :aria-label="t('today.tasks.title')">
+      <TransitionGroup tag="div" name="fold" class="today-items" v-bind="rows.gridProps.value" :aria-label="t('today.tasks.title')" @before-leave="foldRow">
         <div v-for="x in list" :key="x.id" :data-task="x.id" role="row" v-bind="rows.rowProps(x)">
-          <span role="gridcell"><button type="button" role="checkbox" aria-checked="false" class="today-check" :disabled="asking === x.id" :aria-label="t('today.tasks.complete', { title: x.title })" @click="setStatus(x, 'done')"><span /></button></span>
+          <span role="gridcell"><button type="button" role="checkbox" :aria-checked="ticked === x.id" class="today-check" :disabled="asking === x.id" :aria-label="t('today.tasks.complete', { title: x.title })" @click="setStatus(x, 'done')"><span /></button></span>
           <div role="gridcell" class="min-w-0">
             <span v-if="rows.isSelected(x.id)" class="row-check" aria-hidden="true"><AppIcon name="check" :size="14" /></span>
             <NuxtLink :to="sheetLink(x.id)" class="font-semibold link link-hover break-words">{{ x.title }}</NuxtLink>
@@ -91,7 +98,7 @@ const ahead = computed(() => {
             <StatusSelect :status="x.status" :label="x.title" :change="s => setStatus(x, s)" />
           </div>
         </div>
-      </div>
+      </TransitionGroup>
     </div>
     <TodayAhead :days="ahead" :today="day.today" noun="tasks" :all-to="{ path: '/tasks', query: { mine: '1' } }" :unloaded="Math.max(0, day.summary.upcomingTotal - day.upcoming.length)">
       <template #item="{ item: x }">

@@ -12,7 +12,7 @@ interface Origin {
 }
 const props = defineProps<{ projectId: string }>()
 const { t, locale } = useI18n()
-const { data, error, refresh } = await useFetch<Origin>(`/api/v1/projects/${props.projectId}/origin` as string)
+const { data, error, refresh } = await useRead<Origin>(`/api/v1/projects/${props.projectId}/origin` as string)
 const shown = computed(() => !!data.value && (!!data.value.offer || !!data.value.service))
 </script>
 

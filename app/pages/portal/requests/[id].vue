@@ -3,7 +3,7 @@ definePageMeta({ layout: 'portal' })
 const { t } = useI18n()
 const toasts = useToasts()
 const id = String(useRoute().params.id)
-const { data: r, error, refresh } = await useFetch(`/api/v1/portal/requests/${id}`)
+const { data: r, error, refresh } = await useRead(`/api/v1/portal/requests/${id}`)
 useHead({ title: () => r.value?.title ?? t('portalRequests.title') })
 const { when } = useFormat()
 const badge = { new: 'badge-info', in_progress: 'badge-warning', resolved: 'badge-success', discarded: 'badge-ghost' } as const

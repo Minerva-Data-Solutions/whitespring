@@ -14,12 +14,19 @@ const { t } = useI18n()
 const me = useMe()
 const toasts = useToasts()
 const id = String(useRoute().params.id)
-const { data: loadedThread, error: threadError, refresh: refreshThread } = await useFetch<Thread>(`/api/v1/threads/${id}`)
+const [
+  { data: loadedThread, error: threadError, refresh: refreshThread },
+  { data: loaded, refresh: refreshMessages, error: messagesError },
+  { data: people },
+] = await Promise.all([
+  useRead<Thread>(`/api/v1/threads/${id}`),
+  useRead<Message[]>(`/api/v1/threads/${id}/messages`, { default: () => [] }),
+  useRead<{ id: string, name: string, kind: string }[]>('/api/v1/users', { default: () => [] }),
+])
 // The thread on screen is the last one that did load: a failed poll must not blank an open conversation.
 const th = ref<Thread | null>(loadedThread.value ?? null)
 watch([loadedThread, threadError], () => { if (!threadError.value && loadedThread.value) th.value = loadedThread.value })
 const error = computed(() => (th.value ? null : threadError.value))
-const { data: loaded, refresh: refreshMessages, error: messagesError } = await useFetch<Message[]>(`/api/v1/threads/${id}/messages`, { default: () => [] })
 // What is on screen: the last messages that did load. A failed poll keeps them and says the thread may be behind.
 const messages = ref<Message[]>(loaded.value)
 watch([loaded, messagesError], () => { if (!messagesError.value) messages.value = loaded.value })
@@ -72,7 +79,6 @@ async function setArchived(archived: boolean) {
   try { th.value = await $fetch<Thread>(`/api/v1/threads/${id}/archive`, { method: 'POST', body: { archived } }) }
   catch (e) { toasts.error(e) }
 }
-const { data: people } = await useFetch<{ id: string, name: string, kind: string }[]>('/api/v1/users', { default: () => [] })
 const invitable = computed(() => people.value.filter(u => u.kind === 'person' && !th.value?.participants.some(p => p.userId === u.id)))
 const invitee = ref('')
 async function invite() {

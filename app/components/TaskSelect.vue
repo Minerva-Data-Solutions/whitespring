@@ -4,7 +4,7 @@
 const model = defineModel<string>()
 defineProps<{ id?: string, required?: boolean }>()
 const { t } = useI18n()
-const { data, error, refresh } = await useFetch('/api/v1/tasks', { query: { status: 'pending,ready,in_progress,blocked,in_review' }, key: 'open-tasks' })
+const { data, error, refresh } = await useRead('/api/v1/tasks', { query: { status: 'pending,ready,in_progress,blocked,in_review' }, key: 'open-tasks' })
 const groups = computed(() => {
   const map = new Map<string, { name: string, tasks: { id: string, title: string }[] }>()
   for (const task of data.value ?? []) {

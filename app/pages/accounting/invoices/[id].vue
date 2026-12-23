@@ -24,9 +24,16 @@ const { money, day, when } = useFormat()
 const { confirm } = useConfirm()
 if (!me.value?.canManageAccounting) throw createError({ statusCode: 404, statusMessage: 'not_found' })
 const id = computed(() => String(route.params.id))
-const { data: invoice, error, refresh } = await useFetch<InvoiceDocument>(() => `/api/v1/invoices/${id.value}` as string)
+const [
+  { data: invoice, error, refresh },
+  { data: integrations },
+  { data: payments, error: paymentsError, status: paymentsStatus, refresh: refreshPayments },
+] = await Promise.all([
+  useRead<InvoiceDocument>(() => `/api/v1/invoices/${id.value}` as string),
+  useRead<{ key: string, status: string }[]>('/api/v1/integrations', { default: () => [] }),
+  useRead<{ items: InvoicePayment[] }>(() => `/api/v1/invoices/${id.value}/payments` as string, { default: () => ({ items: [] }) }),
+])
 
-const { data: integrations } = await useFetch<{ key: string, status: string }[]>('/api/v1/integrations', { default: () => [] })
 const pdfReady = computed(() => integrations.value.some(i => i.key === 'pdf' && i.status === 'configured_pdf'))
 
 const isCredit = computed(() => invoice.value?.kind === 'credit_note')
@@ -122,7 +129,6 @@ const rectifyDialog = ref<{ open: () => void }>()
 // read of the list says so (never «no payments» while the summary shows money paid) and offers to try again.
 const paymentDialog = ref<{ open: () => Promise<void> }>()
 const hasPayments = computed(() => invoice.value?.kind === 'invoice' && invoice.value.status !== 'draft')
-const { data: payments, error: paymentsError, status: paymentsStatus, refresh: refreshPayments } = await useFetch<{ items: InvoicePayment[] }>(() => `/api/v1/invoices/${id.value}/payments` as string, { default: () => ({ items: [] }) })
 async function paymentsChanged() {
   await Promise.all([refresh(), refreshPayments()])
 }

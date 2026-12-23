@@ -23,7 +23,7 @@ const newTitle = ref('')
 const projectId = usePersistedRef('planning.quickProject', '')
 const createdTask = ref<TaskOption | null>(null)
 const saving = ref(false)
-const { data: projects } = useFetch<{ id: string, name: string }[]>('/api/v1/projects', { query: { status: 'draft,active,on_hold' }, default: () => [] })
+const { data: projects } = useRead<{ id: string, name: string }[]>('/api/v1/projects', { query: { status: 'draft,active,on_hold' }, default: () => [] })
 
 const when = computed(() => `${formatLongDay(props.date, locale.value)} · ${hhmm(props.start)}–${hhmm(props.end % 1440)} · ${durationLabel(props.end - props.start)} · ${props.personName}`)
 /** The options of the list: the tasks found, then «Create the task «…»» when something is typed that no task found is

@@ -38,8 +38,8 @@ function setView(v: View) {
   savedView.value = v
   void router.replace({ query: { ...route.query, view: v } })
 }
-const { data: projects } = useLazyFetch<{ id: string, name: string, status: string }[]>('/api/v1/projects', { default: () => [] })
-const { data: people } = useLazyFetch<{ id: string, name: string }[]>('/api/v1/users', { default: () => [] })
+const { data: projects } = useRead<{ id: string, name: string, status: string }[]>('/api/v1/projects', { lazy: true, default: () => [] })
+const { data: people } = useRead<{ id: string, name: string }[]>('/api/v1/users', { lazy: true, default: () => [] })
 const assignee = computed(() => (mine.value ? me.value?.id : personId.value || undefined))
 // A set opened from Today (due dates in a window, or «mine or on my projects»): in the address, never remembered, and
 // shown as filters that can be taken away.
@@ -126,15 +126,16 @@ const groups = computed(() => {
 const ordered = computed(() => groups.value.flatMap(g => g.rows))
 
 async function setStatus(task: { id: string, version: number }, value: string) {
-  let accepted = false
   try {
-    await $fetch(`/api/v1/tasks/${task.id}` as string, { method: 'PATCH', body: { version: task.version, status: value } })
-    accepted = true
+    // The server's answer goes into the row at once; the list is read again behind it.
+    merge([toTaskRef(await $fetch<TaskRef>(`/api/v1/tasks/${task.id}` as string, { method: 'PATCH', body: { version: task.version, status: value } }))])
   }
-  catch (e) { toasts.error(e) }
-  await refresh() // also puts the select back if the server said no
+  catch (e) {
+    toasts.error(e)
+    return refresh() // puts the select back
+  }
   // Offering to stop the timer only makes sense once the task really is done or cancelled.
-  if (accepted) await timer.afterStatusChange(task.id, value)
+  await timer.afterStatusChange(task.id, value)
 }
 
 // The keyboard (keyboard-first OR-4): an active row (↑↓/J/K, Home/End, one Tab stop), a selection (X, Maj+↑↓, ⌘A, Esc)

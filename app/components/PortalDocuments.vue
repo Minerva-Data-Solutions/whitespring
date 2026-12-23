@@ -5,7 +5,7 @@ const props = defineProps<{ projectId: string, closed: boolean }>()
 const { t } = useI18n()
 const toasts = useToasts()
 const { confirm } = useConfirm()
-const { data: docs, refresh } = await useFetch<Doc[]>(() => `/api/v1/portal/projects/${props.projectId}/documents`, { default: () => [] })
+const { data: docs, refresh } = await useRead<Doc[]>(() => `/api/v1/portal/projects/${props.projectId}/documents`, { default: () => [] })
 const { day } = useFormat()
 const kb = (n: number) => (n < 1024 * 1024 ? `${Math.ceil(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`)
 async function withdraw(d: Doc) {

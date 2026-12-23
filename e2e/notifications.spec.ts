@@ -142,3 +142,21 @@ test('✓ marks one notice read without opening it; on a phone a swipe left does
   await expect(row(second.id).locator('[aria-label="sense llegir"]')).toHaveCount(0)
   await expect(page).toHaveURL(/\/today/)
 })
+
+test('«No llegits primer»: a notice marked read leaves in place, and the focus stays among the unread (v0.46.0)', async ({ page }) => {
+  const list = await (await page.request.get('/api/v1/me/notifications?limit=30&order=unread_first')).json() as Notice[]
+  const unread = list.filter(n => !n.readAt)
+  test.skip(unread.length < 2, 'the seed left fewer than two unread notices for the admin')
+  const [first, second] = unread as [Notice, Notice]
+  await tap(page)
+  await panel(page).getByRole('button', { name: 'No llegits primer' }).click()
+  const waiting = panel(page).locator('[data-notice-group="unread"] > li')
+  await expect(waiting).toHaveCount(unread.length)
+  await waiting.locator(`[data-mark="${first.id}"]`).focus()
+  await page.keyboard.press('Enter')
+  // Before the server has said anything: the focus is on the next one's ✓, and the list has not scrolled.
+  await expect(waiting.locator(`[data-mark="${second.id}"]`)).toBeFocused()
+  expect(await panel(page).locator('.overflow-y-auto').evaluate(el => el.scrollTop)).toBe(0)
+  await expect(waiting).toHaveCount(unread.length - 1)
+  await expect(panel(page).locator(`[data-notice-group="read"] [data-notice="${first.id}"]`)).toHaveCount(1)
+})

@@ -19,10 +19,12 @@ const order = computed<NoticeOrder>({
   get: () => (NOTICE_ORDERS as readonly string[]).includes(chosen.value) ? chosen.value as NoticeOrder : 'recent',
   set: (v) => { chosen.value = v },
 })
-const { data: list, refresh: relist } = await useFetch<Notice[]>(`${props.base}/notifications`, { query: computed(() => ({ limit: 30, order: order.value })), default: () => [] })
-// The number is the server's total, not what is unread in this page of 30: it is the same count a push puts on the
-// app icon. Kept when a refresh fails, so a lost connection does not clear the badge. Shared with the phone menu.
-const { data: counted, refresh: recount } = await useFetch<{ unread: number }>(`${props.base}/notifications/unread-count`)
+const [{ data: list, refresh: relist }, { data: counted, refresh: recount }] = await Promise.all([
+  useRead<Notice[]>(`${props.base}/notifications`, { query: computed(() => ({ limit: 30, order: order.value })), default: () => [] }),
+  // The number is the server's total, not what is unread in this page of 30: it is the same count a push puts on the
+  // app icon. Kept when a refresh fails, so a lost connection does not clear the badge. Shared with the phone menu.
+  useRead<{ unread: number }>(`${props.base}/notifications/unread-count`),
+])
 const { unread, summon } = useNotificationBell()
 if (counted.value) unread.value = counted.value.unread
 watch(counted, (c) => { if (c) unread.value = c.unread })
@@ -33,10 +35,12 @@ const refresh = () => Promise.all([relist(), recount()])
 // Unread first: the read ones follow under «Ja llegits» (two lists, so each is a plain list for a screen reader).
 const groups = computed(() => {
   if (order.value !== 'unread_first') return [{ key: 'all', label: '', items: list.value }]
+  const seen = list.value.filter(n => n.readAt)
+  // The unread list stays even when empty: its last row leaves with the same motion as the others.
   return [
     { key: 'unread', label: '', items: list.value.filter(n => !n.readAt) },
-    { key: 'read', label: t('notify.read'), items: list.value.filter(n => n.readAt) },
-  ].filter(g => g.items.length)
+    ...(seen.length ? [{ key: 'read', label: t('notify.read'), items: seen }] : []),
+  ]
 })
 
 // The panel shows because `open` says so, never because the button has focus: Safari on iOS and macOS does not focus
@@ -80,20 +84,37 @@ onBeforeUnmount(() => {
   setAppBadge(0)
 })
 
+// Read here at once and told to the server behind it (v0.46.0); what the server then says is what stays.
+async function read(ids: string[] | 'all') {
+  const now = new Date().toISOString()
+  const gone = (n: Notice) => !n.readAt && (ids === 'all' || ids.includes(n.id))
+  unread.value = ids === 'all' ? 0 : Math.max(0, unread.value - list.value.filter(gone).length)
+  list.value = list.value.map(n => (gone(n) ? { ...n, readAt: now } : n))
+  await $fetch<unknown>(`${props.base}/notifications/read` as string, { method: 'POST', body: ids === 'all' ? { all: true } : { ids } }).catch(() => {})
+  await refresh()
+}
 async function go(n: Notice) {
   open.value = false
-  if (!n.readAt) await $fetch<unknown>(`${props.base}/notifications/read` as string, { method: 'POST', body: { ids: [n.id] } }).catch(() => {})
-  await refresh()
+  if (!n.readAt) void read([n.id])
   await navigateTo(n.path)
 }
+const router = useRouter()
 // v0.38.0: one notice read without opening it, from its ✓ or (touch only) a swipe left past 80 px. The team's bell
-// only: the portal keeps its plain list. Focus goes back to the row, which keeps its place or moves under «Ja llegits».
+// only: the portal keeps its plain list. Under «No llegits primer» the row folds away where it is (v0.46.0) and the
+// focus goes to the next one's ✓, never down to «Ja llegits»; under «Recents» the row stays and only loses its dot.
 const canMark = computed(() => props.base === '/api/v1/me')
 async function markRead(n: Notice) {
-  await $fetch<unknown>(`${props.base}/notifications/read` as string, { method: 'POST', body: { ids: [n.id] } }).catch(() => {})
-  await refresh()
-  await nextTick()
-  panel.value?.querySelector<HTMLElement>(`[data-notice="${n.id}"]`)?.focus()
+  const focused = !!document.activeElement?.closest(`[data-notice-row="${n.id}"]`)
+  const waiting = list.value.filter(x => !x.readAt)
+  const at = waiting.findIndex(x => x.id === n.id)
+  const next = order.value === 'unread_first' ? waiting[at + 1] ?? waiting[at - 1] : null
+  const saved = read([n.id])
+  if (focused) {
+    await nextTick()
+    const target = order.value !== 'unread_first' ? `[data-notice="${n.id}"]` : next ? `[data-mark="${next.id}"]` : '[aria-pressed="true"]'
+    panel.value?.querySelector<HTMLElement>(target)?.focus({ preventScroll: true })
+  }
+  await saved
 }
 const SWIPE_PX = 80
 const swipe = reactive<{ id: string | null, x0: number, y0: number, dx: number, moved: boolean }>({ id: null, x0: 0, y0: 0, dx: 0, moved: false })
@@ -121,10 +142,7 @@ function tap(n: Notice) {
   if (swipe.moved) { swipe.moved = false; return }
   void go(n)
 }
-async function readAll() {
-  await $fetch<unknown>(`${props.base}/notifications/read` as string, { method: 'POST', body: { all: true } }).catch(() => {})
-  await refresh()
-}
+const readAll = () => read('all')
 const text = (n: Notice) => t(`notify.${n.kind}`, { title: n.title })
 // The name behind the avatar, or that nobody did it; the portal says neither (its notices come from the company).
 const byline = (n: Notice) => (n.actor === undefined ? '' : `${n.actor?.name ?? t('notify.automatic')} · `)
@@ -159,13 +177,13 @@ const uid = useId()
         <div v-else class="min-h-0 overflow-y-auto sm:max-h-96">
           <template v-for="g in groups" :key="g.key">
             <p v-if="g.label" :id="`${uid}-${g.key}`" class="px-2 pt-3 pb-1 text-xs font-semibold muted border-t border-[var(--line)] mt-1">{{ g.label }}</p>
-            <ul :aria-labelledby="g.label ? `${uid}-${g.key}` : undefined" :data-notice-group="g.key">
+            <TransitionGroup tag="ul" name="fold" :aria-labelledby="g.label ? `${uid}-${g.key}` : undefined" :data-notice-group="g.key" @before-leave="foldRow">
               <li
-                v-for="n in g.items" :key="n.id" class="flex items-stretch gap-1 notice-row" :class="{ 'notice-held': swipe.id === n.id }"
+                v-for="n in g.items" :key="n.id" :data-notice-row="n.id" class="flex items-stretch gap-1 notice-row" :class="{ 'notice-held': swipe.id === n.id }"
                 :style="swipe.id === n.id && swipe.dx ? { transform: `translateX(${swipe.dx}px)` } : undefined"
                 @pointerdown="swipeStart($event, n)" @pointermove="swipeMove" @pointerup="swipeEnd(n)" @pointercancel="swipe.id = null; swipe.dx = 0"
               >
-                <button type="button" :data-notice="n.id" class="flex-1 min-w-0 text-left px-2 py-2.5 rounded-field hover:bg-base-200 focus-visible:bg-base-200 flex gap-2.5" @click="tap(n)">
+                <button type="button" :data-notice="n.id" class="flex-1 min-w-0 text-left px-2 py-2.5 rounded-field hover:bg-base-200 focus-visible:bg-base-200 flex gap-2.5" @pointerenter="warmPage(router.resolve(n.path))" @click="tap(n)">
                   <span class="relative self-start shrink-0">
                     <AvatarDot v-if="n.actor" :name="n.actor.name" :agent="n.actor.kind === 'agent'" size="md" />
                     <CompanyDot v-else :logo="logo" />
@@ -177,13 +195,13 @@ const uid = useId()
                   </span>
                 </button>
                 <button
-                  v-if="canMark && !n.readAt" type="button" class="btn btn-ghost btn-square min-h-11 min-w-11 self-center shrink-0"
+                  v-if="canMark && !n.readAt" type="button" :data-mark="n.id" class="btn btn-ghost btn-square min-h-11 min-w-11 self-center shrink-0"
                   :title="t('notify.markOne')" :aria-label="`${t('notify.markOne')}: ${text(n)}`" @click="markRead(n)"
                 >
                   <AppIcon name="check" :size="16" />
                 </button>
               </li>
-            </ul>
+            </TransitionGroup>
           </template>
         </div>
       </div>

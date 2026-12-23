@@ -12,8 +12,10 @@ const { t, locale } = useI18n()
 const { day } = useFormat()
 const toasts = useToasts()
 
-const { data: rates, refresh: refreshRates, error: ratesError } = await useFetch<TaxRate[]>(() => `/api/v1/legal-entities/${props.entityId}/tax-rates`, { default: () => [] })
-const { data: exemptions, refresh: refreshExemptions, error: exemptionsError } = await useFetch<Exemption[]>(() => `/api/v1/legal-entities/${props.entityId}/tax-exemptions`, { default: () => [] })
+const [{ data: rates, refresh: refreshRates, error: ratesError }, { data: exemptions, refresh: refreshExemptions, error: exemptionsError }] = await Promise.all([
+  useRead<TaxRate[]>(() => `/api/v1/legal-entities/${props.entityId}/tax-rates`, { default: () => [] }),
+  useRead<Exemption[]>(() => `/api/v1/legal-entities/${props.entityId}/tax-exemptions`, { default: () => [] }),
+])
 
 const period = (r: TaxRate) => r.validFrom && r.validTo ? t('accounting.validBetween', { from: day(r.validFrom), to: day(r.validTo) })
   : r.validFrom ? t('accounting.validSince', { from: day(r.validFrom) })

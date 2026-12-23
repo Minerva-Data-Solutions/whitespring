@@ -8,7 +8,7 @@ interface Prices { currency: string, company: PriceAt | null, previous: PriceAt 
 const { t } = useI18n()
 const { day, money } = useFormat()
 const toasts = useToasts()
-const { data, refresh, error } = await useFetch<Prices>('/api/v1/hourly-prices')
+const { data, refresh, error } = await useRead<Prices>('/api/v1/hourly-prices')
 const perHour = (amount: string) => t('finance.perHour', { amount: money(amount, data.value?.currency ?? 'EUR') })
 
 // One edit open at a time: the company's (`company`) or a client's (its id).

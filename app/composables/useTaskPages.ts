@@ -1,4 +1,5 @@
 import { joinPages, TASK_LIST_LIMIT } from '#shared/utils/task-list'
+import type { ReadSpec } from '~/utils/read-memory'
 
 type TaskQuery = Record<string, string | undefined>
 
@@ -14,26 +15,29 @@ export async function useTaskPages(key: string, query: () => TaskQuery, opts: { 
   // Everything that needs the component (or Nuxt) is set up before the one `await`, at the end.
   const request = useRequestFetch()
   const toasts = useToasts()
-  const readPage = (cursor?: string) => request('/api/v1/tasks/page', { query: { ...query(), limit: TASK_LIST_LIMIT, cursor } })
+  const readPage = (cursor?: string, filters: TaskQuery = query()) => request('/api/v1/tasks/page', { query: { ...filters, limit: TASK_LIST_LIMIT, cursor } })
   type Page = Awaited<ReturnType<typeof readPage>>
   // How many rows to read again on a refresh: one page, or what «Carrega'n més» has added.
   let shown = TASK_LIST_LIMIT
   watch(query, () => { shown = TASK_LIST_LIMIT }, { flush: 'sync' })
 
-  async function read(): Promise<Page> {
-    const first = await readPage()
+  async function readShown(filters: TaskQuery): Promise<Page> {
+    const first = await readPage(undefined, filters)
     let items = first.items
     let next = first.nextCursor
     while (next && (opts.all || items.length < shown)) {
-      const page = await readPage(next)
+      const page = await readPage(next, filters)
       items = joinPages(items, page.items)
       next = page.nextCursor
     }
     return { items, total: first.total, nextCursor: next }
   }
+  // Remembered like every other read (useRead.ts): the list is there at once when the person comes back to it.
+  const spec = (): ReadSpec => ({ url: '/api/v1/tasks/page', query: JSON.parse(JSON.stringify(query())) as TaskQuery })
+  const { getCachedData, read } = useReadMemory(s => readShown(s.query as TaskQuery), spec)
   // The filters are part of the key (as useFetch's): new ones read again even while hydrating, when the remembered
   // filters are restored, which a static key would answer from the server's payload.
-  const asyncData = useAsyncData(() => `${key}:${JSON.stringify(query())}`, read)
+  const asyncData = useAsyncData(() => `${key}:${JSON.stringify(query())}`, (_, { signal }) => read(spec(), signal) as Promise<Page>, { getCachedData })
   const { data, refresh, error, status } = asyncData
 
   type Row = Page['items'][number]

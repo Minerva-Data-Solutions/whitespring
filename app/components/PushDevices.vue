@@ -13,10 +13,13 @@ const push = usePush()
 const { data: pub } = usePublicSettings()
 const brand = computed(() => pub.value?.brandName ?? 'Whitespring')
 
-// The installation's side is known before the page shows; this browser's side only once it runs here.
-const { error: configError, refresh: reloadConfig } = await useAsyncData('push-config', () => push.loadConfig().then(() => true))
 const configured = computed(() => push.config.value?.enabled === true)
-const { data: devices, refresh, error: devicesError } = await useFetch<PushDevice[]>(push.devicesUrl, { default: () => [] })
+const [{ error: configError, refresh: reloadConfig }, { data: devices, refresh, error: devicesError }] = await Promise.all([
+  // The installation's side is known before the page shows (asked once: it only changes when the server restarts); this
+  // browser's side only once it runs here.
+  useAsyncData('push-config', async () => !!(push.config.value ?? await push.loadConfig())),
+  useRead<PushDevice[]>(push.devicesUrl, { default: () => [] }),
+])
 onMounted(() => void push.inspect())
 onReconnect(() => { void refresh() })
 

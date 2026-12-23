@@ -45,6 +45,7 @@ const { t, locale } = useI18n()
 const { money } = useFormat()
 const uid = useId()
 const ready = ref(false)
+const painted = useAfterPaint()
 
 const inflow = computed(() => ({ ...props.inflow, tone: (props.inflow.tone ?? 'sage') as ChartTone }))
 const outflow = computed(() => ({ ...props.outflow, tone: (props.outflow.tone ?? 'rose') as ChartTone }))
@@ -195,6 +196,7 @@ const legend = computed<ChartLegendItem[]>(() => [
     :empty="empty" :heading-level="headingLevel" :bare="bare"
   >
     <LazyChartMonthlyBarsPlot
+      v-if="painted"
       :months="wMonths" :labels="wLabels" :inflow="wIn" :outflow="wOut" :line="wLine" :currency="currency"
       :height="height" :selected="selected - (windowed ? start : 0)" :reversed="reversed" :scale-values="scaleValues"
       @ready="ready = true" @space="v => (plotRem = v)" @select="i => (selected = i + (windowed ? start : 0))"

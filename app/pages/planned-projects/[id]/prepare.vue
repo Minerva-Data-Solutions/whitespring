@@ -15,8 +15,10 @@ const clientId = q('client'), areaId = q('area'), ownerId = q('owner'), start = 
 const quoteId = q('quote'), quoteVersion = Number(q('quoteVersion'))
 const back = computed(() => (clientId ? `/clients/${clientId}` : '/clients'))
 
-const { data: offers, error, refresh } = await useFetch<Offer[]>(`/api/v1/clients/${clientId}/planned-projects`, { default: () => [], immediate: !!clientId })
-const { data: client } = await useFetch<{ name: string }>(`/api/v1/clients/${clientId}`, { immediate: !!clientId })
+const [{ data: offers, error, refresh }, { data: client }] = await Promise.all([
+  useRead<Offer[]>(`/api/v1/clients/${clientId}/planned-projects`, { default: () => [], immediate: !!clientId }),
+  useRead<{ name: string }>(`/api/v1/clients/${clientId}`, { immediate: !!clientId }),
+])
 const offer = computed(() => offers.value.find(o => o.id === id) ?? null)
 const open = computed(() => !!offer.value && (offer.value.status === 'idea' || offer.value.status === 'sent'))
 useHead({ title: () => t('prepare.title') })

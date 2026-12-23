@@ -21,9 +21,11 @@ const thisYear = Number(todayInTz(tz.value).slice(0, 4))
 const year = ref(thisYear)
 const years = computed(() => Array.from({ length: 6 }, (_, i) => thisYear + 1 - i))
 const query = computed(() => ({ legalEntityId: props.entity.id, from: `${year.value}-01`, to: `${year.value}-12` }))
-const { data: list, refresh, error, status } = await useFetch<List>('/api/v1/payrolls', { query })
-const { data: employees } = await useFetch<Choice[]>(() => `/api/v1/legal-entities/${props.entity.id}/employees`, { default: () => [] })
-const { data: settings } = await useFetch<{ workerCassPercent: string, employerCassPercent: string }>(() => `/api/v1/legal-entities/${props.entity.id}/payroll-settings`)
+const [{ data: list, refresh, error, status }, { data: employees }, { data: settings }] = await Promise.all([
+  useRead<List>('/api/v1/payrolls', { query }),
+  useRead<Choice[]>(() => `/api/v1/legal-entities/${props.entity.id}/employees`, { default: () => [] }),
+  useRead<{ workerCassPercent: string, employerCassPercent: string }>(() => `/api/v1/legal-entities/${props.entity.id}/payroll-settings`),
+])
 const { options: accounts } = usePaymentAccounts(() => props.entity)
 
 const { open: formOpen, editing, opener: newButton, openNew, edit, close } = useInlineForm<Payroll>({ resetOn: () => props.entity.id })

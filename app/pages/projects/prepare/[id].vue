@@ -10,7 +10,7 @@ const { t } = useI18n()
 const route = useRoute()
 const toasts = useToasts()
 const id = String(route.params.id)
-const { data: project, error, refresh } = await useFetch(`/api/v1/projects/${id}`)
+const { data: project, error, refresh } = await useRead(`/api/v1/projects/${id}`)
 useHead({ title: () => t('prepare.title') })
 
 const preview = (body: PlanBody & { preview: true }) =>
