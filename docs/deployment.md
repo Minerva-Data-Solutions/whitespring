@@ -224,25 +224,17 @@ notice). It is standard Web Push: no account with Apple, Google, Mozilla or Micr
   connexió» page when the app is opened without network. Choose `all` after measuring the cost on a real phone
   (procedure in [verification.md](verification.md)).
 
-## Optional compression at the reverse proxy
+## Compression
 
-Static files are already served compressed by the app (v0.23.2). Rendered pages and API responses are not: compress
-them at the proxy if you want smaller responses on slow networks. It is the operator's choice; the app works the same
-without it.
+The app compresses everything it answers: static files since v0.23.2 (copies written at build time) and rendered pages
+and API answers since v0.46.0 (brotli or gzip by `Accept-Encoding`, from 1 kB). Nothing to set up. A `compress`
+middleware at the reverse proxy is not needed; one already there leaves encoded answers alone. Requests a page of another
+site makes are answered uncompressed, so the size of an answer tells that site nothing.
 
-- **Dokploy / Traefik:** add Traefik's `compress` middleware to the router of the `app` service. With labels on the
-  service (adapt the router name to the one Dokploy generated for your domain):
+## Upgrading to v0.46.0 (faster)
 
-  ```yaml
-  labels:
-    - traefik.http.middlewares.whitespring-compress.compress=true
-    - traefik.http.routers.<router-name>.middlewares=whitespring-compress
-  ```
-
-  Traefik then compresses responses over 1 kB by `Accept-Encoding` and leaves already-encoded ones (the static files)
-  alone.
-- **Caddy:** `encode zstd gzip` inside the site block of the `Caddyfile`.
-- **nginx:** `gzip on;` with `gzip_types application/json text/css application/javascript;` (HTML is on by default).
+Rebuild the image; nothing else. No migration, no new variable, no new dependency. If you had enabled compression at the
+reverse proxy you may remove it.
 
 ## Upgrading to v0.34.0 (themes)
 
@@ -408,8 +400,8 @@ Before the first expense, an admin with the accounting flag may add the company'
 ## Upgrading to v0.23.2
 
 Rebuild the image; nothing else. The build now writes gzip and brotli copies of the static files (`/_nuxt/**`,
-`public/`) and the server picks one by `Accept-Encoding`, at no runtime cost. Rendered pages and API responses are not
-compressed by the app: enable compression at your reverse proxy if you want it. No migration, no new variable.
+`public/`) and the server picks one by `Accept-Encoding`, at no runtime cost. Rendered pages and API responses are
+compressed by the app since v0.46.0. No migration, no new variable.
 
 ## Upgrading to v0.23.1
 

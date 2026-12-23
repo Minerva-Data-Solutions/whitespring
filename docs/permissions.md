@@ -84,6 +84,10 @@ Les noves administracions tenen per defecte els permisos «Imports», «Publicac
 - CSRF: les mutacions de `/api/v1` rebutgen `Origin` aliè i `Sec-Fetch-Site: cross-site`. Better Auth protegeix `/api/auth`.
 - Límit de peticions: inici de sessió (Better Auth, emmagatzemat a BD, només en producció), acceptació d'invitacions, feed ICS i, des de la v0.26.0, els enllaços públics `/d/<token>` (30 per minut i IP) i `/u/<token>` (20) (en memòria, vàlid per a una sola rèplica).
 
+- **Memòria de la pàgina (v0.46.0):** l'app recorda a la finestra el que l'API ha respost per ensenyar-ho a l'instant en
+  tornar a una pàgina. No s'escriu res al dispositiu, es buida en tancar la sessió i sempre es torna a demanar: si
+  l'accés s'ha perdut, la pàgina ho diu.
+
 ## Tokens d'API
 
 Decisions: [cicle de vida](../product/plans/acces-api/decisions/01-cicle-de-vida-dels-tokens.md), [abast](../product/plans/acces-api/decisions/02-abast-dels-tokens.md).

@@ -2,6 +2,17 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.46.0 — tot immediat (en curs)
+
+| Àmbit | Verificació | Resultat |
+|---|---|---|
+| Memòria de lectures | `tests/read-memory.test.ts`: res llegit abans de l'últim canvi de la persona no es torna a ensenyar, el que ha canviat al servidor s'actualitza, un accés perdut es torna a demanar i tancar la sessió ho buida | En verd |
+| Compressió | `tests/compress.test.ts` (codificació, mida mínima, fitxers intactes) i capçaleres del build de producció | En verd |
+| Avís llegit | `e2e/notifications.spec.ts`: la fila marxa, el focus va al ✓ següent i la llista no es desplaça | En verd |
+| Bateria | `bun run test` (1.540 en verd, 2 omeses), `bun run typecheck`, `bun run build`, `bun run check:docs` | En verd |
+| e2e | La bateria completa no s'ha acabat, per decisió del propietari: aturada a 429 de 1.537, sense cap error (totes les pantalles en clar, una part en fosc). Després, només les tocades: avisos, taulers, llista de tasques, Avui, clients, navegació, errors de càrrega, connexió, sense xarxa, esborranys, despeses i arbre | En verd. Han trobat que una targeta moguda perdia el focus; corregit. Tres proves s'han ajustat: una buscava «Equip» i des de la v0.44.0 hi ha dos botons que ho diuen; les altres dues depenien del temps |
+| Velocitat | Vegeu les xifres i com s'han mesurat al [changelog](../product/v0.46.0/changelog.md) | Mesurat |
+
 ## v0.45.0 — qui hi ha darrere de cada avís, i agents més clars (publicada 2026-12-23)
 
 | Àmbit | Verificació | Resultat |

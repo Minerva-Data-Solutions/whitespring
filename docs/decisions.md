@@ -902,3 +902,17 @@ Tota capacitat de Whitespring ha de ser operable per API i per agents, amb el ma
 | Avisos del portal | INICIAL | El client hi veu l'empresa, mai qui de l'equip ho ha publicat o respost |
 | Nom i pantalla dels agents | CONFIRMAT (2026-12-23) | L'admin els canvia el nom; una targeta per agent, amb els permisos explicats; desactivar demana confirmació |
 | Compilar amb Node, no amb Bun | INICIAL | Bun continua instal·lant; Nuxt es compila amb Node LTS i sense mapes de codi del servidor, per memòria ([Dockerfile](../Dockerfile)). Revisa la [decisió 02](../product/plans/primer-llancament/decisions/02-versions-i-runtime-de-l-stack.md) |
+
+## Tot immediat (v0.46.0)
+
+Encàrrec del propietari (2026-12-23): un avís llegit desapareix amb una animació sense endur-se el cursor, animacions a
+tota l'app i que tot sigui molt més ràpid.
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| Avís llegit | CONFIRMAT (2026-12-23) | Amb «No llegits primer», la fila marxa on és i el focus passa a la següent, mai a «Ja llegits» |
+| Tornar a una pàgina | INICIAL | Ensenya a l'instant el que hi havia i ho torna a demanar al darrere. Només a la memòria de la finestra: res al dispositiu, i es buida en tancar la sessió |
+| Accions a l'instant | INICIAL | Avisos, llista ràpida, completar tasques i targetes canvien abans que respongui el servidor; si falla, tornen enrere i, menys als avisos, es diu. El temporitzador espera el servidor, que és qui diu les hores |
+| Compressió | INICIAL | La fa l'app, també per a pàgines i API; a peticions d'un altre web, no |
+| Llista ràpida | INICIAL | Marcar una cosa ja no obre «Fet avui» ni hi porta el cursor: la fila marxa i el focus passa a la següent |
+| Animacions descartades | INICIAL | Canvi de pàgina, cercador, dreceres, moure's entre files i xifres: es fan servir contínuament i una animació les alentiria |

@@ -1,4 +1,12 @@
 {
+  "v0.46.0": {
+    "status": "in-progress",
+    "date": "2026-12-23",
+    "theme": "Tot immediat",
+    "features": [
+      "us-diari"
+    ]
+  },
   "v0.45.0": {
     "status": "released",
     "date": "2026-12-23",
