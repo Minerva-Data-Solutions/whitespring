@@ -2,7 +2,8 @@
 // with open work — me first, then by name — and «Sense responsable» last; two columns, «Per fer» (pending, ready) and
 // «En marxa» (in progress, blocked, in review). A task in review with a reviewer is on the reviewer's row (to review),
 // otherwise on its assignee's. Order in a cell: overdue → by due date → no date, with on-hold and draft projects after.
-// `issues`: only overdue or blocked tasks. «N fetes aquesta setmana» per person (done since Monday, local time).
+// `issues`: only overdue or blocked tasks. «N fetes aquesta setmana» per person (done since Monday, local time), and the
+// work tree of whoever shares it (v0.44.0), only for people.
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { getDb } from '../database'
@@ -11,7 +12,9 @@ import { fromZoned, mondayOf } from '../../shared/utils/tz'
 import type { Actor } from './access/actor'
 import { visibleProjectIds } from './access/scope'
 import { civilDate } from './projects'
+import type { SharedTree } from '../../shared/utils/work-tree'
 import { getSettings } from './settings'
+import { listSharedTrees } from './work-tree'
 
 const TODO = ['pending', 'ready'] as const
 const DOING = ['in_progress', 'blocked', 'in_review'] as const
@@ -25,7 +28,7 @@ export async function getTaskTeam(actor: Actor, opts: { issues?: boolean } = {})
   const assignee = alias(user, 'assignee')
   const reviewer = alias(user, 'reviewer')
   const visible = sql`${tasks.projectId} in (${visibleProjectIds(actor)})`
-  const [rows, done] = await Promise.all([
+  const [rows, done, trees] = await Promise.all([
     db.select({
       id: tasks.id, title: tasks.title, status: tasks.status, dueDate: tasks.dueDate,
       projectId: projects.id, projectName: projects.name, projectStatus: projects.status,
@@ -37,6 +40,7 @@ export async function getTaskTeam(actor: Actor, opts: { issues?: boolean } = {})
     db.select({ userId: tasks.assigneeId, n: sql<number>`count(*)::int` }).from(tasks)
       .where(and(visible, eq(tasks.status, 'done'), sql`${tasks.statusChangedAt} >= ${fromZoned(weekStart, 0, timezone)}`, sql`${tasks.assigneeId} is not null`))
       .groupBy(tasks.assigneeId),
+    actor.kind === 'person' ? listSharedTrees() : [],
   ])
 
   type Row = typeof rows[number]
@@ -69,9 +73,10 @@ export async function getTaskTeam(actor: Actor, opts: { issues?: boolean } = {})
     || (a.dueDate ?? '9999-12-31').localeCompare(b.dueDate ?? '9999-12-31') || a.title.localeCompare(b.title)
   for (const c of cells.values()) { c.todo.sort(order); c.doing.sort(order) }
   const doneBy = new Map(done.map(d => [d.userId!, d.n]))
+  const treeOf = new Map(trees.map(({ person, tree }) => [person.id, tree]))
   const persons = [...people.values()].sort((a, b) => Number(b.id === actor.userId) - Number(a.id === actor.userId) || a.name.localeCompare(b.name))
-  const out: { person: { id: string, name: string, kind: string } | null, me: boolean, doneThisWeek: number, todo: ReturnType<typeof view>[], doing: ReturnType<typeof view>[] }[] =
-    persons.map(p => ({ person: p, me: p.id === actor.userId, doneThisWeek: doneBy.get(p.id) ?? 0, ...cells.get(p.id)! }))
-  if (cells.has(null)) out.push({ person: null, me: false, doneThisWeek: 0, ...cells.get(null)! })
+  const out: { person: { id: string, name: string, kind: string } | null, tree: SharedTree | null, me: boolean, doneThisWeek: number, todo: ReturnType<typeof view>[], doing: ReturnType<typeof view>[] }[] =
+    persons.map(p => ({ person: p, tree: treeOf.get(p.id) ?? null, me: p.id === actor.userId, doneThisWeek: doneBy.get(p.id) ?? 0, ...cells.get(p.id)! }))
+  if (cells.has(null)) out.push({ person: null, tree: null, me: false, doneThisWeek: 0, ...cells.get(null)! })
   return { today, weekStart, issues: rows.filter(issue).length, rows: out }
 }

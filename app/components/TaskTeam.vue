@@ -2,12 +2,15 @@
 // Tasques › «Equip» (visual-redesign 01, OR-7): what each person has to act on — a row per person (me first, «Sense
 // responsable» last), «Per fer» and «En marxa». A task in review is on its reviewer's row, marked «Per revisar». Three
 // per cell and «Mostra'n N més»; «Només incidències» keeps the overdue and blocked ones. All of it from GET /tasks/team.
+// Each person comes with the work tree they share (v0.44.0); «El bosc de l'equip» shows them all side by side.
+import type { SharedTree } from '#shared/utils/work-tree'
+
 interface TeamTask {
   id: string, title: string, status: string, dueDate: string | null, overdue: boolean, toReview: boolean
   project: { id: string, name: string, status: 'active' | 'on_hold' | 'draft' }
   assignee: { id: string, name: string } | null, reviewer: { id: string, name: string } | null
 }
-interface TeamRow { person: { id: string, name: string, kind: string } | null, me: boolean, doneThisWeek: number, todo: TeamTask[], doing: TeamTask[] }
+interface TeamRow { person: { id: string, name: string, kind: string } | null, me: boolean, tree: SharedTree | null, doneThisWeek: number, todo: TeamTask[], doing: TeamTask[] }
 const { t } = useI18n()
 const { day } = useFormat()
 const { sheetLink } = useTaskSheet()
@@ -18,7 +21,7 @@ const expanded = ref<Record<string, boolean>>({})
 const key = (r: TeamRow, col: 'todo' | 'doing') => `${r.person?.id ?? 'none'}:${col}`
 const shown = (r: TeamRow, col: 'todo' | 'doing') => (expanded.value[key(r, col)] ? r[col] : r[col].slice(0, SHOWN))
 const totals = computed(() => ({ todo: data.value?.rows.reduce((n, r) => n + r.todo.length, 0) ?? 0, doing: data.value?.rows.reduce((n, r) => n + r.doing.length, 0) ?? 0 }))
-const initial = (name: string) => name.trim().charAt(0).toUpperCase()
+const forest = ref<{ open: () => void }>()
 defineExpose({ refresh })
 </script>
 
@@ -28,23 +31,27 @@ defineExpose({ refresh })
       <button type="button" class="btn btn-sm gap-1.5" :class="issues ? 'pick-on' : ''" :aria-pressed="issues" @click="issues = !issues">
         <AppIcon name="warn" :size="14" />{{ t('team.issuesOnly') }}<span v-if="data?.issues" class="badge badge-sm num">{{ data.issues }}</span>
       </button>
+      <button type="button" class="btn btn-sm ml-auto" aria-haspopup="dialog" @click="forest?.open()">{{ t('team.forest.title') }}</button>
     </div>
     <LoadError v-if="error" @retry="refresh()" />
     <div v-else-if="!data && pending" class="skeleton h-48 w-full" />
     <EmptyState v-else-if="!data?.rows.length" icon="tasks" :title="issues ? t('team.noIssuesTitle') : t('team.emptyTitle')" :text="issues ? t('team.noIssuesText') : t('team.emptyText')" />
-    <div v-else class="card bg-base-100 overflow-hidden">
-      <div class="max-md:hidden grid grid-cols-[13rem_1fr_1fr] border-b border-[var(--line)] text-sm font-semibold" aria-hidden="true">
+    <div v-else class="team-table card bg-base-100 overflow-hidden">
+      <div class="max-md:hidden grid grid-cols-(--team-columns) border-b border-[var(--line)] text-sm font-semibold" aria-hidden="true">
         <span class="px-3 py-2">{{ t('team.whose') }}</span>
         <span class="px-3 py-2 border-l border-[var(--line)]">{{ t('team.todo') }} <span class="muted font-normal">· {{ totals.todo }}</span></span>
         <span class="px-3 py-2 border-l border-[var(--line)]">{{ t('team.doing') }} <span class="muted font-normal">· {{ totals.doing }}</span></span>
       </div>
-      <section v-for="r in data.rows" :key="r.person?.id ?? 'none'" class="grid md:grid-cols-[13rem_1fr_1fr] border-b border-[var(--line)] last:border-b-0" :aria-label="r.person ? r.person.name : t('tasks.unassigned')">
-        <div class="flex items-start gap-2 px-3 py-2.5 max-md:bg-base-200">
-          <span class="inline-grid place-items-center size-7 shrink-0 rounded-full border text-xs font-semibold" :class="r.person ? 'border-(--edge) bg-base-200' : 'border-dashed border-current'" aria-hidden="true">{{ r.person ? initial(r.person.name) : '?' }}</span>
-          <div class="min-w-0">
-            <h2 class="font-semibold break-words">{{ r.person ? r.person.name : t('tasks.unassigned') }}<span v-if="r.me" class="font-normal muted"> {{ t('team.you') }}</span></h2>
-            <p v-if="r.doneThisWeek" class="text-meta muted inline-flex items-center gap-1"><AppIcon name="check" :size="12" />{{ t('team.doneThisWeek', { n: r.doneThisWeek }, r.doneThisWeek) }}</p>
+      <section v-for="r in data.rows" :key="r.person?.id ?? 'none'" class="grid md:grid-cols-(--team-columns) border-b border-[var(--line)] last:border-b-0" :aria-label="r.person ? r.person.name : t('tasks.unassigned')">
+        <div class="flex items-center gap-3 px-3 py-2.5 max-md:bg-base-200">
+          <AvatarDot :name="r.person?.name" size="lg" :agent="r.person?.kind === 'agent'" />
+          <div class="min-w-0 flex-1">
+            <h2 class="font-semibold break-words">{{ r.person ? r.person.name : t('tasks.unassigned') }}<span v-if="r.me" class="font-normal muted">{{ ` ${t('team.you')}` }}</span></h2>
+            <p v-if="r.person?.kind === 'agent'" class="text-meta muted">{{ t('team.agent') }}</p>
+            <p v-if="r.tree" class="text-meta">{{ t('today.tree.level', { n: r.tree.level, name: t(`today.tree.levels.${r.tree.level}`) }) }}</p>
+            <p v-if="r.doneThisWeek" class="text-meta muted"><AppIcon name="check" :size="12" class="inline-block align-[-1px] mr-1" />{{ t('team.doneThisWeek', { n: r.doneThisWeek }, r.doneThisWeek) }}</p>
           </div>
+          <LazyTreePicture v-if="r.tree" :tree="r.tree" :same-scale="0.5" class="w-16 h-18 shrink-0" />
         </div>
         <div v-for="col in (['todo', 'doing'] as const)" :key="col" class="px-3 py-2 md:border-l border-[var(--line)] min-w-0">
           <h3 class="md:hidden text-meta font-semibold muted mb-1">{{ t(`team.${col}`) }} · {{ r[col].length }}</h3>
@@ -74,5 +81,11 @@ defineExpose({ refresh })
         </div>
       </section>
     </div>
+    <TeamForest ref="forest" />
   </div>
 </template>
+
+<style scoped>
+.team-table { --team-columns: 15rem 1fr 1fr; }
+@media (width >= 80rem) { .team-table { --team-columns: 20rem 1fr 1fr; } }
+</style>

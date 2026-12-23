@@ -399,6 +399,13 @@
       "hide": "Pots amagar l'arbre a Configuració, apartat Temps",
       "levelUp": "Nou nivell: {name}",
       "alt": "L'arbre de la teva feina: nivell {level} de 10, {name}. {total} h treballades a l'empresa, {today} avui. Fes-lo girar amb les fletxes; Inici el torna a posar com era.",
+      "species": {
+        "oak": "Alzina",
+        "bonsai": "Bonsai",
+        "fir": "Avet",
+        "pine": "Pi pinyoner",
+        "cherry": "Cirerer"
+      },
       "levels": {
         "1": "Llavor",
         "2": "Brot",
@@ -1132,9 +1139,17 @@
     "myWorkdayStartHelp": "Quan afegeixes temps fet en un dia sense res registrat, es proposa a partir d'aquesta hora.",
     "workTree": "L'arbre de la feina",
     "workTreeShow": "Mostra l'arbre a Avui",
-    "workTreeHelp": "Un arbre que creix amb les hores que has registrat a l'empresa, en deu nivells, i que cada dia treu una fulla nova per cada 15 minuts de feina. Les hores de la teva àrea personal no hi compten, i només el veus tu.",
+    "workTreeHelp": "Un arbre que creix amb les hores que has registrat a l'empresa, en deu nivells, i que cada dia treu una fulla nova per cada 15 minuts de feina. Les hores de la teva àrea personal no hi compten.",
     "workTreeOn": "L'arbre es mostra a Avui.",
     "workTreeOff": "L'arbre ja no es mostra a Avui.",
+    "workTreeShare": "Mostra el meu arbre a l'equip",
+    "workTreeShared": "A Equip i al bosc es veuen el teu arbre i el nivell, sense les hores exactes.",
+    "workTreeUnshared": "L'equip no veu el teu arbre ni el teu nivell.",
+    "workTreeShareOn": "L'equip ja veu el teu arbre.",
+    "workTreeShareOff": "L'equip ja no veu el teu arbre.",
+    "workTreeSpecies": "Quin arbre és",
+    "workTreeSpeciesHelp": "Canviar d'espècie no canvia les hores ni el nivell.",
+    "workTreeSpeciesSaved": "Ara el teu arbre és: {name}.",
     "singleKeyShortcuts": "Dreceres d'una tecla",
     "singleKeyShortcutsHelp": "Lletres, / i ? actuen com a dreceres (S canvia l'estat, g t va a Tasques…). Desactiva-les si fas servir un lector de pantalla o el control per veu i et salten sense voler; {palette}, les fletxes, Enter i Esc continuen funcionant.",
     "singleKeyShortcutsOn": "Dreceres d'una tecla activades.",
@@ -3096,7 +3111,7 @@
       "hoursOut": "{h} h",
       "hint": "Arrossega'l per girar-lo",
       "alt": "L'arbre de la feina de la Laia, en 3D: nivell {n}, {name}, amb {h} h registrades. Arrossega'l o fes servir les fletxes per girar-lo.",
-      "note": "A Avui, cada persona té el seu arbre. Creix amb les hores que registra, en deu nivells, de la llavor a l'arbre centenari, i cada quart d'hora d'avui hi posa una fulla verd llima. Mou la barra per veure'l créixer.",
+      "note": "A Avui, cada persona té el seu arbre. Creix amb les hores que registra, en deu nivells, de la llavor a l'arbre centenari, i cada quart d'hora d'avui hi posa una fulla nova. Mou la barra per veure'l créixer.",
       "noGl": "Aquest navegador no pot dibuixar l'arbre en 3D. A l'app, es veu a Avui."
     },
     "heroShot": {
@@ -3278,9 +3293,11 @@
     "news": {
       "kicker": "Novetats",
       "title": "Les últimes versions",
-      "lead": "Cinc versions en cinc dies. La llista sencera és a GitHub.",
+      "lead": "La més nova, primer. La llista sencera és a GitHub.",
       "new": "Nou",
       "all": "Totes les versions a GitHub",
+      "v44d": "23 de desembre",
+      "v44": "Cinc espècies d'arbre per triar, i el bosc de tot l'equip",
       "v42d": "16 de desembre",
       "v42": "L'arbre de la feina: un arbre en 3D a Avui que creix amb les hores",
       "v41d": "15 de desembre",
@@ -3288,9 +3305,7 @@
       "v40d": "15 de desembre",
       "v40": "Els venciments s'arrosseguen al calendari de Planificació",
       "v39d": "13 de desembre",
-      "v39": "Factures recurrents per a manteniments, serveis i contractes",
-      "v38d": "12 de desembre",
-      "v38": "Projectes amb economia i risc, i Clients en tauler i llista"
+      "v39": "Factures recurrents per a manteniments, serveis i contractes"
     },
     "install": {
       "kicker": "Instal·lació",
@@ -6633,7 +6648,15 @@
     "emptyTitle": "Cap tasca oberta",
     "emptyText": "Quan hi hagi feina als projectes, aquí es veurà a qui li toca.",
     "noIssuesTitle": "Cap incidència",
-    "noIssuesText": "Cap tasca vençuda ni bloquejada."
+    "noIssuesText": "Cap tasca vençuda ni bloquejada.",
+    "agent": "Agent",
+    "forest": {
+      "title": "El bosc de l'equip",
+      "order": "De més a menys hores acumulades a l'empresa.",
+      "level": "Nivell {n}",
+      "empty": "Ningú no mostra el seu arbre",
+      "emptyText": "Cadascú decideix si l'equip veu el seu arbre a Configuració, apartat Temps."
+    }
   },
   "crm": {
     "undo": "Desfés",

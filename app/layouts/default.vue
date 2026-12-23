@@ -125,7 +125,6 @@ const shown = (n?: number) => (!n ? '' : n > 99 ? '99+' : String(n))
 const tipFor = (item: Item) => (item.waiting ? `${item.label} · ${t('nav.waiting', { n: item.waiting })}` : item.tip ?? item.label)
 /** Anything waiting behind «Més» on a phone, so the bar can say so. */
 const waitingElsewhere = computed(() => (counts.value ? counts.value.requests + counts.value.proposals + counts.value.conversations : 0))
-const initial = computed(() => (me.value?.name ?? '').trim().charAt(0).toUpperCase())
 
 // Phone menu: «Avisos», with the bell's own unread count. The header (and the bell) is inert under the open menu, so
 // the entry closes the menu first and then asks the bell to open (v0.36.3).
@@ -215,7 +214,7 @@ async function signOut() {
           <!-- The account: the name leads to the person's own settings; signing out sits next to it. -->
           <div class="flex items-center gap-1 rounded-box border border-(--edge) bg-base-200 p-1.5 lg:group-data-[collapsed]/side:flex-col lg:group-data-[collapsed]/side:border-0 lg:group-data-[collapsed]/side:bg-transparent lg:group-data-[collapsed]/side:p-0">
             <NuxtLink :to="{ path: '/settings', query: { tab: 'notifications' } }" class="flex items-center gap-3 min-w-0 flex-1 rounded-field p-1 hover:bg-[var(--hover)]" :title="rail ? undefined : t('nav.account')" @mouseenter="showTip($event, `${me?.name ?? ''} · ${t('nav.account')}`)" @mouseleave="hideTip" @focus="showTip($event, `${me?.name ?? ''} · ${t('nav.account')}`)" @blur="hideTip">
-              <span class="grid place-items-center size-9 shrink-0 rounded-full border border-(--edge) bg-[var(--tone-sand)] font-bold" aria-hidden="true">{{ initial }}</span>
+              <AvatarDot :name="me?.name" size="md" />
               <span class="min-w-0 flex-1 leading-tight lg:group-data-[collapsed]/side:sr-only">
                 <span class="block truncate font-semibold text-sm">{{ me?.name }}</span>
                 <span class="block truncate muted text-xs">{{ me?.email }}</span>

@@ -43,7 +43,7 @@
       "hoursOut": "{h} h",
       "hint": "Drag to turn it",
       "alt": "Laia's work tree in 3D: level {n}, {name}, with {h} h logged. Drag it or use the arrow keys to turn it.",
-      "note": "On Today, everyone has a tree of their own. It grows with the hours they log, through ten levels from a seed to a hundred-year-old tree, and every quarter of an hour today adds a lime-green leaf. Move the slider to watch it grow.",
+      "note": "On Today, everyone has a tree of their own. It grows with the hours they log, through ten levels from a seed to a hundred-year-old tree, and every quarter of an hour today adds a new leaf. Move the slider to watch it grow.",
       "noGl": "This browser can't draw the tree in 3D. In the app, it lives on Today."
     },
     "heroShot": {
@@ -225,9 +225,11 @@
     "news": {
       "kicker": "What's new",
       "title": "The latest releases",
-      "lead": "Five releases in five days. The full list is on GitHub.",
+      "lead": "Newest first. The full list is on GitHub.",
       "new": "New",
       "all": "All releases on GitHub",
+      "v44d": "23 December",
+      "v44": "Five kinds of tree to choose from, and the whole team's forest",
       "v42d": "16 December",
       "v42": "The work tree: a 3D tree on Today that grows with the hours",
       "v41d": "15 December",
@@ -235,9 +237,7 @@
       "v40d": "15 December",
       "v40": "Due dates drag onto the Planning calendar",
       "v39d": "13 December",
-      "v39": "Recurring invoices for maintenance, services and contracts",
-      "v38d": "12 December",
-      "v38": "Projects with economics and risk, and Clients as a board and a list"
+      "v39": "Recurring invoices for maintenance, services and contracts"
     },
     "install": {
       "kicker": "Install",

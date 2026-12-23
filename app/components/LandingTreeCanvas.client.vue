@@ -6,7 +6,7 @@ const emit = defineEmits<{ unsupported: [] }>()
 /** One tree for every visitor: the landing's own seed, so it always has the same shape. */
 const SEED = 20261216
 const canvas = ref<HTMLCanvasElement>()
-const { down, move, up, recentre, key, supported } = useTreeView(canvas, () => ({ seed: SEED, growth: props.growth, todayMinutes: props.todayMinutes }))
+const { down, move, up, recentre, key, supported } = useTreeView(canvas, () => ({ species: 'oak', seed: SEED, growth: props.growth, todayMinutes: props.todayMinutes }))
 watch(supported, ok => !ok && emit('unsupported'))
 </script>
 

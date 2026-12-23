@@ -1,62 +1,92 @@
-// L'arbre de la feina (work-tree, v0.42.0): the drawing's rules, without WebGL.
+// L'arbre de la feina (work-tree, v0.42.0; five species, v0.44.0): the drawing's rules, without WebGL.
 import { describe, expect, it } from 'vitest'
-import { buildScene, frameTree, PALETTES, planTree } from '../app/utils/work-tree/scene'
+import { TREE_SPECIES } from '../shared/utils/work-tree'
+import { frameTree } from '../app/utils/work-tree/gl'
+import { VERTEX_SIZE, type Mesh } from '../app/utils/work-tree/mesh'
+import { paletteFor, type Palette } from '../app/utils/work-tree/palette'
+import { buildTree, frameAmongOthers, todayLeaves } from '../app/utils/work-tree/scene'
+import { levelStart, planTree, TRAITS } from '../app/utils/work-tree/species'
 
-const pal = PALETTES.light
-const today = (n: number) => buildScene(planTree(7), 0.5, n, pal).items.filter(i => i.c === pal.today)
+const palette = paletteFor('oak', 'light')
+const grow = (seed: number, growth: number, today = 0) => buildTree(planTree('oak', seed), growth, today, palette)
+/** How many vertices are painted exactly in one of the palette's colours. */
+function painted({ vertices }: Mesh, name: keyof Palette, colours = palette) {
+  const colour = Float32Array.from(colours[name])
+  let count = 0
+  for (let i = 0; i < vertices.length; i += VERTEX_SIZE) if (colour.every((c, k) => vertices[i + 6 + k] === c)) count++
+  return count
+}
 
 describe('work tree scene', () => {
   it('one person, one tree: the same seed always plans the same shape, another seed a different one', () => {
-    expect(planTree(42)).toEqual(planTree(42))
-    expect(planTree(42).blobs.map(b => b.c)).not.toEqual(planTree(43).blobs.map(b => b.c))
-  })
-
-  it('more hours only add: wood, crown and decoration never shrink as the tree grows', () => {
-    const plan = planTree(11)
-    const size = (g: number) => buildScene(plan, g, 0, pal).items.filter(i => i.shape !== 'disc').reduce((n, i) => n + i.s[0] * i.s[1] * i.s[2], 0)
-    let before = 0
-    // From the first crown on (level 3); before it the sprout's first leaves fall as the crown takes over.
-    for (let g = 0.3; g <= 1.0001; g += 0.02) {
-      const now = size(g)
-      expect(now).toBeGreaterThanOrEqual(before * 0.999)
-      before = now
+    for (const species of TREE_SPECIES) {
+      expect(planTree(species, 42)).toEqual(planTree(species, 42))
+      const { branches, puffs } = planTree(species, 42), other = planTree(species, 43)
+      expect({ branches, puffs }).not.toEqual({ branches: other.branches, puffs: other.puffs })
     }
-    expect(buildScene(plan, 1, 0, pal).height).toBeGreaterThan(buildScene(plan, 0.3, 0, pal).height)
   })
 
-  it('a seed on the ground at level 1; flowers from level 6, fruit from level 7; gold leaves only on the last', () => {
-    const plan = planTree(3), at = (g: number) => buildScene(plan, g, 0, pal).items.map(i => i.c)
-    expect(at(0)).toContain(pal.seed)
-    expect(at(1 / 9 + 0.01)).not.toContain(pal.seed)
-    // Exactly at five hours the seed has gone and the sprout already shows: the tree never disappears on a threshold.
-    const sprout = buildScene(plan, 1 / 9, 0, pal).items
-    expect(sprout.some(i => i.c === pal.seed)).toBe(false)
-    expect(sprout.some(i => i.c === pal.wood && i.s[1] > 0.05)).toBe(true)
-    expect(sprout.some(i => i.c === pal.leaf[0] && i.s[0] > 0.03)).toBe(true)
-    expect(at(5 / 9 - 0.01).some(c => pal.flower.includes(c))).toBe(false)
-    expect(at(6 / 9).some(c => pal.flower.includes(c))).toBe(true)
-    expect(at(6 / 9 - 0.01)).not.toContain(pal.fruit)
-    expect(at(7 / 9)).toContain(pal.fruit)
-    expect(at(0.99).some(c => pal.gold.includes(c))).toBe(false)
-    expect(at(1).some(c => pal.gold.includes(c))).toBe(true)
+  it('more hours only add: a tree never gets shorter, and more flowers and fruit stay on it', () => {
+    for (const species of TREE_SPECIES) {
+      const plan = planTree(species, 11), colours = paletteFor(species, 'light')
+      let before = { height: 0, flowers: 0 }
+      for (let growth = 0; growth <= 1.0001; growth += 0.05) {
+        const { mesh, frame } = buildTree(plan, growth, 0, colours), now = { height: frame.height, flowers: painted(mesh, 'pollen', colours) }
+        expect(now.height).toBeGreaterThanOrEqual(before.height)
+        // A flower may end up inside the crown as it swells, but blossom as a whole does not go away.
+        expect(now.flowers).toBeGreaterThanOrEqual(before.flowers * 0.8)
+        before = now
+      }
+    }
+  })
+
+  it('a seed at level 1, a sprout from level 2, flowers from level 6 and fruit from level 7', () => {
+    const at = (growth: number) => grow(3, growth).mesh
+    expect(painted(at(0), 'seed')).toBeGreaterThan(0)
+    // Exactly on the threshold the seed has gone and the sprout already shows: the tree never disappears.
+    expect(painted(at(levelStart(2)), 'seed')).toBe(0)
+    expect(painted(at(levelStart(2)), 'sprout')).toBeGreaterThan(0)
+    expect(painted(at(levelStart(6) - 0.01), 'flower')).toBe(0)
+    expect(painted(at(levelStart(7)), 'flower')).toBeGreaterThan(0)
+    expect(painted(at(levelStart(7) - 0.01), 'fruit')).toBe(0)
+    expect(painted(at(levelStart(8)), 'fruit')).toBeGreaterThan(0)
+  })
+
+  it('the crown turns gold only on the last level', () => {
+    const redness = (growth: number) => {
+      const { vertices } = grow(3, growth).mesh, soft: number[] = []
+      for (let i = 0; i < vertices.length; i += VERTEX_SIZE) if (vertices[i + 11] === 1) soft.push(vertices[i + 6]! - vertices[i + 7]!)
+      return Math.max(...soft.slice(0, 2000))
+    }
+    expect(redness(0.99)).toBeLessThan(0)
+    expect(redness(1)).toBeGreaterThan(0)
   })
 
   it('one fresh leaf per 15 minutes today, at most 48; the newest one swells with the minutes', () => {
-    expect(today(0)).toHaveLength(0)
-    expect(today(15)).toHaveLength(1)
-    expect(today(16)).toHaveLength(2)
-    expect(today(126)).toHaveLength(9)
-    expect(today(24 * 60)).toHaveLength(48)
-    expect(today(20).at(-1)!.s[0]).toBeLessThan(today(29).at(-1)!.s[0])
-    // Even a seed with no crown yet shows today's leaves.
-    expect(buildScene(planTree(1), 0, 30, pal).items.filter(i => i.c === pal.today)).toHaveLength(2)
+    expect([0, 15, 16, 126, 24 * 60].map(minutes => todayLeaves(minutes).length)).toEqual([0, 1, 2, 9, 48])
+    expect(todayLeaves(20).at(-1)).toBeLessThan(todayLeaves(29).at(-1)!)
+    // Every one of them finds a place, in the crown or around the seed.
+    for (const species of TREE_SPECIES) for (const growth of [0, 0.3, 0.7, 1]) {
+      const colours = paletteFor(species, 'light'), leavesAt = (minutes: number) => painted(buildTree(planTree(species, 5), growth, minutes, colours).mesh, 'today', colours)
+      expect(leavesAt(24 * 60) / leavesAt(15), `${species} at ${growth}`).toBe(48)
+    }
   })
 
-  it('every number is finite, so nothing ever draws out of place', () => {
-    for (const g of [0, 0.05, 0.12, 0.25, 0.5, 0.8, 1]) {
-      for (const it of buildScene(planTree(99), g, 200, PALETTES.dark).items) expect([...it.p, ...it.s, ...(it.q ?? [])].every(Number.isFinite)).toBe(true)
+  it('every tree fits in one draw and has only finite numbers', () => {
+    for (const species of TREE_SPECIES) for (const growth of [0, 0.12, 0.25, 0.5, 0.8, 1]) {
+      const { mesh, frame } = buildTree(planTree(species, 99), growth, 24 * 60, paletteFor(species, 'dark'))
+      expect(mesh.vertices.length / VERTEX_SIZE).toBeLessThan(65_536)
+      expect(mesh.vertices.every(Number.isFinite)).toBe(true)
+      expect(frameTree(frame, 0.9).distance).toBeGreaterThan(0)
     }
-    const f = frameTree(2, 2)
-    expect(f.dist).toBeGreaterThan(0)
+  })
+
+  it('among others, a young tree looks smaller and a full-grown one fills its picture whatever its species', () => {
+    for (const species of TREE_SPECIES) {
+      const plan = planTree(species, 7), colours = paletteFor(species, 'light')
+      const young = frameAmongOthers(buildTree(plan, 0.2, 0, colours).frame, plan, 1), old = buildTree(plan, 1, 0, colours).frame
+      expect(young.height).toBeGreaterThanOrEqual(TRAITS[species].mature.height)
+      expect(Math.abs(old.height - TRAITS[species].mature.height)).toBeLessThan(0.35)
+    }
   })
 })

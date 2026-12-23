@@ -43,7 +43,7 @@ const tiles = [
   { key: 'templates' }, { key: 'clients', tone: 'lilac', wide: true }, { key: 'portal' }, { key: 'goals' },
   { key: 'accounting', tone: 'sage', wide: true }, { key: 'automations' }, { key: 'exports' }, { key: 'agents', tone: 'teal', wide: true },
 ] as const
-const news = ['42', '41', '40', '39', '38'] as const
+const news = ['44', '42', '41', '40', '39'] as const
 const keys = [[['⌘', 'K'], 'k1'], [['T'], 'k2'], [['C'], 'k3'], [['?'], 'k4']] as const
 </script>
 
@@ -381,7 +381,7 @@ h2.big { margin: 8px 0 0; font-size: clamp(1.75rem, 3.6vw, 2.6rem); line-height:
 .epilogue { display: grid; gap: 8px 36px; align-items: baseline; padding: 28px 0 0; border-top: 1.5px solid var(--soft-edge); }
 @media (min-width: 980px) { .epilogue { grid-template-columns: 132px 1fr; } }
 .epilogue p { margin: 0; font-size: 18px; }
-.leaf { display: inline-block; width: 11px; height: 11px; border-radius: 3px; background: #cdef6a; border: 1.5px solid var(--edge-ink); margin: 0 2px; transform: translateY(1px); }
+.leaf { display: inline-block; width: 11px; height: 11px; border-radius: 3px; background: #c0d684; border: 1.5px solid var(--edge-ink); margin: 0 2px; transform: translateY(1px); }
 
 .agent-panel { border: 1.5px solid var(--edge-ink); border-radius: 14px; background: var(--color-base-100); padding: 18px; gap: 16px; }
 .proposal { border: 1.5px solid var(--edge-ink); border-radius: 8px; padding: 14px; background: color-mix(in oklab, var(--tone-lilac) 45%, var(--color-base-100)); }

@@ -46,10 +46,7 @@ function closed() { opener.value?.focus?.() }
 
 // ── Drawing ── (shared with the landing's hero)
 const canvas = ref<HTMLCanvasElement>()
-const { down, move, up, key, rebuild } = useTreeView(canvas, () => ({ seed: props.tree.seed, growth: lv.value.growth, todayMinutes: today.value }), { onTap: openDetail })
-// A theme of my own changes the colour behind the tree without changing the system's light or dark.
-const me = useMe()
-watch(() => me.value?.activeTheme?.id, () => nextTick(rebuild))
+const { down, move, up, key } = useTreeView(canvas, () => ({ species: props.tree.species, seed: props.tree.seed, growth: lv.value.growth, todayMinutes: today.value }), { onTap: openDetail })
 </script>
 
 <template>
@@ -106,7 +103,7 @@ watch(() => me.value?.activeTheme?.id, () => nextTick(rebuild))
 .tree-canvas:active { cursor: grabbing; }
 .tree-canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--color-base-content); }
 .tree-more { min-height: 44px; }
-.tree-leaf { width: 10px; height: 10px; border-radius: 3px; background: #cdef6a; border: 1.5px solid var(--color-base-content); }
+.tree-leaf { width: 10px; height: 10px; border-radius: 3px; background: #c0d684; border: 1.5px solid var(--color-base-content); }
 .tree-fill { background: #8fb878; }
 .tree-up {
   opacity: 0; white-space: nowrap; padding: 6px 12px; border-radius: 10px; font-weight: 700;

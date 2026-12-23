@@ -7,6 +7,7 @@ import { NOTIFICATION_KINDS } from '../database/schema/core'
 import { HEALTH_LEVELS, HEALTH_SIGNALS } from '../database/schema/health'
 import { THEME_BASES, THEME_COLOR_KEYS } from '../database/schema/themes'
 import { PWA_WORKER_MODES } from '../../shared/utils/pwa-worker'
+import { TREE_SPECIES } from '../../shared/utils/work-tree'
 import { PROPOSAL_STATUSES, THREAD_RESOURCE_TYPES } from '../database/schema/agents'
 import { AUTOMATION_RUN_STATUSES, AUTOMATION_STATUSES } from '../database/schema/automations'
 import { HealthThresholdsSchema as HealthThresholds } from '../services/health/thresholds'
@@ -1066,15 +1067,21 @@ export const TodayTeam = z.object({
   })),
   overloaded: z.number().int(),
 }).meta({ id: 'TodayTeam' })
+export const TreeSpecies = z.enum(TREE_SPECIES).meta({ id: 'TreeSpecies', description: 'The species of a work tree: only how it is drawn' })
+const treeSeed = z.number().int().meta({ description: 'Stable per person: always the same tree shape' })
+const treeLevelNumber = z.number().int().min(1).max(10).meta({ description: 'Level 1–10; each starts at 0, 5, 25, 75, 200, 500, 1.000, 2.000, 4.000 and 8.000 h' })
+export const SharedTree = z.object({ species: TreeSpecies, level: treeLevelNumber, seed: treeSeed }).meta({ id: 'SharedTree', description: 'What the team sees of a person\'s work tree' })
+export const TeamTree = z.object({ person: z.object({ id: uid, name: z.string() }), me: z.boolean(), tree: SharedTree }).meta({ id: 'TeamTree' })
 export const WorkTree = z.object({
+  species: TreeSpecies,
   totalMinutes: z.number().int().meta({ description: 'All my registered work up to now (the open session included), except my personal area' }),
   todayMinutes: z.number().int().meta({ description: 'Of which, today in the installation time zone: one fresh leaf per 15 minutes' }),
-  level: z.number().int().min(1).max(10).meta({ description: 'Level 1–10; each starts at 0, 5, 25, 75, 200, 500, 1.000, 2.000, 4.000 and 8.000 h' }),
+  level: treeLevelNumber,
   levelFromMinutes: z.number().int().meta({ description: 'Where this level starts' }),
   nextLevelMinutes: n(z.number().int()).meta({ description: 'Where the next level starts; null on the last one' }),
   growth: z.number().min(0).max(1).meta({ description: 'How grown the tree is, 0…1: each level an equal step' }),
   growingNow: z.boolean().meta({ description: 'My timer is running on work that counts: the tree grows minute by minute' }),
-  seed: z.number().int().meta({ description: 'Stable per person: always the same tree shape' }),
+  seed: treeSeed,
 }).meta({ id: 'WorkTree', description: 'L\'arbre de la feina: my registered hours at the company as a tree that grows in ten levels. Only mine' })
 
 export const Today = z.object({
@@ -1137,6 +1144,7 @@ export const TaskTeam = z.object({
   issues: z.number().int().meta({ description: 'Open tasks overdue or blocked (all of them, whatever the filter)' }),
   rows: z.array(z.object({
     person: n(z.object({ id: uid, name: z.string(), kind: z.enum(['person', 'agent']) })).meta({ description: 'null = no assignee' }),
+    tree: n(SharedTree).meta({ description: 'Their work tree (v0.44.0); null when they hide it, for agents and for no assignee' }),
     me: z.boolean(), doneThisWeek: z.number().int(), todo: z.array(TeamTask), doing: z.array(TeamTask),
   })),
 }).meta({ id: 'TaskTeam' })

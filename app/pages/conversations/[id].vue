@@ -103,7 +103,7 @@ async function invite() {
         <h2 id="h-messages" class="sr-only">{{ t('conversations.messages') }}</h2>
         <ol class="flex flex-col gap-5" aria-live="polite">
           <li v-for="m in messages" :key="m.id" class="flex gap-3 items-start">
-            <span class="grid place-items-center size-9 shrink-0 rounded-full border border-(--edge) font-bold text-sm mt-0.5" :class="m.authorKind === 'agent' ? 'bg-[var(--tone-lilac)]' : 'bg-[var(--tone-sand)]'" aria-hidden="true">{{ m.authorName.trim().charAt(0).toUpperCase() }}</span>
+            <AvatarDot :name="m.authorName" size="md" :agent="m.authorKind === 'agent'" class="mt-0.5" />
             <div class="min-w-0 flex-1 flex flex-col gap-1.5">
               <p class="text-sm flex flex-wrap items-center gap-x-2">
                 <span class="font-semibold">{{ m.authorName }}</span>

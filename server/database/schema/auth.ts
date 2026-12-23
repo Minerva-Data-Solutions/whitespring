@@ -1,6 +1,7 @@
 // Better Auth tables (core + admin plugin + database rate limit). Field keys must match Better Auth model fields.
 import { sql } from 'drizzle-orm'
 import { bigint, boolean, check, integer, pgTable, text, type AnyPgColumn } from 'drizzle-orm/pg-core'
+import { TREE_SPECIES } from '../../../shared/utils/work-tree'
 import { ts } from './columns'
 
 
@@ -30,8 +31,12 @@ export const user = pgTable('user', {
   theme: text('theme'),
   // Whitespring (work-tree, v0.42.0): «L'arbre de la feina» shows on my Today; off = hidden there (the API still answers).
   showWorkTree: boolean('show_work_tree').notNull().default(true),
+  // Whitespring (work-tree, v0.44.0): the species I chose, and whether the team sees my tree and its level (never my hours).
+  treeSpecies: text('tree_species', { enum: TREE_SPECIES }).notNull().default('oak'),
+  shareWorkTree: boolean('share_work_tree').notNull().default(true),
 }, t => [
   check('user_agent_is_member', sql`kind <> 'agent' OR role = 'member'`),
+  check('user_tree_species', sql`${t.treeSpecies} in ('oak', 'bonsai', 'fir', 'pine', 'cherry')`),
   check('user_workday_start', sql`${t.workdayStart} is null or ${t.workdayStart} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
 ])
 

@@ -151,6 +151,9 @@ export default defineConfig({
     { name: 'project-health-mobile', testMatch: /project-health\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.91' } } },
     // The bell (v0.36.3): opens without focus (a tap on an iPhone), closes outside and with Esc, the order selector and the
     // phone menu's «Avisos». 390 px: the phone the problem was reported on.
+    // The team's trees (v0.44.0): species and visibility in Settings, «Equip» and the forest; also on a 320 px phone.
+    { name: 'work-tree', testMatch: /work-tree\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.110' } } },
+    { name: 'work-tree-mobile', testMatch: /work-tree\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 320, height: 720 }, hasTouch: true, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.111' } } },
     // The v0.38.0 views (visual-redesign): «Seguiment», the projects timeline, the tasks' team view and Avui in two columns.
     { name: 'visual-redesign', testMatch: /visual-redesign\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.98' } } },
     { name: 'visual-redesign-mobile', testMatch: /visual-redesign\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.99' } } },

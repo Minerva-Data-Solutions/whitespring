@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm'
+import type { TreeSpecies } from '../../shared/utils/work-tree'
 import { getDb, type DbOrTx } from '../database'
 import { instanceSettings, internalMemberships, session, user } from '../database/schema'
 import { requireAdmin, requirePerson, type Actor } from './access/actor'
@@ -28,7 +29,7 @@ export async function listUsers(actor: Actor, f: { kind?: 'person' | 'agent' | '
 
 /** The current actor, as `/me` returns it. */
 export async function getMe(actor: Actor, db: DbOrTx = getDb()) {
-  const [u] = await db.select({ id: user.id, name: user.name, email: user.email, workdayStart: user.workdayStart, singleKeyShortcuts: user.singleKeyShortcuts, showWorkTree: user.showWorkTree, theme: user.theme, defaultTheme: instanceSettings.defaultTheme })
+  const [u] = await db.select({ id: user.id, name: user.name, email: user.email, workdayStart: user.workdayStart, singleKeyShortcuts: user.singleKeyShortcuts, showWorkTree: user.showWorkTree, treeSpecies: user.treeSpecies, shareWorkTree: user.shareWorkTree, theme: user.theme, defaultTheme: instanceSettings.defaultTheme })
     .from(user).leftJoin(instanceSettings, eq(instanceSettings.id, 1)).where(eq(user.id, actor.userId))
   if (!u) notFound()
   const { defaultTheme, ...me } = u!
@@ -41,15 +42,15 @@ export async function getMe(actor: Actor, db: DbOrTx = getDb()) {
 /**
  * A person's own preferences: their workday start (task-hours-by-day 07), whether single-key shortcuts are on
  * (keyboard-first 07), their theme (themes, v0.34.0: a preset id or a theme they can see; null = the installation's)
- * and whether their work tree shows on Today (work-tree, v0.42.0).
+ * and their work tree: whether it shows on Today (v0.42.0), its species and whether the team sees it (v0.44.0).
  * Agents have none.
  */
-export async function updateMyPreferences(actor: Actor, patch: { workdayStart?: string | null, singleKeyShortcuts?: boolean, showWorkTree?: boolean, theme?: string | null }) {
+export async function updateMyPreferences(actor: Actor, patch: { workdayStart?: string | null, singleKeyShortcuts?: boolean, showWorkTree?: boolean, treeSpecies?: TreeSpecies, shareWorkTree?: boolean, theme?: string | null }) {
   requirePerson(actor)
   if (actor.role === 'client') fail(403, 'forbidden')
   // Theme ids are stored lower case, as archiving and un-sharing compare them (a uuid may arrive in capitals).
   if (patch.theme) patch = { ...patch, theme: patch.theme.toLowerCase() }
-  const set = Object.fromEntries(Object.entries({ workdayStart: patch.workdayStart, singleKeyShortcuts: patch.singleKeyShortcuts, showWorkTree: patch.showWorkTree, theme: patch.theme }).filter(([, v]) => v !== undefined))
+  const set = Object.fromEntries(Object.entries({ workdayStart: patch.workdayStart, singleKeyShortcuts: patch.singleKeyShortcuts, showWorkTree: patch.showWorkTree, treeSpecies: patch.treeSpecies, shareWorkTree: patch.shareWorkTree, theme: patch.theme }).filter(([, v]) => v !== undefined))
   if (Object.keys(set).length) {
     await getDb().transaction(async (tx) => {
       // Checked and saved together, with the theme's row locked: archiving or un-sharing it at the same moment either
