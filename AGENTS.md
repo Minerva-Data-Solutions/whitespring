@@ -74,7 +74,7 @@ CONFIRMAT pel propietari (2026-11-09): **tot ha de ser operable per API i per ag
 | Monòlit modular, Docker Compose, primer desplegament Dokploy | CONFIRMAT (C05, C12) |
 | Drizzle ORM + driver `pg` + migracions versionades | INICIAL (regla `database-design`; ADR pendent) |
 | Better Auth **sense plugins** (ni `admin` ni `organization`); comptes, invitacions i primer admin amb codi propi | INICIAL ([tiquet 03](product/plans/primer-llancament/decisions/03-encaix-de-better-auth-amb-acces-per-invitacio.md), revisat a la implementació) |
-| Bun per instal·lar i compilar; **Node LTS** per al servidor de producció | INICIAL ([tiquet 02](product/plans/primer-llancament/decisions/02-versions-i-runtime-de-l-stack.md)) |
+| Bun per instal·lar i per als scripts; **Node LTS** per compilar Nuxt (menys memòria, v0.45.0) i per al servidor de producció | INICIAL ([tiquet 02](product/plans/primer-llancament/decisions/02-versions-i-runtime-de-l-stack.md)) |
 | DaisyUI 5 + Tailwind 4 (`@tailwindcss/vite`) | INICIAL (regla `nuxt-best-practices`) |
 | Un recurs Compose portable a Dokploy, servei one-shot `migrate` | INICIAL ([tiquet 08](product/plans/primer-llancament/decisions/08-desplegament-a-dokploy-amb-compose.md)) |
 | Fitxers en volum persistent privat; metadades i permisos a la BD | INICIAL (§2.2) |

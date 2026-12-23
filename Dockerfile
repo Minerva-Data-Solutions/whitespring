@@ -1,11 +1,15 @@
-# Build with Bun, run on Node LTS (decision: product/plans/primer-llancament/decisions/02-*.md)
-FROM oven/bun:1.4.4-slim AS build
+# Install with Bun, build and run on Node LTS (decision: product/plans/primer-llancament/decisions/02-*.md)
+# Nuxt builds on Node, not on Bun's runtime: that and leaving out the server's source maps (nuxt.config.ts) take the peak
+# from 6.7 GB to about 3 GB, so building on the machine that also serves the app does not starve it; `nice` leaves it
+# the CPU as well.
+FROM node:26.13.0-trixie-slim AS build
+COPY --from=oven/bun:1.4.4-slim /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /app
 ENV NUXT_TELEMETRY_DISABLED=1
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --ignore-scripts
 COPY . .
-RUN bunx nuxt prepare && bun run build
+RUN nice -n 19 node node_modules/nuxt/bin/nuxt.mjs prepare && nice -n 19 bun run build
 
 # Typst CLI (Apache-2.0), pinned and checked, for invoice and quote PDFs (accounting 09, accounting-invoicing OR-5).
 # Fetched and unpacked in a throwaway stage: only the static musl binary reaches the runtime image. Changing

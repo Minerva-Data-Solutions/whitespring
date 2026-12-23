@@ -42,6 +42,8 @@ export default defineNuxtConfig({
   app: {
     head: { htmlAttrs: { lang: 'ca' }, meta: [{ name: 'viewport', content: 'width=device-width, initial-scale=1' }] },
   },
+  // Nothing reads them in production (Node runs without `--enable-source-maps`) and they cost the build over 1 GB.
+  sourcemap: false,
   nitro: {
     // Build-time gzip and brotli copies of the static files (`/_nuxt/**`, `public/`): the server picks one by
     // `Accept-Encoding`, at no runtime cost. Rendered pages and API responses are not compressed here.
