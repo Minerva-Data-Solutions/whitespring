@@ -14,4 +14,4 @@ nom i cognom als avatars. **Fora:** pujar una foto, l'arbre a l'app de Mac.
 | Canvis | [changelog](changelog.md) |
 | Proves | [docs/verification.md](../../docs/verification.md) |
 
-**Estat:** en curs.
+**Estat:** publicada (2026-12-23), directament a `main`, release `v0.44.0`.

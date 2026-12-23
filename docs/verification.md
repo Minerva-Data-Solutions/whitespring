@@ -2,7 +2,7 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.44.0 — cinc espècies d'arbre i el bosc de l'equip (en curs)
+## v0.44.0 — cinc espècies d'arbre i el bosc de l'equip (publicada 2026-12-23)
 
 | Àmbit | Verificació | Resultat |
 |---|---|---|
@@ -18,6 +18,8 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 
 Les captures de la landing on surt l'arbre (`today`, `attention`) són les de la v0.43.0 amb l'arbre redibuixat amb el motor
 nou; la inicial de l'avatar hi continua sent una sola lletra.
+
+**Desplegament (2026-12-23):** Dokploy, 12 min (el normal és 1,5); migració `0062_tree_species` aplicada, `/ready` 200, `/team/trees` a l'OpenAPI i `401` sense sessió, `https://whitespring.app/` i `/en` 200. **Incident:** mentre es compilava la imatge, de les 11:49 a les 12:00 aproximadament, ni Whitespring ni Minervaly (mateix servidor) van respondre; el pas de Nitro va trigar 10 min 45 s. Es va recuperar sol en acabar la compilació, com el 2026-12-09.
 
 ## v0.43.0 — landing d'un dia i l'arbre amb detall (publicada 2026-12-16)
 
