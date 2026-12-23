@@ -2,7 +2,7 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.45.0 — qui hi ha darrere de cada avís, i agents més clars (en curs)
+## v0.45.0 — qui hi ha darrere de cada avís, i agents més clars (publicada 2026-12-23)
 
 | Àmbit | Verificació | Resultat |
 |---|---|---|
@@ -12,6 +12,8 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | Compilació | Etapa `build` del `Dockerfile` en un contenidor amb 3 GB de memòria: acaba bé, pic de 2,5 GB; amb 2 GB no n'hi ha prou | Mesurat |
 | Bateria | `bun run test` (1.528 en verd, 2 omeses), `bun run typecheck`, `bun run build`, `bun run check:docs` | En verd |
 | e2e | Només `notifications`, `navigation` i `work-tree`, en escriptori i mòbil (52 en verd, 5 omeses). La bateria completa no s'ha passat, per decisió del propietari | En verd |
+
+**Desplegament (2026-12-23):** Dokploy, 1 min 42 s; migració `0063_notice_actor`, `/ready` 200, el contracte nou a l'OpenAPI, landing 200. Amb la compilació nova, Minervaly ha respost 200 tota l'estona i Whitespring només ha parat uns segons, en reiniciar-se.
 
 ## v0.44.0 — cinc espècies d'arbre i el bosc de l'equip (publicada 2026-12-23)
 

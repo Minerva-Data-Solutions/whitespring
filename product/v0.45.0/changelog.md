@@ -1,6 +1,6 @@
 # Changelog — v0.45.0
 
-Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en curs**.
+Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **publicada** (2026-12-23).
 
 ## [0.45.0] — 2026-12-23
 

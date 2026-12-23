@@ -13,4 +13,4 @@ sortiran on ara hi ha les inicials).
 | Decisions | [docs/decisions.md](../../docs/decisions.md) |
 | Proves | [docs/verification.md](../../docs/verification.md) |
 
-**Estat:** en curs.
+**Estat:** publicada (2026-12-23), directament a `main`, release `v0.45.0`.
