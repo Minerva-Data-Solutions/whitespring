@@ -165,7 +165,7 @@ async function signOut() {
         <button type="button" class="btn btn-sm gap-2 hidden sm:inline-flex font-medium" :title="t('palette.title')" :aria-keyshortcuts="keyAria('mod+k')" @click="palette.show('search')"><AppIcon name="search" :size="16" /><span class="hidden md:inline">{{ t('palette.short') }}</span><span class="sr-only md:hidden">{{ t('palette.short') }}</span><kbd class="kbd kbd-xs">{{ keyLabel('mod+k') }}</kbd></button>
         <button type="button" class="btn btn-sm btn-square sm:hidden" :aria-label="t('palette.title')" :aria-keyshortcuts="keyAria('mod+k')" @click="palette.show('search')"><AppIcon name="search" :size="16" /></button>
         <button type="button" class="btn btn-sm max-md:btn-square md:gap-2 font-medium" :title="t('assistant.open')" :aria-keyshortcuts="keyAria('mod+j')" :aria-expanded="assistant.mode.value === 'full'" aria-haspopup="dialog" @click="assistant.toggleFull()"><AppIcon name="spark" :size="16" /><span class="hidden md:inline">{{ t('assistant.title') }}</span><span class="sr-only md:hidden">{{ t('assistant.title') }}</span><kbd class="kbd kbd-xs hidden md:inline-flex">{{ keyLabel('mod+j') }}</kbd></button>
-        <NotificationBell />
+        <NotificationBell :logo="settings?.logoUrl" />
       </header>
       <!-- Under the bar and always in view: no connection, or a new version (installable-app OR-3). -->
       <div class="sticky top-16 z-10"><ConnectionBanner /><NewVersionBanner /></div>

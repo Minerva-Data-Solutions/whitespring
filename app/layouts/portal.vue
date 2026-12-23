@@ -24,7 +24,7 @@ async function signOut() {
         <span class="truncate">{{ pub?.brandName ?? 'Whitespring' }}</span>
       </NuxtLink>
       <NuxtLink to="/portal/notifications" class="link text-sm shrink-0">{{ t('notify.title') }}</NuxtLink>
-      <NotificationBell base="/api/v1/portal" />
+      <NotificationBell base="/api/v1/portal" :logo="pub?.logoUrl" />
       <span class="text-sm muted hidden sm:inline">{{ me?.name }}</span>
       <button type="button" class="btn btn-ghost btn-sm gap-2 max-sm:btn-circle shrink-0" :aria-label="t('nav.signOut')" :title="t('nav.signOut')" @click="signOut"><AppIcon name="logout" :size="16" /><span class="max-sm:hidden">{{ t('nav.signOut') }}</span></button>
     </header>

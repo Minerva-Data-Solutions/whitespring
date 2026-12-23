@@ -154,7 +154,7 @@ export async function applyMove(tx: DbOrTx, actor: Actor, current: Project, area
   if (preview.to.kind === 'personal') await tx.delete(projectMembers).where(eq(projectMembers.projectId, current.id))
   // Never says where the project went: only its name, which they knew.
   for (const l of preview.losing.filter(x => x.openTasks > 0)) {
-    await notify(tx, { userId: l.userId, kind: 'project_moved', title: current.name, resourceType: 'project', resourceId: current.id, path: '/today', dedupeKey: `moved:${current.id}:${l.userId}:${now.toISOString()}` })
+    await notify(tx, { userId: l.userId, kind: 'project_moved', title: current.name, resourceType: 'project', resourceId: current.id, path: '/today', dedupeKey: `moved:${current.id}:${l.userId}:${now.toISOString()}`, actorId: actor.userId })
   }
   await audit(tx, actor, 'project.move', 'project', current.id, {
     from: preview.from.id, to: preview.to.id, unassignedTasks: unassigned, deletedBlocks: deleted, pausedRules: paused,

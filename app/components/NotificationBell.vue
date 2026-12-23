@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // In-app notifications. Messages are composed from i18n by kind; the server only stores the resource's name.
-interface Notice { id: string, kind: string, title: string, path: string, readAt: string | null, createdAt: string }
+interface Notice { id: string, kind: string, title: string, path: string, readAt: string | null, createdAt: string, /** Who did it (the team's bell only); null or absent = nobody: the company's logo. */ actor?: { name: string, kind: 'person' | 'agent' | 'client' } | null }
 
 // `base`: /api/v1/me for the team, /api/v1/portal for client users (portal-client 05).
-const props = withDefaults(defineProps<{ base?: string }>(), { base: '/api/v1/me' })
+const props = withDefaults(defineProps<{ base?: string, logo?: string | null }>(), { base: '/api/v1/me' })
 const { t } = useI18n()
 const me = useMe()
 const route = useRoute()
@@ -26,6 +26,9 @@ const { data: counted, refresh: recount } = await useFetch<{ unread: number }>(`
 const { unread, summon } = useNotificationBell()
 if (counted.value) unread.value = counted.value.unread
 watch(counted, (c) => { if (c) unread.value = c.unread })
+// A notice that arrives while the page is open gives the bell one short ring.
+const ringing = ref(false)
+watch(unread, (now, before) => { if (now > before) ringing.value = true })
 const refresh = () => Promise.all([relist(), recount()])
 // Unread first: the read ones follow under «Ja llegits» (two lists, so each is a plain list for a screen reader).
 const groups = computed(() => {
@@ -123,6 +126,8 @@ async function readAll() {
   await refresh()
 }
 const text = (n: Notice) => t(`notify.${n.kind}`, { title: n.title })
+// The name behind the avatar, or that nobody did it; the portal says neither (its notices come from the company).
+const byline = (n: Notice) => (n.actor === undefined ? '' : `${n.actor?.name ?? t('notify.automatic')} · `)
 const { when } = useFormat()
 const uid = useId()
 </script>
@@ -131,7 +136,7 @@ const uid = useId()
   <div ref="root" class="relative" @focusout="onFocusOut">
     <button ref="bell" type="button" class="btn btn-sm btn-square indicator" :aria-expanded="open" :aria-controls="`${uid}-panel`" @click="toggle">
       <span class="sr-only">{{ t('notify.open') }}</span>
-      <AppIcon name="bell" :size="18" />
+      <AppIcon name="bell" :size="18" :class="{ 'bell-ring': ringing }" @animationend="ringing = false" />
       <span v-if="unread" class="indicator-item badge badge-xs bg-[var(--tone-rose)] text-base-content num">{{ unread }}<span class="sr-only"> {{ t('notify.unread') }}</span></span>
     </button>
     <!-- A phone gets a sheet the width of the screen, under the header and above the tab bar. -->
@@ -156,15 +161,19 @@ const uid = useId()
             <p v-if="g.label" :id="`${uid}-${g.key}`" class="px-2 pt-3 pb-1 text-xs font-semibold muted border-t border-[var(--line)] mt-1">{{ g.label }}</p>
             <ul :aria-labelledby="g.label ? `${uid}-${g.key}` : undefined" :data-notice-group="g.key">
               <li
-                v-for="n in g.items" :key="n.id" class="flex items-stretch gap-1 notice-row"
+                v-for="n in g.items" :key="n.id" class="flex items-stretch gap-1 notice-row" :class="{ 'notice-held': swipe.id === n.id }"
                 :style="swipe.id === n.id && swipe.dx ? { transform: `translateX(${swipe.dx}px)` } : undefined"
                 @pointerdown="swipeStart($event, n)" @pointermove="swipeMove" @pointerup="swipeEnd(n)" @pointercancel="swipe.id = null; swipe.dx = 0"
               >
                 <button type="button" :data-notice="n.id" class="flex-1 min-w-0 text-left px-2 py-2.5 rounded-field hover:bg-base-200 focus-visible:bg-base-200 flex gap-2.5" @click="tap(n)">
-                  <span class="mt-1.5 w-2 h-2 rounded-full shrink-0" :class="n.readAt ? 'bg-transparent' : 'bg-primary'" :aria-label="n.readAt ? undefined : t('notify.unread')" />
+                  <span class="relative self-start shrink-0">
+                    <AvatarDot v-if="n.actor" :name="n.actor.name" :agent="n.actor.kind === 'agent'" size="md" />
+                    <CompanyDot v-else :logo="logo" />
+                    <span class="notice-dot absolute -top-0.5 -right-0.5 size-3 rounded-full bg-primary border-2 border-base-100" :class="{ 'notice-seen': n.readAt }" :aria-label="n.readAt ? undefined : t('notify.unread')" />
+                  </span>
                   <span class="flex-1 min-w-0">
                     <span class="block text-sm" :class="{ 'font-semibold': !n.readAt }">{{ text(n) }}</span>
-                    <span class="block text-meta muted">{{ when(n.createdAt) }}</span>
+                    <span class="block text-meta muted">{{ byline(n) }}{{ when(n.createdAt) }}</span>
                   </span>
                 </button>
                 <button

@@ -48,6 +48,7 @@ describe('client notices (portal-client 05)', () => {
     await publishUpdate(admin, up.id, up.version)
     for (const who of [carla, pere]) {
       const n = await portalNotifications(who, {})
+      expect(n[0]).not.toHaveProperty('actor') // never who in the team published it
       expect(n.map(x => [x.kind, x.title, x.path])).toEqual([['update_published', 'Setmana 1', `/portal/projects/${web.id}`]])
       expect(JSON.stringify(n)).not.toContain('INTERNAL')
     }

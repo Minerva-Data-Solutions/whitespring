@@ -192,7 +192,7 @@ async function notifyAgentMessage(threadId: string, agentId: string) {
     const [open] = await db.select({ id: notifications.id }).from(notifications)
       .where(and(eq(notifications.userId, p.userId), eq(notifications.kind, 'agent_message'), eq(notifications.resourceId, threadId), isNull(notifications.readAt)))
     if (open) continue
-    await notify(db, { userId: p.userId, kind: 'agent_message', title: `${a?.name ?? ''} · ${t!.title}`, resourceType: 'agent_thread', resourceId: threadId, path: `/conversations/${threadId}` })
+    await notify(db, { userId: p.userId, kind: 'agent_message', title: `${a?.name ?? ''} · ${t!.title}`, resourceType: 'agent_thread', resourceId: threadId, path: `/conversations/${threadId}`, actorId: agentId })
   }
 }
 

@@ -408,10 +408,10 @@ export async function proposalApprovers(id: string): Promise<string[]> {
 /** A new proposal: its title only, never the operations. */
 export async function notifyProposalReceived(id: string) {
   const db = getDb()
-  const [p] = await db.select({ title: proposals.title }).from(proposals).where(eq(proposals.id, id))
+  const [p] = await db.select({ title: proposals.title, proposedBy: proposals.proposedBy }).from(proposals).where(eq(proposals.id, id))
   if (!p) return
   for (const userId of await proposalApprovers(id)) {
-    await notify(db, { userId, kind: 'proposal_received', title: p.title, resourceType: 'proposal', resourceId: id, path: `/proposals/${id}`, dedupeKey: `proposal:${id}` })
+    await notify(db, { userId, kind: 'proposal_received', title: p.title, resourceType: 'proposal', resourceId: id, path: `/proposals/${id}`, dedupeKey: `proposal:${id}`, actorId: p.proposedBy })
   }
 }
 
@@ -424,5 +424,5 @@ export async function notifyProposalResolved(id: string) {
   const to = p.kind === 'agent' ? p.ownerId : p.proposedBy
   // Approved or rejected by the person it was for: nothing to tell. Expired or failed: they still learn it.
   if (!to || (to === p.decidedBy && (p.status === 'approved' || p.status === 'rejected')) || !(await recipient(to))) return
-  await notify(db, { userId: to, kind: 'proposal_resolved', title: p.title, resourceType: 'proposal', resourceId: id, path: `/proposals/${id}`, dedupeKey: `proposal:${id}:${p.status}` })
+  await notify(db, { userId: to, kind: 'proposal_resolved', title: p.title, resourceType: 'proposal', resourceId: id, path: `/proposals/${id}`, dedupeKey: `proposal:${id}:${p.status}`, actorId: p.decidedBy })
 }

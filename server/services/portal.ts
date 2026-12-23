@@ -171,7 +171,7 @@ export async function portalComment(actor: Actor, deliverableId: string, input: 
     const [d] = await tx.select({ projectId: deliverables.projectId, title: deliverables.title }).from(deliverables).where(eq(deliverables.id, deliverableId))
     await emitEvent(tx, actor, 'client_comment.created', d!.projectId, { resourceType: 'deliverable', resourceId: deliverableId, resourceTitle: d!.title, commentId: c!.id })
     return c!
-  }).then(async (c) => { await notifyClientComment(deliverableId); return c })
+  }).then(async (c) => { await notifyClientComment(deliverableId, actor.userId); return c })
 }
 
 /**
@@ -206,7 +206,7 @@ export async function portalDecide(actor: Actor, versionId: string, input: { dec
     await emitEvent(tx, actor, `deliverable.version.${input.decision}`, v!.projectId, { deliverableId: v!.deliverableId, deliverableTitle: v!.title, versionId, versionNumber: v!.number })
     return { id: d!.id, versionId, decision: input.decision, decidedAt: d!.decidedAt }
   })
-  await notifyVersionDecision(versionId, input.decision, result.id)
+  await notifyVersionDecision(versionId, input.decision, result.id, actor.userId)
   return result
 }
 
@@ -263,7 +263,7 @@ export async function portalCreateRequest(actor: Actor, projectId: string, input
     await emitEvent(tx, actor, 'client_request.created', projectId, { requestId: row!.id, kind: input.kind, title: input.title, status: 'new', createdByTeam: false })
     return { id: row!.id, status: 'new' as const, createdAt: row!.createdAt }
   })
-  await notifyRequestEvent(r.id, 'client_request', `request:${r.id}`)
+  await notifyRequestEvent(r.id, 'client_request', `request:${r.id}`, actor.userId)
   return r
 }
 
@@ -280,7 +280,7 @@ export async function portalReplyRequest(actor: Actor, id: string, input: { body
     await emitEvent(tx, actor, 'client_comment.created', r.projectId, { resourceType: 'client_request', resourceId: id, resourceTitle: req!.title, commentId: row!.id })
     return row!
   })
-  await notifyRequestEvent(id, 'client_request_reply', `reply:${c.id}`)
+  await notifyRequestEvent(id, 'client_request_reply', `reply:${c.id}`, actor.userId)
   return c
 }
 
@@ -381,7 +381,8 @@ export async function portalWithdrawDocument(actor: Actor, id: string) {
 
 export async function portalNotifications(actor: Actor, f: Parameters<typeof listNotifications>[1]) {
   await grantOf(actor)
-  return listNotifications(actor, f)
+  // Who published or answered stays inside: the portal shows the company, never a person of the team.
+  return (await listNotifications(actor, f)).map(({ actor: _by, ...notice }) => notice)
 }
 export async function portalUnreadNotifications(actor: Actor) {
   await grantOf(actor)

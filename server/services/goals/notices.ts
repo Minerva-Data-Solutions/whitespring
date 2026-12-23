@@ -32,6 +32,6 @@ export async function notifyGoalClosed(db: DbOrTx, closedBy: string, g: { id: st
   const people = await db.select({ id: user.id }).from(user)
     .where(and(eq(user.kind, 'person'), inArray(user.role, ['admin', 'member']), ne(user.id, closedBy), or(isNull(user.banned), eq(user.banned, false))))
   for (const p of people) {
-    await notify(db, { userId: p.id, kind: 'goal_closed', title: `${g.title} (${(OUTCOME[g.outcome] ?? g.outcome).toLowerCase()})`, resourceType: 'goal', resourceId: g.id, path: `/goals/${g.id}`, dedupeKey: `closed:${g.id}` })
+    await notify(db, { userId: p.id, kind: 'goal_closed', title: `${g.title} (${(OUTCOME[g.outcome] ?? g.outcome).toLowerCase()})`, resourceType: 'goal', resourceId: g.id, path: `/goals/${g.id}`, dedupeKey: `closed:${g.id}`, actorId: closedBy })
   }
 }

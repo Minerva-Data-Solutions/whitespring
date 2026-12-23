@@ -225,6 +225,8 @@ export const notifications = pgTable('notifications', {
   path: text('path').notNull(),
   /** Makes scheduled notifications idempotent (one digest per day, one alert per session). */
   dedupeKey: text('dedupe_key'),
+  /** Whoever did it (v0.45.0): a person, an agent or a client user; null = the installation itself (a schedule, a rule). */
+  actorId: text('actor_id').references(() => user.id, { onDelete: 'set null' }),
   readAt: ts('read_at'),
   createdAt: ts('created_at').notNull().defaultNow(),
 }, t => [

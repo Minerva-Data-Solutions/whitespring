@@ -1294,10 +1294,15 @@ export const UserListItem = z.object({
   canManageAccounting: n(z.boolean()).optional(),
 }).meta({ id: 'UserListItem' })
 const NotificationKind = z.enum(NOTIFICATION_KINDS)
-export const Notification = z.object({
+const NotificationBase = z.object({
   id, kind: NotificationKind, title: z.string().meta({ description: 'Name of the resource (task, deliverable), or the count for due_soon' }),
   resourceType: z.string(), resourceId: z.string(), path: z.string().meta({ description: 'App path to open' }), dedupeKey: n(z.string()), readAt: n(dt), createdAt: dt,
+})
+export const Notification = NotificationBase.extend({
+  actor: n(z.object({ name: z.string(), kind: z.enum(['person', 'agent', 'client']) })).meta({ description: 'Who did it; null when nobody did (a schedule, an automation rule)' }),
 }).meta({ id: 'Notification' })
+/** What a client user gets: no name of anyone in the team. */
+export const PortalNotification = NotificationBase.meta({ id: 'PortalNotification' })
 export const UnreadCount = z.object({ unread: z.number().int().min(0) }).meta({ id: 'UnreadCount' })
 export const NotificationPreferences = z.array(z.object({
   kind: NotificationKind, inApp: z.literal(true), email: z.boolean(),

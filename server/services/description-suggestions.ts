@@ -132,7 +132,7 @@ export async function suggestDescription(actor: Actor, input: { resource: Descri
     const to = await recipient(id.requestedBy)
     const [a] = await db.select({ name: user.name }).from(user).where(eq(user.id, actor.userId))
     if (to && (await sees(to, input.resource))) {
-      await notify(db, { userId: to.userId, kind: 'description_suggestion', title: `${a?.name ?? ''} · ${res.label}`, resourceType: input.resource.type, resourceId: input.resource.id, path: pathOf(res), dedupeKey: `suggestion:${id.id}` })
+      await notify(db, { userId: to.userId, kind: 'description_suggestion', title: `${a?.name ?? ''} · ${res.label}`, resourceType: input.resource.type, resourceId: input.resource.id, path: pathOf(res), dedupeKey: `suggestion:${id.id}`, actorId: actor.userId })
     }
   }
   return getSuggestion(actor, id.id, now)

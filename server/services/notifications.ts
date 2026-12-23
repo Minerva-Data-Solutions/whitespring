@@ -34,15 +34,19 @@ const sees = async (check: () => Promise<unknown>) => check().then(() => true, (
 
 export interface NotifyInput {
   userId: string, kind: NotificationKind, title: string, resourceType: string, resourceId: string, path: string, dedupeKey?: string
+  /** Whoever did it, shown beside the notice to the team; left out when nobody did (a schedule, an automation rule). */
+  actorId?: string | null
   /** Client notices use their own mail template (portal-client 05); these are its variables (never content). */
   clientMail?: { template: 'clientUpdate' | 'clientVersion' | 'clientReply', vars: Record<string, string> }
 }
+/** Who a notice is by: the person or agent acting, nobody when an automation rule runs as its creator. */
+export const doneBy = (actor: Pick<Actor, 'userId' | 'automation'>) => (actor.automation ? null : actor.userId)
 const isClientKind = (k: string) => (CLIENT_NOTIFICATION_KINDS as readonly string[]).includes(k)
 export const kindsFor = (actor: { role: string }) => (actor.role === 'client' ? CLIENT_NOTIFICATION_KINDS : TEAM_NOTIFICATION_KINDS) as readonly NotificationKind[]
 
 export async function notify(db: DbOrTx, n: NotifyInput) {
   const [row] = await db.insert(notifications).values({
-    userId: n.userId, kind: n.kind, title: n.title, resourceType: n.resourceType, resourceId: n.resourceId, path: n.path, dedupeKey: n.dedupeKey ?? null,
+    userId: n.userId, kind: n.kind, title: n.title, resourceType: n.resourceType, resourceId: n.resourceId, path: n.path, dedupeKey: n.dedupeKey ?? null, actorId: n.actorId ?? null,
   }).onConflictDoNothing().returning({ id: notifications.id })
   if (!row) return false
   const [pref] = await db.select({ email: notificationPreferences.email, push: notificationPreferences.push }).from(notificationPreferences)
@@ -66,11 +70,11 @@ export async function notifyTaskAssigned(actor: Actor, task: { id: string, title
   if (!task.assigneeId || task.assigneeId === actor.userId) return
   const to = await recipient(task.assigneeId)
   if (!to || !(await sees(() => requireVisibleTask(to, task.id)))) return
-  await notify(getDb(), { userId: to.userId, kind: 'task_assigned', title: task.title, resourceType: 'task', resourceId: task.id, path: `/projects/${task.projectId}?task=${task.id}` })
+  await notify(getDb(), { userId: to.userId, kind: 'task_assigned', title: task.title, resourceType: 'task', resourceId: task.id, path: `/projects/${task.projectId}?task=${task.id}`, actorId: doneBy(actor) })
 }
 
 /** A client commented on a deliverable: its project's owner, its creator and the team members who discussed it. */
-export async function notifyClientComment(deliverableId: string) {
+export async function notifyClientComment(deliverableId: string, authorId: string) {
   const db = getDb()
   const [d] = await db.select({ id: deliverables.id, title: deliverables.title, projectId: deliverables.projectId, createdBy: deliverables.createdBy, ownerId: projects.ownerId })
     .from(deliverables).innerJoin(projects, eq(projects.id, deliverables.projectId)).where(eq(deliverables.id, deliverableId))
@@ -80,7 +84,7 @@ export async function notifyClientComment(deliverableId: string) {
   for (const id of new Set([d.ownerId, d.createdBy, ...authors.map(a => a.id)])) {
     const to = await recipient(id)
     if (!to || !(await sees(() => requireVisibleProject(to, d.projectId)))) continue
-    await notify(db, { userId: id, kind: 'client_comment', title: d.title, resourceType: 'deliverable', resourceId: d.id, path: `/projects/${d.projectId}` })
+    await notify(db, { userId: id, kind: 'client_comment', title: d.title, resourceType: 'deliverable', resourceId: d.id, path: `/projects/${d.projectId}`, actorId: authorId })
   }
 }
 
@@ -88,7 +92,7 @@ export async function notifyClientComment(deliverableId: string) {
  * The client approved or asked for changes on a version: the project owner and whoever published it (if they can
  * still see the project). Only the deliverable's name and version number, never the comment.
  */
-export async function notifyVersionDecision(versionId: string, decision: 'approved' | 'changes_requested', decisionId: string) {
+export async function notifyVersionDecision(versionId: string, decision: 'approved' | 'changes_requested', decisionId: string, decidedBy: string) {
   const db = getDb()
   const [v] = await db.select({ number: deliverableVersions.number, publishedBy: deliverableVersions.publishedBy, deliverableId: deliverables.id, title: deliverables.title, projectId: deliverables.projectId, ownerId: projects.ownerId })
     .from(deliverableVersions).innerJoin(deliverables, eq(deliverables.id, deliverableVersions.deliverableId))
@@ -99,7 +103,7 @@ export async function notifyVersionDecision(versionId: string, decision: 'approv
     if (!to || !(await sees(() => requireVisibleProject(to, v.projectId)))) continue
     await notify(db, {
       userId: id, kind: decision === 'approved' ? 'version_approved' : 'version_changes_requested', title: `${v.title} v${v.number}`,
-      resourceType: 'deliverable', resourceId: v.deliverableId, path: `/projects/${v.projectId}`, dedupeKey: `decision:${decisionId}`,
+      resourceType: 'deliverable', resourceId: v.deliverableId, path: `/projects/${v.projectId}`, dedupeKey: `decision:${decisionId}`, actorId: decidedBy,
     })
   }
 }
@@ -108,7 +112,7 @@ export async function notifyVersionDecision(versionId: string, decision: 'approv
  * A client opened a request (owner) or replied to one (owner + team members who have written in it). Only the
  * request's title, never the message.
  */
-export async function notifyRequestEvent(requestId: string, kind: 'client_request' | 'client_request_reply', dedupeKey: string) {
+export async function notifyRequestEvent(requestId: string, kind: 'client_request' | 'client_request_reply', dedupeKey: string, authorId: string) {
   const db = getDb()
   const [r] = await db.select({ id: clientRequests.id, title: clientRequests.title, projectId: clientRequests.projectId, ownerId: projects.ownerId })
     .from(clientRequests).innerJoin(projects, eq(projects.id, clientRequests.projectId)).where(eq(clientRequests.id, requestId))
@@ -120,7 +124,7 @@ export async function notifyRequestEvent(requestId: string, kind: 'client_reques
   for (const id of new Set([r.ownerId, ...team])) {
     const to = await recipient(id)
     if (!to || !(await sees(() => requireVisibleProject(to, r.projectId)))) continue
-    await notify(db, { userId: id, kind, title: r.title, resourceType: 'client_request', resourceId: r.id, path: `/requests/${r.id}`, dedupeKey })
+    await notify(db, { userId: id, kind, title: r.title, resourceType: 'client_request', resourceId: r.id, path: `/requests/${r.id}`, dedupeKey, actorId: authorId })
   }
 }
 
@@ -135,7 +139,7 @@ export async function notifyClientFiles(projectId: string, uploaderId: string, n
   const to = await recipient(p.ownerId)
   if (!to || !(await sees(() => requireVisibleProject(to, projectId)))) return
   const bucket = Math.floor(now.getTime() / 600_000)
-  await notify(db, { userId: p.ownerId, kind: 'client_files', title: p.name, resourceType: 'project', resourceId: projectId, path: `/projects/${projectId}`, dedupeKey: `files:${projectId}:${uploaderId}:${bucket}` })
+  await notify(db, { userId: p.ownerId, kind: 'client_files', title: p.name, resourceType: 'project', resourceId: projectId, path: `/projects/${projectId}`, dedupeKey: `files:${projectId}:${uploaderId}:${bucket}`, actorId: uploaderId })
 }
 
 // ---- client notices (portal-client 05) ----------------------------------------------------------------------------
@@ -228,14 +232,18 @@ function ownNotices(db: DbOrTx, userId: string) {
 }
 
 export async function listNotifications(actor: Pick<Actor, 'userId'>, f: { unread?: boolean, limit?: number, order?: NoticeOrder }) {
-  return getDb().select({
+  const rows = await getDb().select({
     id: notifications.id, kind: notifications.kind, title: notifications.title, resourceType: notifications.resourceType,
     resourceId: notifications.resourceId, path: notifications.path, dedupeKey: notifications.dedupeKey, readAt: notifications.readAt, createdAt: notifications.createdAt,
-  }).from(notifications)
+    actorName: user.name, actorKind: user.kind, actorRole: user.role,
+  }).from(notifications).leftJoin(user, eq(user.id, notifications.actorId))
     .where(and(ownNotices(getDb(), actor.userId), f.unread ? isNull(notifications.readAt) : undefined))
     // unread_first (v0.36.3): the unread ones lead, then newest first inside each group; the limit cuts after ordering.
     .orderBy(...(f.order === 'unread_first' ? [sql`(${notifications.readAt} is null) desc`] : []), desc(notifications.createdAt), desc(notifications.id))
     .limit(Math.min(f.limit ?? 50, 200))
+  return rows.map(({ actorName, actorKind, actorRole, ...notice }) => ({
+    ...notice, actor: actorName === null ? null : { name: actorName, kind: actorRole === 'client' ? 'client' as const : actorKind! },
+  }))
 }
 
 /**

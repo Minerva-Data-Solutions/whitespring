@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { addDays } from '../shared/utils/tz'
 import { getDb } from '../server/database'
 import { emailOutbox, notifications, timeEntries } from '../server/database/schema'
+import { createAgent, updateAgent } from '../server/services/agents'
 import { createArea, setAreaMember } from '../server/services/areas'
 import { inviteClientUser } from '../server/services/client-access'
 import { saveClient } from '../server/services/clients'
@@ -42,7 +43,7 @@ describe('OR-2 notifications', () => {
     const { admin, ana, outsider, project } = await team()
     const t = await createTask(admin, project.id, { title: 'Design the logo', assigneeId: ana.userId })
     const [n] = await listNotifications(ana, {})
-    expect(n).toMatchObject({ kind: 'task_assigned', title: 'Design the logo', resourceType: 'task', resourceId: t.id, readAt: null })
+    expect(n).toMatchObject({ kind: 'task_assigned', title: 'Design the logo', resourceType: 'task', resourceId: t.id, readAt: null, actor: { name: 'Admin', kind: 'person' } })
     await createTask(admin, project.id, { title: 'Mine', assigneeId: admin.userId })
     expect(await kinds(admin.userId)).toEqual([])
     await createTask(admin, project.id, { title: 'SECRET', assigneeId: outsider.userId })
@@ -50,6 +51,23 @@ describe('OR-2 notifications', () => {
     const t2 = await createTask(admin, project.id, { title: 'Later' })
     await updateTask(admin, t2.id, t2.version, { assigneeId: ana.userId })
     expect(await kinds(ana.userId)).toEqual(['task_assigned', 'task_assigned'])
+  })
+
+  it('says who did it: a person, an agent by its current name, a client, or nobody for a schedule or a rule', async () => {
+    const { admin, ana, project } = await team()
+    const by = async () => (await listNotifications(ana, {}))[0]!.actor
+    const { agent } = await createAgent(admin, { name: 'Franky', scope: 'write', expiresInDays: null })
+    await setAreaMember(admin, project.areaId, agent.id, true)
+    const bot = await loadActor(agent.id)
+    await createTask(bot, project.id, { title: 'By an agent', assigneeId: ana.userId })
+    expect(await by()).toEqual({ name: 'Franky', kind: 'agent' })
+    await updateAgent(admin, agent.id, { name: 'Robin' })
+    expect(await by()).toEqual({ name: 'Robin', kind: 'agent' })
+    await createTask({ ...admin, automation: { ruleId: 'x' } }, project.id, { title: 'By a rule', assigneeId: ana.userId })
+    expect(await by()).toBeNull()
+    await createTask(admin, project.id, { title: 'Due', assigneeId: ana.userId, dueDate: addDays(new Date().toISOString().slice(0, 10), 1) })
+    await runDueDigest()
+    expect((await listNotifications(ana, {})).find(n => n.kind === 'due_soon')!.actor).toBeNull()
   })
 
   it('client comment: notifies the project owner and internal participants of that deliverable who still see it', async () => {

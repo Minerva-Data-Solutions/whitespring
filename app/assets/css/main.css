@@ -986,9 +986,9 @@ button.sk-key[aria-pressed="true"] { outline: 3px solid var(--focus); outline-of
 }
 @media (min-width: 640px) { @starting-style { .task-sheet[open] { translate: 1.5rem 0; } } }
 /* Menus and popovers grow from the edge they hang from. */
-.today-popover, .plan-quick, .att-panel, [data-board-menu] { transform-origin: top left; transition: scale var(--dur-quick) var(--ease-out), translate var(--dur-quick) var(--ease-out), opacity 40ms linear; } /* opaque before the text below shows through */
-.today-popover, .att-panel, [data-board-menu] { transform-origin: top right; } /* these hang from the right edge of their button */
-@starting-style { .today-popover, .plan-quick, .att-panel, [data-board-menu] { scale: .97; translate: 0 -4px; opacity: 0; } }
+.today-popover, .plan-quick, .att-panel, .popover.menu, [data-notice-panel], [data-board-menu] { transform-origin: top left; transition: scale var(--dur-quick) var(--ease-out), translate var(--dur-quick) var(--ease-out), opacity 40ms linear; } /* opaque before the text below shows through */
+.today-popover, .att-panel, [data-notice-panel], [data-board-menu] { transform-origin: top right; } /* these hang from the right edge of their button */
+@starting-style { .today-popover, .plan-quick, .att-panel, .popover.menu, [data-notice-panel], [data-board-menu] { scale: .97; translate: 0 -4px; opacity: 0; } }
 /* The attention list sits over a dense list: it only grows into place, opaque from the first frame. */
 @starting-style { .att-panel { opacity: 1; } }
 /* DaisyUI's own dropdowns already fade and grow from .95; they take the same time and curve. */
@@ -1000,12 +1000,30 @@ button.sk-key[aria-pressed="true"] { outline: 3px solid var(--focus); outline-of
 .btn { transition: transform .08s, box-shadow .08s, background-color var(--dur-quick) ease, border-color var(--dur-quick) ease; }
 /* A progress bar fills to its new value instead of jumping. */
 .meter-fill, .owed-bar > * { transition: width var(--dur-panel) var(--ease-out), background-color var(--dur-pop) ease; }
+/* A notice that is read loses its dot instead of blinking out, and a row let go half-way glides back under the finger. */
+.notice-dot { transition: scale var(--dur-pop) var(--ease-out), opacity var(--dur-pop) var(--ease-out); }
+.notice-seen { scale: .6; opacity: 0; }
+.notice-row:not(.notice-held) { transition: transform var(--dur-pop) var(--ease-out); }
+/* A new notice while the page is open: the bell swings once, from where it hangs. */
+.bell-ring { transform-origin: 50% 10%; animation: bell-ring 600ms var(--ease-out); }
+@keyframes bell-ring { 20% { rotate: 14deg; } 45% { rotate: -10deg; } 70% { rotate: 5deg; } }
+/* A toast leaves towards the edge it lives on. */
+.toast-leave-active { transition: opacity var(--dur-quick) var(--ease-out), translate var(--dur-quick) var(--ease-out); }
+.toast-leave-to { opacity: 0; translate: 0 .5rem; }
+/* What a disclosure opens (an agent's settings, a form) settles into place from its button. */
+.unfold { transition: opacity var(--dur-pop) var(--ease-out), translate var(--dur-pop) var(--ease-out); }
+@starting-style { .unfold { opacity: 0; translate: 0 -6px; } }
+/* The team's forest, opened now and then: its trees come up one after another (`--i`, at most a third of a second). */
+.forest-tree { transition: opacity 300ms var(--ease-out) calc(min(var(--i), 8) * 40ms), translate 300ms var(--ease-out) calc(min(var(--i), 8) * 40ms); }
+@starting-style { .forest-tree { opacity: 0; translate: 0 10px; } }
 /* Switching theme: the old page crosses over to the new one in 200 ms (AppearanceSettings › fadeTheme). */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 200ms; animation-timing-function: var(--ease-drawer); }
 @media (prefers-reduced-motion: reduce) {
-  .modal, :is(.modal.modal-open, .modal[open], .modal:target), .modal-box, .task-sheet[open], .task-sheet[open]::backdrop, .today-popover, .plan-quick, .att-panel, [data-board-menu],
+  .modal, :is(.modal.modal-open, .modal[open], .modal:target), .modal-box, .task-sheet[open], .task-sheet[open]::backdrop, .today-popover, .plan-quick, .att-panel, .popover.menu, [data-notice-panel], [data-board-menu],
+  .notice-dot, .notice-row, .toast-leave-active, .unfold, .forest-tree,
   :root, .today-now, .status-pill, .pick-on, .nav-item, .nav-tab, .badge, .meter-fill, .owed-bar > *, .tl-b, .btn, .dropdown-content { transition: none !important; }
   .modal-box { scale: none; translate: none; }
+  .bell-ring { animation: none; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 

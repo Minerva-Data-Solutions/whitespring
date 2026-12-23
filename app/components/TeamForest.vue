@@ -36,7 +36,7 @@ defineExpose({ open })
       <div v-else-if="!trees && status !== 'success'" class="skeleton h-72 w-full" />
       <EmptyState v-else-if="!trees?.length" icon="clients" :title="t('team.forest.empty')" :text="t('team.forest.emptyText')" />
       <ol v-else class="forest grid gap-x-2 gap-y-8 rounded-box border border-(--edge) p-4">
-        <li v-for="{ person, me, tree } in trees" :key="person.id" class="flex flex-col items-center text-center min-w-0">
+        <li v-for="({ person, me, tree }, i) in trees" :key="person.id" :style="{ '--i': i }" class="forest-tree flex flex-col items-center text-center min-w-0">
           <LazyTreePicture :tree="tree" :same-scale="1" class="w-full h-44" />
           <AvatarDot :name="person.name" size="xl" class="mt-2" />
           <p class="mt-2 font-semibold break-words max-w-full">{{ person.name }}<span v-if="me" class="font-normal muted">{{ ` ${t('team.you')}` }}</span></p>
