@@ -13,4 +13,4 @@ sense xarxa no es desa res.
 | Decisions | [docs/decisions.md](../../docs/decisions.md) |
 | Proves | [docs/verification.md](../../docs/verification.md) |
 
-**Estat:** en curs (2026-12-23).
+**Estat:** publicada (2026-12-23), directament a `main`, release `v0.46.0`.

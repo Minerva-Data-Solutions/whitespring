@@ -2,7 +2,7 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.46.0 — tot immediat (en curs)
+## v0.46.0 — tot immediat (publicada 2026-12-23)
 
 | Àmbit | Verificació | Resultat |
 |---|---|---|
@@ -12,6 +12,8 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | Bateria | `bun run test` (1.540 en verd, 2 omeses), `bun run typecheck`, `bun run build`, `bun run check:docs` | En verd |
 | e2e | La bateria completa no s'ha acabat, per decisió del propietari: aturada a 429 de 1.537, sense cap error (totes les pantalles en clar, una part en fosc). Després, només les tocades: avisos, taulers, llista de tasques, Avui, clients, navegació, errors de càrrega, connexió, sense xarxa, esborranys, despeses i arbre | En verd. Han trobat que una targeta moguda perdia el focus; corregit. Tres proves s'han ajustat: una buscava «Equip» i des de la v0.44.0 hi ha dos botons que ho diuen; les altres dues depenien del temps |
 | Velocitat | Vegeu les xifres i com s'han mesurat al [changelog](../product/v0.46.0/changelog.md) | Mesurat |
+
+**Desplegament (2026-12-23):** Dokploy, 1 min 33 s; cap migració, `/ready` 200, pàgines, API i landing comprimides (la pàgina d'entrada passa de 7,8 a 2,5 kB), els 46 fitxers de la pàgina d'entrada 200. Minervaly ha respost 200 tota l'estona i Whitespring ha parat entre 15 i 35 segons, en reiniciar-se.
 
 ## v0.45.0 — qui hi ha darrere de cada avís, i agents més clars (publicada 2026-12-23)
 
