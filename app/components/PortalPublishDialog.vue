@@ -47,7 +47,7 @@ async function publish() {
 </script>
 
 <template>
-  <PortalDialog :title="t(canPublish ? 'portalTeam.review' : 'portalTeam.drafts')" :lead="t(canPublish ? 'portalTeam.reviewLead' : 'portalTeam.onlyPublishers')" @close="emit('close')">
+  <PortalDialog :title="t(canPublish ? 'portalTeam.review' : 'portalTeam.drafts')" :lead="canPublish ? t('portalTeam.reviewLead') : portal.eligible ? t('portalTeam.onlyPublishers') : undefined" @close="emit('close')">
     <p v-if="!drafts.length" class="text-sm muted">{{ t('portalTeam.noDrafts') }}</p>
     <button v-if="canPublish && mine.length > 1 && !onlyMine" type="button" class="btn btn-xs self-start pointer-coarse:h-11" @click="ticks.start(mine)">{{ t('portalTeam.pickMine', { n: mine.length }) }}</button>
     <ul class="flex flex-col divide-y divide-[var(--line)] border-y border-[var(--line)]">

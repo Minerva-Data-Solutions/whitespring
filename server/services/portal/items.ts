@@ -13,6 +13,7 @@ import { audit } from '../audit'
 import { fail } from '../errors'
 import { renderMarkdown } from '../markdown'
 import { cutText } from '../../../shared/utils/cut-text'
+import { SNAPSHOT_TEXT_MAX } from '../../../shared/utils/portal-drafts'
 import { requireContact } from './contact'
 import { deleteDraftVersion, numbering, publishedVersions, versionFiles } from './versions'
 
@@ -235,7 +236,7 @@ const update: ItemKind = {
       .where(and(eq(projectUpdates.id, id), eq(projectUpdates.projectId, project.id), eq(projectUpdates.status, 'draft'), revision === undefined ? undefined : eq(projectUpdates.version, revision))).returning()
     if (!u) return null
     await audit(tx, actor, 'update.publish', 'project_update', id, { projectId: project.id })
-    return { snapshot: { title: u.title?.trim() || ca.mail.itemUpdate, text: cutText(u.body, 280), previous: null } }
+    return { snapshot: { title: u.title?.trim() || ca.mail.itemUpdate, text: cutText(u.body, SNAPSHOT_TEXT_MAX), previous: null } }
   },
   discard: discardRow(projectUpdates),
   async withdraw({ tx, actor, project }, id, revision) {

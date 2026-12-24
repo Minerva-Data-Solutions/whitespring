@@ -93,7 +93,7 @@ function writes(e: Editing, d: PortalDraft) {
   if (e.dialog === 'ask') return d.id === e.askId
   if (e.dialog === 'link') return d.id === e.link?.id
   if (e.dialog === 'editor') return e.kind === 'info' ? d.kind === 'info' : d.id === e.draft?.id
-  return d.kind === e.dialog && d.mine
+  return d.kind === e.dialog
 }
 async function saved() {
   const editor = open.value as Editing
@@ -211,7 +211,11 @@ const halfButton = 'btn btn-sm join-item flex-1 pointer-coarse:h-11'
       <p class="text-sm">{{ t(clientId ? 'portalTeam.noPortalPersonal' : 'portalTeam.noPortalNoClient') }}</p>
       <NuxtLink :to="{ query: { tab: 'settings' } }" class="btn btn-sm pointer-coarse:h-11">{{ t('portalTeam.toSettings') }}</NuxtLink>
     </div>
-    <!-- A project that lost its client or moved to a personal area keeps what it had. -->
+    <!-- A project that lost its client or moved to a personal area keeps what it had, drafts and past publications included. -->
+    <div v-if="drafts.length || history.items.length" class="flex flex-wrap gap-2">
+      <button v-if="drafts.length" type="button" class="btn btn-sm pointer-coarse:h-11" @click="startReview">{{ t('portalTeam.seeDrafts') }} ({{ drafts.length }})</button>
+      <button v-if="history.items.length" type="button" class="btn btn-sm pointer-coarse:h-11" @click="open = { dialog: 'history' }">{{ t('portalTeam.history') }}</button>
+    </div>
     <PortalTurns v-if="portal.done.length" class="max-w-md" :portal="portal" @act="act" @open="openDone" @file="id => open = { dialog: 'file', id }" @documents="open = { dialog: 'documents' }" @requests="open = { dialog: 'requests' }" />
   </div>
   <PortalSetup
@@ -310,7 +314,7 @@ const halfButton = 'btn btn-sm join-item flex-1 pointer-coarse:h-11'
     <PortalAskDialog v-else-if="open?.dialog === 'ask'" :project-id="projectId" :ask="asks.find(a => a.id === (open as { askId?: string }).askId)" :readers="readers" @close="closeEditor" @saved="saved" />
     <PortalVersionDialog v-else-if="open?.dialog === 'version'" :project-id="projectId" :deliverable="editing.deliverable" :draft="editing.draft" @close="closeEditor" @saved="saved" />
     <PortalPublishDialog
-      v-else-if="open?.dialog === 'review'" :project-id="projectId" :portal="portal" :can-publish="canPublish" :ticks="ticks"
+      v-else-if="open?.dialog === 'review'" :project-id="projectId" :portal="portal" :can-publish="canPublish && portal.eligible" :ticks="ticks"
       @close="close" @edit="d => edit(d, true)" @discard="discardDraft" @copy="id => copy(id, true)" @published="published" @stale="reload"
     />
     <PortalMilestonesDialog v-else-if="open?.dialog === 'milestone'" :project-id="projectId" @close="closeEditor" @saved="saved" />

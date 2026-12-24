@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { draftKey, keptTicks, preselectedDrafts, stateOf } from '../shared/utils/portal-drafts'
 
 const draft = (id: string, extra: { mine?: boolean, revision?: number, newerPublished?: number | null } = {}) => ({ kind: 'update', id, revision: 1, mine: true, ...extra })
-const about = (kind: 'info' | 'contact', text: string, authorName: string, revision: number) => ({ kind, id: 'project', title: '', text, authorName, revision })
+const about = (kind: 'info' | 'contact', text: string, authorName: string, revision: number) => ({ kind, id: 'project', title: '', text, authorName, revision, mine: authorName === 'Ana' })
 const [a, b, c] = [draft('a'), draft('b', { mine: false }), draft('c')]
 const ticked = (...drafts: Parameters<typeof stateOf>[0][]) => new Map(drafts.map(d => [draftKey(d), stateOf(d)]))
 
@@ -30,6 +30,14 @@ describe('H2 a tick holds for what was looked at', () => {
   it('a draft somebody else changed loses it and is named; the one this person saved keeps it', () => {
     const [mine, theirs] = [draft('a', { revision: 2 }), draft('b', { revision: 2 })]
     expect(keptTicks([mine, theirs], ticked(a, b), d => d.id === 'a')).toEqual({ kept: ticked(mine), moved: [draftKey(b)] })
+  })
+
+  it('a colleague\'s change on top of what this person has just saved is not taken for theirs', () => {
+    const own = () => true
+    expect(keptTicks([draft('a', { revision: 3 })], ticked(a), own)).toEqual({ kept: new Map(), moved: [draftKey(a)] })
+    const before = about('info', 'La botiga', 'Ana', 3)
+    expect(keptTicks([about('info', 'La botiga nova', 'Ana', 4)], ticked(before), own).moved).toEqual([])
+    expect(keptTicks([about('info', 'Una altra', 'Marc', 5)], ticked(before), own).moved).toEqual(['info:project'])
   })
 
   it('the project\'s sentence, discarded and written again by a colleague, does not inherit it', () => {

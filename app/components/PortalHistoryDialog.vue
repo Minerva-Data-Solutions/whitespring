@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // «Què s'ha publicat»: what went out, who did it and what the client sees now; publishers take one thing back.
 // Versions also say what they are, and go on from here (client-portal OR-2).
+import { SNAPSHOT_TEXT_MAX } from '#shared/utils/portal-drafts'
 import { PORTAL_KIND_ICONS, listNames, nextNumber, withdrawalText, type PortalEntry, type PortalHistory, type ProjectPortalView, type TeamDeliverable } from '~/utils/portal-team'
 
 const props = defineProps<{ projectId: string, portal: ProjectPortalView, history: PortalHistory, files: TeamDeliverable[], canPublish: boolean }>()
@@ -34,6 +35,15 @@ watch(() => props.history, async (history) => {
   catch (err) { toasts.error(err) }
   older.value = pages
 })
+
+/** Cut at the limit, or one unit short of it not to break a character. */
+const isStart = (text: string) => text.length >= SNAPSHOT_TEXT_MAX - 1
+/** The whole text of news items, by id: the history keeps only how each one starts. */
+const whole = ref<Record<string, string>>({})
+async function readWhole() {
+  try { whole.value = Object.fromEntries((await $fetch<{ id: string, body: string }[]>(`/api/v1/projects/${props.projectId}/updates` as string)).map(u => [u.id, u.body])) }
+  catch (err) { toasts.error(err) }
+}
 
 const fileOf = (deliverableId: string) => props.files.find(d => d.id === deliverableId)
 const readers = computed(() => props.portal.readers.map(r => r.name))
@@ -89,7 +99,10 @@ async function saveDate(e: PortalEntry) {
               <template v-else-if="e.state !== 'published'"> · {{ t(`portalTeam.${e.state}`) }}</template>
             </p>
           </div>
-          <p v-if="e.kind === 'update' && e.text" class="text-sm whitespace-pre-line" :class="{ muted: e.state !== 'published' }">{{ e.text }}</p>
+          <template v-if="e.kind === 'update' && e.text">
+            <p class="text-sm whitespace-pre-line" :class="{ muted: e.state !== 'published' }">{{ whole[e.id] ?? e.text }}{{ !whole[e.id] && isStart(e.text) ? '…' : '' }}</p>
+            <button v-if="!whole[e.id] && isStart(e.text)" type="button" class="btn btn-xs self-start pointer-coarse:h-11" @click="readWhole">{{ t('portalTeam.readWhole') }}<span class="sr-only">: {{ name(e) }}</span></button>
+          </template>
           <template v-if="e.version">
             <PortalVersionFacts class="text-meta" :title="name(e)" :url="e.version.url" :file="e.version.file" :approval-requested="e.version.approvalRequested" :due-date="e.version.dueDate" />
             <form v-if="dating === e.id" v-submit="() => saveDate(e)" class="flex flex-wrap items-end gap-2">

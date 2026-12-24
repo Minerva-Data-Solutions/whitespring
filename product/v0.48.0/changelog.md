@@ -52,6 +52,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **planificada**.
 - La pestanya «Portal» del client fa menys consultes amb molts projectes.
 - Els diàlegs de publicar i d'obrir avisen quan hi ha més de 50 canvis triats.
 - L'ajuda de dreceres (`?`) ja no fa saltar un avís intern en carregar les pàgines de l'equip.
+- Un projecte sense portal (sense client o personal) conserva a la vista els esborranys i el que s'havia publicat.
+- «Què s'ha publicat» deixa llegir sencera una novetat llarga, també si s'ha retirat.
 - Un esborrany que algú altre canvia mentre revises perd la marca i t'ho diu: no es publica sense haver-lo mirat.
 - Respondre en un fitxer mentre algú l'arxiva ja no perd l'avís: surt quan el fitxer torna.
 - La llista de converses diu si la versió aprovada s'ha retirat, i els missatges i les decisions s'ordenen amb un sol rellotge.
