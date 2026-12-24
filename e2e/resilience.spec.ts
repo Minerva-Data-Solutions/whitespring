@@ -335,7 +335,7 @@ test.describe('client portal', () => {
     await page.goto('/portal')
     await ready(page)
     await failing(page, `**/api/v1/portal/projects/${state.projectId}/deliverables`)
-    await go(page, `/portal/projects/${state.projectId}`)
+    await go(page, `/portal/projects/${state.projectId}/files`)
     const section = page.locator('section', { has: page.getByRole('heading', { name: 'Lliurables' }) })
     await expect(section.getByRole('alert')).toBeVisible()
     await expect(section.getByText('Torna-ho a provar')).toBeVisible()

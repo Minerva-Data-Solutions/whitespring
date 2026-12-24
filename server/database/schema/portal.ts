@@ -1,6 +1,6 @@
 // Client portal access (v0.3.0). A client user belongs to one client account (MVP). Revoking keeps the row.
 import { sql } from 'drizzle-orm'
-import { boolean, char, check, date, index, integer, jsonb, pgTable, primaryKey, text, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { boolean, char, check, date, index, integer, jsonb, pgTable, primaryKey, text, unique, uniqueIndex, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
 import { user } from './auth'
 import { stamps, ts } from './columns'
 import { clientAccounts, projects, tasks } from './work'
@@ -310,8 +310,34 @@ export interface PublicationSnapshot {
   shared?: boolean
 }
 
+/**
+ * Fixed links of a project's home (client-portal OR-4): draft → published → withdrawn. A published one never changes:
+ * editing it prepares another row that replaces it (`replacesId`), and publishing that one retires this one.
+ */
+export const projectLinks = pgTable('project_links', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id').notNull().references(() => projects.id),
+  title: text('title').notNull(),
+  url: text('url').notNull(),
+  position: integer('position').notNull(),
+  status: text('status', { enum: ['draft', 'published', 'withdrawn'] }).notNull().default('draft'),
+  replacesId: uuid('replaces_id').references((): AnyPgColumn => projectLinks.id),
+  authorId: text('author_id').notNull().references(() => user.id),
+  publishedAt: ts('published_at'),
+  publishedBy: text('published_by').references(() => user.id),
+  withdrawnAt: ts('withdrawn_at'),
+  withdrawnBy: text('withdrawn_by').references(() => user.id),
+  version: integer('version').notNull().default(1),
+  ...stamps(),
+}, t => [
+  index('project_links_project').on(t.projectId, t.position),
+  uniqueIndex('project_links_one_replacement').on(t.replacesId).where(sql`${t.status} = 'draft'`),
+  check('project_links_status', sql`${t.status} in ('draft', 'published', 'withdrawn')`),
+  check('project_links_published_has_author', sql`${t.status} = 'draft' or (${t.publishedAt} is not null and ${t.publishedBy} is not null)`),
+])
+
 /** What can reach the portal (services/portal/items.ts). */
-export const PORTAL_KINDS = ['info', 'update', 'version', 'milestone', 'contact', 'ask'] as const
+export const PORTAL_KINDS = ['info', 'update', 'version', 'milestone', 'contact', 'ask', 'link'] as const
 export type PortalKind = typeof PORTAL_KINDS[number]
 
 export const portalPublicationItems = pgTable('portal_publication_items', {

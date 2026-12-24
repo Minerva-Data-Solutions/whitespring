@@ -23,7 +23,7 @@ async function send() {
 
 <template>
   <div class="flex flex-col gap-4 sm:gap-6">
-    <NuxtLink v-if="r" :to="`/portal/projects/${r.projectId}`" class="link link-hover text-sm font-medium w-fit inline-flex items-center gap-1"><AppIcon name="back" :size="16" />{{ t('portal.back') }}</NuxtLink>
+    <NuxtLink v-if="r" :to="`/portal/projects/${r.projectId}/conversations`" class="link link-hover text-sm font-medium w-fit inline-flex items-center gap-1"><AppIcon name="back" :size="16" />{{ t('portal.nav.chat') }}</NuxtLink>
     <PageError v-if="error" :error="error" @retry="refresh()" />
     <template v-else-if="r">
       <div class="flex flex-wrap items-center gap-2">

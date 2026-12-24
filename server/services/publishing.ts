@@ -8,7 +8,7 @@ import { requireInternal, requirePublisher, type Actor } from './access/actor'
 import { audit } from './audit'
 import { fail, notFound } from './errors'
 import { requireVisibleProject } from './projects'
-import { requireContact } from './portal/items'
+import { requireContact } from './portal/contact'
 import { publishOne } from './portal/publications'
 
 export type ClientStatus = typeof CLIENT_STATUSES[number]

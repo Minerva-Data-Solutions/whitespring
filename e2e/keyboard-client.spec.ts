@@ -48,11 +48,13 @@ test('client, keyboard only: approve a version, open a request, attach a file', 
   }
   await expect(page.getByRole('heading', { name: /^Has aprovat/ })).toBeVisible()
 
+  // From the project's home, «Escriu-nos» opens the form of a new message.
   await page.goto(`/portal/projects/${creds.projectId}`)
   await page.waitForLoadState('networkidle')
   await hydrated(page)
-  await tabTo(page, el => el.text === 'Nova sol·licitud')
+  await tabTo(page, el => el.text === 'Escriu-nos')
   await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/conversations/)
   await tabTo(page, el => el.tag === 'INPUT' && el.type === 'radio')
   await page.keyboard.press('ArrowRight') // radio group: question → change
   await tabTo(page, el => el.tag === 'INPUT' && el.type !== 'radio')

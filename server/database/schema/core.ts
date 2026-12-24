@@ -30,6 +30,8 @@ export const instanceSettings = pgTable('instance_settings', {
   /** Terms of use and privacy text (Markdown) shown at /legal and linked from the portal and the invitation page. */
   legalText: text('legal_text'),
   legalUpdatedAt: ts('legal_updated_at'),
+  /** Shown to a client on a finished project without a valid contact person (client-portal B37); null = none. */
+  supportEmail: text('support_email'),
   /** Installed app (installable-app 07): optional short name under the icon; null = the brand name. */
   appShortName: text('app_short_name'),
   /** Content hash of the uploaded app icon (PNG files in `FILES_DIR/app-icon/`); null = the neutral Whitespring mark. */

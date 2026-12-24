@@ -1,7 +1,7 @@
 // What the team asks the client for and what comes back (v0.48.0, client-portal B14–B17). Publishing, discarding and
 // withdrawing an ask go through publications.ts like everything else the client sees. A response is a text or a group
 // of files; the team sees nothing of it until it is sent.
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { getRequestHeader, type H3Event } from 'h3'
 import type { Readable } from 'node:stream'
@@ -17,19 +17,16 @@ import { onceByKey } from '../idempotency'
 import { readFilePart } from '../multipart'
 import { notifyAskAnswered } from '../notifications'
 import { requireVisibleProject } from '../projects'
-import { grantOf, requireOpenProject, visibleProjectOr404, type Grant } from './access'
+import { grantOf, isClosed, requireOpenProject, visibleProjectOr404, type Grant } from './access'
 import { recordClientFile } from './client-files'
 import { withdrawPortalItem } from './publications'
-import { answerLooked } from './sent'
+import { answerLooked, isSent } from './sent'
 
 export const ANSWER_FILES_MAX = 30
 export const UNSENT_ANSWER_HOURS = 24
 /** What `photos` takes, by the type found in the bytes. */
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
 const takesText = (kind: AskKind) => kind === 'text' || kind === 'answer'
-
-/** A response the other side can see: sent and not taken back. */
-const isSent = and(isNotNull(clientAskAnswers.submittedAt), isNull(clientAskAnswers.withdrawnAt))!
 
 const filesOfAnswers = (db: DbOrTx, answerIds: string[]) => answerIds.length
   ? db.select({
@@ -159,22 +156,26 @@ export async function portalAsks(actor: Actor, projectId: string) {
   const a = await grantOf(actor)
   await visibleProjectOr404(a, projectId)
   const db = getDb()
-  const [project] = await db.select({ status: projects.status }).from(projects).where(eq(projects.id, projectId))
-  const closed = project!.status === 'completed' || project!.status === 'archived'
+  const [project] = await db.select({ closed: isClosed }).from(projects).where(eq(projects.id, projectId))
   const asks = await db.select().from(clientAsks).where(and(eq(clientAsks.projectId, projectId), eq(clientAsks.status, 'published')))
     .orderBy(sql`${clientAsks.dueDate} asc nulls last`, asc(clientAsks.publishedAt), asc(clientAsks.id))
+  return clientAskViews(db, actor.userId, asks, project!.closed)
+}
+
+/** What a client user sees of published asks, in the order given. `closed`: their project is finished. */
+export async function clientAskViews(db: DbOrTx, userId: string, asks: (typeof clientAsks.$inferSelect)[], closed: boolean) {
   const answers = asks.length
     ? await db.select({ answer: clientAskAnswers, sentByName: user.name, looked: answerLooked(clientAskAnswers.id) }).from(clientAskAnswers)
       .innerJoin(user, eq(user.id, clientAskAnswers.createdBy))
       .where(and(inArray(clientAskAnswers.askId, asks.map(x => x.id)),
-        or(isSent, and(isNull(clientAskAnswers.submittedAt), eq(clientAskAnswers.createdBy, actor.userId)))))
+        or(isSent, and(isNull(clientAskAnswers.submittedAt), eq(clientAskAnswers.createdBy, userId)))))
     : []
   const attached = await filesOfAnswers(db, answers.map(x => x.answer.id))
   const filesOf = (answerId: string) => attached.filter(f => f.answerId === answerId).map(f => ({ id: f.documentId, name: f.name, type: f.type, size: f.size }))
   return asks.map((ask) => {
     const sent = answers.find(x => x.answer.askId === ask.id && x.answer.submittedAt)
     const open = sent ? undefined : answers.find(x => x.answer.askId === ask.id && !x.answer.submittedAt)
-    const mine = sent?.answer.createdBy === actor.userId
+    const mine = sent?.answer.createdBy === userId
     return {
       id: ask.id, kind: ask.kind, title: ask.title, detail: ask.detail, dueDate: ask.dueDate, publishedAt: ask.publishedAt!,
       state: !sent ? 'waiting' as const : sent.looked ? 'reviewed' as const : 'sent' as const,

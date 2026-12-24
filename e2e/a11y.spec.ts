@@ -4,7 +4,7 @@ import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
-const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { accountingClientId: string, creditNoteId: string, plannedQuoteId: string, draftInvoiceId: string, issuedInvoiceId: string, quoteId: string, templateId: string, assistantThreadId: string, bankProjectId: string, healthProjectId: string, projectId: string, deliverableId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string, ruleProposalId: string, clientId: string, goalId: string, itemsGoalId: string, lastMonday: string, sheetTaskId: string, reviewTaskId: string }
+const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { accountingClientId: string, creditNoteId: string, plannedQuoteId: string, draftInvoiceId: string, issuedInvoiceId: string, quoteId: string, templateId: string, assistantThreadId: string, bankProjectId: string, healthProjectId: string, projectId: string, finishedProjectId: string, deliverableId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string, ruleProposalId: string, clientId: string, goalId: string, itemsGoalId: string, lastMonday: string, sheetTaskId: string, reviewTaskId: string }
 /** Seeded expenses (accounting-expenses OR-10), some keyed per project (`toConfirm:a11y`). */
 const ids = state as unknown as Record<string, string>
 type Role = 'admin' | 'member' | 'client' | null
@@ -234,16 +234,23 @@ const VIEWS: View[] = [
   { name: 'goal-items-member', role: 'member', path: `/goals/${state.itemsGoalId}` },
   { name: 'portal', role: 'client', path: '/portal' },
   { name: 'portal-project', role: 'client', path: `/portal/projects/${state.projectId}` },
+  // client-portal OR-4: a finished project, the files and conversations of one, and what the team puts on the client's home.
+  { name: 'portal-finished', role: 'client', path: `/portal/projects/${state.finishedProjectId}` },
+  { name: 'portal-files', role: 'client', path: `/portal/projects/${state.projectId}/files` },
+  { name: 'portal-conversations', role: 'client', path: `/portal/projects/${state.projectId}/conversations` },
+  { name: 'project-portal-milestones', role: 'admin', path: `${P}?tab=portal`, open: 'Fita' },
+  { name: 'project-portal-link', role: 'admin', path: `${P}?tab=portal`, open: 'Enllaç fix' },
+  { name: 'project-portal-contact', role: 'admin', path: `${P}?tab=portal`, open: 'Contacte' },
   { name: 'portal-review', role: 'client', path: `/portal/projects/${state.projectId}/files/${state.deliverableId}` },
   { name: 'portal-change-request', role: 'client', path: `/portal/projects/${state.projectId}/files/${state.deliverableId}`, open: 'Vull canvis' },
   // client-portal OR-3: the dialogs that answer an ask, and on the team side a new ask and a response.
   { name: 'portal-ask-photos', role: 'client', path: `/portal/projects/${state.projectId}`, open: '~Tria fotos' },
   { name: 'portal-ask-files', role: 'client', path: `/portal/projects/${state.projectId}`, open: '~Tria fitxers' },
   { name: 'portal-ask-text', role: 'client', path: `/portal/projects/${state.projectId}`, open: '~Escriu-ho' },
-  { name: 'portal-ask-sent', role: 'client', path: `/portal/projects/${state.projectId}`, open: '~Mira :' },
+  { name: 'portal-ask-sent', role: 'client', path: `/portal/projects/${state.projectId}/files`, open: '~Mira :' },
   { name: 'project-ask-new', role: 'admin', path: `${P}?tab=portal`, open: '~Petició' },
   { name: 'project-ask-response', role: 'admin', path: `${P}?tab=portal`, open: '~Mira :' },
-  { name: 'portal-new-request', role: 'client', path: `/portal/projects/${state.projectId}`, open: 'Nova sol·licitud' },
+  { name: 'portal-new-request', role: 'client', path: `/portal/projects/${state.projectId}/conversations`, open: 'Nova sol·licitud' },
   { name: 'portal-request', role: 'client', path: `/portal/requests/${state.requestId}` },
   { name: 'portal-notifications', role: 'client', path: '/portal/notifications' },
   // v0.12.0 block-editor: the task sheet, the block editor's «/» menu, block menu, shortcuts, «ask an agent» and a review.

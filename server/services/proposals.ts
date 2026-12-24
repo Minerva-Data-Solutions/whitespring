@@ -7,7 +7,7 @@ import { and, desc, eq, inArray, lt, or, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx } from '../database'
 import {
-  automationRules, clientAskAnswers, clientAsks, clientRequests, deliverableVersions, deliverables, internalMemberships, oauthGrants, projectUpdates, proposalEdits, proposals, projects, tasks, user,
+  automationRules, clientAskAnswers, clientAsks, clientRequests, deliverableVersions, deliverables, internalMemberships, oauthGrants, projectLinks, projectUpdates, proposalEdits, proposals, projects, tasks, user,
   type ProposalOperation, type ProposalStatus,
 } from '../database/schema'
 import { ProposalEdit, ProposalInput, routes, type Contract } from '../contracts/routes'
@@ -87,6 +87,7 @@ async function projectOf(db: DbOrTx, c: Contract, op: ProposalOperation): Promis
     case 'deliverable-versions': return one(db.select({ projectId: deliverables.projectId }).from(deliverableVersions)
       .innerJoin(deliverables, eq(deliverables.id, deliverableVersions.deliverableId)).where(eq(deliverableVersions.id, id)))
     case 'requests': return one(db.select({ projectId: clientRequests.projectId }).from(clientRequests).where(eq(clientRequests.id, id)))
+    case 'links': return one(db.select({ projectId: projectLinks.projectId }).from(projectLinks).where(eq(projectLinks.id, id)))
     case 'asks': return one(db.select({ projectId: clientAsks.projectId }).from(clientAsks).where(eq(clientAsks.id, id)))
     case 'ask-answers': return one(db.select({ projectId: clientAsks.projectId }).from(clientAskAnswers).innerJoin(clientAsks, eq(clientAsks.id, clientAskAnswers.askId)).where(eq(clientAskAnswers.id, id)))
     case 'tasks': return one(db.select({ projectId: tasks.projectId }).from(tasks).where(eq(tasks.id, id)))

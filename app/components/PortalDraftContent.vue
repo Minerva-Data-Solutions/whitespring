@@ -30,6 +30,11 @@ const { t } = useI18n()
       <p class="font-semibold">{{ draft.title }}</p>
       <p class="muted">{{ t(draft.shared ? 'portalTeam.show' : 'portalTeam.hide') }}</p>
     </template>
+    <template v-else-if="draft.kind === 'link'">
+      <p class="font-semibold">{{ draft.title }}</p>
+      <p class="muted">{{ draft.url }}</p>
+      <p v-if="draft.previous" class="muted">{{ t('portalTeam.insteadOf', { name: draft.previous }) }}</p>
+    </template>
     <template v-else>
       <p class="font-semibold">{{ draft.title || t('portalTeam.noContact') }}</p>
       <p v-if="draft.previous" class="muted">{{ t('portalTeam.insteadOf', { name: draft.previous }) }}</p>

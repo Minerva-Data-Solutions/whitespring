@@ -3,7 +3,7 @@
 // client may not see answers the same 404 as something that does not exist.
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import { getDb } from '../../database'
-import { clientDocuments, clientRequests, comments, deliverableVersions, deliverables, files, milestones, projectUpdates, projects, user, versionDecisions } from '../../database/schema'
+import { clientDocuments, clientRequests, comments, deliverableVersions, deliverables, files, projectUpdates, projects, user, versionDecisions } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { audit } from '../audit'
 import { fail, notFound } from '../errors'
@@ -21,30 +21,9 @@ import { decisionsOf, versionFiles, type DecisionState } from './versions'
 import { viewableAs } from '../../../shared/utils/viewable'
 import { emitEvent } from '../automations/events'
 
-// The client side of the asks: portal routes import this module only.
+// Portal routes import this module only.
 export { portalAsks, portalOpenAnswer, portalSubmitAnswer, portalUploadAskFile, portalWithdrawAnswer } from './asks'
-
-const projectProjection = {
-  id: projects.id, name: projects.name, objective: projects.publishedObjective, status: projects.publishedStatus, publishedAt: projects.publishedAt,
-  closed: isClosed,
-}
-
-export async function portalProjects(actor: Actor) {
-  const a = await grantOf(actor)
-  return getDb().select(projectProjection).from(projects).where(portalVisible(a)).orderBy(asc(projects.name))
-}
-
-export async function portalProject(actor: Actor, projectId: string) {
-  const a = await grantOf(actor)
-  const db = getDb()
-  const [p] = await db.select(projectProjection).from(projects).where(and(eq(projects.id, projectId), portalVisible(a)))
-  if (!p) notFound()
-  const ms = await db.select({ id: milestones.id, title: milestones.title, dueDate: milestones.dueDate, done: sql<boolean>`${milestones.status} = 'done'` })
-    .from(milestones).where(and(eq(milestones.projectId, projectId), eq(milestones.sharedWithClient, true)))
-    .orderBy(asc(milestones.position), asc(milestones.dueDate))
-  return { ...p!, milestones: ms }
-}
-
+export { portalHome, portalProject, portalProjects } from './home'
 
 /** Published updates of a project shared with me, newest first. Drafts and withdrawn ones do not exist here. */
 export async function portalUpdates(actor: Actor, projectId: string) {
@@ -108,6 +87,17 @@ interface PortalVersion {
   dueDate: string | null
   decision: { state: DecisionState, decidedAt: Date | null, decidedByName: string | null, mine: boolean }
   canDecide: boolean
+}
+
+/** What is new on a project: published updates and published versions together, newest first (client-portal OR-4). */
+export async function portalNews(actor: Actor, projectId: string) {
+  const [updates, published] = await Promise.all([portalUpdates(actor, projectId), portalDeliverables(actor, projectId)])
+  return [
+    ...updates.map(u => ({ kind: 'update' as const, ...u })),
+    ...published.flatMap(d => d.versions.map((v, i) => ({
+      kind: 'version' as const, id: v.id, deliverableId: d.id, title: d.title, number: v.number, bodyHtml: v.noteHtml, publishedAt: v.publishedAt, latest: i === 0,
+    }))),
+  ].sort((a, b) => +b.publishedAt - +a.publishedAt)
 }
 
 /** The file of a published version of a project shared with me; anything else is the same 404. */

@@ -709,9 +709,7 @@
     "review": "Revisa i publica",
     "add": "Què hi vols posar?",
     "say": "Com va",
-    "sayHelp": "Una frase sobre com va el projecte",
     "news": "Novetat",
-    "newsHelp": "El que ha passat, amb la data",
     "drafts": "En esborrany",
     "noDrafts": "Res preparat.",
     "yours": "teu",
@@ -723,7 +721,8 @@
       "version": "Versió",
       "milestone": "Fita",
       "contact": "Contacte",
-      "ask": "Petició"
+      "ask": "Petició",
+      "link": "Enllaç"
     },
     "discard": "Descarta",
     "discardTitle": "Vols descartar aquest esborrany?",
@@ -733,7 +732,8 @@
       "version": "La versió i el seu fitxer s'esborraran.",
       "milestone": "La fita es quedarà com està ara al portal.",
       "contact": "Es tornarà al contacte publicat.",
-      "ask": "La petició s'esborrarà."
+      "ask": "La petició s'esborrarà.",
+      "link": "L'esborrany de l'enllaç s'esborrarà. El publicat, si n'hi ha, no canvia."
     },
     "noSentence": "Sense frase",
     "nowSays": "Ara diu:",
@@ -771,7 +771,8 @@
       "update": "La novetat desapareixerà del portal del client.",
       "milestone": "El client deixarà de veure la fita.",
       "contact": "El client tornarà a veure el contacte d'abans, si n'hi havia.",
-      "ask": "El client deixarà de veure la petició."
+      "ask": "El client deixarà de veure la petició.",
+      "link": "El client deixarà de veure l'enllaç."
     },
     "noMailSent": "No s'envia cap correu.",
     "sayTitle": "Com va el projecte",
@@ -786,9 +787,7 @@
     "newsBody": "Què ha passat?",
     "saveDraft": "Desa l'esborrany",
     "file": "Fitxer o web",
-    "fileHelp": "Un disseny, un document o una adreça",
     "peek": "Mira",
-    "askHelp": "Fotos, fitxers, un text o una resposta",
     "ours": "Ens toca",
     "nothingOurs": "Ja ho heu mirat tot.",
     "alreadyDone": "Ja fet · {n}",
@@ -872,6 +871,26 @@
       "noDue": "Sense data",
       "asked": "{name} va demanar, a la versió {n}:",
       "willReplace": "Quan la publiquis, la versió {n} passarà a l'historial amb els seus comentaris."
+    },
+    "milestonesForm": {
+      "title": "Fites del camí",
+      "lead": "Són les del projecte. Tria quines veu el client.",
+      "seen": "Ja la veu",
+      "none": "El projecte encara no té fites. Crea-les a «Fites»."
+    },
+    "linkForm": {
+      "tile": "Enllaç fix",
+      "newTitle": "Afegeix un enllaç fix",
+      "editTitle": "Edita l'enllaç",
+      "lead": "Es queda sempre a «Enllaços». Si vols que revisi una web, fes servir «Fitxer o web».",
+      "name": "Com es dirà",
+      "namePlaceholder": "Botiga de proves"
+    },
+    "contactForm": {
+      "title": "Persona de contacte",
+      "lead": "Qui porta el projecte, de cara al client.",
+      "lost": "{name} ja no pot ser el contacte d'aquest projecte: el client no veu ningú.",
+      "choose": "Tria'n un altre"
     }
   },
 
@@ -1323,6 +1342,8 @@
     "timezone": "Zona horària",
     "currency": "Moneda per defecte",
     "longSession": "Avís de sessió llarga (minuts)",
+    "supportEmail": "Correu d'ajuda per als clients",
+    "supportEmailHelp": "El veu el client d'un projecte acabat quan no hi ha cap persona de contacte. Si el deixes buit, no en veu cap.",
     "workdayStart": "Inici de la jornada",
     "workdayStartHelp": "On comença el temps afegit després en un dia sense res registrat. Només proposa hores: no és cap horari.",
     "myWorkdayStart": "Inici de la meva jornada",
@@ -5530,18 +5551,10 @@
   "portal": {
     "title": "Portal",
     "welcome": "Hola, {name}",
-    "account": "Accés de {client}",
     "soon": "Aquí veuràs els projectes que l'equip comparteixi amb tu, les actualitzacions i els lliurables.",
     "projects": "Els teus projectes",
     "noProjects": "Encara no hi ha cap projecte compartit amb tu.",
-    "noInfo": "L'equip encara no ha publicat informació d'aquest projecte.",
-    "updated": "Actualitzat el {date}",
-    "milestones": "Fites",
-    "noMilestones": "Cap fita compartida.",
-    "done": "Fet",
-    "back": "Projectes",
-    "updates": "Actualitzacions",
-    "noUpdates": "Encara no hi ha cap actualització.",
+    "back": "Els teus projectes",
     "deliverables": "Lliurables",
     "noDeliverables": "Encara no hi ha cap lliurable publicat.",
     "closedProjects": "Projectes acabats",
@@ -5625,6 +5638,64 @@
       "write": "Escriu un comentari",
       "commentHelp": "Un comentari no aprova ni demana canvis.",
       "commentOn": "Comenta la versió {n}"
+    },
+    "nav": {
+      "label": "Seccions del projecte",
+      "home": "Inici",
+      "files": "Fitxers",
+      "chat": "Converses",
+      "account": "El teu compte",
+      "preferences": "Preferències d'avisos"
+    },
+    "home": {
+      "approve": "Revisa i aprova «{title}»",
+      "review": "Revisa",
+      "ourTurn": "Hi treballem",
+      "calm": "No et cal fer res",
+      "calmText": "Quan et necessitem, ho veuràs aquí.",
+      "calmPreparing": "Ara ens toca a nosaltres: preparem la versió {n} de «{title}».",
+      "preparing": "preparem la versió {n} de «{title}»",
+      "awaiting": "esperem que aprovis «{title}»",
+      "then": "després, {title}",
+      "thenOn": "després, {title} el {date}",
+      "thenOnElided": "després, {title} l'{date}",
+      "finished": "Projecte acabat · hi tens tots els fitxers"
+    },
+    "due": {
+      "until": "Fins al {date}",
+      "untilElided": "Fins a l'{date}",
+      "wasDay": "Havia de ser {date}",
+      "was": "Havia de ser el {date}",
+      "wasElided": "Havia de ser l'{date}"
+    },
+    "path": {
+      "title": "Com va",
+      "label": "El camí del projecte",
+      "done": "Fet",
+      "now": "Ara mateix",
+      "later": "Més endavant"
+    },
+    "news": {
+      "title": "Novetats",
+      "version": "{title} · versió {n}",
+      "see": "Mira-la"
+    },
+    "contact": {
+      "label": "Amb qui parlar",
+      "leads": "Porta el teu projecte",
+      "write": "Escriu-nos"
+    },
+    "links": {
+      "title": "Enllaços",
+      "newTab": "(s'obre en una pestanya nova)"
+    },
+    "finished": {
+      "title": "Projecte acabat",
+      "text": "Aquí hi tens tot el que et quedes.",
+      "files": "Els teus fitxers finals",
+      "more": "Et cal res més de «{project}»?",
+      "mail": "Aquest projecte ja és tancat. Escriu un correu a {name}.",
+      "mailUs": "Aquest projecte ja és tancat. Escriu-nos un correu."
     }
   },
 

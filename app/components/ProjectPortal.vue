@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The project's «Portal» tab (v0.48.0, client-portal): whether the client can look in and who does, what is prepared
 // and not published yet, and publishing it together. Writing needs only seeing the project; publishing, the permission.
-import { EDITABLE, PORTAL_KIND_ICONS, listNames, type PortalDraft, type PortalEntry, type ProjectPortalView, type TeamDeliverable } from '~/utils/portal-team'
+import { EDITABLE, PORTAL_KIND_ICONS, listNames, type LinkDraft, type PortalDraft, type PortalEntry, type PortalKind, type ProjectPortalView, type TeamDeliverable } from '~/utils/portal-team'
 import type { TeamAsk } from '~/utils/portal-asks'
 import { draftKey } from '#shared/utils/portal-drafts'
 
@@ -35,6 +35,8 @@ const readers = computed(() => portal.value?.readers.map(r => r.name) ?? [])
 // ---- one dialog at a time; the editor opened from the review goes back to it with that draft ticked
 type Open = { dialog: 'history' } | { dialog: 'review', opened?: string | null } | { dialog: 'editor', kind: 'info' | 'update', draft?: PortalDraft, fromReview?: boolean }
   | { dialog: 'version', deliverableId?: string, versionId?: string, fromReview?: boolean } | { dialog: 'ask', askId?: string, fromReview?: boolean }
+  | { dialog: 'link', link?: LinkDraft, fromReview?: boolean } | { dialog: 'milestone' | 'contact', fromReview?: boolean }
+type Editing = Exclude<Open, { dialog: 'history' | 'review' }>
 const open = ref<Open | null>(null)
 const editing = computed(() => {
   if (open.value?.dialog !== 'version') return {}
@@ -49,19 +51,27 @@ function write(kind: 'info' | 'update', draft?: PortalDraft, fromReview = false)
 function edit(d: PortalDraft, fromReview = false) {
   if (d.kind === 'version') open.value = { dialog: 'version', versionId: d.id, fromReview }
   else if (d.kind === 'ask') open.value = { dialog: 'ask', askId: d.id, fromReview }
+  else if (d.kind === 'link') open.value = { dialog: 'link', link: asLink(d), fromReview }
   else if (d.kind === 'info' || d.kind === 'update') write(d.kind, d, fromReview)
 }
-async function saved(id: string) {
-  const was = open.value as Extract<Open, { dialog: 'editor' | 'version' | 'ask' }>
-  const kind = was.dialog === 'editor' ? was.kind : was.dialog
+const asLink = (d: PortalDraft): LinkDraft => ({ id: d.id, title: d.title, url: d.url!, revision: d.revision })
+/** A published link is changed through the replacement being prepared, if there is one already. */
+function editPublishedLink(e: PortalEntry) {
+  const draft = drafts.value.find(d => d.kind === 'link' && d.replacesId === e.id)
+  open.value = { dialog: 'link', link: draft ? asLink(draft) : { id: e.id, title: e.title!, url: e.link!.url, revision: e.link!.version } }
+}
+/** `id` is the draft to show in the review again; none when the change left no draft. */
+async function saved(id: string | undefined) {
+  const was = open.value as Editing
+  const kind: PortalKind = was.dialog === 'editor' ? was.kind : was.dialog
   const { fromReview } = was
   open.value = null
   await reload()
-  if (fromReview) open.value = { dialog: 'review', opened: draftKey({ kind, id }) }
+  if (fromReview) open.value = { dialog: 'review', opened: id ? draftKey({ kind, id }) : undefined }
   else toasts.success(t('common.saved'))
 }
 function closeEditor() {
-  const { fromReview } = open.value as Extract<Open, { dialog: 'editor' | 'version' | 'ask' }>
+  const { fromReview } = open.value as Editing
   open.value = fromReview ? { dialog: 'review' } : null
 }
 async function published(count: number) {
@@ -89,6 +99,17 @@ async function discardDraft(d: PortalDraft) {
   catch (e) { toasts.error(e) }
   await reload()
 }
+/** The person the client should see, or is about to, who can no longer be named. */
+const lostContact = computed(() => [portal.value?.contact.draft, portal.value?.contact.published].find(c => c && !c.valid))
+const TILES: { label: string, kind: PortalKind, tone: string, start: () => void }[] = [
+  { label: 'say', kind: 'info', tone: 'bg-base-200', start: () => write('info') },
+  { label: 'news', kind: 'update', tone: 'bg-(--tone-sage)', start: () => write('update') },
+  { label: 'file', kind: 'version', tone: 'bg-(--tone-sand)', start: () => { open.value = { dialog: 'version' } } },
+  { label: 'kinds.ask', kind: 'ask', tone: 'bg-(--tone-lilac)', start: () => { open.value = { dialog: 'ask' } } },
+  { label: 'kinds.milestone', kind: 'milestone', tone: 'bg-(--tone-sky)', start: () => { open.value = { dialog: 'milestone' } } },
+  { label: 'linkForm.tile', kind: 'link', tone: 'bg-(--tone-teal)', start: () => { open.value = { dialog: 'link' } } },
+  { label: 'kinds.contact', kind: 'contact', tone: 'bg-(--tone-rose)', start: () => { open.value = { dialog: 'contact' } } },
+]
 const title = (d: PortalDraft) => (d.kind === 'info' ? d.text ?? t('portalTeam.noSentence') : d.kind === 'contact' ? d.title || t('portalTeam.noContact')
   : d.kind === 'version' ? t('portalTeam.versionTitle', { title: d.title, n: d.number }) : d.title || t(`portalTeam.kinds.${d.kind}`))
 </script>
@@ -112,6 +133,12 @@ const title = (d: PortalDraft) => (d.kind === 'info' ? d.text ?? t('portalTeam.n
       </div>
     </section>
 
+    <div v-if="lostContact" class="alert alert-warning flex flex-wrap items-center gap-3" role="status">
+      <AppIcon name="warn" :size="16" />
+      <p class="mr-auto basis-56 flex-1 text-sm">{{ t('portalTeam.contactForm.lost', { name: lostContact.name }) }}</p>
+      <button type="button" class="btn btn-sm pointer-coarse:h-11" @click="open = { dialog: 'contact' }">{{ t('portalTeam.contactForm.choose') }}</button>
+    </div>
+
     <div class="rounded-box bg-base-content text-base-100 px-4 py-3 flex flex-wrap items-center gap-3">
       <p class="mr-auto basis-56 flex-1" role="status">
         <template v-if="justPublished">
@@ -131,24 +158,14 @@ const title = (d: PortalDraft) => (d.kind === 'info' ? d.text ?? t('portalTeam.n
         <section class="card bg-base-100" aria-labelledby="portal-add">
           <div class="card-body gap-3">
             <h2 id="portal-add" class="card-title">{{ t('portalTeam.add') }}</h2>
-            <div class="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
-              <button type="button" class="btn h-auto py-3 flex-col items-start gap-1 text-left" @click="write('info')">
-                <span class="flex items-center gap-1.5 font-semibold"><AppIcon :name="PORTAL_KIND_ICONS.info" :size="16" />{{ t('portalTeam.say') }}</span>
-                <span class="text-meta muted font-normal">{{ t('portalTeam.sayHelp') }}</span>
-              </button>
-              <button type="button" class="btn h-auto py-3 flex-col items-start gap-1 text-left" @click="write('update')">
-                <span class="flex items-center gap-1.5 font-semibold"><AppIcon :name="PORTAL_KIND_ICONS.update" :size="16" />{{ t('portalTeam.news') }}</span>
-                <span class="text-meta muted font-normal">{{ t('portalTeam.newsHelp') }}</span>
-              </button>
-              <button type="button" class="btn h-auto py-3 flex-col items-start gap-1 text-left" @click="open = { dialog: 'version' }">
-                <span class="flex items-center gap-1.5 font-semibold"><AppIcon :name="PORTAL_KIND_ICONS.version" :size="16" />{{ t('portalTeam.file') }}</span>
-                <span class="text-meta muted font-normal">{{ t('portalTeam.fileHelp') }}</span>
-              </button>
-              <button type="button" class="btn h-auto py-3 flex-col items-start gap-1 text-left" @click="open = { dialog: 'ask' }">
-                <span class="flex items-center gap-1.5 font-semibold"><AppIcon :name="PORTAL_KIND_ICONS.ask" :size="16" />{{ t('portalTeam.kinds.ask') }}</span>
-                <span class="text-meta muted font-normal">{{ t('portalTeam.askHelp') }}</span>
-              </button>
-            </div>
+            <ul class="grid grid-cols-3 gap-2">
+              <li v-for="tile in TILES" :key="tile.kind" class="first:col-span-3">
+                <button type="button" class="btn h-full w-full min-h-20 py-2 px-1 flex-col gap-1.5 [li:first-child>&]:min-h-11 [li:first-child>&]:flex-row" @click="tile.start()">
+                  <span class="grid place-items-center size-8 shrink-0 rounded-field border border-(--edge)" :class="tile.tone"><AppIcon :name="PORTAL_KIND_ICONS[tile.kind]" :size="16" /></span>
+                  <span class="text-meta font-semibold text-center leading-tight">{{ t(`portalTeam.${tile.label}`) }}</span>
+                </button>
+              </li>
+            </ul>
           </div>
         </section>
       </PortalTurns>
@@ -186,9 +203,12 @@ const title = (d: PortalDraft) => (d.kind === 'info' ? d.text ?? t('portalTeam.n
       v-else-if="open?.dialog === 'review'" :project-id="projectId" :portal="portal" :opened="open.opened"
       @close="close" @edit="d => edit(d, true)" @copy="id => copy(id, true)" @published="published" @stale="reload"
     />
+    <PortalMilestonesDialog v-else-if="open?.dialog === 'milestone'" :project-id="projectId" @close="closeEditor" @saved="saved" />
+    <PortalLinkDialog v-else-if="open?.dialog === 'link'" :project-id="projectId" :link="open.link" @close="closeEditor" @saved="saved" />
+    <PortalContactDialog v-else-if="open?.dialog === 'contact'" :project-id="projectId" :portal="portal" @close="closeEditor" @saved="saved" />
     <PortalHistoryDialog
       v-else-if="open?.dialog === 'history'" :project-id="projectId" :portal="portal" :entries="history" :files="files" :can-publish="canPublish"
-      @close="close" @changed="reload" @next="deliverableId => open = { dialog: 'version', deliverableId }" @copy="id => copy(id)"
+      @close="close" @changed="reload" @next="deliverableId => open = { dialog: 'version', deliverableId }" @copy="id => copy(id)" @link="editPublishedLink"
     />
   </div>
 </template>

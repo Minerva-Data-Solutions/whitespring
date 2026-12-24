@@ -3,7 +3,7 @@
 // arrived; then look at what was sent and take it back while the team has not looked.
 import { previewable, takesFiles, type PortalAsk } from '~/utils/portal-asks'
 
-const props = defineProps<{ ask: PortalAsk, projectId: string }>()
+const props = defineProps<{ ask: PortalAsk }>()
 const emit = defineEmits<{ close: [], changed: [] }>()
 const { t } = useI18n()
 const { when } = useFormat()

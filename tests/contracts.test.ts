@@ -34,7 +34,8 @@ import { importCsv } from '../server/services/imports'
 import { createHourlyRate, hourlyImpact, listHourlyRates, setBilling, updateHourlyRate } from '../server/services/hourly'
 import { acceptInvitation, createInvitation, listPendingInvitations, peekInvitation } from '../server/services/invitations'
 import { copyBlock, createBlock, listBlocks, moveRemaining, planningLoad, previewBlock, updateBlock } from '../server/services/planning'
-import { portalBeginUpload, portalMarkRead, portalNotificationPreferences, portalNotifications, portalUnreadNotifications, portalSetNotificationPreference, portalComment, portalComments, portalCreateRequest, portalDocuments, portalStoreDocument, portalWithdrawDocument, portalDecide, portalReplyRequest, portalRequest, portalRequests, portalDeliverables, portalProject, portalProjects, portalUpdates } from '../server/services/portal'
+import { portalBeginUpload, portalMarkRead, portalNotificationPreferences, portalNotifications, portalUnreadNotifications, portalSetNotificationPreference, portalComment, portalComments, portalCreateRequest, portalDocuments, portalStoreDocument, portalWithdrawDocument, portalDecide, portalReplyRequest, portalRequest, portalRequests, portalDeliverables, portalHome, portalNews, portalProject, portalProjects, portalUpdates } from '../server/services/portal'
+import { createProjectLink, updateProjectLink } from '../server/services/portal/links'
 import { setProjectPortal, publishProjectInfo, setMilestoneShareDraft } from '../server/services/publishing'
 import { getProjectPortal } from '../server/services/portal/overview'
 import { discardPortalDraft, listPortalPublications, publishPortal, withdrawPortalItem } from '../server/services/portal/publications'
@@ -738,6 +739,14 @@ beforeAll(async () => {
   const pv = await addVersion(admin, pending.id, { file: { data: PDF, name: 'poster.pdf' } })
   await publishVersion(admin, pv.id)
   r('remindDeliverableVersion', await remindClient(admin, 'version', pv.id))
+  const fixed = r('createProjectLink', await createProjectLink(admin, project.id, { title: 'Preview', url: 'https://example.com/' })) as { id: string, version: number }
+  await publishPortal(admin, project.id, [{ kind: 'link', id: fixed.id, revision: fixed.version }])
+  r('listPortalPublications', await listPortalPublications(admin, project.id))
+  r('updateProjectLink', await updateProjectLink(admin, fixed.id, { version: fixed.version + 1, title: 'New preview' }))
+  r('getProjectPortal', await getProjectPortal(admin, project.id))
+  r('portalHome', await portalHome(clientUser))
+  r('portalProject', await portalProject(clientUser, project.id))
+  r('portalNews', await portalNews(clientUser, project.id))
 
   r('createOwnToken', await createOwnToken(admin, { name: 'cli', scope: 'read', expiresInDays: 30 }))
   r('listOwnTokens', await listOwnTokens(admin))

@@ -7,7 +7,8 @@ const toasts = useToasts()
 const { data: rows, refresh } = await useRead<Row[]>(() => `/api/v1/portal/projects/${props.projectId}/requests`, { default: () => [] })
 const { day } = useFormat()
 const badge = { new: 'badge-info', in_progress: 'badge-warning', resolved: 'badge-success', discarded: 'badge-ghost' } as const
-const fresh = reactive({ open: false, kind: 'question' as Row['kind'], title: '', body: '' })
+// «Escriu-nos» on the project's home arrives with the form already open.
+const fresh = reactive({ open: useRoute().query.new === '1' && !props.closed, kind: 'question' as Row['kind'], title: '', body: '' })
 const busy = ref(false)
 async function create() {
   busy.value = true

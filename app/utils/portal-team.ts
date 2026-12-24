@@ -2,13 +2,17 @@
 import type { IconName } from '~/utils/icons'
 import type { AskKind } from '~/utils/portal-asks'
 
-export type PortalKind = 'info' | 'update' | 'version' | 'milestone' | 'contact' | 'ask'
+export type PortalKind = 'info' | 'update' | 'version' | 'milestone' | 'contact' | 'ask' | 'link'
 export interface PortalDraft {
   kind: PortalKind, id: string, revision: number, title: string, text: string | null, previous: string | null
   number: number | null, replaces: number | null, shared: boolean | null
   file: VersionFile | null, askKind: AskKind | null, url: string | null, dueDate: string | null, newerPublished: number | null, nextNumber: number | null
-  needsReply: boolean, authorName: string | null, mine: boolean, updatedAt: string
+  replacesId: string | null, needsReply: boolean, authorName: string | null, mine: boolean, updatedAt: string
 }
+/** Whoever is named to the client; `valid: false` = no longer active or in the project, so the portal shows nobody. */
+export interface TeamContact { id: string, name: string, valid: boolean }
+/** A fixed link as its form needs it; `revision` is the version the server checks. */
+export interface LinkDraft { id: string, title: string, url: string, revision: number }
 export interface VersionFile { id: string, name: string, type: string, size: number }
 /** What withdrawing a published version would leave the client with. */
 export interface Withdrawal { seen: number | null, answer: 'approved' | 'changes_requested' | 'pending' | 'none' }
@@ -25,19 +29,22 @@ export interface ProjectPortalView {
   pending: { email: string | null }[]
   mailConfigured: boolean
   info: { objective: string | null, status: string | null, publishedObjective: string | null }
+  contact: { draft: TeamContact | null, published: TeamContact | null }
+  contactChoices: { id: string, name: string }[]
   drafts: PortalDraft[]
 }
 export interface PortalEntry {
   publicationId: string, publishedAt: string, publishedByName: string, kind: PortalKind, id: string
   title: string | null, text: string | null, previous: string | null, number: number | null, shared: boolean | null
   state: 'published' | 'replaced' | 'withdrawn'
+  link: { id: string, url: string, version: number } | null
   version: Pick<TeamVersion, 'url' | 'file' | 'approvalRequested' | 'dueDate' | 'revision' | 'withdrawal'> & { deliverableId: string } | null
 }
 
-export const PORTAL_KIND_ICONS: Record<PortalKind, IconName> = { info: 'chat', update: 'bell', version: 'upload', milestone: 'check', contact: 'user', ask: 'inbox' }
+export const PORTAL_KIND_ICONS: Record<PortalKind, IconName> = { info: 'chat', update: 'bell', version: 'upload', milestone: 'check', contact: 'user', ask: 'inbox', link: 'link' }
 
 /** Drafts with a form of their own; the rest are changed where they live. */
-export const EDITABLE: PortalKind[] = ['info', 'update', 'version', 'ask']
+export const EDITABLE: PortalKind[] = ['info', 'update', 'version', 'ask', 'link']
 
 export const listNames = (names: string[]) => new Intl.ListFormat('ca', { type: 'conjunction' }).format(names)
 

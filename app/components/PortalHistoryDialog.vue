@@ -4,7 +4,7 @@
 import { PORTAL_KIND_ICONS, listNames, withdrawalText, type PortalEntry, type ProjectPortalView, type TeamDeliverable } from '~/utils/portal-team'
 
 const props = defineProps<{ projectId: string, portal: ProjectPortalView, entries: PortalEntry[], files: TeamDeliverable[], canPublish: boolean }>()
-const emit = defineEmits<{ close: [], changed: [], next: [deliverableId: string], copy: [versionId: string] }>()
+const emit = defineEmits<{ close: [], changed: [], next: [deliverableId: string], copy: [versionId: string], link: [entry: PortalEntry] }>()
 const { t } = useI18n()
 const { day } = useFormat()
 const toasts = useToasts()
@@ -80,6 +80,7 @@ async function saveDate(e: PortalEntry) {
             </div>
           </template>
         </div>
+        <button v-if="e.kind === 'link' && e.link && e.state === 'published'" type="button" class="btn btn-xs pointer-coarse:h-11" @click="emit('link', e)">{{ t('common.edit') }}<span class="sr-only">: {{ name(e) }}</span></button>
         <button v-if="canPublish && e.state === 'published'" type="button" class="btn btn-ghost btn-xs pointer-coarse:h-11" @click="withdraw(e)">{{ t('portalTeam.withdraw') }}<span class="sr-only">: {{ name(e) }}</span></button>
       </li>
     </ul>
