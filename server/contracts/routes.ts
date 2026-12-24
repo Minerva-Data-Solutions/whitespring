@@ -376,8 +376,10 @@ const PortalComments = z.array(z.object({
   }))
 const PortalConversations = z.array(z.object({
     type: z.enum(['client_request', 'deliverable']), id, title: z.string(), status: z.enum(REQUEST_STATUSES).nullable().meta({ description: 'Of a request; null for a file' }),
-    at: z.iso.datetime(), excerpt: z.string().meta({ description: 'The latest message as plain text, cut' }),
-    last: z.object({ name: z.string(), fromTeam: z.boolean(), mine: z.boolean() }).meta({ description: 'Who wrote the latest message' }),
+    at: z.iso.datetime(), excerpt: z.string().meta({ description: 'The latest message as plain text, cut; empty when `decision` is the latest thing' }),
+    last: z.object({ name: z.string(), fromTeam: z.boolean(), mine: z.boolean() }).meta({ description: 'Who wrote the latest message or took the decision' }),
+    decision: z.object({ state: z.enum(['approved', 'changes_requested']), versionNumber: z.number().int() }).nullable()
+      .meta({ description: 'Of a file: an answer without a comment, newer than its latest message' }),
     unread: z.number().int().meta({ description: 'My unread notices of the team writing here' }),
   }))
 

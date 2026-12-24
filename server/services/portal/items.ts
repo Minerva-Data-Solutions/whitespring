@@ -11,6 +11,7 @@ import {
 import type { Actor } from '../access/actor'
 import { audit } from '../audit'
 import { fail } from '../errors'
+import { renderMarkdown } from '../markdown'
 import { cutText } from '../../../shared/utils/cut-text'
 import { requireContact } from './contact'
 import { deleteDraftVersion, numbering, publishedVersions, versionFiles } from './versions'
@@ -24,6 +25,8 @@ export interface Draft {
   /** News, file or milestone title, or the new contact's name; empty for «Com va» and for removing the contact. */
   title: string
   text: string | null
+  /** News: the text rendered as the client will read it. */
+  bodyHtml: string | null
   /** The text or name it replaces. */
   previous: string | null
   /** File version number, and the published one the client sees now. */
@@ -82,7 +85,7 @@ interface ItemKind {
 }
 
 const draftOf = (draft: Pick<Draft, 'kind' | 'id' | 'revision' | 'title' | 'updatedAt'> & Partial<Draft>): Draft => ({
-  text: null, previous: null, number: null, replaces: null, shared: null, file: null, askKind: null, url: null, dueDate: null, replacesId: null, newerPublished: null, nextNumber: null, needsReply: false, authorName: null, mine: false, ...draft,
+  text: null, bodyHtml: null, previous: null, number: null, replaces: null, shared: null, file: null, askKind: null, url: null, dueDate: null, replacesId: null, newerPublished: null, nextNumber: null, needsReply: false, authorName: null, mine: false, ...draft,
 })
 
 const nameOf = async (db: DbOrTx, userId: string | null) =>
@@ -224,7 +227,7 @@ const update: ItemKind = {
   async drafts(db, actor, p) {
     const rows = await db.select({ u: projectUpdates, authorName: user.name }).from(projectUpdates).innerJoin(user, eq(user.id, projectUpdates.authorId))
       .where(and(eq(projectUpdates.projectId, p.id), eq(projectUpdates.status, 'draft'))).orderBy(projectUpdates.createdAt)
-    return rows.map(({ u, authorName }) => draftOf({ kind: 'update', id: u.id, revision: u.version, title: u.title?.trim() ?? '', text: u.body, authorName, mine: u.authorId === actor.userId, updatedAt: u.updatedAt }))
+    return rows.map(({ u, authorName }) => draftOf({ kind: 'update', id: u.id, revision: u.version, title: u.title?.trim() ?? '', text: u.body, bodyHtml: renderMarkdown(u.body), authorName, mine: u.authorId === actor.userId, updatedAt: u.updatedAt }))
   },
   async publish({ tx, actor, project }, id, revision) {
     const now = new Date()

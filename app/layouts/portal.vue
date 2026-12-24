@@ -58,7 +58,10 @@ async function signOut() {
       <span v-if="preview" class="grid place-items-center size-11" aria-hidden="true"><AppIcon name="bell" /></span>
       <NotificationBell v-else base="/api/v1/portal" :logo="pub?.logoUrl" />
       <MenuButton id="portal-account" from-content :label="t('portal.nav.account')" :items="account" button-class="btn btn-ghost gap-2 px-1.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11" @pick="pick">
-        <AvatarDot :name="reader" size="md" /><span class="max-sm:sr-only text-sm font-bold max-w-40 truncate">{{ reader?.split(' ')[0] }}</span><span class="sr-only">, {{ t('portal.nav.account') }}</span>
+        <!-- In the preview of a portal nobody can come into, there is nobody to show. -->
+        <span v-if="reader === null" class="badge badge-ghost">{{ t('portalTeam.preview.sampleShort') }}</span>
+        <template v-else><AvatarDot :name="reader" size="md" /><span class="max-sm:sr-only text-sm font-bold max-w-40 truncate">{{ reader?.split(' ')[0] }}</span></template>
+        <span class="sr-only">, {{ t('portal.nav.account') }}</span>
       </MenuButton>
     </header>
     <main id="main" :aria-label="framed" class="flex-1 w-full" :class="bare ? 'flex flex-col' : 'px-4 py-5 sm:px-7 sm:py-8 max-w-[71rem] mx-auto'">

@@ -1314,3 +1314,16 @@ Actualització: aquestes especificacions s'han executat després amb build de pr
 | Text enviat = text vist; creació repetida d'una petició descartada; descartar mou la versió del projecte; «No cal resposta» només avança; número de la versió que es prepara; límit de 50 per publicació | `tests/portal-{asks,integrity,team,versions,publications}.test.ts` (G2, G9, G4, G7, G8, G11) |
 
 Les pantalles que hi canvien (diàleg de resposta, comptador de converses, enllaç d'una sol·licitud i la nota del client fix) no tenen prova automàtica.
+
+### Revisió de la interfície construïda
+
+| Comportament | Prova |
+|---|---|
+| U1: les marques de la revisió es conserven en editar i cancel·lar; una revisió nova només marca el teu únic esborrany | `tests/portal-drafts.test.ts` |
+| U2: al mòbil (390 i 320 px), tabulant per la pestanya Portal res enfocat queda sota les barres | `e2e/client-portal.spec.ts` |
+| U3: la llista de converses diu la decisió més recent | `tests/portal-conversations.test.ts › U3` |
+| U9: fitxers amb el mateix nom i minut es diuen diferent | `tests/sent-times.test.ts` |
+| U13: la revisió ensenya la novetat tal com la llegirà el client; l'avís d'una sol·licitud sense títol diu el projecte | `tests/portal-publications.test.ts › U13`, `tests/portal-safety.test.ts › U13` |
+
+U4–U8 i U10–U12 (error en els fitxers finals, mostra sense accés, marques de l'equip al mòbil, missatges sobre diàlegs, rebut,
+cursor, pestanya a la vista i objectius de 44 px) s'han comprovat al navegador i no tenen prova automàtica.

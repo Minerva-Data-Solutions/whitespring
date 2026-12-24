@@ -24,7 +24,7 @@ const press = (action: PreviewMark['action'], id?: string) =>
       <span class="badge badge-sm badge-neutral">{{ t('portalTeam.preview.draft') }}</span>
       <button type="button" class="btn btn-xs pointer-coarse:h-11" data-nav @click="press('edit', draft.id)">{{ t('common.edit') }}<span v-if="name" class="sr-only">: {{ name }}</span></button>
     </span>
-    <button v-else-if="section" type="button" class="btn btn-xs rounded-full gap-1 pointer-coarse:h-11 absolute -top-3 right-4 z-[1]" data-nav @click="press('edit')">
+    <button v-else-if="section" type="button" class="btn btn-xs rounded-full gap-1 pointer-coarse:h-11 absolute -top-3 right-4 z-[1] max-sm:static max-sm:self-end" data-nav @click="press('edit')">
       <AppIcon name="edit" :size="12" />{{ t(`portalTeam.preview.${section}`) }}<span v-if="name" class="sr-only">: {{ name }}</span>
     </button>
     <button v-else-if="manage" type="button" class="btn btn-sm btn-square pointer-coarse:size-11" data-nav :aria-label="t('portalTeam.manage.of', { title: name })" @click="press('manage', id)"><AppIcon name="dots" :size="16" /></button>

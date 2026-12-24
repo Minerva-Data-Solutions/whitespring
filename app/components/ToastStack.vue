@@ -21,9 +21,15 @@ const sending = useState('forms-sending', () => 0)
 const cls = { success: 'alert-success', error: 'alert-error', warning: 'alert-warning', info: 'alert-info' }
 
 const host = ref<HTMLElement | null>(null)
+/** The dialog leaves room above itself (a sheet from the bottom): the toasts go there, clear of its actions. */
+const above = ref(false)
 let observer: MutationObserver | undefined
 onMounted(() => {
-  const update = () => { host.value = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].filter(d => d.matches(':modal')).at(-1) ?? null }
+  const update = () => {
+    host.value = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].filter(d => d.matches(':modal')).at(-1) ?? null
+    // `offsetTop`, so a sheet still sliding in is measured where it will rest.
+    above.value = (host.value?.querySelector<HTMLElement>('.modal-box')?.offsetTop ?? 0) >= 64
+  }
   observer = new MutationObserver(update)
   observer.observe(document.body, { attributes: true, attributeFilter: ['open'], subtree: true, childList: true })
   update()
@@ -33,11 +39,12 @@ onBeforeUnmount(() => observer?.disconnect())
 
 <template>
   <Teleport :to="host ?? 'body'" :disabled="!host">
-    <!-- On a phone, above the tab bar (outside a dialog): it must not cover the navigation. -->
-    <div class="toast toast-end z-50" :class="{ 'max-lg:bottom-[calc(4rem+env(safe-area-inset-bottom))]': !host }" aria-live="polite" role="status">
+    <!-- On a phone, above the tab bar, so it does not cover the navigation; over a dialog with room above it, up there.
+         Only a toast with a button takes the pointer. -->
+    <div class="toast toast-end z-50 pointer-events-none" :class="{ 'toast-top': above, 'max-lg:bottom-[calc(4rem+env(safe-area-inset-bottom))]': !host }" aria-live="polite" role="status">
       <span v-if="sending > 0" class="sr-only">{{ t('common.sending') }}</span>
       <TransitionGroup name="toast"><div
-        v-for="toast in toasts" :key="toast.id" class="alert text-sm max-w-sm" :class="cls[toast.kind]"
+        v-for="toast in toasts" :key="toast.id" class="alert text-sm max-w-sm" :class="[cls[toast.kind], { 'pointer-events-auto': toast.action }]"
         @focusin="hold(toast.id)" @focusout="onBlur(toast.id, $event)" @mouseenter="hold(toast.id)" @mouseleave="onPointerOut(toast.id, $event)"
       >
         <span>{{ toast.text }}</span>

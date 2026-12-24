@@ -70,21 +70,37 @@ export async function conversationsOf(db: DbOrTx, projectId: string, a: Reader, 
     .from(comments).innerJoin(user, eq(user.id, comments.authorId))
     .where(and(inArray(comments.resourceId, ids), eq(comments.audience, 'client'), fromMyAccount(a, comments.authorId)))
     .orderBy(comments.resourceId, desc(comments.createdAt), desc(comments.id))
+  // An answer given without words is news too (J5); one with a comment is already told by its comment.
+  const decisions = await db.selectDistinctOn([deliverableVersions.deliverableId], {
+    resourceId: deliverableVersions.deliverableId, state: versionDecisions.decision, versionNumber: deliverableVersions.number,
+    createdAt: versionDecisions.decidedAt, authorId: versionDecisions.decidedBy, authorName: user.name, authorRole: user.role,
+  }).from(versionDecisions)
+    .innerJoin(deliverableVersions, eq(deliverableVersions.id, versionDecisions.versionId))
+    .innerJoin(user, eq(user.id, versionDecisions.decidedBy))
+    .where(and(inArray(deliverableVersions.deliverableId, shared.map(d => d.id)), isNull(versionDecisions.commentId), fromMyAccount(a, versionDecisions.decidedBy)))
+    .orderBy(deliverableVersions.deliverableId, desc(versionDecisions.decidedAt), desc(versionDecisions.id))
   const unread = opts.unread
     ? await db.select({ resourceId: notifications.resourceId, n: count() }).from(notifications)
       .where(and(unreadReply(a.userId), inArray(notifications.resourceId, ids))).groupBy(notifications.resourceId)
     : []
   const lastOf = new Map(lasts.map(m => [m.resourceId, m]))
   const unreadOf = new Map(unread.map(u => [u.resourceId, u.n]))
+  const decisionOf = new Map(decisions.map(d => [d.resourceId, d]))
 
   const talk = (type: ThreadType, of: { id: string, title: string }, status: typeof requests[number]['status'] | null, message: Omit<typeof lasts[number], 'resourceId'>, closedAt?: Date | null) => ({
     type, id: of.id, title: of.title, status, unread: unreadOf.get(of.id) ?? 0,
     at: closedAt && closedAt > message.createdAt ? closedAt : message.createdAt,
-    excerpt: excerptOf(message.body), last: writer(a.userId, message),
+    excerpt: excerptOf(message.body), last: writer(a.userId, message), decision: null,
   })
+  const fileTalk = (d: typeof shared[number], message: typeof lasts[number]) => {
+    const row = talk('deliverable', d, null, message)
+    const decided = decisionOf.get(d.id)
+    if (!decided || decided.createdAt <= message.createdAt) return row
+    return { ...row, at: decided.createdAt, excerpt: '', last: writer(a.userId, decided), decision: { state: decided.state, versionNumber: decided.versionNumber } }
+  }
   return [
     ...requests.map(r => talk('client_request', r, r.status, lastOf.get(r.id) ?? r, r.closedAt)),
-    ...shared.flatMap(d => lastOf.has(d.id) ? [talk('deliverable', d, null, lastOf.get(d.id)!)] : []),
+    ...shared.flatMap(d => lastOf.has(d.id) ? [fileTalk(d, lastOf.get(d.id)!)] : []),
   ].sort((x, y) => +y.at - +x.at)
 }
 

@@ -43,6 +43,14 @@ const accounting = computed(() => !!me.value?.canManageAccounting)
 const TABS = computed<Tab[]>(() => (accounting.value ? ['sales', 'projects', 'portal', 'billing', 'data'] : ['sales', 'projects', 'portal', 'data']))
 const tab = computed<Tab>(() => (TABS.value as string[]).includes(String(route.query.tab)) ? route.query.tab as Tab : 'sales')
 const setTab = (k: Tab) => router.replace({ query: { ...route.query, tab: k === 'sales' ? undefined : k } })
+// On a phone the strip of tabs scrolls: the chosen one, with its count, is brought into sight.
+const strip = useTemplateRef<HTMLElement>('strip')
+watch([strip, tab, ourTurns], () => {
+  const box = strip.value, chosen = box?.querySelector('[aria-selected="true"]')
+  if (!box || !chosen) return
+  const seen = box.getBoundingClientRect(), at = chosen.getBoundingClientRect()
+  box.scrollLeft += Math.min(0, at.left - seen.left) || Math.max(0, at.right - seen.right)
+}, { flush: 'post' })
 
 const stageName = (s: string) => t(`pipeline.stage.${s}`)
 const stageMenu = useStageMenu()
@@ -172,7 +180,7 @@ async function removeContact(cid: string) {
       </section>
     </div>
 
-    <div role="tablist" class="tabs tabs-border overflow-x-auto" :aria-label="t('crm.rec.sections')" @keydown="tabKeydown($event, TABS, tab, setTab)">
+    <div ref="strip" role="tablist" class="tabs tabs-border overflow-x-auto" :aria-label="t('crm.rec.sections')" @keydown="tabKeydown($event, TABS, tab, setTab)">
       <button v-for="k in TABS" :id="`client-tab-${k}`" :key="k" role="tab" type="button" class="tab gap-1.5 whitespace-nowrap" :class="{ 'tab-active': tab === k }" :aria-selected="tab === k" :aria-controls="`client-panel-${k}`" :tabindex="tab === k ? 0 : -1" @click="setTab(k)">
         {{ t(`crm.rec.tab.${k}`) }}
         <span v-if="k === 'sales' && (o.counts.openOffers || o.counts.toPrepare)" class="text-meta muted font-normal">{{ [o.counts.openOffers ? t('crm.rec.openN', o.counts.openOffers) : '', o.counts.toPrepare ? t('crm.rec.prepN', { n: o.counts.toPrepare }) : ''].filter(Boolean).join(' · ') }}</span>

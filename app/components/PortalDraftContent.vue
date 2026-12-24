@@ -14,7 +14,8 @@ const { t } = useI18n()
     </template>
     <template v-else-if="draft.kind === 'update'">
       <p class="font-semibold">{{ draft.title || t('portalTeam.kinds.update') }}</p>
-      <p class="whitespace-pre-wrap">{{ draft.text }}</p>
+      <!-- Rendered and sanitised on the server (services/markdown.ts), and drawn as the client's news draws it. -->
+      <div v-if="draft.bodyHtml" class="[&_a]:link [&_a]:relative [&_a]:z-10 [&_p+p]:mt-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5" v-html="draft.bodyHtml" />
     </template>
     <template v-else-if="draft.kind === 'version'">
       <p class="font-semibold">{{ t('portalTeam.versionTitle', { title: draft.title, n: draft.number }) }}</p>

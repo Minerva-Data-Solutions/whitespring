@@ -14,7 +14,7 @@ const text = computed(() => {
 <template>
   <p class="flex items-center gap-2 text-meta muted">
     <span class="flex shrink-0 -space-x-1.5">
-      <AvatarDot :name="reader" />
+      <AvatarDot v-if="reader !== null" :name="reader" />
       <AvatarDot v-for="(n, i) in names.slice(0, NAMED)" :key="i" :name="n" />
     </span>
     <span class="min-w-0">{{ text }}</span>

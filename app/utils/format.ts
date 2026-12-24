@@ -30,10 +30,10 @@ export const formatLongDay = (date: string, locale: string) => cap(new Intl.Date
 export const formatDayRange = (from: string, to: string, locale: string) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).formatRange(utc(from), utc(to))
 
 /** Instant as "16 nov., 09:27" in the installation's time zone — with the year when it is not the current one. */
-export function formatInstant(iso: string | Date, locale: string, timeZone: string) {
+export function formatInstant(iso: string | Date, locale: string, timeZone: string, seconds = false) {
   const at = new Date(iso)
   const year = (d: Date) => new Intl.DateTimeFormat('en', { year: 'numeric', timeZone }).format(d)
-  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', ...(year(at) === year(new Date()) ? {} : { year: 'numeric' }), hour: '2-digit', minute: '2-digit', timeZone }).format(at)
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', ...(year(at) === year(new Date()) ? {} : { year: 'numeric' }), hour: '2-digit', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}), timeZone }).format(at)
 }
 
 /** A due date the way people say it — «Avui», «Demà», «Ahir», «dv., 20 nov.» — as `DueDate` shows it (and the name of

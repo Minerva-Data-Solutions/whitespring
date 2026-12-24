@@ -157,9 +157,29 @@ describe('OR-5 conversations of a project', () => {
     ])
     expect(list[0]).toMatchObject({ id: logo.id, excerpt: 'I tant!', last: { name: 'Marc', fromTeam: true, mine: false }, at: expect.any(Date) })
     expect(list[2]).toMatchObject({ id: fresh.id, excerpt: 'Podem cobrar amb Bizum?', last: { name: 'Carla', fromTeam: false, mine: true } })
-    expect(Object.keys(list[0]!).sort()).toEqual(['at', 'excerpt', 'id', 'last', 'status', 'title', 'type', 'unread'])
+    expect(Object.keys(list[0]!).sort()).toEqual(['at', 'decision', 'excerpt', 'id', 'last', 'status', 'title', 'type', 'unread'])
     // A colleague reads the same list: it is theirs too, with their own unread.
     expect((await talks(w, w.jordi)).map(c => [c.title, c.unread])).toEqual([['Logo', 1], ['Canviar el telèfon', 0], ['Podem cobrar amb Bizum?', 0]])
+  })
+
+  it('U3 J5: a decision later than the last message is what the file\'s row says, and it moves it up', async () => {
+    const w = await setup()
+    const logo = await file(w, w.web.id, 'Logo')
+    await portalDecide(w.carla, logo.versionId, { decision: 'changes_requested', comment: 'Bluer' })
+    await ask(w, 'Later question')
+    expect((await talks(w)).map(c => [c.title, c.excerpt, c.decision])).toEqual([
+      ['Later question', 'Later question', null],
+      ['Logo', 'Bluer', null],
+    ])
+
+    await portalDecide(w.carla, logo.versionId, { decision: 'approved' })
+
+    const [first] = await talks(w)
+    expect(first).toMatchObject({ title: 'Logo', excerpt: '', decision: { state: 'approved', versionNumber: 1 }, last: { name: 'Carla', fromTeam: false, mine: true }, at: expect.any(Date) })
+    expect((await talks(w, w.jordi))[0]).toMatchObject({ decision: { state: 'approved' }, last: { name: 'Carla', mine: false } })
+    // A reply after it is the latest thing again.
+    await say(w, logo.id, 'Thanks')
+    expect((await talks(w))[0]).toMatchObject({ excerpt: 'Thanks', decision: null })
   })
 
   it('never shows an internal note, and one does not move a conversation up', async () => {

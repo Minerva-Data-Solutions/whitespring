@@ -138,12 +138,18 @@ export async function notifyPortalReminder(db: DbOrTx, what: { resourceType: str
   }
 }
 
+/** An untitled request on a notice says its project too, never the message's words: two of them must not read alike. */
+function noticeTitle(r: Parameters<typeof outwardTitle>[0], project: string) {
+  const title = outwardTitle(r)
+  return title === r.title ? title : `${title} · ${project}`
+}
+
 /**
  * A client opened a request (owner) or replied to one (owner + team members who have written in it). Only the
  * request's title, never the message.
  */
 export async function notifyRequestEvent(db: DbOrTx, requestId: string, kind: 'client_request' | 'client_request_reply', dedupeKey: string, authorId: string) {
-  const [r] = await db.select({ id: clientRequests.id, kind: clientRequests.kind, title: clientRequests.title, body: clientRequests.body, projectId: clientRequests.projectId, ownerId: projects.ownerId })
+  const [r] = await db.select({ id: clientRequests.id, kind: clientRequests.kind, title: clientRequests.title, body: clientRequests.body, projectId: clientRequests.projectId, ownerId: projects.ownerId, projectName: projects.name })
     .from(clientRequests).innerJoin(projects, eq(projects.id, clientRequests.projectId)).where(eq(clientRequests.id, requestId))
   if (!r) return
   const team = kind === 'client_request_reply'
@@ -153,7 +159,7 @@ export async function notifyRequestEvent(db: DbOrTx, requestId: string, kind: 'c
   for (const id of new Set([r.ownerId, ...team])) {
     const to = await recipient(id, db)
     if (!to || !(await sees(() => requireVisibleProject(to, r.projectId, db)))) continue
-    await notify(db, { userId: id, kind, title: outwardTitle(r), resourceType: 'client_request', resourceId: r.id, path: `/requests/${r.id}`, dedupeKey, actorId: authorId })
+    await notify(db, { userId: id, kind, title: noticeTitle(r, r.projectName), resourceType: 'client_request', resourceId: r.id, path: `/requests/${r.id}`, dedupeKey, actorId: authorId })
   }
 }
 
@@ -207,7 +213,7 @@ export async function notifyRequestReplyToClient(db: DbOrTx, requestId: string, 
     const path = `/portal/requests/${r.id}`
     const title = outwardTitle(r)
     await notify(db, {
-      userId: id, kind: 'request_reply', projectId: r.projectId, title, resourceType: 'client_request', resourceId: r.id, path, dedupeKey: `${dedupeKey}:${id}`,
+      userId: id, kind: 'request_reply', projectId: r.projectId, title: noticeTitle(r, r.projectName), resourceType: 'client_request', resourceId: r.id, path, dedupeKey: `${dedupeKey}:${id}`,
       clientMail: { template: 'clientReply', vars: { project: r.projectName, title, link: portalLink(path) } },
     })
   }
