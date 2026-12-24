@@ -9,7 +9,7 @@ import { contactChoices, findContact } from './contact'
 import { doneOf } from './done'
 import { portalAllowed } from './opening'
 import { listDrafts } from './publications'
-import { pendingInvitations, portalReaders, portalState } from './readers'
+import { pendingInvitationsOf, portalReaders, portalState } from './readers'
 import { teamTurnsOf } from './turns'
 
 export async function getProjectPortal(actor: Actor, projectId: string) {
@@ -32,7 +32,7 @@ export async function getProjectPortal(actor: Actor, projectId: string) {
     state: portalState(p),
     version: p.version,
     readers: readers.map(r => ({ name: r.name, email: address(r.email) })),
-    pending: (await pendingInvitations(db, projectId)).map(i => ({ email: address(i.email) })),
+    pending: (await pendingInvitationsOf(db, [projectId])).map(i => ({ email: address(i.email) })),
     mailConfigured: !!smtpConfig(),
     info: { objective: p.clientObjective, status: p.clientStatus, publishedObjective: p.publishedObjective },
     contact: { draft: await chosen(p.clientContactId), published: await chosen(p.publishedContactId) },

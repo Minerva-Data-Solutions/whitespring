@@ -8,7 +8,7 @@ import { projectVisible } from '../access/scope'
 import { notFound } from '../errors'
 import { isClosed } from './access'
 import { listDrafts } from './publications'
-import { pendingInvitations, portalReaders, portalState } from './readers'
+import { pendingInvitationsOf, portalReadersOf, portalState } from './readers'
 import { teamTurnsOf } from './turns'
 
 export async function getClientPortal(actor: Actor, clientId: string) {
@@ -21,6 +21,8 @@ export async function getClientPortal(actor: Actor, clientId: string) {
     .where(and(eq(projects.clientId, clientId), eq(workAreas.kind, 'business'), projectVisible(actor))).orderBy(asc(projects.name))
   const ids = rows.map(r => r.project.id)
   const { ours, waiting } = await teamTurnsOf(db, ids)
+  const readers = await portalReadersOf(db, ids)
+  const invited = await pendingInvitationsOf(db, ids)
   const path = ids.length
     ? await db.select({ projectId: milestones.projectId, title: milestones.title, status: milestones.status }).from(milestones)
       .where(inArray(milestones.projectId, ids)).orderBy(asc(milestones.position))
@@ -34,8 +36,8 @@ export async function getClientPortal(actor: Actor, clientId: string) {
     const [first, next] = [mine[0], theirs[0]]
     found.push({
       id: p.id, name: p.name, status: p.status, closed, state: portalState(p), ownerName,
-      readers: (await portalReaders(db, p.id)).map(r => r.name),
-      pending: (await pendingInvitations(db, p.id)).length,
+      readers: readers.filter(r => r.projectId === p.id).map(r => r.name),
+      pending: invited.filter(i => i.projectId === p.id).length,
       drafts: (await listDrafts(db, actor, p)).length,
       ours: mine.length, firstOurs: first ? { kind: first.kind, title: first.title, by: first.by } : null,
       waiting: theirs.length, firstWaiting: next ? { kind: next.type === 'ask' ? 'ask' as const : 'approval' as const, title: next.title, dueDate: next.dueDate } : null,

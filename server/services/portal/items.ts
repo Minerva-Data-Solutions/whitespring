@@ -13,7 +13,7 @@ import { audit } from '../audit'
 import { fail } from '../errors'
 import { cutText } from '../../../shared/utils/cut-text'
 import { requireContact } from './contact'
-import { deleteDraftVersion, publishedVersions, versionFiles } from './versions'
+import { deleteDraftVersion, numbering, publishedVersions, versionFiles } from './versions'
 
 /** One thing prepared and not published, with what a person needs to review it (B13). */
 export interface Draft {
@@ -144,7 +144,8 @@ const discardRow = (table: typeof projectUpdates | typeof clientAsks | typeof pr
 
 const infoDraft = (p: Context['project']) => p.clientObjective !== p.publishedObjective || p.clientStatus !== p.publishedStatus
 const contactDraft = (p: Context['project']) => p.clientContactId !== p.publishedContactId
-const nextInfoRevision = { clientInfoRevision: sql`${projects.clientInfoRevision} + 1`, updatedAt: new Date() }
+/** Moves the project too: an editor opened before the change must not write over it. */
+const nextInfoRevision = () => ({ clientInfoRevision: sql`${projects.clientInfoRevision} + 1`, ...touched() })
 
 const info: ItemKind = {
   async drafts(db, actor, p) {
@@ -166,7 +167,7 @@ const info: ItemKind = {
   async discard({ tx, project: p }, id, revision) {
     if (id !== p.id || !infoDraft(p)) return false
     requireReviewed(p.clientInfoRevision, revision)
-    await tx.update(projects).set({ clientObjective: p.publishedObjective, clientStatus: p.publishedStatus, clientInfoBy: null, ...nextInfoRevision }).where(eq(projects.id, p.id))
+    await tx.update(projects).set({ clientObjective: p.publishedObjective, clientStatus: p.publishedStatus, clientInfoBy: null, ...nextInfoRevision() }).where(eq(projects.id, p.id))
     return { storageKeys: [] }
   },
   async withdraw({ tx, actor, project: p }, id) {
@@ -177,7 +178,7 @@ const info: ItemKind = {
     const sameDraft = !infoDraft(p)
     await tx.update(projects).set({
       publishedObjective: before.objective, publishedStatus: before.status, publishedInfoPublicationId: entry.previousPublicationId ?? null, ...sentence(actor),
-      ...(sameDraft ? { clientObjective: before.objective, clientStatus: before.status, ...nextInfoRevision } : {}),
+      ...(sameDraft ? { clientObjective: before.objective, clientStatus: before.status, ...nextInfoRevision() } : {}),
     }).where(eq(projects.id, p.id))
     await audit(tx, actor, 'portal.withdraw_info', 'project', p.id)
     return true
@@ -202,7 +203,7 @@ const contact: ItemKind = {
   async discard({ tx, project: p }, id, revision) {
     if (id !== p.id || !contactDraft(p)) return false
     requireReviewed(p.clientInfoRevision, revision)
-    await tx.update(projects).set({ clientContactId: p.publishedContactId, clientContactBy: null, ...nextInfoRevision }).where(eq(projects.id, p.id))
+    await tx.update(projects).set({ clientContactId: p.publishedContactId, clientContactBy: null, ...nextInfoRevision() }).where(eq(projects.id, p.id))
     return { storageKeys: [] }
   },
   async withdraw({ tx, actor, project: p }, id) {
@@ -211,7 +212,7 @@ const contact: ItemKind = {
     const before = entry.previousContactId ?? null
     await tx.update(projects).set({
       publishedContactId: before, publishedContactPublicationId: entry.previousPublicationId ?? null, ...touched(),
-      ...(contactDraft(p) ? {} : { clientContactId: before, ...nextInfoRevision }),
+      ...(contactDraft(p) ? {} : { clientContactId: before, ...nextInfoRevision() }),
     }).where(eq(projects.id, p.id))
     await audit(tx, actor, 'portal.withdraw_contact', 'project', p.id)
     return true
@@ -266,14 +267,13 @@ const version: ItemKind = {
     const attached = await versionFiles(db, rows.map(r => r.v.id))
     const ids = [...new Set(rows.map(r => r.v.deliverableId))]
     const seen = await publishedVersions(db, ids)
-    const last = await db.select({ id: deliverableVersions.deliverableId, number: sql<number>`max(${deliverableVersions.number})` }).from(deliverableVersions)
-      .where(inArray(deliverableVersions.deliverableId, ids)).groupBy(deliverableVersions.deliverableId)
+    const numbers = await numbering(db, ids)
     return rows.map(({ v, title, authorName }) => {
       const latest = seen.get(v.deliverableId)![0]?.number ?? null
       const behind = latest !== null && latest > v.number
       return draftOf({
         kind: 'version', id: v.id, revision: v.revision, title, text: v.note, number: v.number, replaces: behind ? null : latest,
-        newerPublished: behind ? latest : null, nextNumber: behind ? last.find(l => l.id === v.deliverableId)!.number + 1 : null,
+        newerPublished: behind ? latest : null, nextNumber: behind ? numbers.get(v.deliverableId)!.next : null,
         file: attached.get(v.id) ?? null, url: v.url, dueDate: v.dueDate, needsReply: v.approvalRequested, authorName, mine: v.authorId === actor.userId, updatedAt: v.updatedAt,
       })
     })

@@ -1,18 +1,20 @@
 // v0.48.0 client-portal OR-7: opening a portal in one step, pausing it, who gets told what reached nobody, who has
 // access, and the client's record.
+import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { authorize, needsApprovalFor } from '../server/contracts/authorize'
 import { routes } from '../server/contracts/routes'
 import { getDb } from '../server/database'
-import { emailOutbox, portalPublications } from '../server/database/schema'
+import { emailOutbox, invitations, portalPublications } from '../server/database/schema'
 import { loadActor } from '../server/services/access/actor'
 import { createArea, setAreaMember } from '../server/services/areas'
-import { inviteClientUser, listClientAccess, setClientAccess } from '../server/services/client-access'
+import { inviteClientUser, listClientAccess, revokeClientInvitation, setClientAccess } from '../server/services/client-access'
 import { commentOnRequest } from '../server/services/client-requests'
 import { saveClient } from '../server/services/clients'
 import { createComment } from '../server/services/comments'
-import { addVersion, createDeliverable, publishVersion } from '../server/services/deliverables'
+import { addVersion, createDeliverable, publishVersion, updateDeliverable } from '../server/services/deliverables'
 import { acceptInvitation } from '../server/services/invitations'
+import { processOutbox, type MailMessage } from '../server/services/mail'
 import {
   portalAsks, portalComment, portalComments, portalConversations, portalCreateRequest, portalDecide, portalDeliverables, portalDocuments, portalFilesArchive,
   portalHome, portalNews, portalNotifications, portalProject, portalReadConversation, portalReplyRequest, portalRequest, portalRequests, portalUpdates, portalVersionFile,
@@ -183,8 +185,8 @@ describe('OR-7 pausing and delivering', () => {
     const fresh = (await mails()).slice(before)
     expect(fresh.map(m => m.to).sort()).toEqual(['carla@acme.test', 'jordi@acme.test'])
     expect(fresh[0]!.text).toContain('· Acumulada')
-    expect(fresh[0]!.text).toContain('· Resposta a «La pregunta»')
-    expect(fresh[0]!.text.match(/La pregunta/g)).toHaveLength(1)
+    expect(fresh[0]!.text.match(/· Resposta a «Un dubte»/g)).toHaveLength(1)
+    expect(fresh[0]!.text).not.toContain('La pregunta')
     for (const absent of ['Retirada', 'Ja rebuda', 'SECRET']) expect(fresh[0]!.text).not.toContain(absent)
     expect((await portalNotifications(carla, {})).filter(n => n.kind === 'portal_published')).toHaveLength(2)
     expect((await getProjectPortal(w.admin, w.web.id)).ours).toEqual([])
@@ -193,6 +195,23 @@ describe('OR-7 pausing and delivering', () => {
     await toggle(w, false)
     await toggle(w, true)
     expect((await mails()).length).toBe(before + 2)
+  })
+
+  it('G1 a held reply names an untitled request by its kind, never by the client\'s words', async () => {
+    const w = await setup()
+    await toggle(w, true)
+    const carla = await clientUser(w, 'Carla')
+    const untitled = await portalCreateRequest(carla, w.web.id, { body: 'El meu número de compte és 1234' })
+    const titled = await portalCreateRequest(carla, w.web.id, { title: 'Pressupost', body: 'Quan el tindrem?' })
+    await toggle(w, false)
+    for (const id of [untitled.id, titled.id]) await commentOnRequest(w.admin, id, { audience: 'client', body: 'Sí' })
+
+    await toggle(w, true)
+
+    const [mail] = await mailsTo('Carla')
+    expect(mail!.text).toContain('· Resposta a «Un dubte»')
+    expect(mail!.text).toContain('· Resposta a «Pressupost»')
+    expect(mail!.text).not.toContain('número de compte')
   })
 
   it('B18 accepting an invitation delivers what reached nobody, once; the next person is not told again', async () => {
@@ -262,6 +281,26 @@ describe('OR-7 pausing and delivering', () => {
     expect(fresh).toHaveLength(1)
     expect(fresh[0]!.text).toContain('· Resposta a «Logo»')
   })
+
+  it('G5 restoring an archived file delivers the reply that was waiting in its thread', async () => {
+    const w = await setup()
+    await toggle(w, true)
+    await clientUser(w, 'Carla')
+    const logo = await file(w, 'Logo')
+    await toggle(w, false)
+    await createComment(w.admin, logo.deliverableId, { audience: 'client', body: 'SECRET' })
+    await updateDeliverable(w.admin, logo.deliverableId, { archived: true })
+    const before = (await mails()).length
+    await toggle(w, true)
+    expect((await mails()).length).toBe(before)
+
+    await updateDeliverable(w.admin, logo.deliverableId, { archived: false })
+
+    const fresh = (await mails()).slice(before)
+    expect(fresh).toHaveLength(1)
+    expect(fresh[0]!.text).toContain('· Resposta a «Logo»')
+    expect((await getProjectPortal(w.admin, w.web.id)).ours).toEqual([])
+  })
 })
 
 describe('OR-7 who has access', () => {
@@ -272,6 +311,47 @@ describe('OR-7 who has access', () => {
     const { invitations } = await listClientAccess(w.admin, w.acme.id)
     expect(invitations).toMatchObject([{ email: 'jordi@acme.test', allProjects: false, projectCount: 1, projectIds: [w.web.id] }])
     await expectFail(acceptInvitation({ token: first.token, name: 'Jordi', password: 'a-long-password-1' }), 400, 'invitation_invalid')
+  })
+
+  it('G6 an invitation that was replaced or revoked, or has run out, is never mailed', async () => {
+    const w = await setup()
+    const invite = (email: string) => inviteClientUser(w.admin, w.acme.id, { email, allProjects: true })
+    const sent: MailMessage[] = []
+    const drain = () => processOutbox({ sendMail: async (m) => { sent.push(m) } })
+    await invite('jordi@acme.test')
+    const second = await invite('jordi@acme.test')
+    await revokeClientInvitation(w.admin, w.acme.id, (await invite('carla@acme.test')).id)
+    const late = await invite('pau@acme.test')
+
+    const dropped = await getDb().select({ to: emailOutbox.to }).from(emailOutbox).where(eq(emailOutbox.status, 'dropped'))
+    expect(dropped.map(m => m.to).sort()).toEqual(['carla@acme.test', 'jordi@acme.test'])
+    // One nobody cancelled, but no longer good: the worker looks before sending.
+    await getDb().update(invitations).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(invitations.id, late.id))
+    await drain()
+
+    expect(sent.map(m => m.to)).toEqual(['jordi@acme.test'])
+    expect(sent[0]!.text).toContain(second.token)
+  })
+
+  it('G3 narrowing an «all projects» access keeps the projects the editor cannot see, and no later ones', async () => {
+    const w = await setup()
+    const closed = await createArea(w.admin, { name: 'Closed', visibility: 'members' })
+    const hidden = await createProject(w.admin, { areaId: closed.id, name: 'Hidden', clientId: w.acme.id })
+    await createProject(w.admin, { areaId: w.area.id, name: 'Acme shop', clientId: w.acme.id })
+    const globex = await saveClient(w.admin, { name: 'Globex', locale: 'ca', status: 'active' })
+    await createProject(w.admin, { areaId: closed.id, name: 'Not theirs', clientId: globex.id })
+    await toggle(w, true)
+    await toggle(w, true, hidden.id)
+    const carla = await clientUser(w, 'Carla')
+    const other = await makeUser('admin', 'Other') // not a member of the closed area
+    await setAreaMember(w.admin, w.area.id, other.userId, true)
+
+    expect(await setClientAccess(other, w.acme.id, carla.userId, { allProjects: false, projectIds: [w.web.id] })).toEqual({ ok: true })
+
+    await toggle(w, true, (await createProject(w.admin, { areaId: closed.id, name: 'Later', clientId: w.acme.id })).id)
+    expect((await portalHome(carla)).projects.map(p => p.name)).toEqual(['Acme web', 'Hidden'])
+    const [editorSees] = (await listClientAccess(other, w.acme.id)).users
+    expect(editorSees!.projects.map(p => p.name)).toEqual(['Acme web'])
   })
 
   it('B20 changing a scope leaves alone the projects the publisher cannot see', async () => {
@@ -290,6 +370,20 @@ describe('OR-7 who has access', () => {
 })
 
 describe('OR-7 the client record', () => {
+  it('G10 each project of the record names who enters that one, and counts its own pending invitations', async () => {
+    const w = await setup()
+    const shop = await createProject(w.admin, { areaId: w.area.id, name: 'Acme shop', clientId: w.acme.id })
+    await clientUser(w, 'Jordi')
+    await clientUser(w, 'Carla', { allProjects: false, projectIds: [shop.id] })
+    await inviteClientUser(w.admin, w.acme.id, { allProjects: false, projectIds: [shop.id] })
+    await inviteClientUser(w.admin, w.acme.id, { allProjects: true })
+
+    const { projects } = await getClientPortal(w.admin, w.acme.id)
+
+    expect(Object.fromEntries(projects.map(p => [p.name, [p.readers, p.pending]])))
+      .toEqual({ 'Acme shop': [['Carla', 'Jordi'], 2], 'Acme web': [['Jordi'], 1] })
+  })
+
   it('B3 counts what each project tab counts, and never a project the viewer cannot see', async () => {
     const w = await setup()
     const shop = await createProject(w.admin, { areaId: w.area.id, name: 'Acme shop', clientId: w.acme.id })

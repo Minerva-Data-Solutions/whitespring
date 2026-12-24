@@ -36,11 +36,13 @@ const saved = ref(text.value)
 
 /** The response these files or this text belong to, opened the first time it is needed. */
 let answer = props.ask.draft?.id
-async function open(body?: string) {
-  if (answer && body === undefined) return answer
-  answer = (await $fetch<{ id: string }>(`/api/v1/portal/asks/${props.ask.id}/answers` as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: body === undefined ? {} : { body } })).id
-  return answer
+async function save(body?: string) {
+  const held = await $fetch<{ id: string, revision: string }>(`/api/v1/portal/asks/${props.ask.id}/answers` as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: body === undefined ? {} : { body } })
+  answer = held.id
+  if (body !== undefined) saved.value = body
+  return held
 }
+const open = async () => answer ?? (await save()).id
 
 /**
  * What the server holds for my response now (another tab, or an upload after this dialog was last open), plus what is
@@ -151,8 +153,9 @@ async function send() {
   sending.value = true
   try {
     const fileIds = shown.value.filter(i => i.status === 'done').map(i => i.id!)
-    const id = await open(files ? undefined : text.value)
-    const receipt = await $fetch<{ files: number }>(`/api/v1/portal/ask-answers/${id}/submit` as string, { method: 'POST', headers: { 'Idempotency-Key': key }, body: { fileIds } })
+    // A text goes as it was just saved: if another screen saves over it meanwhile, nothing is sent.
+    const { id, revision } = files ? { id: await open(), revision: undefined } : await save(text.value)
+    const receipt = await $fetch<{ files: number }>(`/api/v1/portal/ask-answers/${id}/submit` as string, { method: 'POST', headers: { 'Idempotency-Key': key }, body: { fileIds, revision } })
     received.value = receipt.files
     emit('changed')
   }

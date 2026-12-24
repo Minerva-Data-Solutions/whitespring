@@ -4,7 +4,7 @@ import { Readable } from 'node:stream'
 import { eq, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { getDb } from '../server/database'
-import { user } from '../server/database/schema'
+import { clientThreadHandled, user } from '../server/database/schema'
 import { loadActor } from '../server/services/access/actor'
 import { createAgent } from '../server/services/agents'
 import { createArea, setAreaMember } from '../server/services/areas'
@@ -154,6 +154,22 @@ describe('OR-6 whose turn it is, on the team side', () => {
     // Setting aside what was on screen before this one arrived leaves it ours.
     await markThreadHandled(w.marc, w.web.id, 'client_request', request.id, seen.at.toISOString())
     expect(await ours(w)).toEqual(['reply:Thanks!'])
+  })
+
+  it('G7 setting aside an older message late does not bring back what was already set aside', async () => {
+    const w = await setup()
+    const request = await write(w, w.web.id, 'Thanks!')
+    const first = (await sides(w)).ours[0]!
+    await later()
+    await portalReplyRequest(w.carla, request.id, { body: 'And thanks again' })
+    const second = (await sides(w)).ours[0]!
+    await markThreadHandled(w.marc, w.web.id, 'client_request', request.id, second.at.toISOString())
+
+    await markThreadHandled(w.admin, w.web.id, 'client_request', request.id, first.at.toISOString())
+
+    expect(await ours(w)).toEqual([])
+    const [handled] = await getDb().select().from(clientThreadHandled)
+    expect(handled).toMatchObject({ handledThrough: second.at, by: w.marc.userId })
   })
 
   it('B2: an agent may set aside; a client, a stranger to the project and a thread of another project may not', async () => {

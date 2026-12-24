@@ -1310,5 +1310,7 @@ Actualització: aquestes especificacions s'han executat després amb build de pr
 | Comportament | Prova |
 |---|---|
 | Client fix en un projecte amb portal; títols neutres; res retirat torna; fitxers vistos = fitxers enviats; avisos i correus segons l'accés d'ara (i files antigues amb projecte); cap fitxer perdut si falla un avís; escriptures comprovades en desar-se; sense bloqueigs creuats | `tests/portal-safety.test.ts` |
+| Títols neutres també en reobrir; arxiu recuperat entrega el que esperava; invitació que ja no val no s'envia; abast reduït sense perdre projectes amagats; comptadors de la fitxa per projecte | `tests/portal-access.test.ts` (G1, G3, G5, G6, G10) |
+| Text enviat = text vist; creació repetida d'una petició descartada; descartar mou la versió del projecte; «No cal resposta» només avança; número de la versió que es prepara; límit de 50 per publicació | `tests/portal-{asks,integrity,team,versions,publications}.test.ts` (G2, G9, G4, G7, G8, G11) |
 
 Les pantalles que hi canvien (diàleg de resposta, comptador de converses, enllaç d'una sol·licitud i la nota del client fix) no tenen prova automàtica.

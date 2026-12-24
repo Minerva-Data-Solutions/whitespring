@@ -32,6 +32,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **planificada**.
 - Allò que el client retira no se li pot tornar a ensenyar (`409 file_withdrawn`).
 - Les escriptures del client es tornen a comprovar en desar-se.
 - Una proposta d'un agent publica exactament el que hi havia quan es va fer, o res.
+- Una resposta entregada en reobrir tampoc porta les primeres paraules d'una sol·licitud sense títol.
+- Una invitació substituïda, revocada o caducada ja no s'envia per correu.
 
 ### Fixed
 
@@ -39,4 +41,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **planificada**.
 - Una resposta mirada continua mirada; una de retirada no es pot tornar a enviar; repetir una resposta de l'equip no torna a avisar ningú.
 - Si falla un avís, no es perd cap fitxer ni queda mig enviat.
 - Cap bloqueig creuat entre publicar, retirar i les escriptures del client.
+- Un text desat des d'una altra pestanya ja no s'envia en lloc del que es veu (`revision`, `409 answer_changed`).
+- Passar algú de «tots els projectes» a una llista no li treu els projectes que qui ho canvia no veu.
+- Descartar l'esborrany de «Com va» o del contacte fa que un editor obert d'abans rebi `409 stale`.
+- Recuperar un fitxer arxivat entrega la resposta que hi esperava.
+- «No cal resposta» d'un missatge vell ja no torna a obrir el que s'havia tancat després.
+- El número de la versió «que es prepara» és el que tindrà de debò.
+- Repetir la creació d'una petició ja descartada respon `404`.
+- La pestanya «Portal» del client fa menys consultes amb molts projectes.
+- Els diàlegs de publicar i d'obrir avisen quan hi ha més de 50 canvis triats.
 - L'ajuda de dreceres (`?`) ja no fa saltar un avís intern en carregar les pàgines de l'equip.

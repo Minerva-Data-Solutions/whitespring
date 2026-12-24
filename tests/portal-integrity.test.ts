@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { needsApprovalFor } from '../server/contracts/authorize'
 import { routes, type Contract } from '../server/contracts/routes'
 import { getDb } from '../server/database'
-import { deliverableVersions, files, proposals } from '../server/database/schema'
+import { deliverableVersions, files, projects, proposals } from '../server/database/schema'
 import { loadActor, type Actor } from '../server/services/access/actor'
 import { createAgent } from '../server/services/agents'
 import { createArea, setAreaMember } from '../server/services/areas'
@@ -530,5 +530,31 @@ describe('who can be chosen as contact', () => {
     queries.mockRestore()
     expect(chosen.map(c => c.id).sort()).toEqual(accepted.sort())
     expect(chosen.map(c => c.name)).toEqual(['Admin', 'Ana', 'Part'])
+  })
+})
+
+describe('discarding a draft of the project itself', () => {
+  it('G4 discarding «Com va» or the contact moves the project on: an editor opened before gets 409 stale', async () => {
+    const w = await setup()
+    const row = async () => (await getDb().select({ version: projects.version, updatedAt: projects.updatedAt }).from(projects).where(eq(projects.id, w.web.id)))[0]!
+    for (const [kind, draft] of [['info', { clientObjective: 'Anem bé' }], ['contact', { contactId: w.ana.userId }]] as const) {
+      await setProjectPortal(w.ana, w.web.id, { version: (await row()).version, ...draft })
+      const open = await row()
+      const { revision } = (await getProjectPortal(w.admin, w.web.id)).drafts.find(d => d.kind === kind)!
+
+      await discardPortalDraft(w.admin, w.web.id, { kind, id: w.web.id, revision })
+
+      const now = await row()
+      expect(now.version, kind).toBe(open.version + 1)
+      expect(+now.updatedAt, kind).toBeGreaterThanOrEqual(+open.updatedAt)
+      await expectFail(setProjectPortal(w.ana, w.web.id, { version: open.version, ...draft }), 409, 'stale')
+    }
+    // Withdrawing still moves it once.
+    await setProjectPortal(w.ana, w.web.id, { version: (await row()).version, clientObjective: 'Publicat' })
+    const [info] = (await getProjectPortal(w.admin, w.web.id)).drafts
+    await publishPortal(w.admin, w.web.id, [{ kind: 'info', id: w.web.id, revision: info!.revision }])
+    const before = await row()
+    await withdrawPortalItem(w.admin, w.web.id, { kind: 'info', id: w.web.id })
+    expect((await row()).version).toBe(before.version + 1)
   })
 })

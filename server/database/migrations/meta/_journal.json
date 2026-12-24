@@ -505,6 +505,13 @@
       "when": 1798132877147,
       "tag": "0071_portal_published_entry",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1798137521075,
+      "tag": "0072_invitation_mail",
+      "breakpoints": true
     }
   ]
 }

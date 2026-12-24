@@ -1,4 +1,5 @@
 // v0.48.0 client-portal OR-1: publishing several things at once (product/specs/client-portal.md).
+import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { authorize, needsApprovalFor } from '../server/contracts/authorize'
@@ -17,7 +18,7 @@ import { discardPortalDraft, listPortalPublications, publishPortal, withdrawPort
 import { createProject, getProject, saveMilestone } from '../server/services/projects'
 import { setMilestoneShareDraft, setProjectPortal } from '../server/services/publishing'
 import { createUpdate, editUpdate, listUpdates } from '../server/services/updates'
-import { draftKey, preselectedDrafts } from '../shared/utils/portal-drafts'
+import { draftKey, preselectedDrafts, PUBLISH_MAX } from '../shared/utils/portal-drafts'
 import { expectFail, makeUser, resetDb } from './helpers'
 
 beforeEach(resetDb)
@@ -277,3 +278,12 @@ describe('OR-1 publishing together', () => {
     await expect(db.update(portalPublications).set({ readerIds: ['x'] })).rejects.toThrow()
   })
 })
+
+describe('how many go at once', () => {
+  it('G11 the dialogs and the contract share one limit', () => {
+    const items = (n: number) => Array.from({ length: n }, () => ({ kind: 'update', id: randomUUID(), revision: 1 }))
+    const accepts = (n: number) => routes.publishPortal.body!.safeParse({ items: items(n) }).success
+    expect([accepts(PUBLISH_MAX), accepts(PUBLISH_MAX + 1)]).toEqual([true, false])
+  })
+})
+

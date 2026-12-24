@@ -8,6 +8,7 @@ import { projectVisible } from './access/scope'
 import { audit } from './audit'
 import { fail, notFound } from './errors'
 import { copyStored, discard, discardDetached, filePath, storeFile, type StoredFile } from './files'
+import { deliverHeld } from './portal/deliveries'
 import { sentDocument } from './portal/sent'
 import { requireVisibleProject } from './projects'
 import { lockProject, publishOne, withdrawPortalItem } from './portal/publications'
@@ -52,7 +53,8 @@ export async function updateDeliverable(actor: Actor, id: string, patch: { title
     const [before] = await tx.select().from(deliverables).where(eq(deliverables.id, id))
     const renamed = fields.title !== undefined && fields.title !== before!.title
     const shownOrHidden = archived !== undefined && archived !== !!before!.archivedAt
-    if ((renamed || shownOrHidden) && (await publishedVersions(tx, [id])).get(id)!.length) requireOutward(actor)
+    const onPortal = (renamed || shownOrHidden) && !!(await publishedVersions(tx, [id])).get(id)!.length
+    if (onPortal) requireOutward(actor)
     const [d] = await tx.update(deliverables).set({ ...fields, ...(archived === undefined ? {} : { archivedAt: archived ? new Date() : null }), updatedAt: new Date() })
       .where(eq(deliverables.id, id)).returning()
     // A draft looked at under the old title is no longer what would go out. The file's row first, as when a version is copied.
@@ -60,6 +62,8 @@ export async function updateDeliverable(actor: Actor, id: string, patch: { title
       await tx.update(deliverableVersions).set({ revision: sql`${deliverableVersions.revision} + 1`, updatedAt: new Date() })
         .where(and(eq(deliverableVersions.deliverableId, id), eq(deliverableVersions.status, 'draft')))
     }
+    // Back on the client's screen: what was written to them while it was away goes out now.
+    if (onPortal && archived === false) await deliverHeld(tx, projectId)
     return d!
   })
 }

@@ -2,6 +2,9 @@
 
 export const draftKey = (d: { kind: string, id: string }) => `${d.kind}:${d.id}`
 
+/** How many drafts go out in one publication. */
+export const PUBLISH_MAX = 50
+
 /**
  * The one just saved or opened from, or your only draft when there is nothing else. A colleague's draft is never
  * ticked on its own, not even when it is the only one left, and neither is one that can no longer be published.

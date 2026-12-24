@@ -3,7 +3,7 @@
 // will see them. A colleague's draft is never ticked on its own (J10). It is also where drafts are edited or thrown
 // away, by whoever cannot publish too.
 import { EDITABLE, PORTAL_KIND_ICONS, listNames, type PortalDraft, type ProjectPortalView } from '~/utils/portal-team'
-import { draftKey, preselectedDrafts } from '#shared/utils/portal-drafts'
+import { draftKey, preselectedDrafts, PUBLISH_MAX } from '#shared/utils/portal-drafts'
 
 const props = defineProps<{ projectId: string, portal: ProjectPortalView, canPublish: boolean, opened?: string | null }>()
 const emit = defineEmits<{ close: [], edit: [draft: PortalDraft], discard: [draft: PortalDraft], copy: [versionId: string], published: [count: number], stale: [] }>()
@@ -13,6 +13,7 @@ const message = useErrorMessage()
 const drafts = computed(() => props.portal.drafts)
 const picked = ref(new Set(preselectedDrafts(drafts.value, props.opened)))
 const chosen = computed(() => drafts.value.filter(d => picked.value.has(draftKey(d))))
+const over = computed(() => Math.max(0, chosen.value.length - PUBLISH_MAX))
 const mine = computed(() => drafts.value.filter(d => d.mine && !d.newerPublished))
 const onlyMine = computed(() => chosen.value.length === mine.value.length && chosen.value.every(d => d.mine))
 function toggle(d: PortalDraft, on: boolean) {
@@ -100,9 +101,10 @@ async function publish() {
 
     <!-- Always in reach, however long the list is. -->
     <div v-if="canPublish" class="sticky -bottom-6 -mb-6 bg-(--surface-raised) border-t border-[var(--line)] py-3 flex flex-wrap items-center justify-end gap-2">
+      <p v-if="over" id="publish-over" role="status" class="w-full text-sm font-semibold">{{ t('portalTeam.overLimit', { max: PUBLISH_MAX, n: over }, over) }}</p>
       <span v-if="chosen.length && drafts.length > chosen.length" class="text-meta muted mr-auto">{{ t('portalTeam.stays', { n: drafts.length - chosen.length }, drafts.length - chosen.length) }}</span>
       <button type="button" class="btn btn-sm pointer-coarse:h-11" @click="emit('close')">{{ t('portalTeam.notYet') }}</button>
-      <button type="button" class="btn btn-sm btn-primary pointer-coarse:h-11" :disabled="busy || !chosen.length" @click="publish">
+      <button type="button" class="btn btn-sm btn-primary pointer-coarse:h-11" :disabled="busy || !chosen.length || !!over" :aria-describedby="over ? 'publish-over' : undefined" @click="publish">
         {{ chosen.length ? t('portalTeam.publishN', { n: chosen.length }, chosen.length) : t('portalTeam.pickSome') }}
       </button>
     </div>

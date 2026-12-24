@@ -1,12 +1,13 @@
 // What reaches nobody waits (client-portal B18): publications and team replies made while the portal is paused, not
 // open or without anyone who can enter. Whoever can enter later is told once, in one notice and one mail each.
-import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, or } from 'drizzle-orm'
 import ca from '../../../i18n/locales/ca.json'
 import type { Tx } from '../../database'
 import { clientRequests, commentDeliveries, comments, deliverables, portalPublicationItems, portalPublications, projects } from '../../database/schema'
 import { fill } from '../mail'
 import { notifyPortalPublication } from '../notifications'
 import { sharedFile } from './access'
+import { outwardTitle } from './conversations'
 import { KINDS, mailTitleOf } from './items'
 import { portalRecipients } from './readers'
 
@@ -39,7 +40,8 @@ async function stillShown(tx: Tx, project: typeof projects.$inferSelect, publica
 
 /** The team's replies that reached nobody, in threads of this project the client can open. */
 const heldReplies = (tx: Tx, projectId: string) => tx.select({
-  commentId: commentDeliveries.commentId, threadId: comments.resourceId, title: sql<string>`coalesce(${clientRequests.title}, ${deliverables.title})`,
+  commentId: commentDeliveries.commentId, threadId: comments.resourceId,
+  request: { kind: clientRequests.kind, title: clientRequests.title, body: clientRequests.body }, fileTitle: deliverables.title,
 }).from(commentDeliveries).innerJoin(comments, eq(comments.id, commentDeliveries.commentId))
   .leftJoin(clientRequests, and(eq(comments.resourceType, 'client_request'), eq(clientRequests.id, comments.resourceId)))
   .leftJoin(deliverables, and(eq(comments.resourceType, 'deliverable'), eq(deliverables.id, comments.resourceId), sharedFile()))
@@ -61,7 +63,7 @@ export async function deliverHeld(tx: Tx, projectId: string) {
     await tx.update(commentDeliveries).set({ readerIds: readers.map(r => r.id), deliveredAt: now })
       .where(inArray(commentDeliveries.commentId, replies.map(r => r.commentId)))
   }
-  const answered = [...new Map(replies.map(r => [r.threadId, r.title])).values()]
+  const answered = [...new Map(replies.map(r => [r.threadId, r.request ? outwardTitle(r.request) : r.fileTitle!])).values()]
   const titles = [...await stillShown(tx, project!, publications), ...answered.map(title => fill(ca.mail.itemReply, { title }))]
   if (!titles.length) return
   const [latest] = publications.sort((a, b) => +b.publishedAt - +a.publishedAt)

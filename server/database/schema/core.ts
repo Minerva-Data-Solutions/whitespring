@@ -189,7 +189,7 @@ export const emailOutbox = pgTable('email_outbox', {
   /** A stored file sent as attachment (OR-7: an invoice's PDF). The worker reads it from disk when sending. */
   attachmentFileId: uuid('attachment_file_id').references(() => files.id),
   attachmentName: text('attachment_name'),
-  /** `dropped`: a portal mail whose reader could no longer see its project when it was due; never sent. */
+  /** `dropped`: never sent, because what it was about no longer stood (the reader's access, or the invitation). */
   status: text('status', { enum: ['pending', 'sent', 'failed', 'dropped'] }).notNull().default('pending'),
   attempts: integer('attempts').notNull().default(0),
   nextAttemptAt: ts('next_attempt_at').notNull().defaultNow(),
@@ -198,6 +198,8 @@ export const emailOutbox = pgTable('email_outbox', {
   /** Of a portal mail: the client user it is for and the project it is about, checked again before sending. */
   readerId: text('reader_id'),
   projectId: uuid('project_id'),
+  /** Of a client invitation's mail: not sent once the invitation is used, revoked or expired. */
+  invitationId: uuid('invitation_id'),
   ...stamps(),
 }, t => [
   index('email_outbox_pending').on(t.status, t.nextAttemptAt),

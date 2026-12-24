@@ -4,6 +4,7 @@
 import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { getRequestHeader, type H3Event } from 'h3'
+import { createHash } from 'node:crypto'
 import type { Readable } from 'node:stream'
 import { IMAGE_TYPES } from '../../../shared/utils/viewable'
 import { getDb, type DbOrTx, type Tx } from '../../database'
@@ -28,6 +29,8 @@ import type { View } from './view'
 export const ANSWER_FILES_MAX = 30
 export const UNSENT_ANSWER_HOURS = 24
 const takesText = (kind: AskKind) => kind === 'text' || kind === 'answer'
+/** Which text a response holds, as a token the person's screen gives back when sending. */
+const revisionOf = (body: string | null) => createHash('sha256').update(body ?? '').digest('base64url')
 
 const filesOfAnswers = (db: DbOrTx, answerIds: string[]) => answerIds.length
   ? db.select({
@@ -71,7 +74,8 @@ async function teamAsks(db: DbOrTx, where: { projectId: string, id?: string }) {
   })
 }
 
-const teamAsk = async (db: DbOrTx, projectId: string, id: string) => (await teamAsks(db, { projectId, id }))[0]!
+/** 404 when it is gone, as when a creation is repeated after its draft was discarded. */
+const teamAsk = async (db: DbOrTx, projectId: string, id: string) => (await teamAsks(db, { projectId, id }))[0] ?? notFound()
 
 /** An ask of a project the actor sees; anything else is the same 404. */
 async function findAsk(actor: Actor, id: string, db: DbOrTx = getDb()) {
@@ -232,7 +236,10 @@ async function lockAnswer(tx: Tx, answerId: string) {
 const liveFiles = async (db: DbOrTx, answerId: string) => (await filesOfAnswers(db, [answerId])).length
 const sameItems = (a: string[], b: string[]) => a.length === b.length && b.every(x => a.includes(x))
 
-/** Opens my response (one per person and ask until it is sent); for a text it also keeps what is written. */
+/**
+ * Opens my response (one per person and ask until it is sent); for a text it also keeps what is written and says which
+ * revision of it that is.
+ */
 export async function portalOpenAnswer(actor: Actor, askId: string, input: { body?: string }, key?: string) {
   const a = await grantOf(actor)
   const ask = await clientAsk(a, askId)
@@ -240,11 +247,12 @@ export async function portalOpenAnswer(actor: Actor, askId: string, input: { bod
     await lockOpenProject(tx, actor, ask.projectId)
     await lockWaiting(tx, askId)
     const body = takesText(ask.kind) && input.body !== undefined ? { body: input.body.trim() || null } : {}
-    const [open] = await tx.select({ id: clientAskAnswers.id }).from(clientAskAnswers)
+    const columns = { id: clientAskAnswers.id, body: clientAskAnswers.body }
+    let [answer] = await tx.select(columns).from(clientAskAnswers)
       .where(and(eq(clientAskAnswers.askId, askId), eq(clientAskAnswers.createdBy, actor.userId), isNull(clientAskAnswers.submittedAt))).for('update')
-    if (!open) return (await tx.insert(clientAskAnswers).values({ askId, createdBy: actor.userId, ...body }).returning({ id: clientAskAnswers.id }))[0]!
-    if (body.body !== undefined) await tx.update(clientAskAnswers).set({ ...body, updatedAt: new Date() }).where(eq(clientAskAnswers.id, open.id))
-    return open
+    if (!answer) [answer] = await tx.insert(clientAskAnswers).values({ askId, createdBy: actor.userId, ...body }).returning(columns)
+    else if (body.body !== undefined) [answer] = await tx.update(clientAskAnswers).set({ ...body, updatedAt: new Date() }).where(eq(clientAskAnswers.id, answer.id)).returning(columns)
+    return { id: answer!.id, revision: revisionOf(answer!.body) }
   })
 }
 
@@ -297,10 +305,10 @@ export async function portalUploadAskFile(actor: Actor, answerId: string, event:
 }
 
 /**
- * Sends what has arrived: from now on the team sees it and the ask is no longer the client's turn. `fileIds`: the files
- * the person has on screen; if the response holds others, nothing is sent.
+ * Sends what has arrived: from now on the team sees it and the ask is no longer the client's turn. `seen` is what the
+ * person has on screen, its files or the revision of its text; if the response holds something else, nothing is sent.
  */
-export async function portalSubmitAnswer(actor: Actor, answerId: string, key?: string, fileIds?: string[]) {
+export async function portalSubmitAnswer(actor: Actor, answerId: string, key?: string, seen: { fileIds?: string[], revision?: string } = {}) {
   const a = await grantOf(actor)
   const { ask } = await myAnswer(actor, a, answerId)
   return onceByKey(actor.userId, key, `portal.ask_submit:${answerId}`, async (tx) => {
@@ -310,7 +318,7 @@ export async function portalSubmitAnswer(actor: Actor, answerId: string, key?: s
     // Sent and still there would have closed the ask: this one was taken back.
     if (answer.submittedAt) fail(409, 'answer_changed')
     const held = (await filesOfAnswers(tx, [answerId])).map(f => f.documentId)
-    if (fileIds && !sameItems(fileIds, held)) fail(409, 'answer_changed')
+    if ((seen.fileIds && !sameItems(seen.fileIds, held)) || (seen.revision && seen.revision !== revisionOf(answer.body))) fail(409, 'answer_changed')
     if (takesText(ask.kind) ? !answer.body : !held.length) fail(409, 'answer_empty')
     const now = new Date()
     await tx.update(clientAskAnswers).set({ submittedAt: now, updatedAt: now }).where(eq(clientAskAnswers.id, answerId))

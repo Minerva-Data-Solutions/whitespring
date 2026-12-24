@@ -1,6 +1,6 @@
 // Who can see a project's portal: the one rule behind the portal itself, its notices and the team's screen
 // (client-portal B19). The notices and their emails are built in services/notifications.ts.
-import { and, asc, eq, gt, isNull, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, isNull, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm'
 import type { DbOrTx } from '../../database'
 import { clientAccess, clientProjectAccess, invitations, projects, user, workAreas } from '../../database/schema'
 
@@ -17,14 +17,16 @@ const covers = (projectId: string | SQLWrapper): SQL => and(
   or(eq(clientAccess.allProjects, true), sql`exists (select 1 from ${clientProjectAccess} where ${clientProjectAccess.clientAccessId} = ${clientAccess.id} and ${clientProjectAccess.projectId} = ${projectId})`),
 )!
 
-/** Active client users whose access covers this project, whether or not its portal is open right now. */
-export function portalReaders(db: DbOrTx, projectId: string) {
-  return db.selectDistinct({ id: user.id, name: user.name, email: user.email }).from(clientAccess)
+/** Active client users whose access covers each of these projects, whether or not its portal is open right now. */
+export function portalReadersOf(db: DbOrTx, projectIds: string[]) {
+  return db.selectDistinct({ projectId: projects.id, id: user.id, name: user.name, email: user.email }).from(clientAccess)
     .innerJoin(user, eq(user.id, clientAccess.userId))
     .innerJoin(projects, eq(projects.clientId, clientAccess.clientAccountId))
-    .where(and(eq(projects.id, projectId), covers(projectId), sql`coalesce(${user.banned}, false) = false`, eq(user.role, 'client')))
+    .where(and(inArray(projects.id, projectIds), covers(projects.id), sql`coalesce(${user.banned}, false) = false`, eq(user.role, 'client')))
     .orderBy(asc(user.name), asc(user.id))
 }
+
+export const portalReaders = (db: DbOrTx, projectId: string) => portalReadersOf(db, [projectId])
 
 /** For a `where`: this client user can see the portal of that project right now. An unknown project counts as no. */
 export const readerSees = (userId: string, projectId: SQLWrapper) => sql<boolean>`exists (
@@ -37,12 +39,12 @@ export async function portalRecipients(db: DbOrTx, projectId: string) {
   return on ? portalReaders(db, projectId) : []
 }
 
-/** Invitations not accepted yet that will reach this project when they are. */
-export function pendingInvitations(db: DbOrTx, projectId: string) {
-  return db.select({ email: invitations.email }).from(invitations)
+/** Invitations not accepted yet that will reach each of these projects when they are. */
+export function pendingInvitationsOf(db: DbOrTx, projectIds: string[]) {
+  return db.select({ projectId: projects.id, email: invitations.email }).from(invitations)
     .innerJoin(projects, eq(projects.clientId, invitations.clientAccountId))
     .where(and(
-      eq(projects.id, projectId), eq(invitations.scope, 'client'), isNull(invitations.usedAt), isNull(invitations.revokedAt), gt(invitations.expiresAt, new Date()),
-      or(isNull(invitations.projectIds), sql`${projectId}::uuid = any(${invitations.projectIds})`),
+      inArray(projects.id, projectIds), eq(invitations.scope, 'client'), isNull(invitations.usedAt), isNull(invitations.revokedAt), gt(invitations.expiresAt, new Date()),
+      or(isNull(invitations.projectIds), sql`${projects.id} = any(${invitations.projectIds})`),
     )).orderBy(asc(invitations.createdAt))
 }

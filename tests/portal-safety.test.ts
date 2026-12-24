@@ -208,9 +208,9 @@ describe('what is sent is what the person saw', () => {
     const a = await asked(w)
     const r = await preparing(w.carla, a.id, ['vella.png'])
     const fresh = await add(w.carla, r.id, 'nova.png')
-    await expectFail(portalSubmitAnswer(w.carla, r.id, undefined, [fresh.id]), 409, 'answer_changed')
+    await expectFail(portalSubmitAnswer(w.carla, r.id, undefined, { fileIds: [fresh.id] }), 409, 'answer_changed')
     expect((await listClientAsks(w.ana, w.web.id))[0]!.answer).toBeNull()
-    expect(await portalSubmitAnswer(w.carla, r.id, undefined, [fresh.id, r.files[0]!.id])).toMatchObject({ files: 2 })
+    expect(await portalSubmitAnswer(w.carla, r.id, undefined, { fileIds: [fresh.id, r.files[0]!.id] })).toMatchObject({ files: 2 })
   })
 
   it('a response taken back cannot be sent again, and the same key gives the first answer', async () => {

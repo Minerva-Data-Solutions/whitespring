@@ -7,7 +7,7 @@ import { clientAskAnswers, clientAsks, clientDocuments, deliverableVersions, del
 import { isClosed } from './access'
 import { isSent } from './sent'
 import { threadTurn, threadsOf, type ThreadType } from './threads'
-import { decisionsOf } from './versions'
+import { decisionsOf, numbering } from './versions'
 import { seenVersion, type View } from './view'
 
 /** The client's side. `draft`: as it would be once everything prepared were published. */
@@ -38,11 +38,14 @@ export async function turnsOf(db: DbOrTx, projectIds: string[], view: View = 'li
   ]
   // The soonest day first, what has none after it, and the oldest first among equals.
   waiting.sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || +a.publishedAt - +b.publishedAt)
-  const preparing = latest.flatMap((v) => {
-    const answer = answers.get(v.id)
-    return answer?.state === 'changes_requested'
-      ? [{ projectId: v.projectId, deliverableId: v.deliverableId, title: v.title, number: v.number + 1, by: answer.decidedByName, at: answer.decidedAt }]
-      : []
+  const changed = latest.filter(v => answers.get(v.id)?.state === 'changes_requested')
+  const numbers = await numbering(db, changed.map(v => v.deliverableId))
+  const preparing = changed.map((v) => {
+    const answer = answers.get(v.id)!
+    const { next, draft } = numbers.get(v.deliverableId)!
+    // What is being prepared is the draft past what the client sees, or else the next version to be made.
+    const drafted = draft !== null && draft > v.number
+    return { projectId: v.projectId, deliverableId: v.deliverableId, title: v.title, number: drafted ? draft : next, draft: drafted, by: answer.decidedByName, at: answer.decidedAt }
   })
   return { waiting, preparing }
 }
@@ -70,13 +73,7 @@ export async function teamTurnsOf(db: DbOrTx, projectIds: string[]) {
     return kind ? [{ kind, projectId: t.projectId, type: t.type, id: t.id, title: t.title, by: t.last.by, authorId: t.last.authorId, at: t.last.at }] : []
   })
 
-  const drafts = preparing.length
-    ? await db.select({ deliverableId: deliverableVersions.deliverableId, number: deliverableVersions.number }).from(deliverableVersions)
-      .where(and(inArray(deliverableVersions.deliverableId, preparing.map(p => p.deliverableId)), eq(deliverableVersions.status, 'draft')))
-    : []
-  const changes: TeamTurn[] = preparing.map(({ deliverableId: id, ...p }) => ({
-    kind: 'changes', id, ...p, draft: drafts.some(d => d.deliverableId === id && d.number >= p.number),
-  }))
+  const changes: TeamTurn[] = preparing.map(({ deliverableId: id, ...p }) => ({ kind: 'changes', id, ...p }))
 
   const sent = await db.select({
     projectId: clientAsks.projectId, id: clientAskAnswers.id, askId: clientAsks.id, askKind: clientAsks.kind, title: clientAsks.title, by: user.name,

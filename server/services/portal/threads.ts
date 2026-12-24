@@ -1,6 +1,6 @@
 // The conversations of client projects as the team reads them (client-portal B2): every request and every shared file
 // written about, where each one stands, and setting aside a client message that needs no answer.
-import { and, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../../database'
 import { clientRequests, clientThreadHandled, commentDeliveries, comments, deliverables, user, versionDecisions } from '../../database/schema'
 import { requireInternal, type Actor } from '../access/actor'
@@ -80,7 +80,8 @@ export async function markThreadHandled(actor: Actor, projectId: string, type: T
     const handledThrough = new Date(Math.min(+found!.last.at, through ? Date.parse(through) : Infinity))
     const mine = { handledThrough, by: actor.userId, updatedAt: new Date() }
     await tx.insert(clientThreadHandled).values({ resourceType: type, resourceId: id, ...mine })
-      .onConflictDoUpdate({ target: [clientThreadHandled.resourceType, clientThreadHandled.resourceId], set: mine })
+      // It only moves forward: a late or repeated call changes neither the moment nor who set it.
+      .onConflictDoUpdate({ target: [clientThreadHandled.resourceType, clientThreadHandled.resourceId], set: mine, setWhere: lt(clientThreadHandled.handledThrough, handledThrough) })
     await audit(tx, actor, 'portal.thread_handled', type, id, { projectId })
   })
   return { ok: true as const }

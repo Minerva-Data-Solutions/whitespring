@@ -225,6 +225,30 @@ describe('OR-3 asks: the client sends', () => {
     await expectFail(portalSubmitAnswer(w.carla, empty.id), 409, 'answer_empty')
   })
 
+  it('G2 a text sent from a screen that was overtaken is refused; the one saved now is sent', async () => {
+    const w = await setup()
+    const a = await asked(w, 'text', 'Horari')
+    const first = await portalOpenAnswer(w.carla, a.id, { body: 'First' })
+    const second = await portalOpenAnswer(w.carla, a.id, { body: 'Second' }) // another tab
+
+    await expectFail(portalSubmitAnswer(w.carla, first.id, undefined, { revision: first.revision }), 409, 'answer_changed')
+    expect((await teamAsk(w, a.id)).answer).toBeNull()
+    await portalSubmitAnswer(w.carla, second.id, undefined, { revision: second.revision })
+
+    expect((await teamAsk(w, a.id)).answer!.body).toBe('Second')
+  })
+
+  it('G9 repeating the creation of an ask since discarded answers 404, and creates nothing', async () => {
+    const w = await setup()
+    const input = { kind: 'text' as const, title: 'Horari' }
+    const a = await createClientAsk(w.ana, w.web.id, input, 'k-ask')
+    await discardPortalDraft(w.ana, w.web.id, { kind: 'ask', id: a.id, revision: a.version })
+
+    await expectFail(createClientAsk(w.ana, w.web.id, input, 'k-ask'), 404, 'not_found')
+
+    expect(await listClientAsks(w.ana, w.web.id)).toEqual([])
+  })
+
   it('B14 a group never sent is deleted a day after its last change, rows and bytes; younger and sent ones stay', async () => {
     const w = await setup()
     const a = await asked(w)

@@ -18,6 +18,7 @@ import {
 import { filePath } from '../server/services/files'
 import { acceptInvitation } from '../server/services/invitations'
 import { portalDecide, portalDeliverables, portalVersionFile } from '../server/services/portal'
+import { portalHome } from '../server/services/portal/home'
 import { getProjectPortal } from '../server/services/portal/overview'
 import { publishPortal } from '../server/services/portal/publications'
 import { createProject, getProject } from '../server/services/projects'
@@ -252,6 +253,28 @@ describe('taking a version back', () => {
     expect(b!.storageKey).not.toBe(a!.storageKey)
     expect(await readFile(filePath(b!.storageKey))).toEqual(PNG)
     await expectFail(copyVersion(w.carla, v1.id), 403, 'forbidden')
+  })
+})
+
+describe('the version being prepared', () => {
+  it('G8 is the number the next version really takes, for the client and for the team', async () => {
+    const w = await setup()
+    const first = await published(w, { url: 'https://a.test/1' })
+    await portalDecide(w.carla, first.id, { decision: 'changes_requested', comment: 'Bigger' })
+    const promised = async () => {
+      const client = (await portalHome(w.carla)).projects[0]!.preparing.map(p => p.number)
+      const team = (await getProjectPortal(w.admin, w.web.id)).ours.flatMap(t => t.kind === 'changes' ? [[t.number, t.draft]] : [])
+      return { client, team }
+    }
+    expect(await promised()).toEqual({ client: [2], team: [[2, false]] })
+
+    const gone = await published(w, { url: 'https://a.test/2' })
+    await withdrawVersion(w.admin, gone.id)
+    expect(await promised()).toEqual({ client: [3], team: [[3, false]] })
+
+    const draft = await addVersion(w.admin, w.logo.id, { url: 'https://a.test/3' })
+    expect(draft.number).toBe(3)
+    expect(await promised()).toEqual({ client: [3], team: [[3, true]] })
   })
 })
 

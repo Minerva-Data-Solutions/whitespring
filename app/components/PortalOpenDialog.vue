@@ -2,7 +2,7 @@
 // «Revisa i obre'l» (client-portal B22): what goes out with the first opening, who will see it, and the one button that
 // publishes and opens at once, or does nothing.
 import { listNames, PORTAL_KIND_ICONS, type PortalDraft, type ProjectPortalView } from '~/utils/portal-team'
-import { draftKey } from '#shared/utils/portal-drafts'
+import { draftKey, PUBLISH_MAX } from '#shared/utils/portal-drafts'
 
 const props = defineProps<{ projectId: string, portal: ProjectPortalView, items: PortalDraft[] }>()
 const emit = defineEmits<{ close: [], opened: [], stale: [] }>()
@@ -11,6 +11,7 @@ const message = useErrorMessage()
 
 const readers = computed(() => props.portal.readers.map(r => r.name))
 const invited = computed(() => props.portal.pending.flatMap(i => i.email ?? []))
+const over = computed(() => Math.max(0, props.items.length - PUBLISH_MAX))
 
 // One key per opening: a repeat after a lost answer publishes and sends nothing twice.
 const key = newKey()
@@ -58,10 +59,11 @@ async function open() {
         <p v-if="invited.length" class="muted">{{ t('portalTeam.pendingSees', { names: listNames(invited) }, invited.length) }}</p>
       </div>
     </div>
+    <p v-if="over" id="open-over" role="status" class="alert alert-warning text-sm">{{ t('portalSetup.overLimit', { max: PUBLISH_MAX, n: over }, over) }}</p>
     <p v-if="error" role="alert" class="alert alert-warning text-sm">{{ error }}</p>
     <div class="flex flex-wrap items-center justify-end gap-2">
       <button type="button" class="btn btn-sm pointer-coarse:h-11" @click="emit('close')">{{ t('portalTeam.notYet') }}</button>
-      <button type="button" class="btn btn-sm btn-primary pointer-coarse:h-11" :disabled="busy" @click="open">{{ t('portalSetup.openNow') }}</button>
+      <button type="button" class="btn btn-sm btn-primary pointer-coarse:h-11" :disabled="busy || !!over" :aria-describedby="over ? 'open-over' : undefined" @click="open">{{ t('portalSetup.openNow') }}</button>
     </div>
   </PortalDialog>
 </template>

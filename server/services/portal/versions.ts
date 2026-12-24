@@ -59,6 +59,20 @@ export async function versionDetails(db: DbOrTx, versionIds: string[]) {
   }]))
 }
 
+/**
+ * Per file: the number the next new version takes (one past the highest, whatever its state) and that of its newest
+ * draft.
+ */
+export async function numbering(db: DbOrTx, deliverableIds: string[]) {
+  const rows = deliverableIds.length
+    ? await db.select({
+        id: deliverableVersions.deliverableId, next: sql<number>`max(${deliverableVersions.number}) + 1`,
+        draft: sql<number | null>`max(${deliverableVersions.number}) filter (where ${deliverableVersions.status} = 'draft')`,
+      }).from(deliverableVersions).where(inArray(deliverableVersions.deliverableId, deliverableIds)).groupBy(deliverableVersions.deliverableId)
+    : []
+  return new Map(rows.map(({ id, ...numbers }) => [id, numbers]))
+}
+
 /** The number a new version of this file takes, holding the file's row so two cannot take the same one. */
 export async function lockNumbering(tx: Tx, deliverableId: string) {
   await tx.execute(sql`select 1 from ${deliverables} where ${deliverables.id} = ${deliverableId} for update`)
