@@ -108,6 +108,15 @@ export const projects = pgTable('projects', {
   publishedStatus: text('published_status', { enum: CLIENT_STATUSES }),
   publishedAt: ts('published_at'),
   publishedBy: text('published_by').references(() => user.id),
+  // The portal as a whole (v0.48.0, client-portal). Opened once; `portalEnabled` false afterwards means paused.
+  portalOpenedAt: ts('portal_opened_at'),
+  portalOpenedBy: text('portal_opened_by').references(() => user.id),
+  /** Draft contact person and the published one, like «Com va» above. */
+  clientContactId: text('client_contact_id').references(() => user.id),
+  publishedContactId: text('published_contact_id').references(() => user.id),
+  /** Who last changed those drafts, and a counter so a publication can tell they are still the ones reviewed. */
+  clientInfoBy: text('client_info_by').references(() => user.id),
+  clientInfoRevision: integer('client_info_revision').notNull().default(1),
   version: integer('version').notNull().default(1),
   ...stamps(),
 }, (t) => [
@@ -146,6 +155,9 @@ export const milestones = pgTable('milestones', {
   tone: text('tone', { enum: PHASE_TONES }),
   /** Shown in the client portal. Sharing is a publication act (publish permission, audited). */
   sharedWithClient: boolean('shared_with_client').notNull().default(false),
+  /** A prepared change of the above, not published yet (v0.48.0); null = none. */
+  shareDraft: boolean('share_draft'),
+  shareDraftBy: text('share_draft_by').references(() => user.id),
   ...stamps(),
 }, (t) => [unique('milestones_id_project').on(t.id, t.projectId)])
 

@@ -3,11 +3,10 @@
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { getDb } from '../database'
 import { comments, deliverables, user } from '../database/schema'
-import type { Actor } from './access/actor'
+import { requirePublisher, type Actor } from './access/actor'
 import { fail, notFound } from './errors'
 import { onceByKey } from './idempotency'
 import { requireVisibleProject } from './projects'
-import { requirePublisher } from './publishing'
 
 async function visibleDeliverable(actor: Actor, id: string) {
   if (actor.role === 'client') fail(403, 'forbidden')

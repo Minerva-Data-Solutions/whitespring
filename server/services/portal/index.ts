@@ -2,18 +2,19 @@
 // database row, never an internal field (tasks, hours, amounts, costs, notes, internal ids, drafts). Anything the
 // client may not see answers the same 404 as something that does not exist.
 import { and, asc, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm'
-import { getDb } from '../database'
-import { clientAccess, clientDocuments, clientProjectAccess, clientRequests, comments, deliverableVersions, deliverables, files, milestones, projectUpdates, projects, user, versionDecisions, workAreas } from '../database/schema'
-import type { Actor } from './access/actor'
-import { audit } from './audit'
-import { fail, notFound } from './errors'
-import { assertDiskSpace, discard, filePath, MAX_FILE_BYTES, storeStream, type StoredFile } from './files'
-import { assertCanUpload, reserveQuota } from './client-quota'
+import { getDb } from '../../database'
+import { clientAccess, clientDocuments, clientProjectAccess, clientRequests, comments, deliverableVersions, deliverables, files, milestones, projectUpdates, projects, user, versionDecisions } from '../../database/schema'
+import type { Actor } from '../access/actor'
+import { audit } from '../audit'
+import { fail, notFound } from '../errors'
+import { assertDiskSpace, discard, filePath, MAX_FILE_BYTES, storeStream, type StoredFile } from '../files'
+import { assertCanUpload, reserveQuota } from '../client-quota'
 import type { Readable } from 'node:stream'
-import { onceByKey } from './idempotency'
-import { getNotificationPreferences, listNotifications, markRead, notifyClientComment, notifyClientFiles, notifyRequestEvent, notifyVersionDecision, setNotificationPreference, unreadNotifications } from './notifications'
-import { renderMarkdown } from './markdown'
-import { emitEvent } from './automations/events'
+import { onceByKey } from '../idempotency'
+import { getNotificationPreferences, listNotifications, markRead, notifyClientComment, notifyClientFiles, notifyRequestEvent, notifyVersionDecision, setNotificationPreference, unreadNotifications, type NotificationKind } from '../notifications'
+import { renderMarkdown } from '../markdown'
+import { portalIsOn } from './readers'
+import { emitEvent } from '../automations/events'
 
 /** The client user's active grant, or 401 (revoked between requests). */
 async function grantOf(actor: Actor) {
@@ -27,8 +28,7 @@ async function grantOf(actor: Actor) {
 function portalVisible(a: typeof clientAccess.$inferSelect): SQL {
   return and(
     eq(projects.clientId, a.clientAccountId),
-    eq(projects.portalEnabled, true),
-    sql`${projects.areaId} in (select ${workAreas.id} from ${workAreas} where ${workAreas.kind} = 'business')`,
+    portalIsOn(),
     a.allProjects ? undefined : sql`${projects.id} in (select ${clientProjectAccess.projectId} from ${clientProjectAccess} where ${clientProjectAccess.clientAccessId} = ${a.id})`,
   )!
 }
@@ -396,7 +396,7 @@ export async function portalNotificationPreferences(actor: Actor) {
   await grantOf(actor)
   return getNotificationPreferences(actor)
 }
-export async function portalSetNotificationPreference(actor: Actor, kind: 'update_published' | 'version_published' | 'request_reply', input: { email: boolean }) {
+export async function portalSetNotificationPreference(actor: Actor, kind: NotificationKind, input: { email: boolean }) {
   await grantOf(actor)
   return setNotificationPreference(actor, kind, input)
 }

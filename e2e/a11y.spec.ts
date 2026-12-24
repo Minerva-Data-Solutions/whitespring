@@ -29,7 +29,7 @@ const VIEWS: View[] = [
   { name: 'clients', role: 'admin', path: '/clients' },
   { name: 'projects', role: 'admin', path: '/projects' },
   // Every view of the project page by its address (`?tab=`): on a phone the sections are a select, not tabs.
-  ...['tasks', 'board', 'milestones', 'updates', 'deliverables', 'requests', 'clientDocs', 'portal', 'summary', 'finance', 'budget', 'settings'].map(tab => ({ name: `project-${tab}`, role: 'admin' as Role, path: `${P}?tab=${tab}` })),
+  ...['tasks', 'board', 'milestones', 'updates', 'deliverables', 'requests', 'clientDocs', 'portalCard', 'portal', 'summary', 'finance', 'budget', 'settings'].map(tab => ({ name: `project-${tab}`, role: 'admin' as Role, path: `${P}?tab=${tab}` })),
   // ui-review ronda 1: the list filtered from the address (a chip), and a due date being edited in its row.
   { name: 'project-tasks-filtered', role: 'admin', path: `${P}?tab=tasks&status=all&q=a` },
   // ui-review C ronda 3: the project list's selection mode (a box per row).

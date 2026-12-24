@@ -49,10 +49,10 @@ describe('client notices (portal-client 05)', () => {
     for (const who of [carla, pere]) {
       const n = await portalNotifications(who, {})
       expect(n[0]).not.toHaveProperty('actor') // never who in the team published it
-      expect(n.map(x => [x.kind, x.title, x.path])).toEqual([['update_published', 'Setmana 1', `/portal/projects/${web.id}`]])
+      expect(n.map(x => [x.kind, x.title, x.path])).toEqual([['portal_published', 'Acme web', `/portal/projects/${web.id}`]]) // one notice per publication (v0.48.0)
       expect(JSON.stringify(n)).not.toContain('INTERNAL')
     }
-    expect((await mails()).sort()).toEqual([['carla@acme.test', 'clientUpdate'], ['pere@acme.test', 'clientUpdate']])
+    expect((await mails()).sort()).toEqual([['carla@acme.test', 'clientPublished'], ['pere@acme.test', 'clientPublished']])
   })
 
   it('a team reply tells whoever opened the request and the client users who replied, not the whole account', async () => {
@@ -78,12 +78,12 @@ describe('client notices (portal-client 05)', () => {
 
   it('email per kind can be turned off; the portal still shows the notice; read state is mine', async () => {
     const { admin, web, carla, pere } = await setup()
-    expect((await portalNotificationPreferences(carla)).map(p => p.kind)).toEqual(['update_published', 'version_published', 'request_reply'])
-    await portalSetNotificationPreference(carla, 'update_published', { email: false })
+    expect((await portalNotificationPreferences(carla)).map(p => p.kind)).toEqual(['portal_published', 'portal_reminder', 'request_reply'])
+    await portalSetNotificationPreference(carla, 'portal_published', { email: false })
     await expectFail(setNotificationPreference(carla, 'task_assigned', { email: false }), 400, 'invalid_kind')
     const up = await createUpdate(admin, web.id, { title: 'Setmana 2', body: '…' })
     await publishUpdate(admin, up.id, up.version)
-    expect(await mails()).toEqual([['pere@acme.test', 'clientUpdate']])
+    expect(await mails()).toEqual([['pere@acme.test', 'clientPublished']])
     expect((await portalNotifications(carla, {})).length).toBe(1)
     expect(await portalUnreadNotifications(carla)).toEqual({ unread: 1 })
     await portalMarkRead(carla, { all: true })
@@ -93,7 +93,7 @@ describe('client notices (portal-client 05)', () => {
     expect(await portalUnreadNotifications(pere)).toEqual({ unread: 1 })
     // The team does not see client kinds among its preferences, and can now turn off the v0.6.0 team kinds.
     const teamKinds = (await getNotificationPreferences(admin)).map(p => p.kind)
-    expect(teamKinds).not.toContain('update_published')
+    expect(teamKinds).not.toContain('portal_published')
     await setNotificationPreference(admin, 'client_request', { email: false })
   })
 
@@ -109,14 +109,16 @@ describe('client notices (portal-client 05)', () => {
 
   it('v0.36.3: the portal inbox takes order=unread_first too, and still only for someone with access', async () => {
     const { admin, acme, web, carla } = await setup()
+    const oldestFirst: string[] = []
     for (const title of ['Setmana 1', 'Setmana 2']) {
       const up = await createUpdate(admin, web.id, { title, body: '…' })
       await publishUpdate(admin, up.id, up.version)
+      oldestFirst.push((await portalNotifications(carla, {}))[0]!.id)
     }
-    const [newest] = await portalNotifications(carla, {})
-    await portalMarkRead(carla, { ids: [newest!.id] })
-    expect((await portalNotifications(carla, {})).map(n => n.title)).toEqual(['Setmana 2', 'Setmana 1'])
-    expect((await portalNotifications(carla, { order: 'unread_first' })).map(n => n.title)).toEqual(['Setmana 1', 'Setmana 2'])
+    const [first, second] = oldestFirst
+    await portalMarkRead(carla, { ids: [second!] })
+    expect((await portalNotifications(carla, {})).map(n => n.id)).toEqual([second, first])
+    expect((await portalNotifications(carla, { order: 'unread_first' })).map(n => n.id)).toEqual([first, second])
     await revokeClientAccess(admin, acme.id, carla.userId)
     await expectFail(portalNotifications(carla, { order: 'unread_first' }), 401)
   })

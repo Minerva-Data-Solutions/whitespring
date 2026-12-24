@@ -4,14 +4,12 @@ import { and, desc, eq, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { getDb } from '../database'
 import { projectUpdates, user } from '../database/schema'
-import type { Actor } from './access/actor'
-import { audit } from './audit'
-import { notifyClientsOnPublish } from './notifications'
+import { requirePublisher, type Actor } from './access/actor'
 import { fail, notFound } from './errors'
 import { onceByKey } from './idempotency'
 import { renderMarkdown } from './markdown'
+import { publishOne, withdrawPortalItem } from './portal/publications'
 import { requireVisibleProject } from './projects'
-import { requirePublisher } from './publishing'
 
 export interface UpdateInput { title?: string | null, body: string }
 
@@ -47,25 +45,27 @@ export async function editUpdate(actor: Actor, id: string, input: Partial<Update
   return u!
 }
 
-async function transition(actor: Actor, id: string, version: number, from: 'draft' | 'published', to: 'published' | 'withdrawn') {
-  requirePublisher(actor)
-  const current = await visibleUpdate(actor, id)
-  if (current.status !== from) fail(409, from === 'draft' ? 'not_draft' : 'not_published')
-  return getDb().transaction(async (tx) => {
-    const now = new Date()
-    const [u] = await tx.update(projectUpdates).set({
-      status: to, version: sql`${projectUpdates.version} + 1`, updatedAt: now,
-      ...(to === 'published' ? { publishedAt: now, publishedBy: actor.userId } : { withdrawnAt: now, withdrawnBy: actor.userId }),
-    }).where(and(eq(projectUpdates.id, id), eq(projectUpdates.version, version), eq(projectUpdates.status, from))).returning()
-    if (!u) fail(409, 'stale')
-    await audit(tx, actor, to === 'published' ? 'update.publish' : 'update.withdraw', 'project_update', id, { projectId: current.projectId })
-    if (to === 'published') await notifyClientsOnPublish(tx, current.projectId, { kind: 'update', title: u!.title?.trim() || u!.publishedAt!.toISOString().slice(0, 10), resourceId: id })
-    return u!
-  })
+async function reload(id: string) {
+  const [u] = await getDb().select().from(projectUpdates).where(eq(projectUpdates.id, id))
+  return u!
 }
 
-export const publishUpdate = (actor: Actor, id: string, version: number) => transition(actor, id, version, 'draft', 'published')
-export const withdrawUpdate = (actor: Actor, id: string, version: number) => transition(actor, id, version, 'published', 'withdrawn')
+/** Publishes one update on its own: a publication of one, told to the client. */
+export async function publishUpdate(actor: Actor, id: string, version: number) {
+  requirePublisher(actor)
+  const current = await visibleUpdate(actor, id)
+  if (current.status !== 'draft') fail(409, 'not_draft')
+  await publishOne(actor, current.projectId, { kind: 'update', id, revision: version }, { notice: true, staleCode: 'stale' })
+  return reload(id)
+}
+
+export async function withdrawUpdate(actor: Actor, id: string, version: number) {
+  requirePublisher(actor)
+  const current = await visibleUpdate(actor, id)
+  if (current.status !== 'published') fail(409, 'not_published')
+  await withdrawPortalItem(actor, current.projectId, { kind: 'update', id, revision: version }, 'stale')
+  return reload(id)
+}
 
 /** Internal list of a project's updates in every state, newest first. */
 export async function listUpdates(actor: Actor, projectId: string) {

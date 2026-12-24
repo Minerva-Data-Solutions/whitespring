@@ -449,6 +449,13 @@
       "when": 1798024003829,
       "tag": "0063_notice_actor",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1798115736075,
+      "tag": "0064_client_portal",
+      "breakpoints": true
     }
   ]
 }

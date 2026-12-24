@@ -22,7 +22,7 @@ export function smtpConfig(env: Record<string, string | undefined> = process.env
   }
 }
 
-type MailKey = 'invite' | 'clientInvite' | 'reset' | 'notification' | 'clientUpdate' | 'clientVersion' | 'clientReply'
+type MailKey = 'invite' | 'clientInvite' | 'reset' | 'notification' | 'clientPublished' | 'clientReply'
 /** A template with its `{name}` placeholders filled (unknown ones left empty). */
 export const fill = (s: string, vars: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? '')
 

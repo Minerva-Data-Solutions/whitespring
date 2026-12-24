@@ -47,7 +47,7 @@ Migració additiva: només afegeix columnes nul·lables i dues taules.
 |---|---|---|
 | `instance_settings.app_short_name` | Nom curt sota la icona de l'app instal·lada | nul = el nom de marca; fins a 12 caràcters (validat a l'API) |
 | `instance_settings.app_icon_hash`, `app_icon_updated_at` | Resum del contingut de la icona pujada i quan | nul = la marca neutra de Whitespring. Els quatre PNG són al volum de fitxers (`FILES_DIR/app-icon/{hash}-{512\|192\|180\|maskable}.png`); el hash no surt a `GET /settings` |
-| `notification_preferences.push` | Push per tipus d'avís | nul = el valor per defecte del tipus (`PUSH_DEFAULT_KINDS`: activat per als nou que demanen acció, apagat per a la resta). La fila es crea amb `email = true` si no existia |
+| `notification_preferences.push` | Push per tipus d'avís | nul = el valor per defecte del tipus (`PUSH_DEFAULT_KINDS`: activat per als que demanen acció, apagat per a la resta). La fila es crea amb `email = true` si no existia |
 | `push_subscriptions` | Un navegador o app instal·lada d'una persona amb el push activat: `endpoint` (únic), `p256dh`, `auth`, etiqueta («Safari · iPhone»), `last_success_at`, `last_error` (un codi) | `user_id` i `session_id` amb esborrat en cascada: el dispositiu marxa amb la sessió o amb el compte. **L'`endpoint` i les claus són una credencial**: mai a respostes, logs, auditoria ni exportacions. Un per sessió i fins a 10 per persona (al servei) |
 | `push_outbox` | Push pendents, enviats o fallits: avís, dispositiu, `status`, `attempts`, `next_attempt_at`, `expires_at`, `last_error`, `sent_at` | `notification_id` i `subscription_id` amb cascada. S'escriu a la mateixa transacció que l'avís; el treballador les reclama amb `SKIP LOCKED`. `status`: `pending` · `sent` · `failed` (també «ja llegit», «caducat» i «tipus desactivat»); `gone` existeix a l'enumeració però no es desa mai, perquè un `404`/`410` esborra el dispositiu i la fila marxa amb ell |
 
@@ -313,6 +313,10 @@ una despesa («Sous i salaris») i un ajust de tresoreria no es migren: ho fa un
 | `version_decisions` | Aprovació o petició de canvis del client sobre una versió | append-only (trigger, migració 0016); petició de canvis amb comentari obligatori |
 | `client_requests` / `client_request_tasks` | Preguntes, canvis i incidències del client, i les tasques internes que en surten | `new` → `in_progress` → `resolved` \| `discarded` (descartar amb motiu); el client no veu les tasques |
 | `client_documents` / `client_document_tasks` | Fitxers que porta el client | neixen pendents de revisar; arxivar els treu del portal i els conserva |
+| `portal_publications` / `portal_publication_items` | v0.48.0: cada acte de publicar, qui ho podia veure llavors (`reader_ids`), si se'ls va avisar (`notified_at`, nul = ningú hi podia entrar) i, per element (`info`, `update`, `version`, `milestone`, `contact`), què deia i què substituïa (`snapshot`) | **append-only** (trigger, migració 0064): no s'esborra res i només es pot omplir `notified_at` |
+| `comment_deliveries` | v0.48.0: a qui podia arribar una resposta de l'equip i quan es va lliurar | nul `delivered_at` = desada i sense lliurar; encara no l'escriu res |
+
+v0.48.0 (migració 0064) afegeix a `projects` l'obertura del portal (`portal_opened_at`/`_by`; obert i després apagat = en pausa), la persona de contacte en esborrany i publicada (`client_contact_id`, `published_contact_id`) i qui ha canviat per últim cop els esborranys de «Com va» i contacte (`client_info_by`, `client_info_revision`, que fa de revisió en publicar); i a `milestones` el canvi preparat i no publicat (`share_draft`, `share_draft_by`).
 
 ### Agents (`agents.ts`)
 
@@ -401,6 +405,7 @@ entrades d'`audit_events` del client (`client.stage`, `next_step.done`, `next_st
 | 0048 | (dades) les 16 categories de despesa inicials (editables; «Atencions a clients» `entertainment` al 0 %, la resta `general` al 100 %) i la sèrie `expense` (`D-{YYYY}-{N:4}`, reinici anual) de cada societat existent |
 | 0049 | (dades) les sis categories d'actiu inicials (editables, sense rangs) i la sèrie `asset` (`A-{N:4}`, sense reinici) de cada societat existent |
 | 0050 | (dades) l'`opening_date` dels comptes existents = el dia del seu `created_at` a la zona horària de la instància |
+| 0064 | `portal_publications` i `portal_publication_items` append-only; (dades) `portal_opened_at` als projectes amb portal encès o amb alguna cosa publicada, i `portal_published` sense correu per a qui tenia apagats els dos correus de publicació |
 
 ### Cerca sense accents (v0.33.0, migració 0051)
 

@@ -1,6 +1,6 @@
 // Client portal access (v0.3.0). A client user belongs to one client account (MVP). Revoking keeps the row.
 import { sql } from 'drizzle-orm'
-import { boolean, char, check, index, integer, pgTable, primaryKey, text, unique, uuid } from 'drizzle-orm/pg-core'
+import { boolean, char, check, index, integer, jsonb, pgTable, primaryKey, text, unique, uuid } from 'drizzle-orm/pg-core'
 import { user } from './auth'
 import { stamps, ts } from './columns'
 import { clientAccounts, projects, tasks } from './work'
@@ -217,3 +217,49 @@ export const clientDocumentTasks = pgTable('client_document_tasks', {
   createdBy: text('created_by').notNull().references(() => user.id),
   createdAt: ts('created_at').notNull().defaultNow(),
 }, t => [primaryKey({ columns: [t.documentId, t.taskId] })])
+
+/** One act of publishing on a project (v0.48.0, client-portal). Append-only: a trigger guards it. */
+export const portalPublications = pgTable('portal_publications', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id').notNull().references(() => projects.id),
+  publishedBy: text('published_by').notNull().references(() => user.id),
+  publishedAt: ts('published_at').notNull().defaultNow(),
+  /** The client users who could see the project at that moment. */
+  readerIds: text('reader_ids').array().notNull(),
+  /** null = nobody could see it, so nobody was told. */
+  notifiedAt: ts('notified_at'),
+}, t => [index('portal_publications_project').on(t.projectId, t.publishedAt)])
+
+/** What an item said when it went out and what it replaced. */
+export interface PublicationSnapshot {
+  title: string | null
+  text: string | null
+  previous: string | null
+  /** «Com va»: the client status, kept with the text so a withdrawal restores both. */
+  status?: string | null
+  previousStatus?: string | null
+  contactId?: string | null
+  previousContactId?: string | null
+  /** File version number. */
+  number?: number
+  /** Milestone: shown or hidden. */
+  shared?: boolean
+}
+
+/** What can reach the portal (services/portal/items.ts). */
+export const PORTAL_KINDS = ['info', 'update', 'version', 'milestone', 'contact'] as const
+export type PortalKind = typeof PORTAL_KINDS[number]
+
+export const portalPublicationItems = pgTable('portal_publication_items', {
+  publicationId: uuid('publication_id').notNull().references(() => portalPublications.id),
+  kind: text('kind', { enum: PORTAL_KINDS }).notNull(),
+  resourceId: uuid('resource_id').notNull(),
+  snapshot: jsonb('snapshot').$type<PublicationSnapshot>().notNull(),
+}, t => [primaryKey({ columns: [t.publicationId, t.kind, t.resourceId] })])
+
+/** Who a team reply in a client thread could reach (v0.48.0). `deliveredAt` null = saved and not delivered. */
+export const commentDeliveries = pgTable('comment_deliveries', {
+  commentId: uuid('comment_id').primaryKey().references(() => comments.id),
+  readerIds: text('reader_ids').array().notNull(),
+  deliveredAt: ts('delivered_at'),
+})

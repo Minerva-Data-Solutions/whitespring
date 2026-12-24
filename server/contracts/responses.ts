@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { CLIENT_SOURCES, CLIENT_STAGES, CLIENT_STATUSES, CONTRACT_TYPES, DESCRIPTION_FORMATS, LOST_REASONS, PROJECT_STATUSES, TASK_PRIORITIES, TASK_STATUSES } from '../database/schema/work'
 import { NOTIFICATION_KINDS } from '../database/schema/core'
 import { HEALTH_LEVELS, HEALTH_SIGNALS } from '../database/schema/health'
+import { PORTAL_KINDS } from '../database/schema/portal'
 import { THEME_BASES, THEME_COLOR_KEYS } from '../database/schema/themes'
 import { PWA_WORKER_MODES } from '../../shared/utils/pwa-worker'
 import { TREE_SPECIES } from '../../shared/utils/work-tree'
@@ -755,10 +756,12 @@ export const Project = z.object({
   startDate: n(date), dueDate: n(date), currency: z.string(), contractType: z.enum(CONTRACT_TYPES), hourBankEndMonth: n(z.string()).optional().meta({ description: 'Hour banks: last month covered (YYYY-MM, inclusive); null = no end' }), billingIncrementMinutes: z.number().int(), estimatedRemainingMinutes: n(z.number().int()),
   portalEnabled: z.boolean(), templateId: n(id).meta({ description: "The template it was created from (information only)" }), needsPreparation: z.boolean().meta({ description: 'Won from an offer without preparing it: phases and payments, no tasks yet (POST /projects/{id}/prepare)' }), clientObjective: n(z.string()), clientStatus: n(z.enum(CLIENT_STATUSES)),
   publishedObjective: n(z.string()), publishedStatus: n(z.enum(CLIENT_STATUSES)), publishedAt: n(dt), publishedBy: n(uid), version: z.number().int(), ...stamps,
+  portalOpenedAt: n(dt).meta({ description: 'First time the portal was opened; with `portalEnabled` false it is paused' }), portalOpenedBy: n(uid),
+  clientContactId: n(uid).meta({ description: 'Draft contact person (GET /projects/{id}/portal)' }), publishedContactId: n(uid), clientInfoBy: n(uid), clientInfoRevision: z.number().int(),
 }).meta({ id: 'Project' })
 /** Budget seen by the actor: `agreedAmount` only with the finance permission. */
 const BudgetView = n(z.object({ revision: z.number().int(), budgetMinutes: n(z.number().int()), effectiveDate: date, agreedAmount: n(money).optional() }))
-export const Milestone = z.object({ id, projectId: id, title: z.string(), dueDate: n(date), status: z.enum(['open', 'done']), position: z.number().int(), tone: n(z.enum(PHASE_TONES)).meta({ description: 'Phase colour (`--tone-*`); null = by position' }), sharedWithClient: z.boolean(), ...stamps }).meta({ id: 'Milestone' })
+export const Milestone = z.object({ id, projectId: id, title: z.string(), dueDate: n(date), status: z.enum(['open', 'done']), position: z.number().int(), tone: n(z.enum(PHASE_TONES)).meta({ description: 'Phase colour (`--tone-*`); null = by position' }), sharedWithClient: z.boolean(), shareDraft: n(z.boolean()).meta({ description: 'Prepared change of `sharedWithClient`, not published yet' }), shareDraftBy: n(uid), ...stamps }).meta({ id: 'Milestone' })
 export const ProjectDetail = Project.extend({
   descriptionHtml: DescriptionHtml, openSuggestions: z.number().int(), openRequests: z.number().int(),
   area: z.object({ id, name: z.string(), kind: z.enum(['business', 'personal']) }),
@@ -1268,6 +1271,26 @@ export const MonthFixedAmount = FixedLine.extend({ month: z.string(), overPendin
 
 const ContentStatus = z.enum(['draft', 'published', 'withdrawn'])
 export const ProjectUpdate = z.object({ id, projectId: id, title: n(z.string()), body: z.string(), status: ContentStatus, authorId: uid, publishedAt: n(dt), publishedBy: n(uid), withdrawnAt: n(dt), withdrawnBy: n(uid), version: z.number().int(), ...stamps }).meta({ id: 'ProjectUpdate' })
+
+const PortalKind = z.enum(PORTAL_KINDS)
+export const PortalDraft = z.object({
+  kind: PortalKind, id: id.meta({ description: 'The project for «Com va» (`info`) and `contact`' }), revision: z.number().int(),
+  title: z.string(), text: n(z.string()), previous: n(z.string()).meta({ description: 'The text or name it replaces' }),
+  number: n(z.number().int()), replaces: n(z.number().int()).meta({ description: 'Version number the client sees now' }), shared: n(z.boolean()).meta({ description: 'Milestones: show or hide' }),
+  file: n(z.object({ id, name: z.string(), type: z.string(), size: z.number().int() })), needsReply: z.boolean(), authorName: n(z.string()), mine: z.boolean(), updatedAt: dt,
+}).meta({ id: 'PortalDraft' })
+export const ProjectPortal = z.object({
+  eligible: z.boolean().meta({ description: 'A client project in a business area' }), state: z.enum(['not_open', 'open', 'paused']), version: z.number().int().meta({ description: 'Project version, for PATCH' }),
+  readers: z.array(z.object({ name: z.string(), email: n(z.string()) })).meta({ description: 'Client users whose access covers the project' }),
+  pending: z.array(z.object({ email: n(z.string()) })).meta({ description: 'Invitations not accepted yet that will cover it' }),
+  mailConfigured: z.boolean(),
+  info: z.object({ objective: n(z.string()), status: n(z.enum(CLIENT_STATUSES)), publishedObjective: n(z.string()) }),
+  drafts: z.array(PortalDraft),
+}).meta({ id: 'ProjectPortal' })
+export const PortalPublication = z.object({
+  publicationId: id, publishedAt: dt, publishedByName: z.string(), kind: PortalKind, id, title: n(z.string()), text: n(z.string()), previous: n(z.string()).meta({ description: 'What it replaced' }), number: n(z.number().int()), shared: n(z.boolean()),
+  state: z.enum(['published', 'replaced', 'withdrawn']),
+}).meta({ id: 'PortalPublication' })
 export const ProjectUpdateListItem = z.object({ id, title: n(z.string()), body: z.string(), bodyHtml: z.string().meta({ description: 'The body as the portal shows it (Markdown rendered and sanitised on the server)' }), status: ContentStatus, version: z.number().int(), authorName: z.string(), createdAt: dt, publishedAt: n(dt), publishedByName: n(z.string()), withdrawnAt: n(dt) }).meta({ id: 'ProjectUpdateListItem' })
 export const Deliverable = z.object({ id, projectId: id, title: z.string(), description: n(z.string()), archivedAt: n(dt), createdBy: uid, ...stamps }).meta({ id: 'Deliverable' })
 export const DeliverableVersion = z.object({ id, deliverableId: id, number: z.number().int(), note: n(z.string()), status: ContentStatus, authorId: uid, publishedAt: n(dt), publishedBy: n(uid), withdrawnAt: n(dt), withdrawnBy: n(uid), ...stamps }).meta({ id: 'DeliverableVersion' })

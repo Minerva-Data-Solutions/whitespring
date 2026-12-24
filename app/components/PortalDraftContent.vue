@@ -1,0 +1,35 @@
+<script setup lang="ts">
+// What one draft would send out: the new text and what it replaces, or the file and the version it takes over (B13).
+import type { PortalDraft } from '~/utils/portal-team'
+
+defineProps<{ draft: PortalDraft }>()
+const { t } = useI18n()
+</script>
+
+<template>
+  <div class="flex flex-col gap-1 min-w-0 text-sm [overflow-wrap:anywhere]">
+    <template v-if="draft.kind === 'info'">
+      <p class="font-semibold whitespace-pre-wrap">{{ draft.text ?? t('portalTeam.noSentence') }}</p>
+      <p v-if="draft.previous" class="muted">{{ t('portalTeam.nowSays') }} <del class="whitespace-pre-wrap">{{ draft.previous }}</del></p>
+    </template>
+    <template v-else-if="draft.kind === 'update'">
+      <p class="font-semibold">{{ draft.title || t('portalTeam.kinds.update') }}</p>
+      <p class="whitespace-pre-wrap">{{ draft.text }}</p>
+    </template>
+    <template v-else-if="draft.kind === 'version'">
+      <p class="font-semibold">{{ t('portalTeam.versionTitle', { title: draft.title, n: draft.number }) }}</p>
+      <p v-if="draft.text" class="whitespace-pre-wrap">{{ draft.text }}</p>
+      <p v-if="draft.file" class="muted">{{ draft.file.name }} · {{ fileSize(draft.file.size) }}</p>
+      <p v-if="draft.replaces" class="muted">{{ t('portalTeam.replaces', { n: draft.replaces }) }}</p>
+      <p v-if="draft.needsReply" class="muted">{{ t('portalTeam.toApprove') }}</p>
+    </template>
+    <template v-else-if="draft.kind === 'milestone'">
+      <p class="font-semibold">{{ draft.title }}</p>
+      <p class="muted">{{ t(draft.shared ? 'portalTeam.show' : 'portalTeam.hide') }}</p>
+    </template>
+    <template v-else>
+      <p class="font-semibold">{{ draft.title || t('portalTeam.noContact') }}</p>
+      <p v-if="draft.previous" class="muted">{{ t('portalTeam.insteadOf', { name: draft.previous }) }}</p>
+    </template>
+  </div>
+</template>

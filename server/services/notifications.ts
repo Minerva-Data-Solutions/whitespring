@@ -6,13 +6,14 @@ import { getDb, type DbOrTx } from '../database'
 import {
   CLIENT_NOTIFICATION_KINDS, clientRequests, comments, deliverableVersions, deliverables, internalMemberships, NOTIFICATION_KINDS, PUSH_DEFAULT_KINDS, TEAM_NOTIFICATION_KINDS, notificationPreferences, notifications, projects, tasks, timeEntries, user,
 } from '../database/schema'
+import ca from '../../i18n/locales/ca.json'
 import { addDays, toZoned } from '../../shared/utils/tz'
 import type { NoticeOrder } from '../../shared/utils/notice-order'
 import { type Actor, activePeople, loadActor } from './access/actor'
 import { fail } from './errors'
-import { portalRecipients } from './client-mail'
-import { enqueueMail } from './mail'
+import { enqueueMail, fill } from './mail'
 import { notificationHeadline } from './notify-text'
+import { portalRecipients } from './portal/readers'
 import { requireVisibleProject } from './projects'
 import { enqueuePush } from './push/outbox'
 import { getSettings } from './settings'
@@ -37,7 +38,7 @@ export interface NotifyInput {
   /** Whoever did it, shown beside the notice to the team; left out when nobody did (a schedule, an automation rule). */
   actorId?: string | null
   /** Client notices use their own mail template (portal-client 05); these are its variables (never content). */
-  clientMail?: { template: 'clientUpdate' | 'clientVersion' | 'clientReply', vars: Record<string, string> }
+  clientMail?: { template: 'clientPublished' | 'clientReply', vars: Record<string, string> }
 }
 /** Who a notice is by: the person or agent acting, nobody when an automation rule runs as its creator. */
 export const doneBy = (actor: Pick<Actor, 'userId' | 'automation'>) => (actor.automation ? null : actor.userId)
@@ -147,22 +148,19 @@ export async function notifyClientFiles(projectId: string, uploaderId: string, n
 const portalLink = (path: string) => `${appUrl()}${path}`
 
 /**
- * Something was published on a project: every client user who sees it gets a portal notice and, if they keep that
- * kind of email on, the v0.5.0 publication email. Runs inside the publish transaction.
+ * One publication on a project's portal: one notice for each reader and, if they keep that email on, one mail with the
+ * titles of what is new (five at most). Never a body or a note. Runs inside the publish transaction.
  */
-export async function notifyClientsOnPublish(db: DbOrTx, projectId: string, what: { kind: 'update' | 'version', title: string, resourceId: string }) {
-  const [p] = await db.select({ name: projects.name }).from(projects).where(eq(projects.id, projectId))
-  if (!p) return 0
-  let n = 0
-  for (const r of await portalRecipients(db, projectId)) {
-    const path = `/portal/projects/${projectId}`
-    if (await notify(db, {
-      userId: r.id, kind: what.kind === 'update' ? 'update_published' : 'version_published', title: what.title, resourceType: what.kind === 'update' ? 'project_update' : 'deliverable_version',
-      resourceId: what.resourceId, path, dedupeKey: `pub:${what.resourceId}`,
-      clientMail: { template: what.kind === 'update' ? 'clientUpdate' : 'clientVersion', vars: { project: p.name, title: what.title, link: portalLink(path) } },
-    })) n++
+export async function notifyPortalPublication(db: DbOrTx, project: { id: string, name: string }, publicationId: string, readers: { id: string }[], titles: string[]) {
+  const path = `/portal/projects/${project.id}`
+  const listed = titles.slice(0, 5).map(t => `· ${t}`)
+  if (titles.length > 5) listed.push(fill(ca.mail.itemMore, { n: String(titles.length - 5) }))
+  for (const r of readers) {
+    await notify(db, {
+      userId: r.id, kind: 'portal_published', title: project.name, resourceType: 'portal_publication', resourceId: publicationId, path, dedupeKey: `pub:${publicationId}`,
+      clientMail: { template: 'clientPublished', vars: { project: project.name, items: listed.join('\n'), link: portalLink(path) } },
+    })
   }
-  return n
 }
 
 /**
@@ -270,13 +268,16 @@ export async function markRead(actor: Actor, input: { ids?: string[], all?: bool
  */
 export const pushOn = (kind: string, chosen: boolean | null | undefined) => chosen ?? (PUSH_DEFAULT_KINDS as readonly string[]).includes(kind)
 
+/** No longer created since v0.48.0; still accepted by the preferences so existing callers of the API keep working. */
+const RETIRED_KINDS: NotificationKind[] = ['update_published', 'version_published']
+
 /**
  * The kinds of this actor's audience only: the team never sees client kinds and vice versa. `push` is the team's
  * (client users have no push): what the person chose, else the kind's default.
  */
 export async function getNotificationPreferences(actor: Actor) {
   const rows = await getDb().select().from(notificationPreferences).where(eq(notificationPreferences.userId, actor.userId))
-  return kindsFor(actor).map((kind) => {
+  return kindsFor(actor).filter(kind => !RETIRED_KINDS.includes(kind)).map((kind) => {
     const row = rows.find(r => r.kind === kind)
     return { kind, inApp: true as const, email: row?.email ?? true, ...(actor.role === 'client' ? {} : { push: pushOn(kind, row?.push) }) }
   })

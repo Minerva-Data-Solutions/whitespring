@@ -3,14 +3,13 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { getDb } from '../database'
 import { clientDocuments, comments, deliverableVersions, deliverables, files, plannedProjects, user, versionDecisions } from '../database/schema'
-import type { Actor } from './access/actor'
+import { requirePublisher, type Actor } from './access/actor'
 import { audit } from './audit'
-import { notifyClientsOnPublish } from './notifications'
 import { fail, notFound } from './errors'
 import { discard, filePath, storeFile, type StoredFile } from './files'
 import { decisionsOf } from './portal'
 import { requireVisibleProject } from './projects'
-import { requirePublisher } from './publishing'
+import { publishOne, withdrawPortalItem } from './portal/publications'
 
 function requireInternal(actor: Actor) {
   if (actor.role === 'client') fail(403, 'forbidden')
@@ -83,29 +82,33 @@ export async function addVersion(actor: Actor, deliverableId: string, input: Ver
   }
 }
 
-async function transition(actor: Actor, versionId: string, from: 'draft' | 'published', to: 'published' | 'withdrawn') {
+/** The version and its project, for publishing or withdrawing it (404 unless the project is visible). */
+async function versionToPublish(actor: Actor, versionId: string) {
   requirePublisher(actor)
   const [v] = await getDb().select().from(deliverableVersions).where(eq(deliverableVersions.id, versionId))
   if (!v) notFound()
-  await visibleDeliverable(actor, v!.deliverableId)
-  return getDb().transaction(async (tx) => {
-    const now = new Date()
-    const [u] = await tx.update(deliverableVersions).set({
-      status: to, updatedAt: now,
-      ...(to === 'published' ? { publishedAt: now, publishedBy: actor.userId } : { withdrawnAt: now, withdrawnBy: actor.userId }),
-    }).where(and(eq(deliverableVersions.id, versionId), eq(deliverableVersions.status, from))).returning()
-    if (!u) fail(409, from === 'draft' ? 'not_draft' : 'not_published')
-    await audit(tx, actor, to === 'published' ? 'deliverable_version.publish' : 'deliverable_version.withdraw', 'deliverable_version', versionId, { deliverableId: v!.deliverableId })
-    if (to === 'published') {
-      const [d] = await tx.select({ projectId: deliverables.projectId, title: deliverables.title }).from(deliverables).where(eq(deliverables.id, v!.deliverableId))
-      await notifyClientsOnPublish(tx, d!.projectId, { kind: 'version', title: `${d!.title} (v${u!.number})`, resourceId: versionId })
-    }
-    return u!
-  })
+  const d = await visibleDeliverable(actor, v!.deliverableId)
+  return { projectId: d.projectId, status: v!.status }
 }
 
-export const publishVersion = (actor: Actor, versionId: string) => transition(actor, versionId, 'draft', 'published')
-export const withdrawVersion = (actor: Actor, versionId: string) => transition(actor, versionId, 'published', 'withdrawn')
+async function reloadVersion(versionId: string) {
+  const [v] = await getDb().select().from(deliverableVersions).where(eq(deliverableVersions.id, versionId))
+  return v!
+}
+
+/** Publishes one version on its own: a publication of one, told to the client. */
+export async function publishVersion(actor: Actor, versionId: string) {
+  const v = await versionToPublish(actor, versionId)
+  if (v.status !== 'draft') fail(409, 'not_draft')
+  await publishOne(actor, v.projectId, { kind: 'version', id: versionId }, { notice: true, staleCode: 'not_draft' })
+  return reloadVersion(versionId)
+}
+
+export async function withdrawVersion(actor: Actor, versionId: string) {
+  const v = await versionToPublish(actor, versionId)
+  await withdrawPortalItem(actor, v.projectId, { kind: 'version', id: versionId })
+  return reloadVersion(versionId)
+}
 
 /** Internal view: every deliverable of the project with its versions (newest first) and file metadata. */
 export async function listDeliverables(actor: Actor, projectId: string) {

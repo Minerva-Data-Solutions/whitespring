@@ -275,8 +275,8 @@ passa un cop, a l'OR-8.
   rutes d'avui com a publicació d'un element; descartar esborranys; pestanya «Portal» amb la barra, la revisió i l'historial.
 - **Deps:** cap.
 - **Done means:** B9, B10, B13, B19 i J10 en verd; les proves d'avui de `portal` i `proposals` també.
-- **Checklist:** [ ] contractes i esquemes de resposta · [ ] llista tancada de propostes · [ ] preferències migrades ·
-  [ ] `docs/data-model.md`
+- **Checklist:** [x] contractes i esquemes de resposta · [x] llista tancada de propostes · [x] preferències migrades ·
+  [x] `docs/data-model.md`
 
 ### OR-2 — Versions: fitxer o web, aprovar i retirar
 

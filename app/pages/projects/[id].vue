@@ -62,13 +62,14 @@ const canAutomate = computed(() => me.value?.kind === 'person' && (me.value?.rol
 
 // ---- navigation: six sections, three of them with views inside (ui-review projectes ronda 1). The address names the
 // view (`?tab=<view>`), so it can be linked to and «back»/«forward» return to it; without one, the view used last.
-type Leaf = 'tasks' | 'board' | 'milestones' | 'chain' | 'updates' | 'deliverables' | 'requests' | 'clientDocs' | 'portal' | 'tracking' | 'automations' | 'settings'
-type Group = 'work' | 'milestones' | 'client' | 'tracking' | 'automations' | 'settings'
+type Leaf = 'tasks' | 'board' | 'milestones' | 'chain' | 'updates' | 'deliverables' | 'requests' | 'clientDocs' | 'portalCard' | 'portal' | 'tracking' | 'automations' | 'settings'
+type Group = 'work' | 'milestones' | 'client' | 'portal' | 'tracking' | 'automations' | 'settings'
 const groups = computed<{ key: Group, leaves: Leaf[] }[]>(() => [
   { key: 'work', leaves: ['tasks', 'board'] },
   // v0.37.0: a project from a service also has its chain (dependencies, «per programar», payments).
   { key: 'milestones', leaves: ['milestones', ...(project.value?.templateId ? ['chain' as const] : [])] },
-  { key: 'client', leaves: ['updates', 'deliverables', ...(project.value?.client ? ['requests' as const, 'clientDocs' as const] : []), ...(me.value?.canPublish ? ['portal' as const] : [])] },
+  { key: 'client', leaves: ['updates', 'deliverables', ...(project.value?.client ? ['requests' as const, 'clientDocs' as const] : []), ...(me.value?.canPublish ? ['portalCard' as const] : [])] },
+  { key: 'portal', leaves: ['portal'] },
   { key: 'tracking', leaves: ['tracking'] },
   ...(canAutomate.value ? [{ key: 'automations' as const, leaves: ['automations' as const] }] : []),
   { key: 'settings', leaves: ['settings'] },
@@ -523,7 +524,8 @@ const financeLinks = computed(() => ({
         <ProjectDeliverables v-else-if="tab === 'deliverables'" :project-id="id" :can-publish="!!me?.canPublish" :portal-enabled="project.portalEnabled" />
         <RequestList v-else-if="tab === 'requests'" :project-id="id" :can-publish="!!me?.canPublish" />
         <ClientDocuments v-else-if="tab === 'clientDocs'" :project-id="id" :tasks="(tasks ?? []).filter(x => x.status !== 'done' && x.status !== 'cancelled').map(x => ({ id: x.id, title: x.title }))" />
-        <ProjectPortalCard v-else-if="tab === 'portal'" :project-id="id" :version="project.version" :portal="project.portal" :eligible="!!project.client && project.area.kind === 'business'" @changed="reloadAll" />
+        <ProjectPortalCard v-else-if="tab === 'portalCard'" :project-id="id" :version="project.version" :portal="project.portal" :eligible="!!project.client && project.area.kind === 'business'" @changed="reloadAll" />
+        <ProjectPortal v-else-if="tab === 'portal'" :project-id="id" :can-publish="!!me?.canPublish" @changed="reloadAll" />
 
         <template v-else-if="tab === 'tracking'">
           <ProjectOrigin v-if="project.templateId" :key="`origin-${project.version}`" class="mb-4 sm:mb-5" :project-id="id" />

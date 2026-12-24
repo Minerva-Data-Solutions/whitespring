@@ -154,6 +154,11 @@ export function requireInternal(actor: Actor) {
 /** SQL: the active people of the team (admins and members, not agents, not deactivated). */
 export const activePeople = () => and(inArray(user.role, ['admin', 'member']), eq(user.kind, 'person'), sql`coalesce(${user.banned}, false) = false`)
 
+/** The publish permission: what reaches the client is an explicit act of someone who holds it. */
+export function requirePublisher(actor: Actor) {
+  if (actor.role === 'client' || !actor.canPublish) fail(403, 'forbidden')
+}
+
 export function requireAdmin(actor: Actor) {
   if (actor.role !== 'admin') fail(403, 'forbidden')
 }

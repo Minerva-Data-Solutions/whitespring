@@ -4,68 +4,88 @@ import { and, eq, sql } from 'drizzle-orm'
 import { getDb } from '../database'
 import { milestones, projects, workAreas } from '../database/schema'
 import type { CLIENT_STATUSES } from '../database/schema/work'
-import type { Actor } from './access/actor'
+import { requireInternal, requirePublisher, type Actor } from './access/actor'
 import { audit } from './audit'
 import { fail, notFound } from './errors'
 import { requireVisibleProject } from './projects'
+import { requireContact } from './portal/items'
+import { publishOne } from './portal/publications'
 
 export type ClientStatus = typeof CLIENT_STATUSES[number]
-
-export function requirePublisher(actor: Actor) {
-  if (actor.role === 'client' || !actor.canPublish) fail(403, 'forbidden')
-}
 
 export interface PortalSettingsInput {
   version: number
   enabled?: boolean
-  /** Draft text for the client; private until published. */
+  /** Drafts for the client; private until published. */
   clientObjective?: string | null
   clientStatus?: ClientStatus | null
+  contactId?: string | null
 }
 
-/** Enable or disable the portal for a project and edit the client-facing drafts. Only client projects in business areas. */
+/**
+ * The drafts of «Com va» and the contact person (whoever sees the project), and opening or pausing the portal (publish
+ * permission). Only client projects in business areas can be opened.
+ */
 export async function setProjectPortal(actor: Actor, projectId: string, input: PortalSettingsInput) {
-  requirePublisher(actor)
+  if (input.enabled === undefined) requireInternal(actor)
+  else requirePublisher(actor)
   return getDb().transaction(async (tx) => {
     const p = await requireVisibleProject(actor, projectId, tx)
     if (input.enabled) {
       const [area] = await tx.select({ kind: workAreas.kind }).from(workAreas).where(eq(workAreas.id, p.areaId))
       if (!p.clientId || area!.kind !== 'business') fail(400, 'portal_not_allowed')
     }
-    const { version, enabled, ...drafts } = input
-    const [row] = await tx.update(projects).set({ ...drafts, ...(enabled === undefined ? {} : { portalEnabled: enabled }), version: sql`${projects.version} + 1`, updatedAt: new Date() })
-      .where(and(eq(projects.id, projectId), eq(projects.version, version))).returning({ version: projects.version, portalEnabled: projects.portalEnabled })
+    if (input.contactId) await requireContact(tx, projectId, input.contactId)
+    const { version, enabled, contactId, ...texts } = input
+    const next = { ...texts, ...(contactId === undefined ? {} : { clientContactId: contactId }) }
+    const redrafted = Object.entries(next).some(([key, value]) => value !== p[key as keyof typeof next])
+    const [row] = await tx.update(projects).set({
+      ...next,
+      ...(redrafted ? { clientInfoBy: actor.userId, clientInfoRevision: sql`${projects.clientInfoRevision} + 1` } : {}),
+      ...(enabled === undefined ? {} : { portalEnabled: enabled }),
+      ...(enabled && !p.portalOpenedAt ? { portalOpenedAt: new Date(), portalOpenedBy: actor.userId } : {}),
+      version: sql`${projects.version} + 1`, updatedAt: new Date(),
+    }).where(and(eq(projects.id, projectId), eq(projects.version, version))).returning({ version: projects.version, portalEnabled: projects.portalEnabled })
     if (!row) fail(409, 'stale')
-    if (input.enabled !== undefined && input.enabled !== p.portalEnabled) {
-      await audit(tx, actor, input.enabled ? 'portal.enable' : 'portal.disable', 'project', projectId)
+    if (enabled !== undefined && enabled !== p.portalEnabled) {
+      await audit(tx, actor, enabled ? 'portal.enable' : 'portal.disable', 'project', projectId)
     }
     return row!
   })
 }
 
-/** Copy the current drafts to the published fields the portal reads. */
+/** Publishes «Com va» alone, without telling anyone. */
 export async function publishProjectInfo(actor: Actor, projectId: string, version: number) {
-  requirePublisher(actor)
-  return getDb().transaction(async (tx) => {
-    await requireVisibleProject(actor, projectId, tx)
-    const [row] = await tx.update(projects).set({
-      publishedObjective: sql`${projects.clientObjective}`, publishedStatus: sql`${projects.clientStatus}`,
-      publishedAt: new Date(), publishedBy: actor.userId, version: sql`${projects.version} + 1`, updatedAt: new Date(),
-    }).where(and(eq(projects.id, projectId), eq(projects.version, version))).returning({ version: projects.version, publishedAt: projects.publishedAt })
-    if (!row) fail(409, 'stale')
-    await audit(tx, actor, 'portal.publish_info', 'project', projectId)
-    return row!
+  await publishOne(actor, projectId, { kind: 'info', id: projectId }, {
+    notice: false, staleCode: 'stale',
+    async prepare({ project }) { if (project.version !== version) fail(409, 'stale') },
   })
+  const [row] = await getDb().select({ version: projects.version, publishedAt: projects.publishedAt }).from(projects).where(eq(projects.id, projectId))
+  return row!
 }
 
+/** Shows or hides a milestone at once, without telling anyone. */
 export async function setMilestoneSharing(actor: Actor, projectId: string, milestoneId: string, shared: boolean) {
-  requirePublisher(actor)
+  await publishOne(actor, projectId, { kind: 'milestone', id: milestoneId }, {
+    notice: false, staleCode: 'stale',
+    async prepare({ tx }) {
+      const [m] = await tx.update(milestones).set({ shareDraft: shared }).where(and(eq(milestones.id, milestoneId), eq(milestones.projectId, projectId))).returning({ id: milestones.id })
+      if (!m) notFound()
+    },
+  })
+  return { ok: true as const }
+}
+
+/** Prepares showing or hiding a milestone, to go out with the next publication. */
+export async function setMilestoneShareDraft(actor: Actor, projectId: string, milestoneId: string, shared: boolean) {
+  requireInternal(actor)
   await requireVisibleProject(actor, projectId)
   return getDb().transaction(async (tx) => {
-    const [m] = await tx.update(milestones).set({ sharedWithClient: shared, updatedAt: new Date() })
-      .where(and(eq(milestones.id, milestoneId), eq(milestones.projectId, projectId))).returning({ id: milestones.id })
+    const where = and(eq(milestones.id, milestoneId), eq(milestones.projectId, projectId))
+    const [m] = await tx.select({ shared: milestones.sharedWithClient }).from(milestones).where(where).for('update')
     if (!m) notFound()
-    await audit(tx, actor, shared ? 'portal.milestone_share' : 'portal.milestone_unshare', 'project', projectId, { milestoneId })
+    const change = shared === m!.shared ? null : shared
+    await tx.update(milestones).set({ shareDraft: change, shareDraftBy: change === null ? null : actor.userId, updatedAt: new Date() }).where(where)
     return { ok: true as const }
   })
 }

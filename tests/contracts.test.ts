@@ -33,7 +33,9 @@ import { createHourlyRate, hourlyImpact, listHourlyRates, setBilling, updateHour
 import { acceptInvitation, createInvitation, listPendingInvitations, peekInvitation } from '../server/services/invitations'
 import { copyBlock, createBlock, listBlocks, moveRemaining, planningLoad, previewBlock, updateBlock } from '../server/services/planning'
 import { portalBeginUpload, portalMarkRead, portalNotificationPreferences, portalNotifications, portalUnreadNotifications, portalSetNotificationPreference, portalComment, portalComments, portalCreateRequest, portalDocuments, portalStoreDocument, portalWithdrawDocument, portalDecide, portalReplyRequest, portalRequest, portalRequests, portalDeliverables, portalProject, portalProjects, portalUpdates } from '../server/services/portal'
-import { setProjectPortal, publishProjectInfo } from '../server/services/publishing'
+import { setProjectPortal, publishProjectInfo, setMilestoneShareDraft } from '../server/services/publishing'
+import { getProjectPortal } from '../server/services/portal/overview'
+import { discardPortalDraft, listPortalPublications, publishPortal, withdrawPortalItem } from '../server/services/portal/publications'
 import { addDirectCost, createRate, listDirectCosts, listRates, rateImpact, updateDirectCost, updateRate } from '../server/services/rates'
 import { capacity, capacityWeek } from '../server/services/capacity/forecast'
 import { addHoliday, createAbsence, deleteAbsence, deleteHoliday, deleteSchedule, importHolidays, listAbsences, listHolidays, listSchedules, setSchedule, updateAbsence } from '../server/services/capacity/availability'
@@ -650,6 +652,20 @@ beforeAll(async () => {
   r('listDeliverables', await listDeliverables(admin, project.id))
   r('createComment', await createComment(admin, d.id, { audience: 'client', body: 'Here it is' }))
   r('listComments', await listComments(admin, d.id))
+  {
+    // Publishing together (v0.48.0): drafts, review, publication, withdrawal and discard.
+    r('setMilestoneShareDraft', await setMilestoneShareDraft(admin, project.id, ms.id, true))
+    await setProjectPortal(admin, project.id, { version: (await getProject(admin, project.id)).version, clientObjective: 'A faster site', contactId: admin.userId })
+    await createUpdate(admin, project.id, { title: 'Week 2', body: 'Soon' })
+    await addVersion(admin, (await createDeliverable(admin, project.id, { title: 'Poster' })).id, { file: { data: PDF, name: 'c.pdf' } })
+    const { drafts } = r('getProjectPortal', await getProjectPortal(admin, project.id)) as Awaited<ReturnType<typeof getProjectPortal>>
+    r('publishPortal', await publishPortal(admin, project.id, drafts))
+    r('withdrawPortalItem', await withdrawPortalItem(admin, project.id, { kind: 'info', id: project.id }))
+    r('listPortalPublications', await listPortalPublications(admin, project.id))
+    await createUpdate(admin, project.id, { body: 'Never' })
+    const [never] = (await getProjectPortal(admin, project.id)).drafts
+    r('discardPortalDraft', await discardPortalDraft(admin, project.id, never!))
+  }
 
   const inv = r('createInvitation', await createInvitation(admin, { email: 'mia@x.test', role: 'member' })) as { token: string }
   r('peekInvitation', await peekInvitation(inv.token))

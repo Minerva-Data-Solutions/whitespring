@@ -306,12 +306,12 @@ describe('OR-6 my devices', () => {
 })
 
 describe('OR-6 what is pushed', () => {
-  it('until the person chooses, push is on for the ten kinds that ask for action and off for the rest', async () => {
+  it('until the person chooses, push is on for the kinds that ask for action and off for the rest', async () => {
     const ana = await makeUser('member', 'Ana')
     const prefs = await getNotificationPreferences(ana)
     expect(prefs.map(p => p.kind)).toEqual([...TEAM_NOTIFICATION_KINDS])
     expect(prefs.filter(p => p.push).map(p => p.kind).sort()).toEqual([...PUSH_DEFAULT_KINDS].sort())
-    expect(PUSH_DEFAULT_KINDS).toHaveLength(13) // + project_health (v0.30.0)
+    expect(PUSH_DEFAULT_KINDS).toHaveLength(14) // + project_health (v0.30.0), client_ask_answered (v0.48.0)
     expect(prefs.every(p => p.email && p.inApp)).toBe(true)
   })
 
@@ -360,9 +360,9 @@ describe('OR-6 what is pushed', () => {
 
   it('client users have no push: their preferences do not carry it and cannot set it', async () => {
     const client = { userId: (await makeUser('member', 'Carla')).userId, role: 'client', kind: 'person', canViewFinance: false, canPublish: false, canEditOthersTime: false } as Actor
-    const prefs = await setNotificationPreference(client, 'update_published', { email: false, push: true })
+    const prefs = await setNotificationPreference(client, 'portal_published', { email: false, push: true })
     expect(prefs).toEqual([
-      { kind: 'update_published', inApp: true, email: false }, { kind: 'version_published', inApp: true, email: true }, { kind: 'request_reply', inApp: true, email: true },
+      { kind: 'portal_published', inApp: true, email: false }, { kind: 'portal_reminder', inApp: true, email: true }, { kind: 'request_reply', inApp: true, email: true },
     ])
     expect(routes.portalSetNotificationPreference.body.safeParse({ email: true, push: true }).data).toEqual({ email: true })
   })
