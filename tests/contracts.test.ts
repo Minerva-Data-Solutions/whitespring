@@ -34,7 +34,7 @@ import { importCsv } from '../server/services/imports'
 import { createHourlyRate, hourlyImpact, listHourlyRates, setBilling, updateHourlyRate } from '../server/services/hourly'
 import { acceptInvitation, createInvitation, listPendingInvitations, peekInvitation } from '../server/services/invitations'
 import { copyBlock, createBlock, listBlocks, moveRemaining, planningLoad, previewBlock, updateBlock } from '../server/services/planning'
-import { portalBeginUpload, portalMarkRead, portalNotificationPreferences, portalNotifications, portalUnreadNotifications, portalSetNotificationPreference, portalComment, portalComments, portalCreateRequest, portalDocuments, portalStoreDocument, portalWithdrawDocument, portalDecide, portalReplyRequest, portalRequest, portalRequests, portalDeliverables, portalHome, portalNews, portalProject, portalProjects, portalUpdates } from '../server/services/portal'
+import { portalBeginUpload, portalMarkRead, portalNotificationPreferences, portalNotifications, portalUnreadNotifications, portalSetNotificationPreference, portalComment, portalComments, portalConversations, portalReadConversation, portalCreateRequest, portalDocuments, portalStoreDocument, portalWithdrawDocument, portalDecide, portalReplyRequest, portalRequest, portalRequests, portalDeliverables, portalHome, portalNews, portalProject, portalProjects, portalUpdates } from '../server/services/portal'
 import { createProjectLink, updateProjectLink } from '../server/services/portal/links'
 import { setProjectPortal, publishProjectInfo, setMilestoneShareDraft } from '../server/services/publishing'
 import { getProjectPortal } from '../server/services/portal/overview'
@@ -690,6 +690,7 @@ beforeAll(async () => {
   r('portalComment', await portalComment(clientUser, d.id, { body: 'Nice' }))
   r('portalComments', await portalComments(clientUser, d.id))
   r('portalDecide', await portalDecide(clientUser, v.id, { decision: 'changes_requested', comment: 'Bigger logo' }))
+  r('portalComments', await portalComments(clientUser, d.id))
   r('portalDeliverables', await portalDeliverables(clientUser, project.id))
   r('listDeliverables', await listDeliverables(admin, project.id))
   r('listDecisions', await listDecisions(admin, d.id))
@@ -710,6 +711,11 @@ beforeAll(async () => {
   const reqRow = r('listRequests', await listRequests(admin, {})) as { id: string, version: number }[]
   r('setRequestStatus', await setRequestStatus(admin, req.id, { version: reqRow.find(x => x.id === req.id)!.version, status: 'discarded', reason: 'Duplicate' }))
   r('getRequest', await getRequest(admin, req.id))
+  const again = r('portalCreateRequest', await portalCreateRequest(clientUser, project.id, { body: 'Again', followsId: req.id })) as { id: string }
+  r('portalRequest', await portalRequest(clientUser, again.id))
+  r('getRequest', await getRequest(admin, again.id))
+  r('portalConversations', await portalConversations(clientUser, project.id))
+  r('portalReadConversation', await portalReadConversation(clientUser, 'client_request', req.id))
   r('portalNotifications', await portalNotifications(clientUser, {}))
   r('portalUnreadNotifications', await portalUnreadNotifications(clientUser))
   r('portalMarkNotificationsRead', await portalMarkRead(clientUser, { all: true }))

@@ -1,7 +1,8 @@
 // The ONLY read path of the client portal (v0.3.0). Every response is an explicit projection built here: never a
 // database row, never an internal field (tasks, hours, amounts, costs, notes, internal ids, drafts). Anything the
 // client may not see answers the same 404 as something that does not exist.
-import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull, or, sql } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import { getDb } from '../../database'
 import { clientDocuments, clientRequests, comments, deliverableVersions, deliverables, files, projectUpdates, projects, user, versionDecisions } from '../../database/schema'
 import type { Actor } from '../access/actor'
@@ -13,16 +14,20 @@ import type { Readable } from 'node:stream'
 import { onceByKey } from '../idempotency'
 import { getNotificationPreferences, listNotifications, markRead, notifyClientComment, notifyClientFiles, notifyRequestEvent, notifyVersionDecision, setNotificationPreference, unreadNotifications, type NotificationKind } from '../notifications'
 import { renderMarkdown } from '../markdown'
-import { grantOf, isClosed, portalVisible, requireOpenProject, visibleProjectOr404, type Grant } from './access'
+import { grantOf, isClosed, portalVisible, requireOpenProject, visibleFileOr404, visibleProjectOr404, visibleRequestOr404, type Grant } from './access'
 import { withdrawAnswerFile } from './asks'
 import { recordClientFile } from './client-files'
+import { titleFrom, writer } from './conversations'
 import { answerLooked, sentDocument } from './sent'
 import { decisionsOf, versionFiles, type DecisionState } from './versions'
 import { viewableAs } from '../../../shared/utils/viewable'
+import type { RequestKind } from '../client-requests'
 import { emitEvent } from '../automations/events'
 
 // Portal routes import this module only.
 export { portalAsks, portalOpenAnswer, portalSubmitAnswer, portalUploadAskFile, portalWithdrawAnswer } from './asks'
+export { portalFilesArchive } from './archive'
+export { portalComments, portalConversations, portalReadConversation } from './conversations'
 export { portalHome, portalProject, portalProjects } from './home'
 
 /** Published updates of a project shared with me, newest first. Drafts and withdrawn ones do not exist here. */
@@ -114,31 +119,10 @@ export async function portalVersionFile(actor: Actor, versionId: string) {
   return { path: filePath(f!.storageKey), name: f!.originalName, type: f!.mimeType, size: f!.sizeBytes }
 }
 
-/** A deliverable the client may discuss: not archived, at least one published version, project shared with them. */
-async function discussable(a: Grant, deliverableId: string) {
-  const [d] = await getDb().select({ projectId: deliverables.projectId }).from(deliverables)
-    .where(and(eq(deliverables.id, deliverableId), isNull(deliverables.archivedAt),
-      sql`exists (select 1 from ${deliverableVersions} where ${deliverableVersions.deliverableId} = ${deliverables.id} and ${deliverableVersions.status} = 'published')`))
-  if (!d) notFound()
-  await visibleProjectOr404(a, d!.projectId)
-  return d!.projectId
-}
-
-/** The client thread of a deliverable. Internal comments do not exist here. Authors by name, never by id. */
-export async function portalComments(actor: Actor, deliverableId: string) {
-  const a = await grantOf(actor)
-  await discussable(a, deliverableId)
-  const rows = await getDb().select({ id: comments.id, body: comments.body, createdAt: comments.createdAt, authorName: user.name, authorRole: user.role })
-    .from(comments).innerJoin(user, eq(user.id, comments.authorId))
-    .where(and(eq(comments.resourceType, 'deliverable'), eq(comments.resourceId, deliverableId), eq(comments.audience, 'client')))
-    .orderBy(asc(comments.createdAt), asc(comments.id))
-  return rows.map(r => ({ id: r.id, authorName: r.authorName, fromTeam: r.authorRole !== 'client', bodyHtml: renderMarkdown(r.body), createdAt: r.createdAt }))
-}
-
 /** A client comment always goes to the client audience. */
 export async function portalComment(actor: Actor, deliverableId: string, input: { body: string }, key?: string) {
   const a = await grantOf(actor)
-  await requireOpenProject(await discussable(a, deliverableId))
+  await requireOpenProject(await visibleFileOr404(a, deliverableId))
   return onceByKey(actor.userId, key, `portal.comment:${deliverableId}`, async (tx) => {
     const [c] = await tx.insert(comments).values({ resourceType: 'deliverable', resourceId: deliverableId, audience: 'client', authorId: actor.userId, body: input.body })
       .returning({ id: comments.id, createdAt: comments.createdAt })
@@ -201,41 +185,49 @@ export async function portalRequests(actor: Actor, projectId: string) {
     .orderBy(sql`${clientRequests.status} in ('resolved', 'discarded')`, desc(clientRequests.updatedAt))
 }
 
-async function visibleRequest(a: Grant, id: string) {
-  const [r] = await getDb().select({ projectId: clientRequests.projectId, status: clientRequests.status }).from(clientRequests).where(eq(clientRequests.id, id))
-  if (!r) notFound()
-  await visibleProjectOr404(a, r!.projectId)
-  return r!
-}
-
 /** One request with its client thread only (sanitised HTML; team members by name). */
 export async function portalRequest(actor: Actor, id: string) {
   const a = await grantOf(actor)
-  const r0 = await visibleRequest(a, id)
+  const r0 = await visibleRequestOr404(a, id)
   const db = getDb()
-  const [r] = await db.select({ ...requestProjection, body: clientRequests.body, projectId: clientRequests.projectId }).from(clientRequests)
-    .innerJoin(user, eq(user.id, clientRequests.createdBy)).where(eq(clientRequests.id, id))
+  const earlier = alias(clientRequests, 'earlier')
+  const [r] = await db.select({
+    ...requestProjection, body: clientRequests.body, projectId: clientRequests.projectId, follows: { id: earlier.id, title: earlier.title },
+    authorId: clientRequests.createdBy, authorRole: user.role,
+  })
+    .from(clientRequests).innerJoin(user, eq(user.id, clientRequests.createdBy))
+    .leftJoin(earlier, eq(earlier.id, clientRequests.followsId)).where(eq(clientRequests.id, id))
   const [proj] = await db.select({ closed: isClosed }).from(projects).where(eq(projects.id, r0.projectId))
-  const thread = await db.select({ id: comments.id, body: comments.body, createdAt: comments.createdAt, authorName: user.name, authorRole: user.role })
+  const thread = await db.select({ id: comments.id, body: comments.body, createdAt: comments.createdAt, authorId: comments.authorId, authorName: user.name, authorRole: user.role })
     .from(comments).innerJoin(user, eq(user.id, comments.authorId))
     .where(and(eq(comments.resourceType, 'client_request'), eq(comments.resourceId, id), eq(comments.audience, 'client')))
     .orderBy(asc(comments.createdAt), asc(comments.id))
-  const { body, ...rest } = r!
+  const { body, authorId, authorRole, ...rest } = r!
+  const { fromTeam, mine } = writer(actor, { authorId, authorName: rest.createdByName, authorRole })
   const attachments = (await documentsOf(actor, { requestId: id })).map(({ requestId: _r, ...d }) => d)
   return {
-    ...rest, bodyHtml: renderMarkdown(body), canReply: (r!.status === 'new' || r!.status === 'in_progress') && !proj?.closed, attachments,
-    comments: thread.map(c => ({ id: c.id, authorName: c.authorName, fromTeam: c.authorRole !== 'client', bodyHtml: renderMarkdown(c.body), createdAt: c.createdAt })),
+    ...rest, fromTeam, mine, bodyHtml: renderMarkdown(body), canReply: (r!.status === 'new' || r!.status === 'in_progress') && !proj?.closed, attachments,
+    comments: thread.map((c) => {
+      const { name: authorName, fromTeam, mine } = writer(actor, c)
+      return { id: c.id, authorName, fromTeam, mine, bodyHtml: renderMarkdown(c.body), createdAt: c.createdAt }
+    }),
   }
 }
 
-export async function portalCreateRequest(actor: Actor, projectId: string, input: { kind: 'question' | 'change' | 'issue', title: string, body: string }, key?: string) {
+/** A message of the client's own. Written in one field it takes its first line as title; `followsId` takes up an earlier one. */
+export async function portalCreateRequest(actor: Actor, projectId: string, input: { body: string, kind?: RequestKind, title?: string, followsId?: string }, key?: string) {
   const a = await grantOf(actor)
   await visibleProjectOr404(a, projectId)
   await requireOpenProject(projectId)
+  if (input.followsId) {
+    const [earlier] = await getDb().select({ id: clientRequests.id }).from(clientRequests).where(and(eq(clientRequests.id, input.followsId), eq(clientRequests.projectId, projectId)))
+    if (!earlier) notFound()
+  }
+  const { kind = 'question', title = titleFrom(input.body), body, followsId } = input
   const r = await onceByKey(actor.userId, key, `portal.request:${projectId}`, async (tx) => {
-    const [row] = await tx.insert(clientRequests).values({ projectId, ...input, createdBy: actor.userId }).returning({ id: clientRequests.id, createdAt: clientRequests.createdAt })
-    await audit(tx, actor, 'client_request.create', 'client_request', row!.id, { projectId, kind: input.kind })
-    await emitEvent(tx, actor, 'client_request.created', projectId, { requestId: row!.id, kind: input.kind, title: input.title, status: 'new', createdByTeam: false })
+    const [row] = await tx.insert(clientRequests).values({ projectId, kind, title, body, followsId, createdBy: actor.userId }).returning({ id: clientRequests.id, createdAt: clientRequests.createdAt })
+    await audit(tx, actor, 'client_request.create', 'client_request', row!.id, { projectId, kind })
+    await emitEvent(tx, actor, 'client_request.created', projectId, { requestId: row!.id, kind, title, status: 'new', createdByTeam: false })
     return { id: row!.id, status: 'new' as const, createdAt: row!.createdAt }
   })
   await notifyRequestEvent(r.id, 'client_request', `request:${r.id}`, actor.userId)
@@ -245,7 +237,7 @@ export async function portalCreateRequest(actor: Actor, projectId: string, input
 /** Reply while the request is open (new or in progress) and the project is not finished. */
 export async function portalReplyRequest(actor: Actor, id: string, input: { body: string }, key?: string) {
   const a = await grantOf(actor)
-  const r = await visibleRequest(a, id)
+  const r = await visibleRequestOr404(a, id)
   await requireOpenProject(r.projectId)
   if (r.status === 'resolved' || r.status === 'discarded') fail(409, 'request_closed')
   const c = await onceByKey(actor.userId, key, `portal.request_reply:${id}`, async (tx) => {
@@ -311,7 +303,7 @@ async function documentsOf(actor: Actor, where: { projectId?: string, requestId?
     .innerJoin(user, eq(user.id, clientDocuments.uploadedBy)).innerJoin(projects, eq(projects.id, clientDocuments.projectId))
     .where(and(isNull(clientDocuments.archivedAt), sentDocument(), where.projectId ? eq(clientDocuments.projectId, where.projectId) : undefined, where.requestId ? eq(clientDocuments.requestId, where.requestId) : undefined))
     .orderBy(desc(clientDocuments.createdAt))
-  return rows.map(({ uploadedBy, closed, locked, ...d }) => ({ ...d, canWithdraw: uploadedBy === actor.userId && !closed && !locked }))
+  return rows.map(({ uploadedBy, closed, locked, ...d }) => ({ ...d, mine: uploadedBy === actor.userId, canWithdraw: uploadedBy === actor.userId && !closed && !locked }))
 }
 
 export async function portalDocuments(actor: Actor, projectId: string) {

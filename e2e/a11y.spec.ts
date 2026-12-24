@@ -247,10 +247,14 @@ const VIEWS: View[] = [
   { name: 'portal-ask-photos', role: 'client', path: `/portal/projects/${state.projectId}`, open: '~Tria fotos' },
   { name: 'portal-ask-files', role: 'client', path: `/portal/projects/${state.projectId}`, open: '~Tria fitxers' },
   { name: 'portal-ask-text', role: 'client', path: `/portal/projects/${state.projectId}`, open: '~Escriu-ho' },
-  { name: 'portal-ask-sent', role: 'client', path: `/portal/projects/${state.projectId}/files`, open: '~Mira :' },
+  { name: 'portal-ask-sent', role: 'client', path: `/portal/projects/${state.projectId}/files`, open: '~Mira : Fotos' },
+  // client-portal OR-5: a file the client brought, sending more, a closed conversation and «Escriu-nos».
+  { name: 'portal-document', role: 'client', path: `/portal/projects/${state.projectId}/files`, open: '~Mira : briefing' },
+  { name: 'portal-upload', role: 'client', path: `/portal/projects/${state.projectId}/files`, open: 'Envia fitxers' },
+  { name: 'portal-conversation-closed', role: 'client', path: `/portal/projects/${state.projectId}/conversations?c=client_request:${state.closedRequestId}` },
   { name: 'project-ask-new', role: 'admin', path: `${P}?tab=portal`, open: '~Petició' },
   { name: 'project-ask-response', role: 'admin', path: `${P}?tab=portal`, open: '~Mira :' },
-  { name: 'portal-new-request', role: 'client', path: `/portal/projects/${state.projectId}/conversations`, open: 'Nova sol·licitud' },
+  { name: 'portal-write', role: 'client', path: `/portal/projects/${state.projectId}/conversations`, open: 'Escriu-nos' },
   { name: 'portal-request', role: 'client', path: `/portal/requests/${state.requestId}` },
   { name: 'portal-notifications', role: 'client', path: '/portal/notifications' },
   // v0.12.0 block-editor: the task sheet, the block editor's «/» menu, block menu, shortcuts, «ask an agent» and a review.

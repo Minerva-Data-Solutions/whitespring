@@ -13,6 +13,7 @@ import { type Actor, activePeople, loadActor } from './access/actor'
 import { fail } from './errors'
 import { enqueueMail, fill } from './mail'
 import { notificationHeadline } from './notify-text'
+import { sharedFile } from './portal/access'
 import { portalRecipients } from './portal/readers'
 import { requireVisibleProject } from './projects'
 import { enqueuePush } from './push/outbox'
@@ -38,7 +39,7 @@ export interface NotifyInput {
   /** Whoever did it, shown beside the notice to the team; left out when nobody did (a schedule, an automation rule). */
   actorId?: string | null
   /** Client notices use their own mail template (portal-client 05); these are its variables (never content). */
-  clientMail?: { template: 'clientPublished' | 'clientReply' | 'clientReminder', vars: Record<string, string> }
+  clientMail?: { template: 'clientPublished' | 'clientReply' | 'clientComment' | 'clientReminder', vars: Record<string, string> }
 }
 /** Who a notice is by: the person or agent acting, nobody when an automation rule runs as its creator. */
 export const doneBy = (actor: Pick<Actor, 'userId' | 'automation'>) => (actor.automation ? null : actor.userId)
@@ -207,6 +208,21 @@ export async function notifyRequestReplyToClient(requestId: string, dedupeKey: s
     await notify(db, {
       userId: id, kind: 'request_reply', title: r.title, resourceType: 'client_request', resourceId: r.id, path, dedupeKey: `${dedupeKey}:${id}`,
       clientMail: { template: 'clientReply', vars: { project: r.projectName, title: r.title, link: portalLink(path) } },
+    })
+  }
+}
+
+/** The team wrote in the thread of a file the client sees: everyone who can see its project. Only the file's title. */
+export async function notifyFileReplyToClient(deliverableId: string, commentId: string) {
+  const db = getDb()
+  const [d] = await db.select({ title: deliverables.title, projectId: deliverables.projectId, projectName: projects.name })
+    .from(deliverables).innerJoin(projects, eq(projects.id, deliverables.projectId)).where(and(eq(deliverables.id, deliverableId), sharedFile()))
+  if (!d) return
+  const path = `/portal/projects/${d.projectId}/files/${deliverableId}`
+  for (const r of await portalRecipients(db, d.projectId)) {
+    await notify(db, {
+      userId: r.id, kind: 'request_reply', title: d.title, resourceType: 'deliverable', resourceId: deliverableId, path, dedupeKey: `comment:${commentId}:${r.id}`,
+      clientMail: { template: 'clientComment', vars: { project: d.projectName, title: d.title, link: portalLink(path) } },
     })
   }
 }

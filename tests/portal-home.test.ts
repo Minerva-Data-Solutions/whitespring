@@ -154,7 +154,7 @@ describe('OR-4 the project home', () => {
 
     const bare = await portalProject(w.carla, w.web.id)
     expect(bare).toMatchObject({ objective: null, milestones: [], contact: null, links: [], currentMilestoneId: null, contactEmail: null })
-    expect(Object.keys(bare).sort()).toEqual(['closed', 'contact', 'contactEmail', 'currentMilestoneId', 'id', 'links', 'milestones', 'name', 'objective', 'publishedAt', 'status'])
+    expect(Object.keys(bare).sort()).toEqual(['alsoSeenBy', 'closed', 'contact', 'contactEmail', 'currentMilestoneId', 'id', 'links', 'milestones', 'name', 'objective', 'publishedAt', 'status'])
     expect(await portalNews(w.carla, w.web.id)).toEqual([])
     expect(await homeProject(w, w.web.id)).toEqual({ id: w.web.id, name: 'Acme web', objective: null, closed: false, milestones: [], currentMilestoneId: null, preparing: [] })
   })

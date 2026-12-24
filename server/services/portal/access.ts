@@ -1,7 +1,7 @@
 // Who a client user is and what they may look at or write to. Shared by every client-facing portal service.
 import { and, eq, isNull, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '../../database'
-import { clientAccess, clientProjectAccess, projects } from '../../database/schema'
+import { clientAccess, clientProjectAccess, clientRequests, deliverableVersions, deliverables, projects } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { fail, notFound } from '../errors'
 import { portalIsOn } from './readers'
@@ -28,6 +28,27 @@ export function portalVisible(a: Grant): SQL {
 export async function visibleProjectOr404(a: Grant, projectId: string) {
   const [p] = await getDb().select({ id: projects.id }).from(projects).where(and(eq(projects.id, projectId), portalVisible(a)))
   if (!p) notFound()
+}
+
+/** A file the client sees: not archived, with a published version. Its project still has to be shared with them. */
+export const sharedFile = () => and(
+  isNull(deliverables.archivedAt),
+  sql`exists (select 1 from ${deliverableVersions} where ${deliverableVersions.deliverableId} = ${deliverables.id} and ${deliverableVersions.status} = 'published')`,
+)!
+
+/** A shared file of a project I see, or the same 404. Returns its project. */
+export async function visibleFileOr404(a: Grant, deliverableId: string) {
+  const [d] = await getDb().select({ projectId: deliverables.projectId }).from(deliverables).where(and(eq(deliverables.id, deliverableId), sharedFile()))
+  if (!d) notFound()
+  await visibleProjectOr404(a, d!.projectId)
+  return d!.projectId
+}
+
+export async function visibleRequestOr404(a: Grant, id: string) {
+  const [r] = await getDb().select({ projectId: clientRequests.projectId, status: clientRequests.status }).from(clientRequests).where(eq(clientRequests.id, id))
+  if (!r) notFound()
+  await visibleProjectOr404(a, r!.projectId)
+  return r!
 }
 
 /** A finished project (completed or archived) stays visible to the client, read-only (portal-client 06). */

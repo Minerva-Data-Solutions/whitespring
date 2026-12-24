@@ -3237,7 +3237,7 @@
     "project_closed": "Aquest projecte està acabat: el pots consultar, però ja no s'hi poden fer canvis.",
     "not_latest_version": "Només es pot respondre la darrera versió publicada.",
     "comment_required": "Explica quins canvis cal fer.",
-    "request_closed": "Aquesta sol·licitud està tancada. Si cal, obre'n una de nova.",
+    "request_closed": "Aquesta conversa està tancada. Si cal, obre'n una de nova.",
     "project_without_client": "Aquest projecte no té client.",
     "file_infected": "L'antivirus ha detectat programari maliciós en aquest fitxer: no s'ha desat.",
     "scan_unavailable": "Ara no es pot analitzar el fitxer amb l'antivirus. Torna-ho a provar d'aquí a una estona.",
@@ -3246,6 +3246,8 @@
     "upload_rate_limited": "Has pujat molts fitxers en poca estona. Torna-ho a provar més tard.",
     "invalid_upload": "El fitxer no ha arribat sencer. Torna-ho a provar.",
     "file_required": "Tria un fitxer per pujar.",
+    "no_files": "Encara no hi ha cap fitxer per baixar.",
+    "zip_too_large": "Hi ha massa fitxers per baixar-los tots alhora: baixa'ls un per un.",
     "invalid_kind": "Aquest tipus d'avís no existeix per a tu.",
     "push_not_configured": "Les notificacions push no estan configurades en aquesta instal·lació.",
     "push_endpoint_not_allowed": "Aquest navegador fa servir un servei de notificacions que Whitespring no coneix. No s'ha activat.",
@@ -5555,15 +5557,13 @@
     "projects": "Els teus projectes",
     "noProjects": "Encara no hi ha cap projecte compartit amb tu.",
     "back": "Els teus projectes",
-    "deliverables": "Lliurables",
-    "noDeliverables": "Encara no hi ha cap lliurable publicat.",
     "closedProjects": "Projectes acabats",
     "closedNotice": "Aquest projecte està acabat: el pots consultar i baixar, però ja no s'hi poden fer canvis. Per a feina nova, parla amb l'equip.",
     "versionAt": "Versió {n} · {date}",
     "fileState": {
       "yours": "Et toca a tu",
       "unanswered": "Sense resposta",
-      "info": "Per consultar"
+      "info": "Perquè ho tinguis"
     },
     "review": {
       "home": "Inici",
@@ -5696,6 +5696,67 @@
       "more": "Et cal res més de «{project}»?",
       "mail": "Aquest projecte ja és tancat. Escriu un correu a {name}.",
       "mailUs": "Aquest projecte ja és tancat. Escriu-nos un correu."
+    },
+    "files": {
+      "shared": "El que us hem compartit",
+      "nothingShared": "Encara no hi ha res compartit.",
+      "sent": "El que ens heu enviat",
+      "nothingSent": "Encara no ens heu enviat res.",
+      "send": "Envia fitxers",
+      "all": "Baixa-ho tot"
+    },
+    "chat": {
+      "unread": "sense llegir",
+      "you": "Tu",
+      "aboutFile": "Sobre un fitxer",
+      "replied": "T'hem respost",
+      "sent": "Enviat",
+      "resolved": "Resolt",
+      "discarded": "Descartada",
+      "back": "Torna a les converses",
+      "openFile": "Obre el fitxer",
+      "reply": "Respon",
+      "follows": "Continua «{title}»",
+      "closed": {
+        "resolved": "Aquesta conversa està resolta.",
+        "discarded": "Aquesta conversa està tancada."
+      },
+      "reason": {
+        "resolved": "Resolta:",
+        "discarded": "Descartada:"
+      },
+      "openNew": "Si encara et passa, obre'n una de nova.",
+      "again": "Torna'n a parlar",
+      "empty": "Encara no hi ha cap conversa. Escriu-nos quan et calgui.",
+      "nothing": "No hi ha cap conversa."
+    },
+    "write": {
+      "kind": "De què va?",
+      "kinds": {
+        "question": "Tinc un dubte",
+        "change": "Vull canviar una cosa",
+        "issue": "Alguna cosa no va"
+      },
+      "hints": {
+        "question": "Què vols saber?",
+        "change": "Què canviaries, i on?",
+        "issue": "Què passa, i on?"
+      },
+      "label": "Explica'ns-ho",
+      "attach": "Adjunta",
+      "sent": "Enviat. Et respondrem aquí.",
+      "notAttached": "El missatge s'ha enviat, però «{name}» no ha arribat: {why}"
+    },
+    "thread": {
+      "version": "a la versió {n}",
+      "replaced": "Substituïda",
+      "withdrawn": "Versió retirada"
+    },
+    "whoSees": {
+      "text": "Ho veieu {names}.",
+      "you": "tu",
+      "team": "l'equip",
+      "others": "la resta del teu compte"
     }
   },
 
@@ -5840,6 +5901,8 @@
     "itemMore": "i {n} més",
     "clientReplySubject": "{brand}: resposta a «{title}»",
     "clientReplyText": "Hola,\n\nL'equip ha respost la sol·licitud «{title}» del projecte {project}.\n\nLa pots llegir i respondre al portal:\n\n{link}\n\nPots triar quins avisos reps per correu a l'apartat Avisos del portal.",
+    "clientCommentSubject": "{brand}: resposta a «{title}»",
+    "clientCommentText": "Hola,\n\nL'equip ha escrit sobre «{title}» del projecte {project}.\n\nHo pots llegir i respondre al portal:\n\n{link}\n\nPots triar quins avisos reps per correu a l'apartat Avisos del portal.",
     "clientReminderSubject": "{brand}: et falta «{title}»",
     "clientReminderText": "Hola,\n\nAl projecte {project} encara esperem això de tu:\n\n«{title}»\n\nHo pots fer des del portal:\n\n{link}\n\nPots triar quins avisos reps per correu a l'apartat Avisos del portal.",
     "invoiceSubject": "{company}: factura {number}",
@@ -6039,7 +6102,7 @@
       "client_files": "Fitxers pujats pel client",
       "update_published": "Actualitzacions publicades",
       "version_published": "Versions noves de lliurables",
-      "request_reply": "Respostes de l'equip a les sol·licituds",
+      "request_reply": "Respostes de l'equip a les converses",
       "portal_published": "Novetats publicades al portal",
       "portal_reminder": "Recordatoris del que et demanen",
       "client_ask_answered": "Respostes del client a les peticions",
@@ -6468,30 +6531,10 @@
     "tasksHelp": "El client no veu les tasques.",
     "emptyText": "Les peticions que obrin els clients des del portal apareixeran aquí."
   },
-  "portalRequests": {
-    "title": "Sol·licituds",
-    "new": "Nova sol·licitud",
-    "kindQuestion": "Què vols fer?",
-    "body": "Explica-ho",
-    "send": "Envia la sol·licitud",
-    "help": "L'equip la rebrà i et respondrà aquí. Tothom del teu compte que veu aquest projecte la pot veure.",
-    "empty": "Encara no hi ha cap sol·licitud.",
-    "sent": "Sol·licitud enviada.",
-    "reply": "Respon",
-    "noReplies": "Encara no hi ha cap resposta.",
-    "cannotReply": "Aquesta sol·licitud està tancada. Si cal, obre'n una de nova.",
-    "closed": {
-      "resolved": "Resolta.",
-      "discarded": "Descartada:"
-    }
-  },
   "portalAsks": {
     "yourTurn": "Et toca a tu",
     "things": "{n} cosa | {n} coses",
     "by": "Fins al {date}",
-    "alreadySent": "Ja has enviat",
-    "sentBadge": "Enviat",
-    "reviewedBadge": "Ja ho hem mirat",
     "look": "Mira",
     "pickPhotos": "Tria fotos",
     "pickFiles": "Tria fitxers",
@@ -6531,22 +6574,12 @@
     "takenBack": "Retirat"
   },
   "portalDocs": {
-    "title": "Documents del client",
-    "help": "Material que el teu equip aporta al projecte (briefings, logos, documents). L'equip el revisa; ho veuràs aquí.",
-    "file": "Fitxer",
     "attach": "Adjunta un fitxer",
-    "upload": "Puja",
-    "uploaded": "S'ha pujat «{name}».",
     "attachments": "Fitxers adjunts",
     "allowed": "Fins a 50 MB. PDF, imatges (PNG, JPEG, GIF, WebP), documents de Word, Excel, PowerPoint o LibreOffice sense macros, i text (TXT, MD, CSV).",
     "exifWarning": "Les fotos poden portar dades amagades (com la ubicació o el dispositiu) i Whitespring no les esborra: treu-les abans si cal.",
-    "empty": "Encara no heu pujat cap document.",
     "withdraw": "Retira",
-    "withdrawConfirm": "Vols retirar «{name}»? Deixarà de veure's al portal.",
-    "review": {
-      "pending": "Pendent de revisió",
-      "reviewed": "Revisat per l'equip"
-    }
+    "withdrawConfirm": "Vols retirar «{name}»? Deixarà de veure's al portal."
   },
   "clientDocs": {
     "tab": "Documents del client",

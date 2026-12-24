@@ -55,7 +55,7 @@ describe('client documents (portal-client 03/04)', () => {
     expect(d1).toMatchObject({ name: 'brief.pdf', type: 'application/pdf', reviewStatus: 'pending' })
     const seen = await portalDocuments(pere, web.id) // same account, other user
     expect(seen.map(d => [d.name, d.uploadedByName, d.canWithdraw])).toEqual([['logo.png', 'carla', false], ['brief.pdf', 'carla', false]])
-    expect(Object.keys(seen[0]!).sort()).toEqual(['canWithdraw', 'createdAt', 'id', 'name', 'reviewStatus', 'size', 'type', 'uploadedByName'])
+    expect(Object.keys(seen[0]!).sort()).toEqual(['canWithdraw', 'createdAt', 'id', 'mine', 'name', 'reviewStatus', 'size', 'type', 'uploadedByName'])
     expect((await portalRequest(carla, req.id)).attachments.map(a => a.name)).toEqual(['logo.png'])
     const inside = await listClientDocuments(ana, web.id)
     expect(inside.map(d => [d.name, d.reviewStatus, d.scanStatus, d.requestTitle])).toEqual([['logo.png', 'pending', 'not_scanned', 'Logo nou'], ['brief.pdf', 'pending', 'not_scanned', null]])

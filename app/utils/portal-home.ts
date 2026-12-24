@@ -18,3 +18,8 @@ export type NewsItem = { id: string, title: string | null, bodyHtml: string | nu
   | { kind: 'update' }
   | { kind: 'version', deliverableId: string, number: number, latest: boolean }
 )
+/** GET /portal/projects/{id}/deliverables, as far as the cards of the files need it. */
+export interface SharedFile {
+  id: string, title: string
+  versions: { id: string, number: number, publishedAt: string, url: string | null, view: 'image' | 'pdf' | null, file: { name: string } | null, approvalRequested: boolean, canDecide: boolean, decision: { state: 'pending' | 'approved' | 'changes_requested' } }[]
+}

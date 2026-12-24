@@ -155,7 +155,7 @@ describe('OR-8 comments', () => {
     expect(seen.map(c => [c.fromTeam, c.authorName])).toEqual([[true, 'Admin'], [false, 'Carla']])
     expect(seen[1]!.bodyHtml).toBe('<p>Love it, but can the <strong>logo</strong> be bigger?</p>\n')
     expect(JSON.stringify(seen)).not.toMatch(/INTERNAL|hate|Ana|userId|authorId|audience/)
-    for (const c of seen) expect(Object.keys(c).sort()).toEqual(['authorName', 'bodyHtml', 'createdAt', 'fromTeam', 'id'])
+    for (const c of seen) expect(Object.keys(c).sort()).toEqual(['authorName', 'bodyHtml', 'createdAt', 'decision', 'fromTeam', 'id', 'mine', 'versionNumber'])
     const internal = await listComments(admin, d.id)
     expect(internal.map(c => c.audience)).toEqual(['internal', 'client', 'client'])
   })

@@ -6,6 +6,7 @@ import { NOTICE_ORDERS } from '../../shared/utils/notice-order'
 import * as R from './responses'
 import { CLIENT_NOTIFICATION_KINDS, TEAM_NOTIFICATION_KINDS } from '../database/schema/core'
 import { ASK_KINDS, PORTAL_KINDS } from '../database/schema/portal'
+import { REQUEST_STATUSES } from '../database/schema/portal'
 import { CLIENT_STAGES, CLIENT_STATUSES, CONTRACT_TYPES, TASK_PRIORITIES } from '../database/schema/work'
 import { DESCRIPTION_RESOURCE_TYPES, PROPOSAL_STATUSES, THREAD_RESOURCE_TYPES } from '../database/schema/agents'
 import { AUTOMATION_STATUSES } from '../database/schema/automations'
@@ -83,7 +84,7 @@ export interface Contract {
   body?: z.ZodType
   response?: z.ZodType
   /** Non-JSON success body. */
-  produces?: 'text/csv' | 'text/calendar' | 'application/octet-stream' | 'application/pdf'
+  produces?: 'text/csv' | 'text/calendar' | 'application/octet-stream' | 'application/pdf' | 'application/zip'
   /**
    * `body` is sent as multipart/form-data (file uploads); the handler reads the parts itself. `optional`: the body is
    * JSON, or the same fields as multipart together with a `file` part.
@@ -575,11 +576,29 @@ export const routes = {
     contact: z.object({ name: z.string() }).nullable().meta({ description: 'The person of the team to talk to' }),
     contactEmail: z.string().nullable().meta({ description: 'Only on a finished project: the contact\'s address, or else the support address; null otherwise' }),
     links: z.array(z.object({ id, title: z.string(), url: z.string() })),
+    alsoSeenBy: z.array(z.string()).meta({ description: 'Names of the other people of my account who can see this project, and so what I write and send here' }),
   }).meta({ id: 'PortalProjectDetail' }) }),
   portalUpdates: op({ method: 'get', path: '/portal/projects/{id}/updates', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Published updates of a project shared with me, newest first (sanitised HTML)', params: P.id, response: z.array(z.object({ id, title: z.string().nullable(), bodyHtml: z.string().meta({ description: 'Rendered from Markdown on the server: no raw HTML, images or scripts' }), publishedAt: z.iso.datetime() })) }),
   portalDeliverables: op({ method: 'get', path: '/portal/projects/{id}/deliverables', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Deliverables with their published versions (newest first)', params: P.id, response: z.array(z.object({ id, title: z.string(), versions: z.array(z.object({ id, number: z.number().int(), noteHtml: z.string().nullable(), publishedAt: z.iso.datetime(), file: z.object({ name: z.string(), size: z.number().int(), type: z.string() }).nullable(), url: z.string().nullable().meta({ description: 'The website this version is, when it is not a file' }), view: z.enum(['image', 'pdf']).nullable().meta({ description: 'How the file can be shown on screen (`?view=1`); null = download only' }), approvalRequested: z.boolean(), dueDate: z.string().nullable(), decision: R.VersionDecisionState.extend({ mine: z.boolean().meta({ description: 'I am the one who decided' }) }), canDecide: z.boolean().meta({ description: 'Only the latest published version of an open project that asks for approval' }) })) })) }),
   portalVersionFile: op({ method: 'get', path: '/portal/deliverable-versions/{id}/file', tag: 'Portal', auth: 'any', audience: 'portal', produces: 'application/octet-stream', summary: 'Download the file of a published version shared with me; 404 otherwise', params: P.id, query: ViewQuery, errors: ['not_viewable'] }),
-  portalComments: op({ method: 'get', path: '/portal/deliverables/{id}/comments', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'The client thread of a deliverable shared with me (sanitised HTML)', params: P.id, response: z.array(z.object({ id, authorName: z.string(), fromTeam: z.boolean(), bodyHtml: z.string(), createdAt: z.iso.datetime() })) }),
+  portalComments: op({ method: 'get', path: '/portal/deliverables/{id}/comments', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'The thread of a file shared with me: comments (sanitised HTML) and decisions in the order they happened', params: P.id, response: z.array(z.object({
+    id, authorName: z.string(), fromTeam: z.boolean(), mine: z.boolean(), createdAt: z.iso.datetime(),
+    bodyHtml: z.string().meta({ description: 'Empty for a decision taken without a comment' }),
+    versionNumber: z.number().int().nullable().meta({ description: 'The decided version, or the latest one when the comment was written' }),
+    decision: z.object({
+      state: z.enum(['approved', 'changes_requested']),
+      replaced: z.boolean().meta({ description: 'A later decision on the same version took its place' }),
+      withdrawn: z.boolean().meta({ description: 'The team withdrew that version' }),
+    }).nullable(),
+  })) }),
+  portalConversations: op({ method: 'get', path: '/portal/projects/{id}/conversations', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Conversations of a project shared with me: every request, and every shared file someone has written about; latest activity first', params: P.id, response: z.array(z.object({
+    type: z.enum(['client_request', 'deliverable']), id, title: z.string(), status: z.enum(REQUEST_STATUSES).nullable().meta({ description: 'Of a request; null for a file' }),
+    at: z.iso.datetime(), excerpt: z.string().meta({ description: 'The latest message as plain text, cut' }),
+    last: z.object({ name: z.string(), fromTeam: z.boolean(), mine: z.boolean() }).meta({ description: 'Who wrote the latest message' }),
+    unread: z.number().int().meta({ description: 'My unread notices of the team writing here' }),
+  })) }),
+  portalReadConversation: op({ method: 'post', path: '/portal/conversations/{type}/{id}/read', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Mark my notices of one conversation as read', params: z.object({ type: z.enum(['client_request', 'deliverable']), id }), response: z.object({ updated: z.number().int() }) }),
+  portalFilesZip: op({ method: 'get', path: '/portal/projects/{id}/files.zip', tag: 'Portal', auth: 'any', audience: 'portal', produces: 'application/zip', summary: 'Download the latest published version of every shared file of a project in one ZIP (not compressed; up to 2 GiB)', params: P.id, errors: ['no_files', 'zip_too_large'] }),
   portalComment: op({ method: 'post', path: '/portal/deliverables/{id}/comments', tag: 'Portal', auth: 'any', audience: 'portal', idempotencyKey: true, summary: 'Comment on a deliverable shared with me (Markdown); not on finished projects', params: P.id, body: z.object({ body: text(5000) }), response: z.object({ id, createdAt: z.iso.datetime() }), errors: ['project_closed'] }),
   portalDecide: op({ method: 'post', path: '/portal/deliverable-versions/{id}/decision', tag: 'Portal', auth: 'any', audience: 'portal', idempotencyKey: true, summary: 'Approve or request changes on the latest published version of a deliverable shared with me. Requesting changes needs a comment (added to the client thread). Can be changed while the version is published. Not a legal signature', params: P.id, body: z.object({ decision: z.enum(['approved', 'changes_requested']), comment: optText(5000) }), response: z.object({ id, versionId: id, decision: z.enum(['approved', 'changes_requested']), decidedAt: z.iso.datetime() }), errors: ['project_closed', 'not_latest_version', 'approval_not_requested', 'comment_required'] }),
   portalMe: op({ method: 'get', path: '/portal/me', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'The signed-in client user and their client account', response: z.object({ name: z.string(), email: z.string(), client: z.object({ id, name: z.string() }) }) }),
@@ -597,7 +616,12 @@ export const routes = {
   linkRequestTask: op({ method: 'put', path: '/requests/{id}/tasks/{taskId}', tag: 'Requests', auth: 'any', summary: 'Link an existing task of the same project', params: z.object({ id, taskId: id }), response: Ok, errors: ['invalid_relation'] }),
   unlinkRequestTask: op({ confirm: 'destructive', method: 'delete', path: '/requests/{id}/tasks/{taskId}', tag: 'Requests', auth: 'any', summary: 'Unlink a task (the task stays)', params: z.object({ id, taskId: id }), response: Ok }),
   portalRequests: op({ method: 'get', path: '/portal/projects/{id}/requests', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Requests of a project shared with me (open first)', params: P.id, response: z.array(R.PortalRequestItem) }),
-  portalCreateRequest: op({ method: 'post', path: '/portal/projects/{id}/requests', tag: 'Portal', auth: 'any', audience: 'portal', idempotencyKey: true, summary: 'Open a request (question, change or issue) on a project shared with me; not on finished projects', params: P.id, body: z.object({ kind: z.enum(['question', 'change', 'issue']), title: text(200), body: text(5000) }), response: z.object({ id, status: z.literal('new'), createdAt: z.iso.datetime() }), errors: ['project_closed'] }),
+  portalCreateRequest: op({ method: 'post', path: '/portal/projects/{id}/requests', tag: 'Portal', auth: 'any', audience: 'portal', idempotencyKey: true, summary: 'Write to the team about a project shared with me (opens a request); not on finished projects', params: P.id, body: z.object({
+    body: text(5000),
+    kind: z.enum(['question', 'change', 'issue']).optional().meta({ description: 'Default `question`' }),
+    title: text(200).optional().meta({ description: 'Default: the first line of `body`' }),
+    followsId: id.optional().meta({ description: 'A request of the same project that this one takes up again' }),
+  }), response: z.object({ id, status: z.literal('new'), createdAt: z.iso.datetime() }), errors: ['project_closed'] }),
   portalRequest: op({ method: 'get', path: '/portal/requests/{id}', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'One request with its client thread (sanitised HTML); 404 for anything not shared with me', params: P.id, response: R.PortalRequestDetail }),
   portalReplyRequest: op({ method: 'post', path: '/portal/requests/{id}/replies', tag: 'Portal', auth: 'any', audience: 'portal', idempotencyKey: true, summary: 'Reply to an open request (Markdown)', params: P.id, body: z.object({ body: text(5000) }), response: z.object({ id, createdAt: z.iso.datetime() }), errors: ['project_closed', 'request_closed'] }),
 
@@ -609,7 +633,7 @@ export const routes = {
   portalSetNotificationPreference: op({ method: 'put', path: '/portal/notification-preferences/{kind}', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Turn email on or off for one kind of portal notice (they always show in the portal)', params: z.object({ kind: z.enum(CLIENT_NOTIFICATION_KINDS) }), body: z.object({ email: z.boolean() }), response: R.NotificationPreferences, errors: ['invalid_kind'] }),
 
   // ---- client documents (portal-client 03)
-  portalUploadDocument: op({ method: 'post', path: '/portal/projects/{id}/documents', tag: 'Portal', auth: 'any', audience: 'portal', multipart: true, summary: 'Upload a document to a project shared with me (≤ 50 MB; PDF, images, OOXML/ODF without macros, txt/md/csv; scanned when the antivirus is on). `requestId` attaches it to an open request', params: P.id, query: z.object({ requestId: id.optional() }), body: z.object({ file: z.string().meta({ format: 'binary' }) }), response: R.PortalDocument.omit({ uploadedByName: true, canWithdraw: true }), errors: ['project_closed', 'request_closed', 'file_too_large', 'file_type_not_allowed', 'file_infected', 'scan_unavailable', 'quota_exceeded', 'upload_rate_limited', 'disk_full', 'file_required'] }),
+  portalUploadDocument: op({ method: 'post', path: '/portal/projects/{id}/documents', tag: 'Portal', auth: 'any', audience: 'portal', multipart: true, summary: 'Upload a document to a project shared with me (≤ 50 MB; PDF, images, OOXML/ODF without macros, txt/md/csv; scanned when the antivirus is on). `requestId` attaches it to an open request', params: P.id, query: z.object({ requestId: id.optional() }), body: z.object({ file: z.string().meta({ format: 'binary' }) }), response: R.PortalDocument.omit({ uploadedByName: true, mine: true, canWithdraw: true }), errors: ['project_closed', 'request_closed', 'file_too_large', 'file_type_not_allowed', 'file_infected', 'scan_unavailable', 'quota_exceeded', 'upload_rate_limited', 'disk_full', 'file_required'] }),
   portalDocuments: op({ method: 'get', path: '/portal/projects/{id}/documents', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Documents my account brought to a project shared with me (not archived)', params: P.id, response: z.array(R.PortalDocument) }),
   portalDocumentFile: op({ method: 'get', path: '/portal/client-documents/{id}/file', tag: 'Portal', auth: 'any', audience: 'portal', produces: 'application/octet-stream', summary: 'Download a document of a project shared with me', params: P.id, query: ViewQuery, errors: ['not_viewable'] }),
   portalWithdrawDocument: op({ method: 'post', path: '/portal/client-documents/{id}/withdraw', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Withdraw a document I uploaded (it is archived, not deleted; a file of a response not sent yet is deleted)', params: P.id, response: Ok, errors: ['project_closed', 'answer_reviewed'] }),

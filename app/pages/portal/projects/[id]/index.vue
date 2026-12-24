@@ -37,21 +37,11 @@ useHead({ title: () => p.value?.name ?? t('portal.title') })
           </div>
         </section>
         <section v-if="files.length" class="flex flex-col gap-4" aria-labelledby="h-final">
-          <h2 id="h-final" class="section-title">{{ t('portal.finished.files') }}</h2>
-          <ul class="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(13.5rem,1fr))] gap-3 sm:gap-4.5">
-            <li v-for="d in files" :key="d.id">
-              <NuxtLink :to="`/portal/projects/${pid}/files/${d.id}`" class="card bg-base-100 h-full overflow-hidden flex flex-col hover:shadow-[3px_3px_0_var(--shadow-ink)]">
-                <span class="h-28 sm:h-33 grid place-items-center bg-base-200 border-b border-(--edge) overflow-hidden" aria-hidden="true">
-                  <img v-if="d.versions[0]!.view === 'image'" :src="`/api/v1/portal/deliverable-versions/${d.versions[0]!.id}/file?view=1`" alt="" loading="lazy" class="size-full object-cover">
-                  <AppIcon v-else :name="d.versions[0]!.url ? 'external' : d.versions[0]!.view === 'pdf' ? 'invoice' : 'upload'" :size="28" />
-                </span>
-                <span class="px-3.5 pt-3 pb-3.5 [overflow-wrap:anywhere]">
-                  <b class="block">{{ d.title }}</b>
-                  <span class="text-meta muted">{{ t('portal.versionAt', { n: d.versions[0]!.number, date: day(d.versions[0]!.publishedAt) }) }}</span>
-                </span>
-              </NuxtLink>
-            </li>
-          </ul>
+          <div class="flex flex-wrap items-center gap-3">
+            <h2 id="h-final" class="section-title mr-auto">{{ t('portal.finished.files') }}</h2>
+            <PortalDownloadAll v-if="files.some(d => d.versions[0]!.file)" :project-id="pid" />
+          </div>
+          <PortalFileCards :project-id="pid" :files="files" />
         </section>
         <!-- Only a finished project shows an address: the contact's, or else the company's support one (B37). -->
         <section v-if="p.contactEmail" class="card bg-base-100 flex !flex-row flex-wrap items-center gap-4 px-4 py-5 sm:px-6" aria-labelledby="h-more">

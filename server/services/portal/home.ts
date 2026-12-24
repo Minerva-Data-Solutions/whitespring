@@ -10,6 +10,7 @@ import { getSettings } from '../settings'
 import { grantOf, isClosed, portalVisible } from './access'
 import { clientAskViews } from './asks'
 import { findContact } from './contact'
+import { portalReaders } from './readers'
 import { turnsOf } from './turns'
 import { versionFiles } from './versions'
 
@@ -73,5 +74,7 @@ export async function portalProject(actor: Actor, projectId: string) {
     ...p, ...(await paths(db, [projectId]))(projectId), links,
     contact: contact ? { name: contact.name } : null,
     contactEmail: p.closed ? contact?.email ?? (await getSettings(db)).supportEmail : null,
+    // Who else of my account sees what I write and send here, by name only.
+    alsoSeenBy: (await portalReaders(db, projectId)).filter(r => r.id !== actor.userId).map(r => r.name),
   }
 }

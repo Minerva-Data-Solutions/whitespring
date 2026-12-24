@@ -181,6 +181,8 @@ export const clientRequests = pgTable('client_requests', {
   closedAt: ts('closed_at'),
   closedBy: text('closed_by').references(() => user.id),
   version: integer('version').notNull().default(1),
+  /** The closed request this one takes up again («Torna'n a parlar»), same project. */
+  followsId: uuid('follows_id').references((): AnyPgColumn => clientRequests.id),
   ...stamps(),
 }, t => [
   index('client_requests_project').on(t.projectId, t.status),

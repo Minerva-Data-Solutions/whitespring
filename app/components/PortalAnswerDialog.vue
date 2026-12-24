@@ -2,6 +2,7 @@
 // Answering an ask from the portal (client-portal B14–B16): write, or add files one by one and send the ones that have
 // arrived; then look at what was sent and take it back while the team has not looked.
 import { previewable, takesFiles, type PortalAsk } from '~/utils/portal-asks'
+import { MAX_UPLOAD_BYTES, UPLOAD_ACCEPT } from '~/utils/portal-talks'
 
 const props = defineProps<{ ask: PortalAsk }>()
 const emit = defineEmits<{ close: [], changed: [] }>()
@@ -12,7 +13,6 @@ const { confirm } = useConfirm()
 const message = useErrorMessage()
 
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
-const MAX_BYTES = 50 * 1024 * 1024
 const photos = props.ask.kind === 'photos'
 const files = takesFiles(props.ask.kind)
 const fileHref = (id: string) => `/api/v1/portal/client-documents/${id}/file`
@@ -76,7 +76,7 @@ function pick(event: Event) {
   refused.value = []
   for (const file of input.files ?? []) {
     if (photos && !PHOTO_TYPES.includes(file.type)) refused.value.push(t(file.type.startsWith('video/') ? 'portalAsks.isVideo' : 'portalAsks.notPhoto', { name: file.name }))
-    else if (file.size > MAX_BYTES) refused.value.push(t('portalAsks.tooLarge', { name: file.name }))
+    else if (file.size > MAX_UPLOAD_BYTES) refused.value.push(t('portalAsks.tooLarge', { name: file.name }))
     else items.value.push({ key: newKey(), name: file.name, size: file.size, type: file.type, status: 'queued', file, progress: 0, preview: previewable(file) ? URL.createObjectURL(file) : undefined })
   }
   input.value = ''
@@ -216,7 +216,7 @@ const title = computed(() => (received.value === undefined ? props.ask.title
           <ul class="min-w-0"><li v-for="r in refused" :key="r" class="[overflow-wrap:anywhere]">{{ r }}</li></ul>
         </div>
         <p v-if="photos" role="note" class="text-meta muted">{{ t('portalDocs.exifWarning') }}</p>
-        <input ref="picker" type="file" multiple class="hidden" :accept="photos ? PHOTO_TYPES.join(',') : '.pdf,.png,.jpg,.jpeg,.gif,.webp,.docx,.xlsx,.pptx,.odt,.ods,.odp,.txt,.md,.csv'" @change="pick">
+        <input ref="picker" type="file" multiple class="hidden" :accept="photos ? PHOTO_TYPES.join(',') : UPLOAD_ACCEPT" @change="pick">
       </template>
       <label v-else class="form-control">
         <span class="label">{{ t(ask.kind === 'text' ? 'portalAsks.yourText' : 'portalAsks.yourAnswer') }}</span>

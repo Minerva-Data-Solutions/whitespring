@@ -16,7 +16,7 @@ const tabs = computed(() => {
   return [
     { to: base, label: t('portal.nav.home'), icon: 'home' as const, current: !section },
     { to: `${base}/files`, label: t('portal.nav.files'), icon: 'projects' as const, current: section === 'files' },
-    { to: `${base}/conversations`, label: t('portal.nav.chat'), icon: 'chat' as const, current: section === 'conversations' },
+    { to: `${base}/conversations`, label: t('portal.nav.chat'), icon: 'chat' as const, current: section === 'conversations', unreadOf: id },
   ]
 })
 const account = computed(() => [{ key: 'preferences', label: t('portal.nav.preferences') }, { key: 'out', label: t('nav.signOut') }])
@@ -45,7 +45,7 @@ async function signOut() {
       </NuxtLink>
       <nav v-if="tabs.length" class="hidden sm:flex self-stretch gap-1 ml-3" :aria-label="t('portal.nav.label')">
         <NuxtLink v-for="tab in tabs" :key="tab.to" :to="tab.to" class="relative inline-flex items-center px-3.5" :class="tab.current ? 'font-bold' : 'muted font-medium hover:text-base-content'" :aria-current="tab.current ? 'page' : undefined">
-          {{ tab.label }}<span v-if="tab.current" class="absolute left-3.5 right-3.5 -bottom-px h-[3px] rounded-t-sm bg-(--ink)" aria-hidden="true" />
+          {{ tab.label }}<PortalUnread v-if="tab.unreadOf" :key="tab.unreadOf" :project-id="tab.unreadOf" class="ml-1.5" /><span v-if="tab.current" class="absolute left-3.5 right-3.5 -bottom-px h-[3px] rounded-t-sm bg-(--ink)" aria-hidden="true" />
         </NuxtLink>
       </nav>
       <span class="hidden sm:block mr-auto" />
@@ -60,7 +60,7 @@ async function signOut() {
     <footer v-if="pub?.hasLegal && !bare" class="p-4 text-center text-meta muted"><NuxtLink to="/legal" class="link">{{ t('legal.link') }}</NuxtLink></footer>
     <nav v-if="tabs.length && !bare" class="sm:hidden sticky bottom-0 z-10 grid grid-cols-3 bg-(--chrome) border-t border-(--edge) px-2 pt-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom))]" :aria-label="t('portal.nav.label')">
       <NuxtLink v-for="tab in tabs" :key="tab.to" :to="tab.to" class="flex flex-col items-center gap-0.5 min-h-11 py-1.5 rounded-field border text-meta font-semibold" :class="tab.current ? 'border-(--edge) bg-base-200' : 'border-transparent muted'" :aria-current="tab.current ? 'page' : undefined">
-        <AppIcon :name="tab.icon" :size="21" />{{ tab.label }}
+        <span class="relative"><AppIcon :name="tab.icon" :size="21" /><PortalUnread v-if="tab.unreadOf" :key="tab.unreadOf" :project-id="tab.unreadOf" class="absolute -top-1.5 left-3.5" /></span>{{ tab.label }}
       </NuxtLink>
     </nav>
     <ToastStack />

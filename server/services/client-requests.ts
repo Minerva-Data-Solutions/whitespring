@@ -2,6 +2,7 @@
 // talks in two separate threads (internal / client) and moves the state. Anything the client will read (a reply, a
 // state change, a discard reason) needs the publish permission, like writing to a deliverable's client thread.
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import { getDb, type DbOrTx } from '../database'
 import { clientRequestTasks, clientRequests, comments, projects, REQUEST_STATUSES, tasks, user } from '../database/schema'
 import { requirePublisher, type Actor } from './access/actor'
@@ -13,6 +14,7 @@ import { requireVisibleProject } from './projects'
 import { createTask } from './tasks'
 import { notifyRequestReplyToClient } from './notifications'
 import { emitEvent } from './automations/events'
+import { recordDelivery } from './portal/deliveries'
 
 export type RequestKind = 'question' | 'change' | 'issue'
 export type RequestStatus = typeof REQUEST_STATUSES[number]
@@ -59,8 +61,10 @@ async function requireRequest(actor: Actor, id: string) {
 export async function getRequest(actor: Actor, id: string) {
   await requireRequest(actor, id)
   const db = getDb()
-  const [r] = await db.select({ ...listColumns, body: clientRequests.body, closedReason: clientRequests.closedReason, closedAt: clientRequests.closedAt })
+  const earlier = alias(clientRequests, 'earlier')
+  const [r] = await db.select({ ...listColumns, body: clientRequests.body, closedReason: clientRequests.closedReason, closedAt: clientRequests.closedAt, follows: { id: earlier.id, title: earlier.title } })
     .from(clientRequests).innerJoin(projects, eq(projects.id, clientRequests.projectId)).innerJoin(user, eq(user.id, clientRequests.createdBy))
+    .leftJoin(earlier, eq(earlier.id, clientRequests.followsId))
     .where(eq(clientRequests.id, id))
   const thread = await db.select({
     id: comments.id, audience: comments.audience, body: comments.body, createdAt: comments.createdAt, authorName: user.name, fromClient: sql<boolean>`${user.role} = 'client'`,
@@ -117,12 +121,13 @@ export async function setRequestStatus(actor: Actor, id: string, input: { versio
 
 /** A message in one of the two threads. The client thread needs the publish permission. */
 export async function commentOnRequest(actor: Actor, id: string, input: { audience: 'internal' | 'client', body: string }, key?: string) {
-  await requireRequest(actor, id)
+  const { projectId } = await requireRequest(actor, id)
   if (input.audience === 'client') requirePublisher(actor)
   const c = await onceByKey(actor.userId, key, `requests.comment:${id}`, async (tx) => {
     const [row] = await tx.insert(comments).values({ resourceType: 'client_request', resourceId: id, audience: input.audience, authorId: actor.userId, body: input.body })
       .returning({ id: comments.id, audience: comments.audience, createdAt: comments.createdAt })
     await tx.update(clientRequests).set({ updatedAt: new Date() }).where(eq(clientRequests.id, id))
+    if (input.audience === 'client') await recordDelivery(tx, row!.id, projectId)
     return row!
   })
   if (input.audience === 'client') await notifyRequestReplyToClient(id, `reply:${c.id}`)

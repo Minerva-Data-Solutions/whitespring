@@ -73,6 +73,9 @@ async function decide(decision: 'approved' | 'changes_requested') {
 const fileUrl = (versionId: string) => `/api/v1/portal/deliverable-versions/${versionId}/file`
 const zoomed = useTemplateRef<HTMLDialogElement>('zoomed')
 const textLink = 'inline-flex items-center gap-1.5 min-h-11 font-semibold underline underline-offset-4 cursor-pointer'
+// Its thread is on this page: opening it reads its notices.
+const readTalk = useReadTalk(pid)
+onMounted(() => { if (file.value) void readTalk('deliverable', did) })
 useHead({ title: () => file.value?.title ?? t('portal.title') })
 </script>
 
@@ -198,7 +201,7 @@ useHead({ title: () => file.value?.title ?? t('portal.title') })
 
         <section class="flex flex-col gap-3 bg-base-100 border-(--edge) min-[900px]:border-l min-[900px]:col-start-2 px-4 sm:px-6 py-5 max-[899px]:border-t" aria-labelledby="h-comments">
           <h2 id="h-comments" class="section-title">{{ t('portal.review.comments') }}</h2>
-          <PortalComments :key="threadKey" v-model="comment" :deliverable-id="did" :writable="!old && !project.closed && mode !== 'asking'" />
+          <PortalComments :key="threadKey" v-model="comment" :deliverable-id="did" :writable="!old && !project.closed && mode !== 'asking'" :names="project.alsoSeenBy" />
           <button v-if="old" type="button" class="btn self-start" @click="viewing = undefined">{{ t('portal.review.commentOn', { n: latest.number }) }}</button>
         </section>
       </div>

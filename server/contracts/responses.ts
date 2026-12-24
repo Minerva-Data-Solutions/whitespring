@@ -1405,26 +1405,29 @@ export const RequestListItem = z.object({
   id, projectId: id, projectName: z.string(), kind: RequestKind, title: z.string(), status: RequestStatus, createdByName: z.string(),
   createdByTeam: z.boolean(), createdAt: dt, updatedAt: dt, version: z.number().int(),
 }).meta({ id: 'RequestListItem' })
+const Followed = z.object({ id, title: z.string() }).meta({ description: 'The earlier request this one takes up again' })
 export const RequestDetail = RequestListItem.extend({
   body: z.string().meta({ description: 'Markdown' }), closedReason: n(z.string()), closedAt: n(dt),
   comments: z.array(z.object({ id, audience: z.enum(['internal', 'client']), body: z.string(), createdAt: dt, authorName: z.string(), fromClient: z.boolean() })),
   tasks: z.array(z.object({ id, title: z.string(), status: z.string() })),
+  follows: n(Followed),
 }).meta({ id: 'RequestDetail' })
 export const PortalRequestItem = z.object({
   id, kind: RequestKind, title: z.string(), status: RequestStatus, createdByName: z.string(), createdAt: dt, updatedAt: dt,
   closedReason: n(z.string()).meta({ description: 'Why it was discarded (or a note when resolved)' }),
 }).meta({ id: 'PortalRequestItem' })
 export const PortalRequestDetail = PortalRequestItem.extend({
-  projectId: id, bodyHtml: z.string(), canReply: z.boolean().meta({ description: 'Open request (new or in progress) of an open project' }),
-  comments: z.array(z.object({ id, authorName: z.string(), fromTeam: z.boolean(), bodyHtml: z.string(), createdAt: dt })),
+  projectId: id, fromTeam: z.boolean().meta({ description: 'The team registered it on the client\'s behalf' }), mine: z.boolean(), bodyHtml: z.string(), canReply: z.boolean().meta({ description: 'Open request (new or in progress) of an open project' }),
+  comments: z.array(z.object({ id, authorName: z.string(), fromTeam: z.boolean(), mine: z.boolean(), bodyHtml: z.string(), createdAt: dt })),
   attachments: z.array(z.lazy(() => PortalDocument)),
+  follows: n(Followed),
 }).meta({ id: 'PortalRequestDetail' })
 
 export const ClientQuota = z.object({ limitBytes: z.number().int(), usedBytes: z.number().int(), overridden: z.boolean().meta({ description: 'True when this client has its own quota' }) }).meta({ id: 'ClientQuota' })
 
 export const PortalDocument = z.object({
   id, name: z.string(), size: z.number().int(), type: z.string(), uploadedByName: z.string(), createdAt: dt,
-  reviewStatus: z.enum(['pending', 'reviewed']).meta({ description: 'Pending until the team has looked at it' }), canWithdraw: z.boolean(),
+  reviewStatus: z.enum(['pending', 'reviewed']).meta({ description: 'Pending until the team has looked at it' }), mine: z.boolean().meta({ description: 'I brought it' }), canWithdraw: z.boolean(),
 }).meta({ id: 'PortalDocument' })
 export const ClientDocument = z.object({
   id, fileId: id.meta({ description: 'Download with GET /files/{fileId}' }), name: z.string(), size: z.number().int(), type: z.string(),

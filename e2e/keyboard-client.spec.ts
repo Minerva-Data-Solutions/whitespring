@@ -48,30 +48,26 @@ test('client, keyboard only: approve a version, open a request, attach a file', 
   }
   await expect(page.getByRole('heading', { name: /^Has aprovat/ })).toBeVisible()
 
-  // From the project's home, «Escriu-nos» opens the form of a new message.
+  // From the project's home, «Escriu-nos» opens the box of a new message, with the focus in it.
   await page.goto(`/portal/projects/${creds.projectId}`)
   await page.waitForLoadState('networkidle')
   await hydrated(page)
   await tabTo(page, el => el.text === 'Escriu-nos')
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/conversations/)
-  await tabTo(page, el => el.tag === 'INPUT' && el.type === 'radio')
-  await page.keyboard.press('ArrowRight') // radio group: question → change
-  await tabTo(page, el => el.tag === 'INPUT' && el.type !== 'radio')
-  await page.keyboard.type('Canviar el color del botó')
-  await page.keyboard.press('Tab')
-  await page.keyboard.type('El blau es veu poc.')
-  await tabTo(page, el => el.text === 'Envia la sol·licitud', 10)
+  await expect(page.getByRole('textbox', { name: 'Explica\'ns-ho' })).toBeFocused()
+  await page.keyboard.type('Canviar el color del botó\nEl blau es veu poc.')
+  await tabTo(page, el => el.text === 'Envia', 10)
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/\/portal\/requests\//)
+  await expect(page).toHaveURL(/c=client_request/)
   await expect(page.getByRole('heading', { name: 'Canviar el color del botó' })).toBeVisible()
   await hydrated(page)
 
-  // Attach a file to the new request: the field is reachable by keyboard and the upload is sent by keyboard.
-  await tabTo(page, el => el.tag === 'INPUT' && el.type === 'file')
+  // Attach a file to the new conversation: the button is reachable by keyboard and the file is sent by keyboard.
+  await tabTo(page, el => el.tag === 'BUTTON' && el.text === 'Adjunta un fitxer')
   await expectVisibleFocus(page)
   await page.locator('input[type=file]').setInputFiles({ name: 'captura.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% kb\n') })
-  await page.keyboard.press('Tab')
+  await tabTo(page, el => el.text === 'Envia', 5)
   await page.keyboard.press('Enter')
   await expect(page.getByRole('link', { name: 'captura.pdf' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)

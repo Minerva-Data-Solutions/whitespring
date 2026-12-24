@@ -6,6 +6,9 @@ import { comments, deliverables, user } from '../database/schema'
 import { requirePublisher, type Actor } from './access/actor'
 import { fail, notFound } from './errors'
 import { onceByKey } from './idempotency'
+import { notifyFileReplyToClient } from './notifications'
+import { sharedFile } from './portal/access'
+import { recordDelivery } from './portal/deliveries'
 import { requireVisibleProject } from './projects'
 
 async function visibleDeliverable(actor: Actor, id: string) {
@@ -28,8 +31,14 @@ export async function listComments(actor: Actor, deliverableId: string, audience
 export async function createComment(actor: Actor, deliverableId: string, input: { audience: 'internal' | 'client', body: string }, key?: string) {
   await visibleDeliverable(actor, deliverableId)
   if (input.audience === 'client') requirePublisher(actor)
-  return onceByKey(actor.userId, key, `comments.create:${deliverableId}`, async (tx) => {
-    const [c] = await tx.insert(comments).values({ resourceType: 'deliverable', resourceId: deliverableId, audience: input.audience, authorId: actor.userId, body: input.body }).returning()
-    return c!
+  const c = await onceByKey(actor.userId, key, `comments.create:${deliverableId}`, async (tx) => {
+    const [row] = await tx.insert(comments).values({ resourceType: 'deliverable', resourceId: deliverableId, audience: input.audience, authorId: actor.userId, body: input.body }).returning()
+    if (input.audience === 'client') {
+      const [shared] = await tx.select({ projectId: deliverables.projectId }).from(deliverables).where(and(eq(deliverables.id, deliverableId), sharedFile()))
+      await recordDelivery(tx, row!.id, shared?.projectId)
+    }
+    return row!
   })
+  if (input.audience === 'client') await notifyFileReplyToClient(deliverableId, c.id)
+  return c
 }
