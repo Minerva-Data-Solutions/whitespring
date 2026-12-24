@@ -33,7 +33,6 @@ const { data: receipts, refresh, error, status } = await useRead<ExpenseFile[]>(
   query: computed(() => (showDetached.value ? { includeDetached: 'true' } : {})), default: () => [],
 })
 const active = computed(() => receipts.value.filter(r => !r.detachedAt))
-const kb = (n: number) => (n < 1024 * 1024 ? `${Math.ceil(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`)
 
 // ---- upload, with progress (XMLHttpRequest: fetch cannot report how much of the body has gone)
 const ORIGINS = ['photo', 'scan', 'electronic_original'] as const
@@ -111,7 +110,7 @@ async function detach(r: ExpenseFile) {
         <li v-for="r in receipts" :key="r.id" class="flex flex-wrap items-center gap-x-3 gap-y-1">
           <a :href="fileUrl(r.id)" class="link font-medium break-all" :aria-label="t(k('download'), { name: r.name })"><AppIcon name="download" :size="14" class="inline align-text-bottom mr-1" aria-hidden="true" />{{ r.name }}</a>
           <span v-if="r.origin" class="badge badge-sm badge-outline">{{ t(`accounting.expenses.receipts.origins.${r.origin}`) }}</span>
-          <span class="text-meta muted">{{ kb(r.sizeBytes) }} · {{ t(k('uploadedBy'), { name: r.createdByName, when: day(r.createdAt) }) }}</span>
+          <span class="text-meta muted">{{ fileSize(r.sizeBytes) }} · {{ t(k('uploadedBy'), { name: r.createdByName, when: day(r.createdAt) }) }}</span>
           <span v-if="r.detachedAt" class="badge badge-sm status-pill pstatus-archived">{{ t(k('detachedOn'), { when: day(r.detachedAt) }) }}</span>
           <button v-else-if="!readonly" type="button" class="btn btn-ghost btn-xs ml-auto" :aria-label="t(k('detachNamed'), { name: r.name })" @click="detach(r)">{{ t(k('detach')) }}</button>
         </li>

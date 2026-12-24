@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // Answering an ask from the portal (client-portal B14–B16): write, or add files one by one and send the ones that have
 // arrived; then look at what was sent and take it back while the team has not looked.
-import { previewable, takesFiles, type PortalAsk, type PortalFile } from '~/utils/portal-asks'
+import { takesFiles, type PortalAsk, type PortalFile } from '~/utils/portal-asks'
 import { MAX_UPLOAD_BYTES, UPLOAD_ACCEPT } from '~/utils/portal-talks'
+import { IMAGE_TYPES, viewableAs } from '#shared/utils/viewable'
 
 const props = defineProps<{ ask: PortalAsk, projectId: string }>()
 const emit = defineEmits<{ close: [], changed: [] }>()
@@ -12,7 +13,6 @@ const toasts = useToasts()
 const { confirm } = useConfirm()
 const message = useErrorMessage()
 
-const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
 const photos = props.ask.kind === 'photos'
 const files = takesFiles(props.ask.kind)
 const fileHref = (id: string) => `/api/v1/portal/client-documents/${id}/file`
@@ -23,7 +23,7 @@ interface Item {
   /** Taken out while on its way up: no longer shown, and withdrawn once it arrives. */
   removed?: boolean
 }
-const arrived = (f: PortalFile): Item => ({ ...f, key: f.id, status: 'done', progress: 100, preview: previewable(f) ? `${fileHref(f.id)}?view=1` : undefined })
+const arrived = (f: PortalFile): Item => ({ ...f, key: f.id, status: 'done', progress: 100, preview: viewableAs(f) === 'image' ? `${fileHref(f.id)}?view=1` : undefined })
 const items = ref<Item[]>((props.ask.draft?.files ?? []).map(arrived))
 const shown = computed(() => items.value.filter(i => !i.removed))
 /** Picked and not taken: said once, never sent. */
@@ -102,9 +102,9 @@ function pick(event: Event) {
   const input = event.target as HTMLInputElement
   refused.value = []
   for (const file of input.files ?? []) {
-    if (photos && !PHOTO_TYPES.includes(file.type)) refused.value.push(t(file.type.startsWith('video/') ? 'portalAsks.isVideo' : 'portalAsks.notPhoto', { name: file.name }))
+    if (photos && !IMAGE_TYPES.includes(file.type)) refused.value.push(t(file.type.startsWith('video/') ? 'portalAsks.isVideo' : 'portalAsks.notPhoto', { name: file.name }))
     else if (file.size > MAX_UPLOAD_BYTES) refused.value.push(t('portalAsks.tooLarge', { name: file.name }))
-    else items.value.push({ key: newKey(), name: file.name, size: file.size, type: file.type, status: 'queued', file, progress: 0, preview: previewable(file) ? URL.createObjectURL(file) : undefined })
+    else items.value.push({ key: newKey(), name: file.name, size: file.size, type: file.type, status: 'queued', file, progress: 0, preview: viewableAs(file) === 'image' ? URL.createObjectURL(file) : undefined })
   }
   input.value = ''
   void pump()
@@ -216,7 +216,7 @@ const title = computed(() => (received.value === undefined ? props.ask.title
       <p v-if="ask.answer.body" class="rounded-field border border-(--edge) bg-base-200 px-3 py-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{{ ask.answer.body }}</p>
       <ul v-if="ask.answer.files.length" class="rows">
         <li v-for="f in ask.answer.files" :key="f.id" class="flex items-center gap-3 text-sm">
-          <img v-if="previewable(f)" :src="`${fileHref(f.id)}?view=1`" alt="" loading="lazy" class="size-12 shrink-0 rounded-field border border-(--edge) object-cover">
+          <img v-if="viewableAs(f) === 'image'" :src="`${fileHref(f.id)}?view=1`" alt="" loading="lazy" class="size-12 shrink-0 rounded-field border border-(--edge) object-cover">
           <AppIcon v-else name="upload" :size="20" class="shrink-0" />
           <a :href="fileHref(f.id)" class="link min-w-0 flex-1 break-all min-h-11 flex items-center">{{ f.name }}</a>
           <span class="muted text-meta shrink-0 text-right">{{ fileSize(f.size) }}<br>{{ when(f.createdAt) }}</span>
@@ -262,7 +262,7 @@ const title = computed(() => (received.value === undefined ? props.ask.title
           <ul class="min-w-0"><li v-for="r in refused" :key="r" class="[overflow-wrap:anywhere]">{{ r }}</li></ul>
         </div>
         <p v-if="photos" role="note" class="text-meta muted">{{ t('portalDocs.exifWarning') }}</p>
-        <input ref="picker" type="file" multiple class="hidden" :accept="photos ? PHOTO_TYPES.join(',') : UPLOAD_ACCEPT" @change="pick">
+        <input ref="picker" type="file" multiple class="hidden" :accept="photos ? IMAGE_TYPES.join(',') : UPLOAD_ACCEPT" @change="pick">
       </template>
       <label v-else class="form-control">
         <span class="label">{{ t(ask.kind === 'text' ? 'portalAsks.yourText' : 'portalAsks.yourAnswer') }}</span>

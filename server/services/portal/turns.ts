@@ -58,15 +58,18 @@ export type TeamTurn = { projectId: string, id: string, title: string, by: strin
   | { kind: 'documents', ids: string[] }
 )
 
-/** The team's side (B2), the oldest first. */
-export async function teamTurnsOf(db: DbOrTx, projectIds: string[]): Promise<TeamTurn[]> {
-  if (!projectIds.length) return []
-  const threads: TeamTurn[] = (await threadsOf(db, projectIds)).flatMap((t) => {
+/**
+ * The team's side (B2), the oldest first, as `ours`; with the client's side and the threads it was read from, which the
+ * team's screens show too.
+ */
+export async function teamTurnsOf(db: DbOrTx, projectIds: string[]) {
+  const threads = await threadsOf(db, projectIds)
+  const { waiting, preparing } = await turnsOf(db, projectIds)
+  const written: TeamTurn[] = threads.flatMap((t) => {
     const kind = threadTurn(t)
     return kind ? [{ kind, projectId: t.projectId, type: t.type, id: t.id, title: t.title, by: t.last.by, authorId: t.last.authorId, at: t.last.at }] : []
   })
 
-  const { preparing } = await turnsOf(db, projectIds)
   const drafts = preparing.length
     ? await db.select({ deliverableId: deliverableVersions.deliverableId, number: deliverableVersions.number }).from(deliverableVersions)
       .where(and(inArray(deliverableVersions.deliverableId, preparing.map(p => p.deliverableId)), eq(deliverableVersions.status, 'draft')))
@@ -98,5 +101,6 @@ export async function teamTurnsOf(db: DbOrTx, projectIds: string[]): Promise<Tea
     else uploads.set(key, { kind: 'documents', ...d, ids: [d.id] })
   }
 
-  return [...threads, ...changes, ...answers, ...uploads.values()].sort((a, b) => +a.at - +b.at)
+  const ours = [...written, ...changes, ...answers, ...uploads.values()].sort((a, b) => +a.at - +b.at)
+  return { ours, waiting, threads }
 }

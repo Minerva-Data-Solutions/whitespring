@@ -1,6 +1,5 @@
 // v0.48.0 client-portal OR-7: opening a portal in one step, pausing it, who gets told what reached nobody, who has
 // access, and the client's record.
-import { Readable } from 'node:stream'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { authorize, needsApprovalFor } from '../server/contracts/authorize'
 import { routes } from '../server/contracts/routes'

@@ -3,14 +3,15 @@
 // nothing is marked as read, and nothing says what anybody has opened.
 import { eq, inArray } from 'drizzle-orm'
 import { getDb } from '../../database'
-import { files, projects, workAreas } from '../../database/schema'
+import { files, projects } from '../../database/schema'
 import { requireInternal, type Actor } from '../access/actor'
-import { fail, notFound } from '../errors'
+import { notFound } from '../errors'
 import { requireVisibleProject } from '../projects'
 import { asksOf } from './asks'
 import { commentsOf, conversationsOf } from './conversations'
 import { homeOf, projectHome } from './home'
 import { deliverablesOf, documentsOf, newsOf, requestOf, updatesOf } from './index'
+import { requirePortalAllowed } from './opening'
 import { portalReaders } from './readers'
 import type { View } from './view'
 
@@ -18,18 +19,17 @@ export async function previewProjectPortal(actor: Actor, projectId: string, q: {
   requireInternal(actor)
   const db = getDb()
   const p = await requireVisibleProject(actor, projectId)
-  const [area] = await db.select({ kind: workAreas.kind }).from(workAreas).where(eq(workAreas.id, p.areaId))
-  if (!p.clientId || area!.kind !== 'business') fail(400, 'portal_not_allowed')
+  await requirePortalAllowed(db, p)
 
   // Somebody who can come in, or nobody: the preview is read through their eyes and names only them (J2).
   const [viewer] = await portalReaders(db, projectId)
-  const reader = { userId: viewer?.id ?? '', clientAccountId: p.clientId }
+  const reader = { userId: viewer?.id ?? '', clientAccountId: p.clientId! }
   const scope = eq(projects.id, projectId)
   const home = await homeOf(db, reader, scope, q.view)
   const asks = await asksOf(db, projectId, reader, q.view)
   const deliverables = await deliverablesOf(db, projectId, reader.userId, q.view)
   const conversations = await conversationsOf(db, projectId, reader, { view: q.view, unread: false })
-  const documents = (await documentsOf(reader, { projectId })).map(({ requestId: _, ...d }) => d)
+  const documents = await documentsOf(reader, { projectId })
   // A response being written is the person's own until it is sent.
   const unsent = <T extends { draft: unknown }>(ask: T) => ({ ...ask, draft: null })
 

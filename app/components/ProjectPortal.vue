@@ -56,8 +56,14 @@ const editing = computed(() => {
   const deliverable = files.value.find(d => (deliverableId ? d.id === deliverableId : d.versions.some(v => v.id === versionId)))
   return { deliverable, draft: deliverable?.versions.find(v => v.id === versionId) }
 })
-const fileOpen = computed(() => (open.value?.dialog === 'file' ? files.value.find(d => d.id === (open.value as { id: string }).id) : undefined))
-const responding = computed(() => (open.value?.dialog === 'response' ? asks.value.find(a => a.id === (open.value as { askId: string }).askId && a.answer) : undefined))
+const fileOpen = computed(() => {
+  const shown = open.value
+  return shown?.dialog === 'file' ? files.value.find(d => d.id === shown.id) : undefined
+})
+const responding = computed(() => {
+  const shown = open.value
+  return shown?.dialog === 'response' ? asks.value.find(a => a.id === shown.askId && a.answer) : undefined
+})
 const close = () => { open.value = null }
 function write(kind: 'info' | 'update', draft?: PortalDraft, fromReview = false) {
   open.value = { dialog: 'editor', kind, draft: draft ?? (kind === 'info' ? drafts.value.find(d => d.kind === 'info') : undefined), fromReview }

@@ -14,12 +14,12 @@ import type { Readable } from 'node:stream'
 import { onceByKey } from '../idempotency'
 import { getNotificationPreferences, listNotifications, markRead, notifyClientComment, notifyClientFiles, notifyRequestEvent, notifyVersionDecision, setNotificationPreference, unreadConversations, unreadNotifications, type NotificationKind } from '../notifications'
 import { renderMarkdown } from '../markdown'
-import { fromMyAccount, grantOf, isClosed, lockOpenProject, portalVisible, requireOpenProject, visibleFileOr404, visibleProjectOr404, visibleRequestOr404, type Grant, type Reader } from './access'
+import { fromMyAccount, grantOf, isClosed, lockOpenProject, requireOpenProject, visibleFileOr404, visibleProjectOr404, visibleRequestOr404, type Grant, type Reader } from './access'
 import { withdrawAnswerFile } from './asks'
 import { recordClientFile } from './client-files'
 import { outwardTitle, titleFrom, writer } from './conversations'
 import { answerLooked, sentDocument, takenBack } from './sent'
-import { decisionsOf, versionFiles, type DecisionState } from './versions'
+import { decisionsOf, publishedVersions, versionFiles, type DecisionState } from './versions'
 import { seenVersion, type View } from './view'
 import { viewableAs } from '../../../shared/utils/viewable'
 import type { RequestKind } from '../client-requests'
@@ -121,9 +121,7 @@ export function newsOf(updates: Awaited<ReturnType<typeof updatesOf>>, published
 export async function portalVersionFile(actor: Actor, versionId: string) {
   const a = await grantOf(actor)
   const db = getDb()
-  const [v] = await db.select({ projectId: deliverables.projectId }).from(deliverableVersions)
-    .innerJoin(deliverables, eq(deliverables.id, deliverableVersions.deliverableId))
-    .where(and(eq(deliverableVersions.id, versionId), eq(deliverableVersions.status, 'published'), isNull(deliverables.archivedAt)))
+  const [v] = await publishedVersion(db, versionId)
   if (!v) notFound()
   await visibleProjectOr404(a, v!.projectId)
   const [f] = await db.select().from(files).where(and(eq(files.ownerType, 'deliverable_version'), eq(files.ownerId, versionId)))
@@ -169,9 +167,7 @@ export async function portalDecide(actor: Actor, versionId: string, input: { dec
     await lockOpenProject(tx, actor, found!.projectId)
     const [v] = await publishedVersion(tx, versionId)
     if (!v) notFound()
-    const [latest] = await tx.select({ id: deliverableVersions.id }).from(deliverableVersions)
-      .where(and(eq(deliverableVersions.deliverableId, v!.deliverableId), eq(deliverableVersions.status, 'published')))
-      .orderBy(desc(deliverableVersions.number)).limit(1)
+    const [latest] = (await publishedVersions(tx, [v!.deliverableId])).get(v!.deliverableId)!
     if (latest?.id !== versionId) fail(409, 'not_latest_version')
     if (!v!.approvalRequested) fail(409, 'approval_not_requested')
     const [c] = comment
@@ -226,7 +222,7 @@ export async function requestOf(db: DbOrTx, id: string, a: Reader) {
     .orderBy(asc(comments.createdAt), asc(comments.id))
   const { body, authorId, authorRole, ...rest } = r!
   const { fromTeam, mine } = writer(a.userId, { authorId, authorName: rest.createdByName, authorRole })
-  const attachments = (await documentsOf(a, { requestId: id })).map(({ requestId: _r, ...d }) => d)
+  const attachments = await documentsOf(a, { requestId: id })
   return {
     ...rest, fromTeam, mine, bodyHtml: renderMarkdown(body), canReply: (r!.status === 'new' || r!.status === 'in_progress') && !proj?.closed, attachments,
     comments: thread.map((c) => {
@@ -325,7 +321,7 @@ export async function portalStoreDocument(actor: Actor, ctx: UploadContext, stre
 export async function documentsOf(a: Reader, where: { projectId?: string, requestId?: string }) {
   const rows = await getDb().select({
     id: clientDocuments.id, name: files.originalName, size: files.sizeBytes, type: files.mimeType, uploadedBy: clientDocuments.uploadedBy,
-    uploadedByName: user.name, createdAt: clientDocuments.createdAt, reviewStatus: clientDocuments.reviewStatus, requestId: clientDocuments.requestId,
+    uploadedByName: user.name, createdAt: clientDocuments.createdAt, reviewStatus: clientDocuments.reviewStatus,
     closed: isClosed,
     locked: sql<boolean>`${clientDocuments.askAnswerId} is not null and ${answerLooked(clientDocuments.askAnswerId)}`,
   }).from(clientDocuments).innerJoin(files, and(eq(files.ownerType, 'client_document'), eq(files.ownerId, clientDocuments.id)))
@@ -338,7 +334,7 @@ export async function documentsOf(a: Reader, where: { projectId?: string, reques
 export async function portalDocuments(actor: Actor, projectId: string) {
   const a = await grantOf(actor)
   await visibleProjectOr404(a, projectId)
-  return (await documentsOf(a, { projectId })).map(({ requestId: _r, ...d }) => d)
+  return documentsOf(a, { projectId })
 }
 
 /** A live document of a project shared with me; a file not sent yet is its uploader's alone. */

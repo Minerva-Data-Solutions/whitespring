@@ -23,5 +23,3 @@ export interface PortalAsk {
   answer: { id: string, body: string | null, sentByName: string, sentAt: string, mine: boolean, canWithdraw: boolean, files: PortalFile[] } | null
 }
 
-/** A picture small enough to be shown on screen (`?view=1`). */
-export const previewable = (f: { type: string, size: number }) => f.type.startsWith('image/') && f.size <= 10 * 1024 * 1024

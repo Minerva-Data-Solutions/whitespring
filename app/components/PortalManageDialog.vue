@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Something the client has to answer: remind them, move the date, take it back, or go on from it. Publishers only for
 // what reaches the client.
-import { listNames, withdrawalText, type ProjectPortalView, type TeamDeliverable, type WaitingTurn } from '~/utils/portal-team'
+import { listNames, nextNumber, withdrawalText, type ProjectPortalView, type TeamDeliverable, type WaitingTurn } from '~/utils/portal-team'
 import { toZoned } from '#shared/utils/tz'
 
 const props = defineProps<{ item: WaitingTurn, portal: ProjectPortalView, files: TeamDeliverable[], canPublish: boolean }>()
@@ -66,7 +66,7 @@ async function withdraw() {
     </template>
     <div class="flex flex-wrap items-center gap-2 border-t border-(--line) pt-3">
       <template v-if="item.deliverableId">
-        <button type="button" class="btn btn-sm pointer-coarse:h-11" @click="emit('next', item.deliverableId)">{{ t('portalTeam.nextVersion', { n: (files.find(d => d.id === item.deliverableId)?.versions[0]?.number ?? 0) + 1 }) }}</button>
+        <button type="button" class="btn btn-sm pointer-coarse:h-11" @click="emit('next', item.deliverableId)">{{ t('portalTeam.nextVersion', { n: nextNumber(files.find(d => d.id === item.deliverableId)) }) }}</button>
         <button type="button" class="btn btn-sm btn-ghost pointer-coarse:h-11" @click="emit('file', item.deliverableId)">{{ t('portalTeam.manage.details') }}</button>
       </template>
       <button v-if="canPublish" type="button" class="btn btn-sm btn-ghost pointer-coarse:h-11 ml-auto" :disabled="busy" @click="withdraw">{{ t('portalTeam.withdraw') }}</button>

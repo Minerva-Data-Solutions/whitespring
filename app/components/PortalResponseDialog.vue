@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // What the client sent for one ask: look at it, take a copy, and mark it as looked at (client-portal B16).
-import { previewable, type TeamAsk } from '~/utils/portal-asks'
+import type { TeamAsk } from '~/utils/portal-asks'
+import { viewableAs } from '#shared/utils/viewable'
 
 const props = defineProps<{ ask: TeamAsk }>()
 const emit = defineEmits<{ close: [], reviewed: [] }>()
@@ -40,7 +41,7 @@ async function review() {
       <li v-for="f in answer.files" :key="f.documentId" class="min-w-0">
         <a :href="href(f.fileId)" class="flex flex-col gap-1 group">
           <span class="aspect-square rounded-field border border-(--edge) overflow-hidden grid place-items-center bg-base-200">
-            <img v-if="previewable(f)" :src="`${href(f.fileId)}?view=1`" alt="" loading="lazy" class="size-full object-cover">
+            <img v-if="viewableAs(f) === 'image'" :src="`${href(f.fileId)}?view=1`" alt="" loading="lazy" class="size-full object-cover">
             <AppIcon v-else name="download" :size="24" />
           </span>
           <span class="text-meta break-all line-clamp-2 group-hover:underline"><span class="sr-only">{{ t('portalTeam.downloadFile') }}: </span>{{ f.name }} · {{ fileSize(f.size) }}</span>

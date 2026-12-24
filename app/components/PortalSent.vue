@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // «El que ens heu enviat»: what the account brought to a project, on its own or for an ask, each with its receipt, and
 // the way to send more. A file or a response can be taken back while the team has not looked (client-portal B16).
-import { ASK_ICONS, ASK_TONES, previewable, type PortalAsk } from '~/utils/portal-asks'
+import { ASK_ICONS, ASK_TONES, type PortalAsk } from '~/utils/portal-asks'
+import { viewableAs } from '#shared/utils/viewable'
 
 const props = defineProps<{ projectId: string, projectName: string, closed: boolean, names: string[] }>()
 const { t } = useI18n()
@@ -68,7 +69,7 @@ async function withdraw(d: { id: string, name: string }) {
     <PortalAnswerDialog v-if="askOpen" :key="askOpen.id" :ask="askOpen" :project-id="projectId" @close="openId = undefined" @changed="refresh" />
     <PortalDialog v-if="docOpen" :title="docOpen.name" @close="openId = undefined">
       <p class="text-sm muted">{{ rows.find(r => r.id === docOpen!.id)?.meta.join(' · ') }}</p>
-      <img v-if="previewable(docOpen)" :src="`${href(docOpen.id)}?view=1`" :alt="docOpen.name" class="max-h-[50vh] w-auto mx-auto rounded-field border border-(--edge)">
+      <img v-if="viewableAs(docOpen) === 'image'" :src="`${href(docOpen.id)}?view=1`" :alt="docOpen.name" class="max-h-[50vh] w-auto mx-auto rounded-field border border-(--edge)">
       <div class="flex flex-wrap items-center justify-end gap-2">
         <button v-if="docOpen.canWithdraw" type="button" class="btn mr-auto pointer-coarse:h-11" @click="withdraw(docOpen)">{{ t('portalDocs.withdraw') }}</button>
         <a v-if="docOpen.type === 'application/pdf'" :href="`${href(docOpen.id)}?view=1`" target="_blank" rel="noopener" class="btn gap-2 pointer-coarse:h-11">{{ t('portal.review.openPdf') }}<AppIcon name="external" :size="16" /></a>

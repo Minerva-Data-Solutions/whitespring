@@ -2,8 +2,7 @@
 // «Demana una cosa al client» (client-portal OR-3): what is needed, by when, and how the client will see it. It is
 // saved as a draft and goes out with the next publication.
 import { ASK_ICONS, ASK_KINDS, takesFiles, type AskKind, type TeamAsk } from '~/utils/portal-asks'
-import { listNames } from '~/utils/portal-team'
-import { addDays } from '#shared/utils/tz'
+import { inWeeks, listNames } from '~/utils/portal-team'
 
 const props = defineProps<{ projectId: string, ask?: TeamAsk, readers: string[] }>()
 const emit = defineEmits<{ close: [], saved: [id: string] }>()
@@ -18,7 +17,7 @@ useUnsavedForm(() => dirty.value)
 const discard = useDiscard()
 async function close() { if (await discard(dirty.value)) emit('close') }
 
-const quickDates = [1, 2, 3].map(weeks => ({ weeks, date: addDays(todayInTz(tz.value), weeks * 7) }))
+const quickDates = inWeeks(todayInTz(tz.value))
 const action = computed(() => t(form.kind === 'photos' ? 'portalAsks.pickPhotos' : takesFiles(form.kind) ? 'portalAsks.pickFiles' : form.kind === 'text' ? 'portalAsks.write' : 'portalAsks.reply'))
 
 const saving = ref(false)

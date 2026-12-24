@@ -1,5 +1,5 @@
 // The client's record (client-portal B3): each of its projects with its portal's state, whose turn it is and who
-// enters. The turns come from the same two functions as a project's tab, so the numbers can never differ.
+// enters. The turns come from the same function as a project's tab, so the numbers can never differ.
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import { getDb } from '../../database'
 import { clientAccounts, milestones, projects, user, workAreas } from '../../database/schema'
@@ -9,7 +9,7 @@ import { notFound } from '../errors'
 import { isClosed } from './access'
 import { listDrafts } from './publications'
 import { pendingInvitations, portalReaders, portalState } from './readers'
-import { teamTurnsOf, turnsOf } from './turns'
+import { teamTurnsOf } from './turns'
 
 export async function getClientPortal(actor: Actor, clientId: string) {
   requireInternal(actor)
@@ -20,8 +20,7 @@ export async function getClientPortal(actor: Actor, clientId: string) {
     .innerJoin(workAreas, eq(workAreas.id, projects.areaId)).leftJoin(user, eq(user.id, projects.ownerId))
     .where(and(eq(projects.clientId, clientId), eq(workAreas.kind, 'business'), projectVisible(actor))).orderBy(asc(projects.name))
   const ids = rows.map(r => r.project.id)
-  const ours = await teamTurnsOf(db, ids)
-  const { waiting } = await turnsOf(db, ids)
+  const { ours, waiting } = await teamTurnsOf(db, ids)
   const path = ids.length
     ? await db.select({ projectId: milestones.projectId, title: milestones.title, status: milestones.status }).from(milestones)
       .where(inArray(milestones.projectId, ids)).orderBy(asc(milestones.position))

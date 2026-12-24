@@ -2,7 +2,7 @@
 // what comes back (product/specs/client-portal.md).
 import { readFile } from 'node:fs/promises'
 import { eq } from 'drizzle-orm'
-import { createApp, createRouter, eventHandler, getRouterParam, sendStream, setHeader, setHeaders, toWebHandler } from 'h3'
+import { createApp, createRouter, eventHandler, sendStream, setHeader, setHeaders, toWebHandler } from 'h3'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { needsApprovalFor } from '../server/contracts/authorize'
 import { routes } from '../server/contracts/routes'

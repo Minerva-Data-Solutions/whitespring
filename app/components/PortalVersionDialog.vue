@@ -1,8 +1,7 @@
 <script setup lang="ts">
 // «Fitxer o web» (client-portal OR-2): a new file of the project, its next version, or the draft of one. A version is
 // a file or a website; nothing reaches the client until it is published.
-import type { TeamDeliverable, TeamVersion } from '~/utils/portal-team'
-import { addDays } from '#shared/utils/tz'
+import { inWeeks, nextNumber, type TeamDeliverable, type TeamVersion } from '~/utils/portal-team'
 
 const props = defineProps<{ projectId: string, deliverable?: TeamDeliverable, draft?: TeamVersion }>()
 const emit = defineEmits<{ close: [], saved: [id: string] }>()
@@ -12,7 +11,7 @@ const tz = useTz()
 
 /** The version before the one being written: what it asked, and what the client answered. */
 const previous = props.deliverable?.versions.find(v => v.id !== props.draft?.id && v.number < (props.draft?.number ?? Infinity))
-const number = props.draft?.number ?? (props.deliverable?.versions[0]?.number ?? 0) + 1
+const number = props.draft?.number ?? nextNumber(props.deliverable)
 
 const start = {
   title: '',
@@ -46,7 +45,7 @@ onMounted(async () => {
   catch (e) { toasts.error(e) }
 })
 
-const quickDates = [1, 2, 3].map(weeks => ({ weeks, date: addDays(todayInTz(tz.value), weeks * 7) }))
+const quickDates = inWeeks(todayInTz(tz.value))
 
 const saving = ref(false)
 /** The new deliverable, once created: a retry after a failed upload does not create it twice. */

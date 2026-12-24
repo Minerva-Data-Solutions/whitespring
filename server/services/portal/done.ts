@@ -2,7 +2,7 @@
 // where the files, closed conversations and looked-at material stay reachable.
 import { and, desc, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm'
 import type { DbOrTx } from '../../database'
-import { clientAskAnswers, clientAsks, clientDocuments, commentDeliveries, comments, deliverableVersions, deliverables, files, user } from '../../database/schema'
+import { clientAskAnswers, clientAsks, clientDocuments, comments, deliverableVersions, deliverables, files, user } from '../../database/schema'
 import { isSent } from './sent'
 import { threadTurn, type Thread } from './threads'
 import { decisionsOf } from './versions'

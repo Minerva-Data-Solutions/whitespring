@@ -1,16 +1,19 @@
 // Reminding the client of something published and still waiting for them (v0.48.0, client-portal B17): an ask or a
 // version that asks for approval. At most once a day each, counted under the element's row lock.
-import { and, desc, eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { toZoned } from '../../../shared/utils/tz'
 import { getDb, type Tx } from '../../database'
-import { clientAskAnswers, clientAsks, deliverableVersions, deliverables, projects, versionDecisions } from '../../database/schema'
+import { clientAskAnswers, clientAsks, deliverableVersions, deliverables, projects } from '../../database/schema'
 import { requirePublisher, type Actor } from '../access/actor'
 import { audit } from '../audit'
 import { fail, notFound } from '../errors'
 import { notifyPortalReminder } from '../notifications'
 import { requireVisibleProject } from '../projects'
 import { getSettings } from '../settings'
+import { requireOpenProject } from './access'
 import { portalRecipients, portalState } from './readers'
+import { isSent } from './sent'
+import { decisionsOf, publishedVersions } from './versions'
 
 export type Remindable = 'ask' | 'version'
 
@@ -23,8 +26,8 @@ const waiting: Record<Remindable, (tx: Tx, id: string) => Promise<{ projectId: s
       projectId: a!.projectId, title: a!.title, lastRemindedAt: a!.lastRemindedAt, path: projectId => `/portal/projects/${projectId}`,
       async check() {
         if (a!.status !== 'published') fail(409, 'not_published')
-        const answered = await tx.select({ sentAt: clientAskAnswers.submittedAt, withdrawnAt: clientAskAnswers.withdrawnAt }).from(clientAskAnswers).where(eq(clientAskAnswers.askId, id))
-        if (answered.some(x => x.sentAt && !x.withdrawnAt)) fail(409, 'ask_closed')
+        const [answered] = await tx.select({ id: clientAskAnswers.id }).from(clientAskAnswers).where(and(eq(clientAskAnswers.askId, id), isSent)).limit(1)
+        if (answered) fail(409, 'ask_closed')
       },
     }
   },
@@ -38,12 +41,10 @@ const waiting: Record<Remindable, (tx: Tx, id: string) => Promise<{ projectId: s
       projectId, title, lastRemindedAt: v.lastRemindedAt, path: p => `/portal/projects/${p}/files/${v.deliverableId}`,
       async check() {
         if (v.status !== 'published' || archivedAt) fail(409, 'not_published')
-        const [latest] = await tx.select({ id: deliverableVersions.id }).from(deliverableVersions)
-          .where(and(eq(deliverableVersions.deliverableId, v.deliverableId), eq(deliverableVersions.status, 'published'))).orderBy(desc(deliverableVersions.number)).limit(1)
+        const [latest] = (await publishedVersions(tx, [v.deliverableId])).get(v.deliverableId)!
         if (latest!.id !== id) fail(409, 'not_latest_version')
         if (!v.approvalRequested) fail(409, 'approval_not_requested')
-        const [decided] = await tx.select({ id: versionDecisions.id }).from(versionDecisions).where(eq(versionDecisions.versionId, id)).limit(1)
-        if (decided) fail(409, 'ask_closed')
+        if ((await decisionsOf(tx, [id])).size) fail(409, 'ask_closed')
       },
     }
   },
@@ -60,7 +61,7 @@ export async function remindClient(actor: Actor, kind: Remindable, id: string) {
     await requireVisibleProject(actor, element.projectId, tx).catch(() => notFound())
     await element.check()
     const [project] = await tx.select().from(projects).where(eq(projects.id, element.projectId))
-    if (project!.status === 'completed' || project!.status === 'archived') fail(409, 'project_closed')
+    await requireOpenProject(project!.id, tx)
     if (portalState(project!) === 'paused') fail(409, 'portal_paused')
     const { timezone } = await getSettings(tx)
     const now = new Date()

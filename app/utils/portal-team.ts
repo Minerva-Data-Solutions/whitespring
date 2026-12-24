@@ -1,4 +1,5 @@
 // What the team's portal screen reads (GET /projects/{id}/portal and …/publications) and how it names things.
+import { addDays } from '#shared/utils/tz'
 import type { IconName } from '~/utils/icons'
 import type { AskKind } from '~/utils/portal-asks'
 
@@ -23,6 +24,8 @@ export interface TeamVersion {
   newerPublished: number | null, nextNumber: number | null, withdrawal: Withdrawal | null
 }
 export interface TeamDeliverable { id: string, title: string, description: string | null, archivedAt: string | null, versions: TeamVersion[] }
+/** Versions come newest first. */
+export const nextNumber = (file?: TeamDeliverable) => (file?.versions[0]?.number ?? 0) + 1
 export interface ProjectPortalView {
   eligible: boolean, state: 'not_open' | 'open' | 'paused', version: number
   readers: { name: string, email: string | null }[]
@@ -67,6 +70,9 @@ export const PORTAL_KIND_ICONS: Record<PortalKind, IconName> = { info: 'chat', u
 
 /** Drafts with a form of their own; the rest are changed where they live. */
 export const EDITABLE: PortalKind[] = ['info', 'update', 'version', 'ask', 'link']
+
+/** The days a team member picks an answer by with one press: one, two and three weeks on. */
+export const inWeeks = (today: string) => [1, 2, 3].map(weeks => ({ weeks, date: addDays(today, weeks * 7) }))
 
 export const listNames = (names: string[]) => new Intl.ListFormat('ca', { type: 'conjunction' }).format(names)
 

@@ -12,7 +12,6 @@ const tz = useTz()
 /** Instant → local clock time «14:35» in the installation's time zone. */
 const clock = (iso: string) => hhmm(toZoned(iso, tz.value).minutes)
 const { data: docs, refresh, error, status } = await useRead<PlannedFile[]>(() => `/api/v1/planned-projects/${props.plannedId}/files`, { default: () => [] })
-const kb = (n: number) => (n < 1024 * 1024 ? `${Math.ceil(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`)
 
 const link = ref<{ url: string, expiresAt: string } | null>(null)
 const linkInput = ref<HTMLInputElement>()
@@ -50,7 +49,7 @@ const headingId = computed(() => `h-pdoc-${props.plannedId}`)
     <ul v-else class="flex flex-col gap-1 text-sm">
       <li v-for="d in docs" :key="d.id" class="flex flex-wrap items-baseline gap-x-2">
         <a :href="`/api/v1/files/${d.id}`" class="link font-medium" :aria-label="t('planned.document.download', { name: d.name })">{{ d.name }}</a>
-        <span class="text-meta muted">{{ kb(d.sizeBytes) }} · {{ t('planned.document.uploadedBy', { name: d.createdByName, when: day(d.createdAt) }) }}<template v-if="d.scanStatus === 'not_scanned'"> · {{ t('planned.document.notScanned') }}</template></span>
+        <span class="text-meta muted">{{ fileSize(d.sizeBytes) }} · {{ t('planned.document.uploadedBy', { name: d.createdByName, when: day(d.createdAt) }) }}<template v-if="d.scanStatus === 'not_scanned'"> · {{ t('planned.document.notScanned') }}</template></span>
       </li>
     </ul>
     <div v-if="link" class="flex flex-col gap-2" role="status">

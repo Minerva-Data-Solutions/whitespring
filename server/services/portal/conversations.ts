@@ -9,9 +9,8 @@ import type { Actor } from '../access/actor'
 import { renderMarkdown } from '../markdown'
 import type { RequestKind } from '../client-requests'
 import { fromMyAccount, grantOf, sharedFile, visibleFileOr404, visibleProjectOr404, visibleRequestOr404, type Reader } from './access'
+import type { ThreadType } from './threads'
 import type { View } from './view'
-
-export type ConversationType = 'client_request' | 'deliverable'
 
 /** My notices of something the team wrote and I have not opened. */
 const unreadReply = (userId: string) => and(eq(notifications.userId, userId), eq(notifications.kind, 'request_reply'), isNull(notifications.readAt))!
@@ -78,7 +77,7 @@ export async function conversationsOf(db: DbOrTx, projectId: string, a: Reader, 
   const lastOf = new Map(lasts.map(m => [m.resourceId, m]))
   const unreadOf = new Map(unread.map(u => [u.resourceId, u.n]))
 
-  const talk = (type: ConversationType, of: { id: string, title: string }, status: typeof requests[number]['status'] | null, message: Omit<typeof lasts[number], 'resourceId'>, closedAt?: Date | null) => ({
+  const talk = (type: ThreadType, of: { id: string, title: string }, status: typeof requests[number]['status'] | null, message: Omit<typeof lasts[number], 'resourceId'>, closedAt?: Date | null) => ({
     type, id: of.id, title: of.title, status, unread: unreadOf.get(of.id) ?? 0,
     at: closedAt && closedAt > message.createdAt ? closedAt : message.createdAt,
     excerpt: excerptOf(message.body), last: writer(a.userId, message),
@@ -90,7 +89,7 @@ export async function conversationsOf(db: DbOrTx, projectId: string, a: Reader, 
 }
 
 /** Opening a conversation reads its notices, mine and only those. */
-export async function portalReadConversation(actor: Actor, type: ConversationType, id: string) {
+export async function portalReadConversation(actor: Actor, type: ThreadType, id: string) {
   const a = await grantOf(actor)
   await (type === 'deliverable' ? visibleFileOr404(a, id) : visibleRequestOr404(a, id))
   const read = await getDb().update(notifications).set({ readAt: new Date() })

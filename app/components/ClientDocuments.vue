@@ -9,7 +9,6 @@ const { data: all, refresh, error } = await useRead<Doc[]>(() => `/api/v1/projec
 // From «Ens toca», just what was brought then.
 const docs = computed(() => (props.only ? all.value.filter(d => props.only!.includes(d.id)) : all.value))
 const { day } = useFormat()
-const kb = (n: number) => (n < 1024 * 1024 ? `${Math.ceil(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`)
 const linkPick = reactive<Record<string, string>>({})
 const linkFailed = reactive<Record<string, boolean>>({})
 watch(docs, list => { for (const d of list) linkPick[d.id] ??= '' }, { immediate: true })
@@ -57,7 +56,7 @@ const unlink = (d: Doc, taskId: string) => act(() => $fetch<unknown>(`/api/v1/cl
           <span v-else-if="d.archivedAt" class="badge badge-sm">{{ t('deliverables.archived') }}</span>
         </div>
         <p class="muted flex flex-wrap items-center gap-x-1.5">
-          <span>{{ kb(d.size) }} · {{ d.uploadedByName }} · {{ day(d.createdAt) }}</span>
+          <span>{{ fileSize(d.size) }} · {{ d.uploadedByName }} · {{ day(d.createdAt) }}</span>
           <template v-if="d.requestId"><span aria-hidden="true">·</span><NuxtLink :to="`/requests/${d.requestId}`" class="link">{{ d.requestTitle }}</NuxtLink></template>
           <template v-if="d.reviewedByName"><span aria-hidden="true">·</span><span>{{ t('clientDocs.reviewedBy', { name: d.reviewedByName }) }}</span></template>
           <span aria-hidden="true">·</span>

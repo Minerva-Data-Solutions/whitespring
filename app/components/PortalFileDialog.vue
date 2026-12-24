@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Everything about one file of the project (client-portal, «on va a parar»): its internal description, its versions and
 // what the client answered to each, both comment threads and archiving.
-import { withdrawalText, type TeamDeliverable, type TeamVersion } from '~/utils/portal-team'
+import { nextNumber, withdrawalText, type TeamDeliverable, type TeamVersion } from '~/utils/portal-team'
 
 interface DecisionRow { id: string, number: number, decision: 'approved' | 'changes_requested', decidedAt: string, decidedByName: string, comment: string | null, withdrawn: boolean }
 const props = defineProps<{ file: TeamDeliverable, canPublish: boolean }>()
@@ -88,7 +88,7 @@ const button = 'btn btn-sm pointer-coarse:h-11'
     </details>
 
     <div class="flex flex-wrap items-center gap-2 border-t border-(--line) pt-3">
-      <button v-if="!file.archivedAt" type="button" :class="[button, 'btn-primary']" @click="emit('version')">{{ t('portalTeam.nextVersion', { n: (file.versions[0]?.number ?? 0) + 1 }) }}</button>
+      <button v-if="!file.archivedAt" type="button" :class="[button, 'btn-primary']" @click="emit('version')">{{ t('portalTeam.nextVersion', { n: nextNumber(file) }) }}</button>
       <button v-if="canPublish || !file.versions.some(v => v.status === 'published')" type="button" :class="[button, 'btn-ghost', 'ml-auto']" :disabled="busy" @click="patch({ archived: !file.archivedAt })">{{ file.archivedAt ? t('settings.unarchive') : t('settings.archive') }}</button>
     </div>
   </PortalDialog>

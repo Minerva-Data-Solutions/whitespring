@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // «Què s'ha publicat»: what went out, who did it and what the client sees now; publishers take one thing back.
 // Versions also say what they are, and go on from here (client-portal OR-2).
-import { PORTAL_KIND_ICONS, listNames, withdrawalText, type PortalEntry, type PortalHistory, type ProjectPortalView, type TeamDeliverable } from '~/utils/portal-team'
+import { PORTAL_KIND_ICONS, listNames, nextNumber, withdrawalText, type PortalEntry, type PortalHistory, type ProjectPortalView, type TeamDeliverable } from '~/utils/portal-team'
 
 const props = defineProps<{ projectId: string, portal: ProjectPortalView, history: PortalHistory, files: TeamDeliverable[], canPublish: boolean }>()
 const emit = defineEmits<{ close: [], changed: [], next: [deliverableId: string], copy: [versionId: string], link: [entry: PortalEntry] }>()
@@ -35,11 +35,11 @@ watch(() => props.history, async (history) => {
   older.value = pages
 })
 
+const fileOf = (deliverableId: string) => props.files.find(d => d.id === deliverableId)
 const readers = computed(() => props.portal.readers.map(r => r.name))
 const name = (e: PortalEntry) => (e.kind === 'info' ? (e.text ? `«${e.text}»` : t('portalTeam.noSentence'))
   : e.kind === 'version' ? t('portalTeam.versionTitle', { title: e.title, n: e.number })
     : e.title || t(e.kind === 'contact' ? 'portalTeam.noContact' : `portalTeam.kinds.${e.kind}`))
-const nextNumber = (deliverableId: string) => (props.files.find(d => d.id === deliverableId)?.versions[0]?.number ?? 0) + 1
 
 function withdrawText(e: PortalEntry) {
   if (e.version?.withdrawal) return withdrawalText(t, e.number!, e.version.withdrawal)
@@ -99,7 +99,7 @@ async function saveDate(e: PortalEntry) {
             </form>
             <div v-else class="flex flex-wrap gap-2">
               <template v-if="e.state === 'published'">
-                <button type="button" class="btn btn-xs pointer-coarse:h-11" @click="emit('next', e.version.deliverableId)">{{ t('portalTeam.nextVersion', { n: nextNumber(e.version.deliverableId) }) }}<span class="sr-only">: {{ e.title }}</span></button>
+                <button type="button" class="btn btn-xs pointer-coarse:h-11" @click="emit('next', e.version.deliverableId)">{{ t('portalTeam.nextVersion', { n: nextNumber(fileOf(e.version.deliverableId)) }) }}<span class="sr-only">: {{ e.title }}</span></button>
                 <button v-if="canPublish && e.version.approvalRequested" type="button" class="btn btn-xs pointer-coarse:h-11" @click="changeDate(e)">{{ t('portalTeam.changeDate') }}<span class="sr-only">: {{ name(e) }}</span></button>
               </template>
               <button v-else type="button" class="btn btn-xs pointer-coarse:h-11" @click="emit('copy', e.id)">{{ t('portalTeam.copyVersion') }}<span class="sr-only">: {{ name(e) }}</span></button>

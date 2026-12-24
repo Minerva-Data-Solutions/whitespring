@@ -1,5 +1,5 @@
-// The one rule for an address a client may be sent to (client-portal B29): a file version's website and, later, the
-// project's links. The server never fetches it.
+// The one rule for an address a client may be sent to (client-portal B29): a file version's website and the project's
+// links. The server never fetches it.
 
 export const MAX_URL_LENGTH = 2000
 

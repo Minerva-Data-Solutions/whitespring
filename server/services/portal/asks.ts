@@ -5,6 +5,7 @@ import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { getRequestHeader, type H3Event } from 'h3'
 import type { Readable } from 'node:stream'
+import { IMAGE_TYPES } from '../../../shared/utils/viewable'
 import { getDb, type DbOrTx, type Tx } from '../../database'
 import { clientAskAnswers, clientAsks, clientDocuments, files, projects, user, type AskKind } from '../../database/schema'
 import { requireInternal, requirePublisher, type Actor } from '../access/actor'
@@ -26,8 +27,6 @@ import type { View } from './view'
 
 export const ANSWER_FILES_MAX = 30
 export const UNSENT_ANSWER_HOURS = 24
-/** What `photos` takes, by the type found in the bytes. */
-const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
 const takesText = (kind: AskKind) => kind === 'text' || kind === 'answer'
 
 const filesOfAnswers = (db: DbOrTx, answerIds: string[]) => answerIds.length
@@ -270,7 +269,7 @@ export const storeAskFile = (actor: Actor, stream: Readable, filename: string) =
 /** Records a stored file into the response; refused ones leave nothing on disk. Nobody is told until it is sent. */
 export async function portalAddAskFile(actor: Actor, upload: AskUpload, stored: StoredFile) {
   try {
-    if (upload.kind === 'photos' && !PHOTO_TYPES.includes(stored.mimeType)) fail(400, 'file_type_not_allowed')
+    if (upload.kind === 'photos' && !IMAGE_TYPES.includes(stored.mimeType)) fail(400, 'file_type_not_allowed')
     const d = await getDb().transaction(async (tx) => {
       // The file took a while to arrive: everything is asked again.
       const { clientAccountId } = await lockOpenProject(tx, actor, upload.projectId)
