@@ -5,7 +5,7 @@ import type { AskKind } from '~/utils/portal-asks'
 
 export type PortalKind = 'info' | 'update' | 'version' | 'milestone' | 'contact' | 'ask' | 'link'
 export interface PortalDraft {
-  kind: PortalKind, id: string, revision: number, title: string, text: string | null, previous: string | null
+  kind: PortalKind, id: string, revision: number, title: string, text: string | null, bodyHtml: string | null, previous: string | null
   number: number | null, replaces: number | null, shared: boolean | null
   file: VersionFile | null, askKind: AskKind | null, url: string | null, dueDate: string | null, newerPublished: number | null, nextNumber: number | null
   replacesId: string | null, needsReply: boolean, authorName: string | null, mine: boolean, updatedAt: string

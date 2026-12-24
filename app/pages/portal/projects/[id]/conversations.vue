@@ -85,7 +85,10 @@ function closeWrite() {
                   <span class="text-meta muted shrink-0">{{ day(c.at) }}</span>
                   <span v-if="c.unread" class="badge badge-sm bg-(--tone-rose) text-base-content num shrink-0">{{ c.unread }}<span class="sr-only"> {{ t('portal.chat.unread') }}</span></span>
                 </span>
-                <span class="w-full truncate text-meta muted">{{ c.last.mine ? t('portal.chat.you') : c.last.name }}: {{ c.excerpt }}</span>
+                <span class="w-full truncate text-meta muted">
+                  <template v-if="c.decision">{{ t(`portal.review.receipt.${c.last.mine ? 'mine' : 'other'}.${c.decision.state}`, { n: c.decision.versionNumber, name: c.last.name }) }}</template>
+                  <template v-else>{{ c.last.mine ? t('portal.chat.you') : c.last.name }}: {{ c.excerpt }}</template>
+                </span>
                 <span v-if="pill(c)" class="badge badge-sm gap-1" :class="pill(c)!.tone"><AppIcon v-if="pill(c)!.icon" name="check" :size="11" />{{ pill(c)!.label }}</span>
               </NuxtLink>
             </li>

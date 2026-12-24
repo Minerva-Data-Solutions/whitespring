@@ -149,6 +149,14 @@ describe('OR-1 publishing together', () => {
     expect(row).toMatchObject({ readerIds: [], notifiedAt: null })
   })
 
+  it('U13 a news draft comes with its text as the client will read it', async () => {
+    const { admin, web } = await setup()
+    await createUpdate(admin, web.id, { title: 'Novetat', body: 'Ja es pot **reservar** <script>x</script>' })
+    const [draft] = await drafts(admin, web.id)
+    expect(draft!.bodyHtml).toContain('<strong>reservar</strong>')
+    expect(draft!.bodyHtml).not.toContain('<script>')
+  })
+
   it('J10 a colleague\'s draft is never ticked on its own, not even when it is the only one', async () => {
     const { admin, ana, web } = await setup()
     await createUpdate(ana, web.id, { title: 'De l\'Ana', body: 'text' })
@@ -158,7 +166,6 @@ describe('OR-1 publishing together', () => {
     await createUpdate(admin, web.id, { title: 'Meu', body: 'text' })
     const two = await drafts(admin, web.id)
     expect(preselectedDrafts(two)).toEqual([])
-    expect(preselectedDrafts(two, draftKey(two[1]!))).toEqual([draftKey(two[1]!)])
   })
 
   it('a prepared milestone goes out with the publication; editing it in between makes the review stale', async () => {

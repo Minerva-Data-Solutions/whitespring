@@ -3,15 +3,16 @@
 // will see them. A colleague's draft is never ticked on its own (J10). It is also where drafts are edited or thrown
 // away, by whoever cannot publish too.
 import { EDITABLE, PORTAL_KIND_ICONS, listNames, type PortalDraft, type ProjectPortalView } from '~/utils/portal-team'
-import { draftKey, preselectedDrafts } from '#shared/utils/portal-drafts'
+import { draftKey } from '#shared/utils/portal-drafts'
 
-const props = defineProps<{ projectId: string, portal: ProjectPortalView, canPublish: boolean, opened?: string | null }>()
+const props = defineProps<{ projectId: string, portal: ProjectPortalView, canPublish: boolean }>()
 const emit = defineEmits<{ close: [], edit: [draft: PortalDraft], discard: [draft: PortalDraft], copy: [versionId: string], published: [count: number], stale: [] }>()
 const { t } = useI18n()
 const message = useErrorMessage()
 
 const drafts = computed(() => props.portal.drafts)
-const picked = ref(new Set(preselectedDrafts(drafts.value, props.opened)))
+// Kept by the parent: the review is closed while one of its drafts is edited.
+const picked = defineModel<Set<string>>('picked', { required: true })
 const chosen = computed(() => drafts.value.filter(d => picked.value.has(draftKey(d))))
 const mine = computed(() => drafts.value.filter(d => d.mine && !d.newerPublished))
 const onlyMine = computed(() => chosen.value.length === mine.value.length && chosen.value.every(d => d.mine))
@@ -60,8 +61,9 @@ async function publish() {
           v-else-if="canPublish" :id="`pick-${draftKey(d)}`" type="checkbox" class="checkbox checkbox-sm mt-0.5 pointer-coarse:checkbox-md" :checked="picked.has(draftKey(d))"
           @change="toggle(d, ($event.target as HTMLInputElement).checked)"
         >
-        <div class="flex flex-col gap-1 min-w-0 flex-1">
-          <label :for="`pick-${draftKey(d)}`" class="flex items-center gap-1.5 text-meta muted cursor-pointer">
+        <div class="relative flex flex-col gap-1 min-w-0 flex-1">
+          <!-- The label covers the whole draft, so a finger ticks it anywhere on its text; what it holds to press sits above. -->
+          <label :for="`pick-${draftKey(d)}`" class="flex items-center gap-1.5 text-meta muted cursor-pointer" :class="{ 'after:absolute after:inset-0': canPublish && !d.newerPublished }">
             <AppIcon :name="PORTAL_KIND_ICONS[d.kind]" :size="14" />
             <span>{{ t(`portalTeam.kinds.${d.kind}`) }} · {{ d.mine ? t('portalTeam.yours') : d.authorName ? t('portalTeam.checkFirst', { name: d.authorName }) : '' }}</span>
           </label>
@@ -99,7 +101,7 @@ async function publish() {
     <p v-if="error" role="alert" class="alert alert-warning text-sm">{{ error }}</p>
 
     <!-- Always in reach, however long the list is. -->
-    <div v-if="canPublish" class="sticky -bottom-6 -mb-6 bg-(--surface-raised) border-t border-[var(--line)] py-3 flex flex-wrap items-center justify-end gap-2">
+    <div v-if="canPublish" class="stuck-footer sticky -bottom-6 -mb-6 bg-(--surface-raised) border-t border-[var(--line)] py-3 flex flex-wrap items-center justify-end gap-2">
       <span v-if="chosen.length && drafts.length > chosen.length" class="text-meta muted mr-auto">{{ t('portalTeam.stays', { n: drafts.length - chosen.length }, drafts.length - chosen.length) }}</span>
       <button type="button" class="btn btn-sm pointer-coarse:h-11" @click="emit('close')">{{ t('portalTeam.notYet') }}</button>
       <button type="button" class="btn btn-sm btn-primary pointer-coarse:h-11" :disabled="busy || !chosen.length" @click="publish">

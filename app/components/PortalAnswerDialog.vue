@@ -3,6 +3,7 @@
 // arrived; then look at what was sent and take it back while the team has not looked.
 import { takesFiles, type PortalAsk, type PortalFile } from '~/utils/portal-asks'
 import { MAX_UPLOAD_BYTES, UPLOAD_ACCEPT } from '~/utils/portal-talks'
+import { sentTimes } from '#shared/utils/sent-times'
 import { IMAGE_TYPES, viewableAs } from '#shared/utils/viewable'
 
 const props = defineProps<{ ask: PortalAsk, projectId: string }>()
@@ -164,17 +165,29 @@ async function send() {
   finally { sending.value = false }
 }
 
-/** A sent file said apart from the others of its group, also when two share name and time. */
-function label(f: PortalFile) {
-  const alike = (props.ask.answer?.files ?? []).filter(o => o.name === f.name && when(o.createdAt) === when(f.createdAt))
-  const said = `${f.name}, ${when(f.createdAt)}`
-  return alike.length > 1 ? `${said} (${alike.findIndex(o => o.id === f.id) + 1})` : said
+/** The answer just sent, read again so it can be looked at from the receipt. */
+const latest = ref<PortalAsk>()
+const current = computed(() => latest.value ?? props.ask)
+const done = useTemplateRef<HTMLButtonElement>('done')
+async function readLatest() {
+  latest.value = (await $fetch<PortalAsk[]>(`/api/v1/portal/projects/${props.projectId}/asks` as string)).find(a => a.id === props.ask.id)
 }
+async function look() {
+  try { await readLatest() }
+  catch (e) { return toasts.error(e) }
+  received.value = undefined
+  await nextTick()
+  done.value?.focus()
+}
+
+const times = computed(() => sentTimes(current.value.answer?.files ?? [], when, at => when(at, true)))
+/** A sent file said apart from the others of its group, also when two share a name. */
+const label = (f: PortalFile) => `${f.name}, ${times.value.get(f.id)}`
 
 async function takeBack() {
   if (!await confirm({ title: t('portalAsks.takeBackTitle'), text: t('portalAsks.takeBackText'), confirmLabel: t('portalAsks.takeBack'), danger: true })) return
   try {
-    await $fetch<unknown>(`/api/v1/portal/ask-answers/${props.ask.answer!.id}/withdraw` as string, { method: 'POST' })
+    await $fetch<unknown>(`/api/v1/portal/ask-answers/${current.value.answer!.id}/withdraw` as string, { method: 'POST' })
     toasts.success(t('portalAsks.takenBack'))
     emit('close')
   }
@@ -185,14 +198,17 @@ async function takeBackFile(f: PortalFile) {
   const { id } = f
   const name = label(f)
   if (!await confirm({ title: t('portalDocs.withdrawConfirm', { name }), confirmLabel: t('portalDocs.withdraw'), danger: true })) return
-  try { await $fetch<unknown>(`/api/v1/portal/client-documents/${id}/withdraw` as string, { method: 'POST' }) }
+  try {
+    await $fetch<unknown>(`/api/v1/portal/client-documents/${id}/withdraw` as string, { method: 'POST' })
+    if (latest.value) await readLatest()
+  }
   catch (e) { toasts.error(e) }
   emit('changed')
 }
 
 // Files already up stay until sent; what would be lost is a text being written or an upload half way.
 const discard = useDiscard()
-const dirty = computed(() => received.value === undefined && !props.ask.answer && (uploading.value || text.value !== saved.value))
+const dirty = computed(() => received.value === undefined && !current.value.answer && (uploading.value || text.value !== saved.value))
 useUnsavedForm(() => dirty.value)
 async function close() { if (await discard(dirty.value)) emit('close') }
 
@@ -205,27 +221,34 @@ const title = computed(() => (received.value === undefined ? props.ask.title
   <PortalDialog :title="title" @close="close">
     <template v-if="received !== undefined">
       <p class="text-sm" role="status">{{ t('portalAsks.receivedLead') }}</p>
-      <div class="flex justify-end"><button type="button" class="btn btn-sm btn-primary pointer-coarse:h-11" @click="emit('close')">{{ t('portalAsks.done') }}</button></div>
+      <div class="flex flex-wrap justify-end gap-2">
+        <button type="button" class="btn btn-sm pointer-coarse:h-11 mr-auto" @click="look">{{ t('portalAsks.lookSent') }}</button>
+        <button type="button" class="btn btn-sm btn-primary pointer-coarse:h-11" @click="emit('close')">{{ t('portalAsks.done') }}</button>
+      </div>
     </template>
 
-    <template v-else-if="ask.answer">
+    <template v-else-if="current.answer">
+      <p v-if="current.detail" class="text-sm whitespace-pre-line [overflow-wrap:anywhere]">{{ current.detail }}</p>
       <p class="text-sm muted">
-        {{ ask.answer.mine ? t('portalAsks.sentByYou', { date: when(ask.answer.sentAt) }) : t('portalAsks.sentBy', { name: ask.answer.sentByName, date: when(ask.answer.sentAt) }) }}
-        · {{ t(ask.state === 'reviewed' ? 'portalAsks.looked' : 'portalAsks.notLooked') }}
+        {{ current.answer.mine ? t('portalAsks.sentByYou', { date: when(current.answer.sentAt) }) : t('portalAsks.sentBy', { name: current.answer.sentByName, date: when(current.answer.sentAt) }) }}
+        · {{ t(current.state === 'reviewed' ? 'portalAsks.looked' : 'portalAsks.notLooked') }}
       </p>
-      <p v-if="ask.answer.body" class="rounded-field border border-(--edge) bg-base-200 px-3 py-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{{ ask.answer.body }}</p>
-      <ul v-if="ask.answer.files.length" class="rows">
-        <li v-for="f in ask.answer.files" :key="f.id" class="flex items-center gap-3 text-sm">
+      <p v-if="current.answer.body" class="rounded-field border border-(--edge) bg-base-200 px-3 py-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{{ current.answer.body }}</p>
+      <ul v-if="current.answer.files.length" class="rows">
+        <li v-for="f in current.answer.files" :key="f.id" class="flex items-center gap-3 text-sm">
           <img v-if="viewableAs(f) === 'image'" :src="`${fileHref(f.id)}?view=1`" alt="" loading="lazy" class="size-12 shrink-0 rounded-field border border-(--edge) object-cover">
           <AppIcon v-else name="upload" :size="20" class="shrink-0" />
-          <a :href="fileHref(f.id)" class="link min-w-0 flex-1 break-all min-h-11 flex items-center">{{ f.name }}</a>
-          <span class="muted text-meta shrink-0 text-right">{{ fileSize(f.size) }}<br>{{ when(f.createdAt) }}</span>
-          <button v-if="ask.answer.canWithdraw && ask.answer.files.length > 1" type="button" class="btn btn-ghost btn-sm btn-square pointer-coarse:size-11" :aria-label="`${t('portalDocs.withdraw')}: ${label(f)}`" @click="takeBackFile(f)"><AppIcon name="close" :size="16" /></button>
+          <!-- When it arrived goes under the name: said to the second, it would leave a narrow phone no room for both. -->
+          <div class="min-w-0 flex-1">
+            <a :href="fileHref(f.id)" class="link break-all min-h-11 flex items-center">{{ f.name }}</a>
+            <p class="muted text-meta">{{ fileSize(f.size) }} · {{ times.get(f.id) }}</p>
+          </div>
+          <button v-if="current.answer.canWithdraw && current.answer.files.length > 1" type="button" class="btn btn-ghost btn-sm btn-square pointer-coarse:size-11" :aria-label="`${t('portalDocs.withdraw')}: ${label(f)}`" @click="takeBackFile(f)"><AppIcon name="close" :size="16" /></button>
         </li>
       </ul>
       <div class="flex flex-wrap justify-end gap-2">
-        <button v-if="ask.answer.canWithdraw" type="button" class="btn btn-sm pointer-coarse:h-11 mr-auto" @click="takeBack">{{ t('portalAsks.takeBack') }}</button>
-        <button type="button" class="btn btn-sm btn-primary pointer-coarse:h-11" @click="emit('close')">{{ t('portalAsks.done') }}</button>
+        <button v-if="current.answer.canWithdraw" type="button" class="btn btn-sm pointer-coarse:h-11 mr-auto" @click="takeBack">{{ t('portalAsks.takeBack') }}</button>
+        <button ref="done" type="button" class="btn btn-sm btn-primary pointer-coarse:h-11" @click="emit('close')">{{ t('portalAsks.done') }}</button>
       </div>
     </template>
 

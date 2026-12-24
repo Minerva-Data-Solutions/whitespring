@@ -4,8 +4,7 @@
 import { ASK_ICONS, ASK_TONES, type AskKind } from '~/utils/portal-asks'
 
 defineProps<{ kind: AskKind, title: string, detail: string | null, dueDate: string | null }>()
-const { t } = useI18n()
-const { day } = useFormat()
+const due = useDueWords()
 </script>
 
 <template>
@@ -14,7 +13,7 @@ const { day } = useFormat()
     <div class="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">
       <p class="font-bold">{{ title }}</p>
       <p v-if="detail || dueDate" class="text-meta muted whitespace-pre-line">
-        {{ detail }}<template v-if="detail && dueDate"> · </template><strong v-if="dueDate" class="font-semibold">{{ t('portalAsks.by', { date: day(dueDate) }) }}</strong>
+        {{ detail }}<template v-if="detail && dueDate"> · </template><strong v-if="dueDate" class="font-semibold">{{ due(dueDate).text }}</strong>
       </p>
     </div>
     <div class="flex gap-2 ml-auto max-sm:w-full max-sm:[&>*]:flex-1"><slot /></div>

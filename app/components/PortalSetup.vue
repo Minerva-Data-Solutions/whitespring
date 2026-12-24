@@ -188,12 +188,12 @@ const step = 'size-8 shrink-0 grid place-items-center rounded-full border border
 
               <div class="flex flex-wrap items-center gap-3">
                 <span :class="[tile, 'bg-(--tone-lilac)']" aria-hidden="true"><AppIcon name="user" :size="16" /></span>
-                <label v-if="contact" :class="row">
+                <label v-if="contact" :class="[row, 'basis-32']">
                   <input type="checkbox" class="checkbox checkbox-sm mt-0.5" :checked="picked.has(draftKey(contact))" @change="toggle(draftKey(contact), ($event.target as HTMLInputElement).checked)">
                   <span class="min-w-0 [overflow-wrap:anywhere]"><span class="block text-sm font-semibold">{{ t('portalTeam.contactForm.title') }}</span><span class="block text-meta muted">{{ contact.title || t('portalTeam.noContact') }}<template v-if="!contact.mine && contact.authorName"> · {{ t('portalTeam.checkFirst', { name: contact.authorName }) }}</template></span></span>
                 </label>
-                <p v-else class="min-w-0 flex-1"><span class="block text-sm font-semibold">{{ t('portalTeam.contactForm.title') }}</span><span class="block text-meta muted">{{ portal.contact.published?.valid ? portal.contact.published.name : t('portalTeam.noContact') }}</span></p>
-                <button type="button" class="btn btn-ghost btn-sm pointer-coarse:h-11" @click="emit('add', 'contact')">{{ t('portalSetup.choose') }}</button>
+                <p v-else class="min-w-0 flex-1 basis-32"><span class="block text-sm font-semibold">{{ t('portalTeam.contactForm.title') }}</span><span class="block text-meta muted">{{ portal.contact.published?.valid ? portal.contact.published.name : t('portalTeam.noContact') }}</span></p>
+                <button type="button" class="btn btn-ghost btn-sm ml-auto pointer-coarse:h-11" @click="emit('add', 'contact')">{{ t('portalSetup.choose') }}</button>
               </div>
 
               <div class="flex flex-col gap-2">
@@ -258,7 +258,7 @@ const step = 'size-8 shrink-0 grid place-items-center rounded-full border border
       </div>
     </div>
 
-    <div class="rounded-box bg-base-content text-base-100 px-4 py-3 flex flex-wrap items-center gap-3 max-xl:sticky max-xl:bottom-3 max-sm:bottom-20 max-xl:z-10">
+    <div class="stuck-bar rounded-box bg-base-content text-base-100 px-4 py-3 flex flex-wrap items-center gap-3 max-xl:sticky max-xl:bottom-3 max-sm:bottom-20 max-xl:z-10">
       <p class="mr-auto basis-56 flex-1 text-sm [overflow-wrap:anywhere]" role="status">
         <b>{{ t('portalSetup.private') }}</b>
         {{ !canPublish ? t('portalSetup.opensPublisher') : readers.length ? t('portalSetup.willSee', { names: listNames(readers) }, readers.length) : t('portalTeam.nobody') }}

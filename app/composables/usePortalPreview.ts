@@ -44,7 +44,7 @@ export function usePortalFile() {
     (preview ? `/api/v1/files/${shown.value.files[id]}` : `/api/v1/portal/${of}/${id}/file`)
 }
 
-/** Who is reading: the signed-in client, or in the preview somebody who can come in (nobody: no name). */
+/** Who is reading: the signed-in client, or in the preview somebody who can come in (`null`: nobody can). */
 export function usePortalReader() {
   const preview = usePreviewView()
   const me = useMe()
@@ -52,7 +52,7 @@ export function usePortalReader() {
   // In the preview the name arrives with the page's data, after the server has drawn the header: filled in once mounted.
   const mounted = ref(false)
   onMounted(() => { mounted.value = true })
-  return computed(() => (preview ? (mounted.value ? shown.value.viewer ?? undefined : undefined) : me.value?.name))
+  return computed(() => (preview ? (mounted.value ? shown.value.viewer : undefined) : me.value?.name))
 }
 
 /**

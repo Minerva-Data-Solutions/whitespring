@@ -36,6 +36,7 @@ async function review() {
 
 <template>
   <PortalDialog :title="ask.title" :lead="`${answer.sentByName} · ${when(answer.sentAt)}`" @close="emit('close')">
+    <p v-if="ask.detail" class="text-sm muted whitespace-pre-line [overflow-wrap:anywhere]">{{ ask.detail }}</p>
     <blockquote v-if="answer.body" class="rounded-field border border-(--edge) bg-base-200 px-3 py-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{{ answer.body }}</blockquote>
     <ul v-if="answer.files.length" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
       <li v-for="f in answer.files" :key="f.documentId" class="min-w-0">

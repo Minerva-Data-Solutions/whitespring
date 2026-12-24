@@ -3,7 +3,8 @@
 // Every document and every version uses this page. What is typed and not sent stays in memory only.
 definePageMeta({ layout: 'portal', bare: true })
 const { t } = useI18n()
-const { day, when } = useFormat()
+const { when } = useFormat()
+const due = useDueWords()
 const toasts = useToasts()
 const route = useRoute()
 const pid = String(route.params.id)
@@ -47,6 +48,19 @@ async function askForChanges() {
   mode.value = 'asking'
   await nextTick()
   changesBox.value?.focus()
+}
+
+// The box goes away while an older version is looked at: coming back gives it the focus and the caret again.
+let caret: [number, number] = [0, 0]
+watch(viewing, () => {
+  if (changesBox.value) caret = [changesBox.value.selectionStart, changesBox.value.selectionEnd]
+})
+async function backToLatest() {
+  viewing.value = undefined
+  if (mode.value !== 'asking') return
+  await nextTick()
+  changesBox.value?.focus()
+  changesBox.value?.setSelectionRange(...caret)
 }
 
 async function decide(decision: 'approved' | 'changes_requested') {
@@ -110,7 +124,7 @@ useHead({ title: () => file.value?.title ?? t('portal.title') })
           <div v-if="old" role="status" class="w-full max-w-3xl mx-auto flex flex-wrap items-center gap-3 rounded-box border border-(--edge) bg-(--tone-sand) px-4 py-2.5">
             <AppIcon name="time" />
             <p class="flex-1 min-w-48 font-bold">{{ t('portal.review.oldBanner', { n: shown.number }) }}</p>
-            <button type="button" class="btn btn-sm max-sm:min-h-11" data-nav @click="viewing = undefined">{{ mode === 'asking' ? t('portal.review.backToTyping') : t('portal.review.backTo', { n: latest.number }) }}</button>
+            <button type="button" class="btn btn-sm max-sm:min-h-11" data-nav @click="backToLatest">{{ mode === 'asking' ? t('portal.review.backToTyping') : t('portal.review.backTo', { n: latest.number }) }}</button>
           </div>
 
           <div class="w-full max-w-3xl mx-auto flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -145,12 +159,12 @@ useHead({ title: () => file.value?.title ?? t('portal.title') })
 
         <div
           class="flex flex-col gap-3 bg-base-100 border-(--edge) min-[900px]:border-l min-[900px]:col-start-2 px-4 sm:px-6"
-          :class="choosing ? 'max-[899px]:order-last max-[899px]:sticky max-[899px]:bottom-0 max-[899px]:z-10 max-[899px]:mt-auto max-[899px]:border-t py-3 min-[900px]:py-5' : 'max-[899px]:border-t py-5'"
+          :class="choosing ? 'stuck-panel max-[899px]:order-last max-[899px]:sticky max-[899px]:bottom-0 max-[899px]:z-10 max-[899px]:mt-auto max-[899px]:border-t py-3 min-[900px]:py-5' : 'max-[899px]:border-t py-5'"
         >
           <template v-if="old">
             <h2 class="section-title">{{ t('portal.review.oldTitle', { n: shown.number }) }}</h2>
             <p class="muted">{{ t('portal.review.oldText', { n: latest.number }) }}</p>
-            <button type="button" class="btn self-start" data-nav @click="viewing = undefined">{{ t('portal.review.backTo', { n: latest.number }) }}</button>
+            <button type="button" class="btn self-start" data-nav @click="backToLatest">{{ t('portal.review.backTo', { n: latest.number }) }}</button>
           </template>
 
           <template v-else-if="!latest.approvalRequested">
@@ -188,7 +202,7 @@ useHead({ title: () => file.value?.title ?? t('portal.title') })
             <h2 class="text-xl font-extrabold max-[899px]:sr-only">{{ t('portal.review.question', { n: latest.number }) }}</h2>
             <p v-if="answer">{{ t(`portal.review.stands.${answer}`) }}</p>
             <p v-else-if="before" class="muted max-[899px]:hidden">{{ t(`portal.review.before.${before.decision.mine ? 'mine' : 'other'}.${before.decision.state}`, { n: before.number, name: before.decision.decidedByName }) }}</p>
-            <p v-if="latest.dueDate && !answer" class="font-semibold">{{ t('portal.review.due', { date: day(latest.dueDate) }) }}</p>
+            <p v-if="latest.dueDate && !answer" class="font-semibold" :class="{ 'text-(--late)': due(latest.dueDate).late }">{{ due(latest.dueDate).text }}</p>
             <div class="grid grid-cols-2 min-[900px]:grid-cols-1 gap-2">
               <button type="button" class="btn btn-primary min-h-13 gap-2 px-2" :disabled="busy" @click="decide('approved')">
                 <AppIcon name="check" /><span class="min-[900px]:hidden">{{ t('portal.review.approveShort', { n: latest.number }) }}</span><span class="max-[899px]:hidden">{{ t('portal.review.approve', { n: latest.number }) }}</span>

@@ -5,7 +5,8 @@
 import { PREVIEW_REFRESH, type FrameMessage, type PreviewMark, type PreviewView } from '~/utils/portal-preview'
 
 const view = defineModel<PreviewView>('view', { required: true })
-const props = defineProps<{ projectId: string, drafts: number, state: 'not_open' | 'open' | 'paused' }>()
+// `sample`: nobody can come in, so what is shown is nobody's view in particular.
+const props = defineProps<{ projectId: string, drafts: number, state: 'not_open' | 'open' | 'paused', sample: boolean }>()
 const emit = defineEmits<{ mark: [mark: PreviewMark] }>()
 const { t } = useI18n()
 
@@ -50,7 +51,9 @@ const option = 'btn btn-sm join-item gap-1.5 shrink min-w-0 h-auto min-h-8 white
         <button type="button" :class="[option, { 'pick-on': phone }]" :aria-pressed="phone" @click="phone = true">{{ t('portalTeam.preview.phone') }}</button>
       </div>
     </div>
-    <div class="h-[calc(100dvh-13rem)] min-h-[30rem] rounded-box border border-(--edge) overflow-hidden bg-base-200" :class="{ 'w-full max-w-[24.5rem] mx-auto': phone }">
+    <p v-if="sample" class="text-sm muted flex items-center gap-2"><AppIcon name="help" :size="14" class="shrink-0" />{{ t('portalTeam.preview.sample') }}</p>
+    <!-- On a phone it fits between the header and the bars, so its own tabs stay in reach. -->
+    <div class="h-[calc(100dvh-13rem)] min-h-[30rem] max-sm:h-[calc(100dvh-17rem)] max-sm:min-h-80 rounded-box border border-(--edge) overflow-hidden bg-base-200" :class="{ 'w-full max-w-[24.5rem] mx-auto': phone }">
       <iframe v-if="ready" ref="frame" :src="start" :title="t('portalTeam.preview.title')" class="size-full" />
     </div>
   </section>

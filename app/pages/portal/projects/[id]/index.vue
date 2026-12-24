@@ -7,7 +7,7 @@ definePageMeta({ layout: 'portal' })
 const { t } = useI18n()
 const { day } = useFormat()
 const pid = String(useRoute().params.id)
-const [{ data: p, error, refresh }, { data: home, refresh: refreshHome, error: homeError }, { data: news, refresh: refreshNews, error: newsError }, { data: files, refresh: refreshFiles }] = await Promise.all([
+const [{ data: p, error, refresh }, { data: home, refresh: refreshHome, error: homeError }, { data: news, refresh: refreshNews, error: newsError }, { data: files, refresh: refreshFiles, error: filesError }] = await Promise.all([
   usePortalRead<ProjectHome>(`/api/v1/portal/projects/${pid}`),
   usePortalRead<PortalHome>('/api/v1/portal/home'),
   usePortalRead<NewsItem[]>(`/api/v1/portal/projects/${pid}/news`, { default: () => [] }),
@@ -36,12 +36,13 @@ useHead({ title: () => p.value?.name ?? t('portal.title') })
             <p>{{ t('portal.finished.text') }}</p>
           </div>
         </section>
-        <section v-if="files.length" class="flex flex-col gap-4" aria-labelledby="h-final">
+        <section v-if="filesError || files.length" class="flex flex-col gap-4" aria-labelledby="h-final">
           <div class="flex flex-wrap items-center gap-3">
             <h2 id="h-final" class="section-title mr-auto">{{ t('portal.finished.files') }}</h2>
             <PortalDownloadAll v-if="files.some(d => d.versions[0]!.file)" :project-id="pid" />
           </div>
-          <PortalFileCards :project-id="pid" :files="files" />
+          <LoadError v-if="filesError" compact @retry="refreshFiles()" />
+          <PortalFileCards v-else :project-id="pid" :files="files" />
         </section>
         <!-- Only a finished project shows an address: the contact's, or else the company's support one (B37). -->
         <section v-if="p.contactEmail" class="card bg-base-100 flex !flex-row flex-wrap items-center gap-4 px-4 py-5 sm:px-6" aria-labelledby="h-more">

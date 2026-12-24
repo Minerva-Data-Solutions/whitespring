@@ -257,6 +257,16 @@ Les deu troballes de la [ronda 5](../design/portal-client/judge/05-ui-ux/astra.m
 
 Les de les rondes 1 a 4 ja són a la maqueta i s'han de conservar: els recorreguts de la ronda 4 són el guió de l'e2e.
 
+### De la revisió de la interfície construïda
+
+- **U1** Les marques de «Revisa i publica» es conserven en editar, cancel·lar i rellegir; només una revisió nova en posa.
+- **U3** A «Converses», una decisió sense comentari posterior a l'últim missatge és el que diu la fila del fitxer i la puja.
+- **U5** Sense ningú que hi entri, la previsualització diu que és una mostra i la fitxa del client diu que el que s'espera
+  està pendent d'accés, no endarrerit.
+- **U8** El rebut d'una resposta deixa mirar què s'ha enviat, i la resposta es veu al costat del que es demanava.
+- **U9** Dos fitxers amb el mateix nom i minut es distingeixen pels segons i, si cal, per un número.
+- **U13** L'avís d'una sol·licitud sense títol diu el tipus i el projecte, mai paraules del missatge.
+
 ### Accessibilitat i pantalles
 
 - **B33** (R7, e2e) Tot el recorregut del client i el de publicar, només amb teclat; axe sense cap violació en clar i fosc.

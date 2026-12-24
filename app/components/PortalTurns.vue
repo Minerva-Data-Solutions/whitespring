@@ -8,6 +8,7 @@ const props = defineProps<{ portal: ProjectPortalView }>()
 const emit = defineEmits<{ act: [turn: TeamTurn], open: [item: DoneItem], manage: [turn: WaitingTurn], file: [id: string], documents: [], requests: [] }>()
 const { t } = useI18n()
 const { day, when } = useFormat()
+const due = useDueWords()
 
 const readers = computed(() => props.portal.readers.map(r => r.name))
 const ANSWER: Record<string, { icon: IconName, tone: string, button: string }> = {
@@ -30,7 +31,7 @@ const turns = computed(() => props.portal.ours.map(x => ({ x, ...ours(x) })))
 const blocked = computed(() => (!props.portal.waiting.length ? null
   : props.portal.state === 'paused' ? t('portalTeam.waiting.pausedNow') : !readers.value.length ? t('portalTeam.waiting.nobodyNow') : null))
 const waitingTitle = (w: WaitingTurn) => (w.kind === 'approval' ? t('portalTeam.waiting.approve', { title: w.title }) : w.title)
-const waitingMeta = (w: WaitingTurn) => [w.dueDate ? t('portalAsks.by', { date: day(w.dueDate) }) : t('portalTeam.versionForm.noDue'), w.number ? t('portalTeam.waiting.version', { n: w.number }) : ''].filter(Boolean).join(' · ')
+const waitingMeta = (w: WaitingTurn) => [w.dueDate ? due(w.dueDate).text : t('portalTeam.versionForm.noDue'), w.number ? t('portalTeam.waiting.version', { n: w.number }) : ''].filter(Boolean).join(' · ')
 
 const showDone = ref(false)
 const DONE_ICONS: Record<DoneItem['kind'], IconName> = { thread: 'chat', answer: 'check', document: 'clip', file: 'upload' }

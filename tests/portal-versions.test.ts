@@ -23,7 +23,7 @@ import { publishPortal } from '../server/services/portal/publications'
 import { createProject, getProject } from '../server/services/projects'
 import { setProjectPortal } from '../server/services/publishing'
 import { readVersionBody } from '../server/services/version-upload'
-import { preselectedDrafts, draftKey } from '../shared/utils/portal-drafts'
+import { draftKey, keptTicks } from '../shared/utils/portal-drafts'
 import { webUrl } from '../shared/utils/web-url'
 import { expectFail, makeUser, resetDb } from './helpers'
 
@@ -197,7 +197,7 @@ describe('publishing never goes backwards', () => {
     const [flagged] = await drafts(w)
     expect(flagged).toMatchObject({ id: old.id, newerPublished: 2, nextNumber: 3, replaces: null })
     await expectFail(publishPortal(w.admin, w.web.id, [{ kind: 'version', id: old.id, revision: flagged!.revision }]), 409, 'newer_version_published')
-    expect(preselectedDrafts(await drafts(w), draftKey(flagged!))).toEqual([])
+    expect(keptTicks(await drafts(w), new Set([draftKey(flagged!)]))).toEqual([])
 
     const moved = await copyVersion(w.ana, old.id)
 

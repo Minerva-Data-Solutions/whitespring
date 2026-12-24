@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The client record's «Portal» tab (client-portal B3): who of the client gets in, and each of its projects with whose
 // turn it is. Managing access is for whoever may publish.
-import type { ClientAccessData, ClientPerson, ClientPortalData, ClientPortalProject } from '~/utils/portal-access'
+import { inviteCovers, type ClientAccessData, type ClientPerson, type ClientPortalData, type ClientPortalProject } from '~/utils/portal-access'
 import { listNames } from '~/utils/portal-team'
 
 const props = defineProps<{ clientId: string, portal: ClientPortalData, canPublish: boolean }>()
@@ -27,8 +27,11 @@ function waitingText({ kind, title, dueDate }: NonNullable<ClientPortalProject['
   const due = dueDate ? dueWords(dueDate) : null
   return { text: due ? `${what}. ${due.text}` : what, late: !!due?.late }
 }
+/** Nobody can come in to answer: what we wait for is access first, and none of it is late yet. */
+const blocked = (p: ClientPortalProject) => p.state === 'open' && !p.closed && !p.readers.length && p.waiting > 0
 const rows = computed(() => props.portal.projects.map(p => ({
   p, next: p.firstWaiting ? waitingText(p.firstWaiting) : null,
+  blocked: blocked(p), invited: !!access.value?.invitations.some(i => inviteCovers(i, p.id)),
   quiet: p.state === 'open' && !p.closed && !p.ours && !p.waiting && !p.drafts,
 })))
 const badge = 'badge badge-sm shrink-0 min-w-24 justify-center border-(--edge)'
@@ -58,7 +61,7 @@ const badge = 'badge badge-sm shrink-0 min-w-24 justify-center border-(--edge)'
       <h2 id="h-portals" class="text-lg font-bold">{{ t('clientPortal.projects') }}</h2>
       <p v-if="!rows.length" class="rounded-box border border-dashed border-(--edge) p-4 text-sm muted">{{ t('clientPortal.none') }}</p>
       <ul v-else class="flex flex-col gap-3">
-        <li v-for="{ p, next, quiet } in rows" :key="p.id" class="rounded-box border border-(--edge) bg-base-100 p-4 grid gap-x-4 gap-y-3 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_auto] items-center">
+        <li v-for="{ p, next, quiet, blocked: noOne, invited } in rows" :key="p.id" class="rounded-box border border-(--edge) bg-base-100 p-4 grid gap-x-4 gap-y-3 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_auto] items-center">
           <div class="min-w-0 flex flex-col gap-1.5">
             <NuxtLink :to="`/projects/${p.id}?tab=portal`" class="link link-hover font-bold [overflow-wrap:anywhere]">{{ p.name }}</NuxtLink>
             <span v-if="p.milestones.length" class="flex gap-1" aria-hidden="true">
@@ -80,7 +83,14 @@ const badge = 'badge badge-sm shrink-0 min-w-24 justify-center border-(--edge)'
             <li v-if="p.ours" class="flex flex-wrap items-center gap-2">
               <span :class="[badge, 'bg-(--tone-rose)']">{{ t('clientPortal.ours', { n: p.ours }) }}</span><span class="min-w-0 flex-1 basis-40">{{ turnTitle(p.firstOurs!) }}</span>
             </li>
-            <li v-if="p.waiting" class="flex flex-wrap items-center gap-2">
+            <li v-if="noOne" class="flex flex-wrap items-center gap-2">
+              <span :class="[badge, 'bg-(--tone-sand)']">{{ t('clientPortal.noAccess', { n: p.waiting }) }}</span>
+              <span class="min-w-0 flex-1 basis-40">
+                {{ t(invited ? 'clientPortal.acceptFirst' : 'clientPortal.grantFirst') }}
+                <a href="#h-people" class="link inline-flex items-center pointer-coarse:min-h-11">{{ t('portalAccess.who') }}</a>
+              </span>
+            </li>
+            <li v-else-if="p.waiting" class="flex flex-wrap items-center gap-2">
               <span :class="[badge, 'bg-(--tone-sand)']">{{ t('clientPortal.waiting', { n: p.waiting }) }}</span>
               <span class="min-w-0 flex-1 basis-40" :class="{ 'font-semibold text-[var(--late)]': next?.late }"><AppIcon v-if="next?.late" name="warn" :size="13" class="inline mr-1" />{{ next?.text }}</span>
             </li>

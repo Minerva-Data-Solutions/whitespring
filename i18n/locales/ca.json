@@ -722,7 +722,7 @@
     "news": "Novetat",
     "drafts": "En esborrany",
     "noDrafts": "Res preparat.",
-    "yours": "teu",
+    "yours": "ho has preparat tu",
     "checkFirst": "de {name}, mira-t'ho abans",
     "kinds": {
       "info": "Com va",
@@ -885,7 +885,9 @@
       "phone": "Mòbil",
       "draft": "Esborrany",
       "add": "Afegeix",
-      "change": "Canvia"
+      "change": "Canvia",
+      "sample": "Mostra · Ara no hi entra ningú",
+      "sampleShort": "Mostra"
     },
     "askForm": {
       "title": "Demana una cosa al client",
@@ -914,7 +916,6 @@
     "openSite": "Obre el web",
     "downloadFile": "Baixa'l",
     "needsApproval": "Per aprovar",
-    "needsApprovalBy": "Per aprovar, fins al {date}",
     "onlyInfo": "Només per consultar",
     "blocked": "Ja hi ha la versió {n} publicada: aquest esborrany no es pot publicar.",
     "makeVersion": "Fes-ne la versió {n}",
@@ -5659,7 +5660,7 @@
     "news": "Novetats",
     "firstNews": "Escriu la primera novetat",
     "moreNews": "Escriu-ne una altra",
-    "choose": "Tria'l",
+    "choose": "Tria una persona",
     "files": "Fitxers i peticions",
     "always": "«Et toca a tu», Fitxers i Converses hi són sempre.",
     "who": "Qui ho veurà",
@@ -5687,6 +5688,9 @@
     "noPortalText": "El client encara no hi veu res",
     "ours": "Ens toca · {n}",
     "waiting": "Esperem · {n}",
+    "noAccess": "Pendents d'accés · {n}",
+    "acceptFirst": "Falta que accepti la invitació.",
+    "grantFirst": "Cal donar accés a algú.",
     "drafts": "{n} esborrany | {n} esborranys",
     "unseen": "El client encara no ho veu",
     "done": "Acabat",
@@ -5751,7 +5755,6 @@
           "changes_requested": "A la versió {n}, {name} va demanar canvis."
         }
       },
-      "due": "Resposta fins al {date}.",
       "note": "En queda constància amb el teu nom. Ho pots canviar després i no és una signatura.",
       "ask": "Què canviaries de la versió {n}?",
       "askPlaceholder": "Per exemple: la foto de dalt, més clara",
@@ -5907,7 +5910,7 @@
   },
 
   "updates": {
-    "markdown": "Admet Markdown bàsic: **negreta**, *cursiva*, llistes i enllaços. Res es publica fins que algú amb permís de publicació ho fa.",
+    "markdown": "Pots posar text en negreta, en cursiva, llistes i enllaços. Res es publica fins que algú amb permís de publicació ho fa.",
     "status": {
       "draft": "Esborrany",
       "published": "Publicada",
@@ -6642,7 +6645,6 @@
   "portalAsks": {
     "yourTurn": "Et toca a tu",
     "things": "{n} cosa | {n} coses",
-    "by": "Fins al {date}",
     "look": "Mira",
     "pickPhotos": "Tria fotos",
     "pickFiles": "Tria fitxers",
@@ -6662,7 +6664,7 @@
     "remove": "Treu",
     "yourText": "El teu text",
     "yourAnswer": "La teva resposta",
-    "textPlaceholder": "Escriu-ho com t'ho explicaria a la botiga",
+    "textPlaceholder": "Explica-ho amb les teves paraules.",
     "send": "Envia",
     "sendPhotos": "Envia {n} foto | Envia {n} fotos",
     "sendFiles": "Envia {n} fitxer | Envia {n} fitxers",
@@ -6671,6 +6673,7 @@
     "receivedFiles": "Hem rebut {n} fitxer | Hem rebut {n} fitxers",
     "receivedText": "Ho hem rebut",
     "receivedLead": "Ho mirarem aviat. Mentrestant, ho pots veure i retirar des d'aquí.",
+    "lookSent": "Mira què has enviat",
     "done": "Fet",
     "sentByYou": "Ho has enviat tu · {date}",
     "sentBy": "Ho ha enviat {name} · {date}",

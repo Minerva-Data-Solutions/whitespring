@@ -1278,6 +1278,7 @@ const PortalKind = z.enum(PORTAL_KINDS)
 export const PortalDraft = z.object({
   kind: PortalKind, id: id.meta({ description: 'The project for «Com va» (`info`) and `contact`' }), revision: z.number().int(),
   title: z.string(), text: n(z.string()), previous: n(z.string()).meta({ description: 'The text or name it replaces' }),
+  bodyHtml: n(z.string()).meta({ description: 'News: `text` rendered as the client will read it' }),
   number: n(z.number().int()), replaces: n(z.number().int()).meta({ description: 'Version number the client sees now' }), shared: n(z.boolean()).meta({ description: 'Milestones: show or hide' }),
   file: n(z.object({ id, name: z.string(), type: z.string(), size: z.number().int() })), askKind: n(z.enum(ASK_KINDS)), url: n(z.string()).meta({ description: 'A version that is a website' }), dueDate: n(z.string()).meta({ description: 'YYYY-MM-DD: the day the answer to a version or an ask is wanted by' }),
   newerPublished: n(z.number().int()).meta({ description: 'A newer version of the file is published: this draft cannot be' }), nextNumber: n(z.number().int()).meta({ description: 'The number it would take as a copy' }),

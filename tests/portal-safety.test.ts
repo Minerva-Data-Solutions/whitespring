@@ -170,7 +170,7 @@ describe('a project the client has been let into keeps its client', () => {
 })
 
 describe('a message without a title never leaves the conversation as one', () => {
-  it('events, notices and mails name it by its kind, replies and status changes included', async () => {
+  it('U13: events, notices and mails name it by its kind, replies and status changes included; notices add the project', async () => {
     const w = await setup()
     const secret = 'La contrasenya és blau-27'
     const r = await portalCreateRequest(w.carla, w.web.id, { body: secret })
@@ -183,7 +183,10 @@ describe('a message without a title never leaves the conversation as one', () =>
     expect((await events('client_request.created'))[0]!.data.title).toBe('Un dubte')
     expect((await events('client_comment.created'))[0]!.data.resourceTitle).toBe('Un dubte')
     expect((await events('client_request.status_changed'))[0]!.data.title).toBe('Un dubte')
-    expect((await notices('client_request'))[0]!.title).toBe('Un dubte')
+    const project = (await getProject(w.admin, w.web.id)).name
+    // Two untitled questions must not read alike in the list of notices.
+    expect((await notices('client_request'))[0]!.title).toBe(`Un dubte · ${project}`)
+    expect((await notices('request_reply'))[0]!.title).toBe(`Un dubte · ${project}`)
     expect((await mails('clientReply'))[0]!.subject).toContain('Un dubte')
     expect((await portalConversations(w.carla, w.web.id))[0]!.title).toBe(secret)
     expect((await getRequest(w.admin, r.id)).title).toBe(secret)
