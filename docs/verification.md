@@ -2,13 +2,15 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.47.1 — la landing en lila (en curs)
+## v0.47.1 — la landing en lila (publicada 2026-12-24)
 
 | Àmbit | Verificació | Resultat |
 |---|---|---|
 | Landing | `e2e/landing.spec.ts`, escriptori i mòbil, amb axe en clar i fosc: 15 proves. Ha trobat que l'etiqueta lila no arribava a 4,5:1 sobre les targetes de color; corregit | En verd |
 | Colors base | Contrast calculat del lila amb la tinta de la landing (6,3:1); landing, Avui i Tasques en clar i fosc, i el final de la landing en els dos | Comprovat amb captures |
 | Build | `bun run typecheck`, `bun run build`, `bun run check:docs` i les proves de marca, temes i adreces (21). La bateria completa no s'ha repetit des de la v0.47.0: només canvien els estils de la landing | En verd |
+
+**Desplegament (2026-12-24):** Dokploy des de `main` 1f18d93, 1 min 34 s; cap migració, `/ready` 200, `whitespring.app` i `/en` 200 i l'estil servit porta el lila. Minervaly ha respost 200 a totes les comprovacions; Whitespring ha parat uns segons (entre 10 i 30) en reiniciar-se.
 
 ## v0.47.0 — logo «Molla» (publicada 2026-12-24)
 
