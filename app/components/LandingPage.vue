@@ -296,7 +296,14 @@ const keys = [[['⌘', 'K'], 'k1'], [['T'], 'k2'], [['C'], 'k3'], [['?'], 'k4']]
 
 <style scoped>
 /* The app's look («brutalisme suau»): paper surfaces with an ink outline; the hard shadow only on what stands out. */
-.lp { --soft-edge: color-mix(in srgb, var(--edge-ink) 22%, transparent); min-height: 100vh; background: var(--color-base-200); color: var(--color-base-content); font-size: 16px; line-height: 1.55; }
+/* The logo's lilac leads here: solid with the theme's warm ink on actions (the logo's own dark is bluish and clashes with
+   the stone and brown surfaces), mixed with the page's text colour where it is text or a focus ring, so it reads on
+   light and dark pages alike. */
+.lp {
+  --lilac: #bd93f9; --lilac-ink: #2a2521; --color-primary: var(--lilac); --color-primary-content: var(--lilac-ink);
+  --focus: color-mix(in oklab, var(--lilac) 52%, var(--color-base-content));
+  --soft-edge: color-mix(in srgb, var(--edge-ink) 22%, transparent); min-height: 100vh; background: var(--color-base-200); color: var(--color-base-content); font-size: 16px; line-height: 1.55;
+}
 .lp :is(h1, h2, h3) { letter-spacing: normal; }
 .wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
 @media (min-width: 640px) { .wrap { padding: 0 32px; } }
@@ -341,7 +348,7 @@ h1 { margin: 14px 0 0; font-size: clamp(2.15rem, 5.2vw, 3.6rem); line-height: 1.
 @media (min-width: 980px) { .facts { margin-top: 34px; } }
 .facts li { display: flex; gap: 10px; align-items: baseline; }
 .facts b { font-weight: 650; white-space: nowrap; }
-.tick { flex: none; width: 10px; height: 10px; border: 1.5px solid var(--edge-ink); border-radius: 3px; background: var(--tone-sage); transform: translateY(1px); }
+.tick { flex: none; width: 10px; height: 10px; border: 1.5px solid var(--edge-ink); border-radius: 3px; background: var(--lilac); transform: translateY(1px); }
 
 .shot { border: 1.5px solid var(--edge-ink); border-radius: 14px; overflow: hidden; background: var(--color-base-100); }
 .shot :deep(img), .shot :deep(video), .shot img { display: block; width: 100%; height: auto; }
@@ -414,7 +421,7 @@ kbd { font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1; p
 .tile p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
 .tile .k { font-size: 12.5px; font-weight: 700; color: var(--focus); }
 .tile.tone { background: color-mix(in oklab, var(--tone) 55%, var(--color-base-100)); }
-.tile.tone p { color: var(--color-base-content); }
+.tile.tone :is(p, .k) { color: var(--color-base-content); }
 .meter { margin-top: auto; height: 10px; border: 1.5px solid var(--edge-ink); border-radius: 999px; overflow: hidden; background: var(--color-base-100); }
 .meter i { display: block; height: 100%; width: 83%; background: var(--tone-rose); border-right: 1.5px solid var(--edge-ink); }
 .devices { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 16px; align-items: center; }
@@ -429,7 +436,7 @@ kbd { font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1; p
 .news .d { color: var(--muted); font-size: 14px; }
 .news .t { font-size: 15.5px; grid-column: 1 / -1; }
 @media (min-width: 760px) { .news .t { grid-column: auto; } }
-.news .new { display: inline-block; margin-left: 8px; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: #cdef6a; color: #2a2521; border: 1.5px solid #2a2521; }
+.news .new { display: inline-block; margin-left: 8px; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--lilac); color: var(--lilac-ink); border: 1.5px solid var(--lilac-ink); }
 
 .prereq { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; font-size: 14.5px; }
 .install-steps { margin: 28px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; }
@@ -442,14 +449,14 @@ kbd { font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1; p
 .where { margin-top: auto; font-size: 14.5px; font-weight: 600; }
 
 /* The closing band stays graphite in both themes. */
-.closing { margin: 96px 0 0; border-radius: 14px; background: #2a2521; color: #f2ece0; padding: 36px 24px; display: grid; gap: 22px; align-items: center; }
+.closing { margin: 96px 0 0; border-radius: 14px; background: var(--lilac-ink); color: #f2ece0; padding: 36px 24px; display: grid; gap: 22px; align-items: center; }
 @media (min-width: 900px) { .closing { grid-template-columns: 1fr auto; padding: 44px 48px; } }
 .closing h2 { margin: 0; font-size: clamp(1.6rem, 3vw, 2.2rem); line-height: 1.15; font-weight: 700; }
 .closing p { margin: 8px 0 0; color: color-mix(in srgb, #f2ece0 82%, transparent); max-width: 36em; }
 .closing .ctas { margin: 0; }
 .btn.on-dark { background: transparent; color: #f2ece0; border-color: #f2ece0; box-shadow: none; }
-.btn.on-dark.primary { background: #cdef6a; color: #2a2521; border-color: #cdef6a; }
-.closing :focus-visible { outline-color: #cdef6a; }
+.btn.on-dark.primary { background: var(--lilac); color: var(--lilac-ink); border-color: var(--lilac); }
+.closing :focus-visible { outline-color: var(--lilac); }
 .lp-footer { margin-top: 64px; border-top: 1.5px solid var(--edge-ink); background: var(--color-base-100); }
 .lp-footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-top: 26px; padding-bottom: 26px; font-size: 14px; }
 .signed { display: flex; align-items: center; gap: 10px; }

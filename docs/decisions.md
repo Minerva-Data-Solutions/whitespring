@@ -927,4 +927,6 @@ Encàrrec del propietari (2026-12-24): un logo memorable. Deu idees i una segona
 | El logo | CONFIRMAT (propietari, 2026-12-24: «literalment així, tenim logo») | Molla blanca `#F8F8F2` amb el revers `#282A36` sobre un quadrat lila `#BD93F9`. Una sola definició, `shared/utils/brand-mark.ts`, per a `BrandMark` i per als fitxers de `public/icons/` i `/favicon.ico` (`bun scripts/default-icons.ts`) |
 | Igual en tots els temes | INICIAL | El logo porta el seu quadrat; ni segueix el color de marca de la instal·lació ni el tema. Sense variables `--mark-*` |
 | El mateix dibuix a totes les mides | INICIAL | També a 16 px, on les cinc tires s'ajunten una mica; una versió petita de tres tires queda com a opció |
-| Paleta de l'app i de la landing | INICIAL | No canvia: només canvia el logo |
+| La landing en lila (v0.47.1) | CONFIRMAT (propietari, 2026-12-24) | El lila `#BD93F9` és el color d'acció de la landing, en lloc de l'indi i del verd llima; text petit i focus, barrejat amb el color del text |
+| Colors base amb el lila (v0.47.1) | INICIAL | Pedra, paper i tinta càlida es queden: el lila hi contrasta bé. El fosc del logo (`#282A36`, blavós) només és dins del logo: al costat dels marrons del tema desentona, i la franja final continua en grafit `#2A2521` (lila a sobre, 6,3:1) |
+| Paleta de l'app | INICIAL | No canvia: només canvia el logo |
