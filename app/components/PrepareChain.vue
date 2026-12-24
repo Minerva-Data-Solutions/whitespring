@@ -366,8 +366,8 @@ function onKey(e: KeyboardEvent) {
           </div>
 
           <!-- The phases with the payments pinned where they become due -->
-          <div v-if="state.milestones.length" class="overflow-x-auto pb-1">
-            <ol class="strip" :aria-label="t('prepare.phases')">
+          <div v-if="state.milestones.length" tabindex="0" role="group" :aria-label="t('prepare.phases')" class="overflow-x-auto pb-1">
+            <ol class="strip">
               <li v-for="(l, i) in lanes.filter(x => x.phase)" :key="l.phase!.key" class="seg" :style="{ '--ph': toneOf(l.phase!, l.index) }">
                 <span class="seg-name">{{ l.phase!.title }}</span>
                 <span class="seg-when num">{{ phaseRange(l) || t('prepare.noDate') }}</span>

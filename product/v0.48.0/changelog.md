@@ -51,3 +51,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **planificada**.
 - La pestanya «Portal» del client fa menys consultes amb molts projectes.
 - Els diàlegs de publicar i d'obrir avisen quan hi ha més de 50 canvis triats.
 - L'ajuda de dreceres (`?`) ja no fa saltar un avís intern en carregar les pàgines de l'equip.
+- **Teclat (ja passava a la v0.46.0):** moure una cosa de la llista ràpida a un altre dia no perd el focus, i les fases de «Prepara el projecte» es poden recórrer amb el teclat al mòbil.

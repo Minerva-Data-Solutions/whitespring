@@ -67,6 +67,7 @@ test('keyboard only: a rule from a template, dry run and enable; a webhook desti
   await tabTo(page, el => el.text.startsWith('Més accions') && el.card === name, 200)
   await expectVisibleFocus(page)
   await page.keyboard.press('Enter')
+  await expect(card.getByRole('button', { name: 'Prova' })).toBeVisible()
   await tabTo(page, el => el.text === 'Prova' && el.card === name, 10)
   await expectVisibleFocus(page)
   await page.keyboard.press('Enter')

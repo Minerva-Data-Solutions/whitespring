@@ -29,7 +29,11 @@ async function after(id: string, message: string) {
   const el = document.getElementById(`qi-${id}`)
   // Moved into a folded day: unfold it so focus can stay on the item.
   const folded = el?.closest('details')
-  if (folded && !folded.open) folded.open = true
+  if (folded && !folded.open) {
+    folded.open = true
+    // It opens over a moment, and what it holds takes no focus until a first frame of it has been drawn.
+    await new Promise(drawn => requestAnimationFrame(() => requestAnimationFrame(drawn)))
+  }
   el?.focus()
 }
 // One add at a time: while a request is out the text is read-only and the options locked (what is typed then cannot
