@@ -8,7 +8,7 @@ const file = (id: string, at: string, name = 'foto.jpg') => ({ id, name, created
 describe('U9 files with one name are told apart', () => {
   it('by the minute alone when that is enough', () => {
     const times = sentTimes([file('a', '10:00:01.000'), file('b', '10:01:01.000'), file('c', '10:00:05.000', 'logo.png')], minute, second)
-    expect([...times.values()]).toEqual(['10:00', '10:01', '10:00'])
+    expect(Object.fromEntries(times)).toEqual({ a: '10:00', b: '10:01', c: '10:00' })
   })
 
   it('by the seconds within one minute, and by their order of arrival within one second', () => {

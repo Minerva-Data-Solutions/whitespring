@@ -18,7 +18,7 @@ import { discardPortalDraft, listPortalPublications, publishPortal, withdrawPort
 import { createProject, getProject, saveMilestone } from '../server/services/projects'
 import { setMilestoneShareDraft, setProjectPortal } from '../server/services/publishing'
 import { createUpdate, editUpdate, listUpdates } from '../server/services/updates'
-import { draftKey, preselectedDrafts, PUBLISH_MAX } from '../shared/utils/portal-drafts'
+import { preselectedDrafts, PUBLISH_MAX } from '../shared/utils/portal-drafts'
 import { expectFail, makeUser, resetDb } from './helpers'
 
 beforeEach(resetDb)
@@ -163,7 +163,7 @@ describe('OR-1 publishing together', () => {
     await createUpdate(ana, web.id, { title: 'De l\'Ana', body: 'text' })
     const only = await drafts(admin, web.id)
     expect(preselectedDrafts(only)).toEqual([])
-    expect(preselectedDrafts(await drafts(ana, web.id))).toEqual([draftKey(only[0]!)])
+    expect(preselectedDrafts(await drafts(ana, web.id)).map(d => d.id)).toEqual([only[0]!.id])
     await createUpdate(admin, web.id, { title: 'Meu', body: 'text' })
     const two = await drafts(admin, web.id)
     expect(preselectedDrafts(two)).toEqual([])

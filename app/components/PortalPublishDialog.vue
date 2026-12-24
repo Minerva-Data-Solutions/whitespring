@@ -3,32 +3,27 @@
 // will see them. A colleague's draft is never ticked on its own (J10). It is also where drafts are edited or thrown
 // away, by whoever cannot publish too.
 import { EDITABLE, PORTAL_KIND_ICONS, listNames, type PortalDraft, type ProjectPortalView } from '~/utils/portal-team'
-import { draftKey, PUBLISH_MAX } from '#shared/utils/portal-drafts'
+import { draftKey, PUBLISH_MAX, stateOf } from '#shared/utils/portal-drafts'
 
-const props = defineProps<{ projectId: string, portal: ProjectPortalView, canPublish: boolean }>()
+const props = defineProps<{ projectId: string, portal: ProjectPortalView, canPublish: boolean, ticks: DraftTicks }>()
 const emit = defineEmits<{ close: [], edit: [draft: PortalDraft], discard: [draft: PortalDraft], copy: [versionId: string], published: [count: number], stale: [] }>()
 const { t } = useI18n()
 const message = useErrorMessage()
 
 const drafts = computed(() => props.portal.drafts)
-// Kept by the parent: the review is closed while one of its drafts is edited.
-const picked = defineModel<Set<string>>('picked', { required: true })
-const chosen = computed(() => drafts.value.filter(d => picked.value.has(draftKey(d))))
+// The ticks belong to the parent: the review is closed while one of its drafts is edited.
+const chosen = computed(() => drafts.value.filter(props.ticks.has))
 const over = computed(() => Math.max(0, chosen.value.length - PUBLISH_MAX))
 const mine = computed(() => drafts.value.filter(d => d.mine && !d.newerPublished))
 const onlyMine = computed(() => chosen.value.length === mine.value.length && chosen.value.every(d => d.mine))
-function toggle(d: PortalDraft, on: boolean) {
-  if (on) picked.value.add(draftKey(d))
-  else picked.value.delete(draftKey(d))
-}
-const pickMine = () => { picked.value = new Set(mine.value.map(draftKey)) }
 
 const readers = computed(() => props.portal.readers.map(r => r.name))
 const pending = computed(() => props.portal.pending.flatMap(i => i.email ?? []))
 
 // One key per selection: a repeat after a lost answer publishes and sends nothing twice.
 const key = ref(newKey())
-watch(chosen, (now, before) => { if (now.map(draftKey).join() !== before.map(draftKey).join()) key.value = newKey() })
+const chosenStates = computed(() => JSON.stringify(chosen.value.map(d => [draftKey(d), stateOf(d)])))
+watch(chosenStates, () => { key.value = newKey() })
 const busy = ref(false)
 const error = ref('')
 async function publish() {
@@ -43,7 +38,7 @@ async function publish() {
     error.value = message(e)
     // Something changed: nothing went out. Its tick goes, so it is read again before publishing.
     if (errorCode(e) === 'publication_stale') {
-      for (const item of (e as { data?: { data?: { items?: { kind: string, id: string }[] } } }).data?.data?.items ?? []) picked.value.delete(draftKey(item))
+      props.ticks.drop((e as { data?: { data?: { items?: { kind: string, id: string }[] } } }).data?.data?.items ?? [])
       emit('stale')
     }
   }
@@ -54,13 +49,13 @@ async function publish() {
 <template>
   <PortalDialog :title="t(canPublish ? 'portalTeam.review' : 'portalTeam.drafts')" :lead="t(canPublish ? 'portalTeam.reviewLead' : 'portalTeam.onlyPublishers')" @close="emit('close')">
     <p v-if="!drafts.length" class="text-sm muted">{{ t('portalTeam.noDrafts') }}</p>
-    <button v-if="canPublish && mine.length > 1 && !onlyMine" type="button" class="btn btn-xs self-start pointer-coarse:h-11" @click="pickMine">{{ t('portalTeam.pickMine', { n: mine.length }) }}</button>
+    <button v-if="canPublish && mine.length > 1 && !onlyMine" type="button" class="btn btn-xs self-start pointer-coarse:h-11" @click="ticks.start(mine)">{{ t('portalTeam.pickMine', { n: mine.length }) }}</button>
     <ul class="flex flex-col divide-y divide-[var(--line)] border-y border-[var(--line)]">
       <li v-for="d in drafts" :key="draftKey(d)" class="py-3 flex items-start gap-3">
         <AppIcon v-if="d.newerPublished" name="warn" :size="16" class="mt-0.5" />
         <input
-          v-else-if="canPublish" :id="`pick-${draftKey(d)}`" type="checkbox" class="checkbox checkbox-sm mt-0.5 pointer-coarse:checkbox-md" :checked="picked.has(draftKey(d))"
-          @change="toggle(d, ($event.target as HTMLInputElement).checked)"
+          v-else-if="canPublish" :id="`pick-${draftKey(d)}`" type="checkbox" class="checkbox checkbox-sm mt-0.5 pointer-coarse:checkbox-md" :checked="ticks.has(d)"
+          @change="ticks.set(d, ($event.target as HTMLInputElement).checked)"
         >
         <div class="relative flex flex-col gap-1 min-w-0 flex-1">
           <!-- The label covers the whole draft, so a finger ticks it anywhere on its text; what it holds to press sits above. -->
@@ -69,6 +64,7 @@ async function publish() {
             <span>{{ t(`portalTeam.kinds.${d.kind}`) }} · {{ d.mine ? t('portalTeam.yours') : d.authorName ? t('portalTeam.checkFirst', { name: d.authorName }) : '' }}</span>
           </label>
           <PortalDraftContent :draft="d" />
+          <p v-if="ticks.moved.value.has(draftKey(d))" role="status" class="font-semibold text-sm">{{ t('portalTeam.moved') }}</p>
           <template v-if="d.newerPublished">
             <p class="font-semibold text-sm">{{ t('portalTeam.blocked', { n: d.newerPublished }) }}</p>
             <button type="button" class="btn btn-xs self-start pointer-coarse:h-11" @click="emit('copy', d.id)">{{ t('portalTeam.makeVersion', { n: d.nextNumber }) }}</button>

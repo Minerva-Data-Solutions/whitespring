@@ -32,7 +32,7 @@ export function portalVisible(a: Grant): SQL {
  * For a `where`: not written, sent or uploaded by a client user of another account. A project's client is fixed once
  * it has something of theirs; this keeps what was moved before that rule out of the new client's sight.
  */
-export const fromMyAccount = (a: Reader, author: AnyColumn): SQL => sql`not exists (select 1 from ${clientAccess}
+export const fromMyAccount = (a: { clientAccountId: string | AnyColumn }, author: AnyColumn): SQL => sql`not exists (select 1 from ${clientAccess}
   where ${clientAccess.userId} = ${author} and ${clientAccess.clientAccountId} <> ${a.clientAccountId})`
 
 export async function visibleProjectOr404(a: Grant, projectId: string, db: DbOrTx = getDb()) {

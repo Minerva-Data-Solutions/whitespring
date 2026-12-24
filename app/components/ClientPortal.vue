@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The client record's «Portal» tab (client-portal B3): who of the client gets in, and each of its projects with whose
 // turn it is. Managing access is for whoever may publish.
-import { inviteCovers, type ClientAccessData, type ClientPerson, type ClientPortalData, type ClientPortalProject } from '~/utils/portal-access'
+import { type ClientAccessData, type ClientPerson, type ClientPortalData, type ClientPortalProject } from '~/utils/portal-access'
 import { listNames } from '~/utils/portal-team'
 
 const props = defineProps<{ clientId: string, portal: ClientPortalData, canPublish: boolean }>()
@@ -31,7 +31,7 @@ function waitingText({ kind, title, dueDate }: NonNullable<ClientPortalProject['
 const blocked = (p: ClientPortalProject) => p.state === 'open' && !p.closed && !p.readers.length && p.waiting > 0
 const rows = computed(() => props.portal.projects.map(p => ({
   p, next: p.firstWaiting ? waitingText(p.firstWaiting) : null,
-  blocked: blocked(p), invited: !!access.value?.invitations.some(i => inviteCovers(i, p.id)),
+  blocked: blocked(p), invited: p.pending > 0,
   quiet: p.state === 'open' && !p.closed && !p.ours && !p.waiting && !p.drafts,
 })))
 const badge = 'badge badge-sm shrink-0 min-w-24 justify-center border-(--edge)'

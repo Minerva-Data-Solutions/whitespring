@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { authorize, needsApprovalFor } from '../server/contracts/authorize'
 import { routes } from '../server/contracts/routes'
 import { getDb } from '../server/database'
-import { emailOutbox, invitations, portalPublications } from '../server/database/schema'
+import { deliverables, emailOutbox, invitations, portalPublications, projects } from '../server/database/schema'
 import { loadActor } from '../server/services/access/actor'
 import { createArea, setAreaMember } from '../server/services/areas'
 import { inviteClientUser, listClientAccess, revokeClientInvitation, setClientAccess } from '../server/services/client-access'
@@ -300,6 +300,27 @@ describe('OR-7 pausing and delivering', () => {
     expect(fresh).toHaveLength(1)
     expect(fresh[0]!.text).toContain('· Resposta a «Logo»')
     expect((await getProjectPortal(w.admin, w.web.id)).ours).toEqual([])
+  })
+
+  it('H3 a reply written while the file is being archived waits for it to come back', async () => {
+    const w = await setup()
+    await toggle(w, true)
+    await clientUser(w, 'Carla')
+    const logo = await file(w, 'Logo')
+    const before = (await mails()).length
+    let reply!: Promise<unknown>
+    await getDb().transaction(async (tx) => {
+      await tx.select().from(projects).where(eq(projects.id, w.web.id)).for('no key update')
+      reply = createComment(w.admin, logo.deliverableId, { audience: 'client', body: 'Ready' })
+      await new Promise(done => setTimeout(done, 200))
+      await tx.update(deliverables).set({ archivedAt: new Date() }).where(eq(deliverables.id, logo.deliverableId))
+    })
+    await reply
+    expect((await mails()).length).toBe(before)
+
+    await updateDeliverable(w.admin, logo.deliverableId, { archived: false })
+
+    expect((await mails()).length).toBe(before + 1)
   })
 })
 

@@ -724,6 +724,7 @@
     "noDrafts": "Res preparat.",
     "yours": "ho has preparat tu",
     "checkFirst": "de {name}, mira-t'ho abans",
+    "moved": "Ha canviat mentre ho revisaves. Torna-t'ho a mirar.",
     "kinds": {
       "info": "Com va",
       "update": "Novetat",
@@ -3598,6 +3599,8 @@
       "lead": "La més nova, primer. La llista sencera és a GitHub.",
       "new": "Nou",
       "all": "Totes les versions a GitHub",
+      "v48d": "24 de desembre",
+      "v48": "El portal de client, refet: cada client veu què li toca i com va el projecte",
       "v47d": "24 de desembre",
       "v47": "Logo nou: una molla blanca sobre lila, a l'app i a la icona",
       "v44d": "23 de desembre",
@@ -3605,9 +3608,7 @@
       "v42d": "16 de desembre",
       "v42": "L'arbre de la feina: un arbre en 3D a Avui que creix amb les hores",
       "v41d": "15 de desembre",
-      "v41": "Nòmines i dividends a comptabilitat, amb la CASS i l'IRPF",
-      "v40d": "15 de desembre",
-      "v40": "Els venciments s'arrosseguen al calendari de Planificació"
+      "v41": "Nòmines i dividends a comptabilitat, amb la CASS i l'IRPF"
     },
     "install": {
       "kicker": "Instal·lació",
@@ -5647,6 +5648,7 @@
     "onlyPublishers": "Els accessos els gestiona qui té el permís de publicació."
   },
   "portalSetup": {
+    "moved": "Ha canviat i s'ha desmarcat, torna-t'ho a mirar: {names}.",
     "title": "Prepara el portal d'aquest projecte",
     "lead": "El client no hi veu res fins que l'obres.",
     "say": "Què feu, en una frase",
@@ -5774,7 +5776,7 @@
       },
       "after": {
         "approved": "Seguim endavant. T'avisarem amb el pas següent.",
-        "changes_requested": "Ara ens toca a nosaltres. T'avisarem quan hi hagi la versió {n}."
+        "changes_requested": "Ara ens toca a nosaltres. T'avisarem quan hi hagi una versió nova."
       },
       "revise": "Canvia la resposta",
       "nextLabel": "Següent",

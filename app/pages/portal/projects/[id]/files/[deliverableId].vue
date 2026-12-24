@@ -177,7 +177,7 @@ useHead({ title: () => file.value?.title ?? t('portal.title') })
               <AppIcon :name="answer === 'approved' ? 'check' : 'edit'" :size="24" />
               <h2 class="text-xl font-extrabold leading-tight">{{ t(`portal.review.receipt.${latest.decision.mine ? 'mine' : 'other'}.${answer}`, { n: latest.number, name: latest.decision.decidedByName }) }}</h2>
               <p class="text-meta">{{ latest.decision.decidedByName }} · {{ when(latest.decision.decidedAt) }}</p>
-              <p>{{ t(`portal.review.after.${answer}`, { n: latest.number + 1 }) }}</p>
+              <p>{{ t(`portal.review.after.${answer}`) }}</p>
               <button v-if="latest.canDecide" type="button" class="btn btn-sm max-sm:min-h-11" @click="mode = 'revising'">{{ t('portal.review.revise') }}</button>
             </div>
             <NuxtLink v-if="next" :to="`${home}/files/${next.id}`" class="card bg-base-100 p-4 flex-row items-center gap-3">

@@ -15,18 +15,19 @@ import { setClientQuota } from '../server/services/client-quota'
 import { commentOnRequest, createRequestForClient, getRequest, setRequestStatus } from '../server/services/client-requests'
 import { saveClient } from '../server/services/clients'
 import { createComment } from '../server/services/comments'
-import { addVersion, createDeliverable, publishVersion } from '../server/services/deliverables'
+import { addVersion, createDeliverable, listDecisions, publishVersion } from '../server/services/deliverables'
 import { acceptInvitation } from '../server/services/invitations'
 import { processOutbox, type MailMessage } from '../server/services/mail'
 import {
   portalBeginUpload, portalComment, portalComments, portalCreateRequest, portalDecide, portalDocumentFile, portalDocuments, portalMarkRead, portalNotifications,
-  portalReplyRequest, portalRequest, portalRequests, portalStoreDocument, portalUnreadNotifications, portalWithdrawDocument,
+  portalDeliverables, portalHome, portalReplyRequest, portalRequest, portalRequests, portalStoreDocument, portalUnreadNotifications, portalWithdrawDocument,
 } from '../server/services/portal'
 import {
   createClientAsk, listClientAsks, portalAddAskFile, portalAsks, portalBeginAskUpload, portalOpenAnswer, portalSubmitAnswer, portalWithdrawAnswer,
   reviewAskAnswer, storeAskFile, withdrawClientAsk,
 } from '../server/services/portal/asks'
 import { portalConversations, titleFrom } from '../server/services/portal/conversations'
+import { previewProjectPortal } from '../server/services/portal/preview'
 import { publishPortal } from '../server/services/portal/publications'
 import { createProject, getProject, updateProject } from '../server/services/projects'
 import { setProjectPortal } from '../server/services/publishing'
@@ -166,6 +167,16 @@ describe('a project the client has been let into keeps its client', () => {
     await expectFail(portalRequest(w.gina, r.id), 404)
     expect(await portalConversations(w.gina, w.web.id)).toEqual([])
     expect(await portalComments(w.gina, logo.id)).toEqual([])
+    // H1: nor who approved it, and the approval is still theirs to give.
+    expect((await portalDeliverables(w.gina, w.web.id))[0]!.versions[0]).toMatchObject({ decision: { state: 'pending', decidedByName: null, decidedAt: null }, canDecide: true })
+    expect((await portalHome(w.gina)).waiting).toContainEqual(expect.objectContaining({ versionId: logo.versionId }))
+    const preview = await previewProjectPortal(w.admin, w.web.id, { view: 'live' })
+    expect(preview.deliverables[0]!.versions[0]!.decision.state).toBe('pending')
+    expect(preview.home.waiting).toContainEqual(expect.objectContaining({ versionId: logo.versionId }))
+    // The team keeps the whole story.
+    expect(await listDecisions(w.admin, logo.id)).toMatchObject([{ decision: 'approved' }])
+    await portalDecide(w.gina, logo.versionId, { decision: 'changes_requested', comment: 'Més gran' })
+    expect((await portalDeliverables(w.gina, w.web.id))[0]!.versions[0]!.decision).toMatchObject({ state: 'changes_requested', mine: true })
   })
 })
 

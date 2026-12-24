@@ -151,7 +151,8 @@ export const versionDecisions = pgTable('version_decisions', {
   /** The comment written with the decision (client thread of the deliverable); required for changes_requested. */
   commentId: uuid('comment_id').references(() => comments.id),
   decidedBy: text('decided_by').notNull().references(() => user.id),
-  decidedAt: ts('decided_at').notNull().defaultNow(),
+  // The app's clock, as in `comments`: the thread puts both in order.
+  decidedAt: ts('decided_at').notNull().defaultNow().$defaultFn(() => new Date()),
 }, t => [
   index('version_decisions_version').on(t.versionId, t.decidedAt),
   check('version_decisions_decision', sql`${t.decision} in ('approved', 'changes_requested')`),

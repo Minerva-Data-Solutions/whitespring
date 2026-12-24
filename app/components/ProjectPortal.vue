@@ -5,7 +5,7 @@
 import { listNames, PORTAL_KIND_ICONS, type DoneItem, type LinkDraft, type PortalDraft, type PortalEntry, type PortalHistory, type PortalKind, type ProjectPortalView, type TeamDeliverable, type TeamTurn, type ThreadType, type WaitingTurn } from '~/utils/portal-team'
 import type { PreviewMark, PreviewView } from '~/utils/portal-preview'
 import type { TeamAsk } from '~/utils/portal-asks'
-import { keptTicks, preselectedDrafts } from '#shared/utils/portal-drafts'
+import { preselectedDrafts } from '#shared/utils/portal-drafts'
 
 const props = defineProps<{ projectId: string, canPublish: boolean, clientId?: string, tasks: { id: string, title: string }[] }>()
 const emit = defineEmits<{ changed: [] }>()
@@ -50,11 +50,10 @@ type Open = { dialog: 'history' | 'requests' | 'review' } | { dialog: 'editor', 
   | { dialog: 'response', askId: string } | { dialog: 'documents', only?: string[] } | { dialog: 'manage', item: WaitingTurn } | { dialog: 'file', id: string } | { dialog: 'access' }
 type Editing = Extract<Open, { fromReview?: boolean }>
 const open = ref<Open | null>(null)
-/** What the review has ticked. It is kept here so editing a draft and coming back changes none of it. */
-const ticked = ref(new Set<string>())
-watch(drafts, (now) => { ticked.value = new Set(keptTicks(now, ticked.value)) })
+/** What will be published. It is kept here so editing a draft and coming back changes none of it. */
+const ticks = useDraftTicks(drafts)
 function startReview() {
-  ticked.value = new Set(preselectedDrafts(drafts.value))
+  ticks.start(preselectedDrafts(drafts.value))
   open.value = { dialog: 'review' }
 }
 const editing = computed(() => {
@@ -88,10 +87,19 @@ function editPublishedLink(e: PortalEntry) {
   const draft = drafts.value.find(d => d.kind === 'link' && d.replacesId === e.id)
   open.value = { dialog: 'link', link: draft ? asLink(draft) : { id: e.id, title: e.title!, url: e.link!.url, revision: e.link!.version } }
 }
+/** The drafts an editor writes. The sentence and the contact are the project's; milestones are ticked in one dialog. */
+function writes(e: Editing, d: PortalDraft) {
+  if (e.dialog === 'version') return d.id === e.versionId
+  if (e.dialog === 'ask') return d.id === e.askId
+  if (e.dialog === 'link') return d.id === e.link?.id
+  if (e.dialog === 'editor') return e.kind === 'info' ? d.kind === 'info' : d.id === e.draft?.id
+  return d.kind === e.dialog && d.mine
+}
 async function saved() {
-  const { fromReview } = open.value as Editing
+  const editor = open.value as Editing
+  const { fromReview } = editor
   open.value = null
-  await reload()
+  await ticks.keeping(d => writes(editor, d), reload)
   if (fromReview) open.value = { dialog: 'review' }
   else {
     // What was just prepared is what the preview shows.
@@ -207,7 +215,7 @@ const halfButton = 'btn btn-sm join-item flex-1 pointer-coarse:h-11'
     <PortalTurns v-if="portal.done.length" class="max-w-md" :portal="portal" @act="act" @open="openDone" @file="id => open = { dialog: 'file', id }" @documents="open = { dialog: 'documents' }" @requests="open = { dialog: 'requests' }" />
   </div>
   <PortalSetup
-    v-else-if="portal?.state === 'not_open' && clientId" :project-id="projectId" :client-id="clientId" :portal="portal" :can-publish="canPublish" :published="history.items.length"
+    v-else-if="portal?.state === 'not_open' && clientId" :project-id="projectId" :client-id="clientId" :portal="portal" :can-publish="canPublish" :published="history.items.length" :ticks="ticks" :reload="reload"
     @history="open = { dialog: 'history' }" @write="kind => write(kind)" @add="dialog => open = { dialog }" @edit="d => edit(d)" @changed="reload" @opened="reload"
   >
     <PortalPreview ref="preview" v-model:view="view" :project-id="projectId" :drafts="drafts.length" :state="portal.state" :sample="!readers.length" @mark="mark" />
@@ -302,7 +310,7 @@ const halfButton = 'btn btn-sm join-item flex-1 pointer-coarse:h-11'
     <PortalAskDialog v-else-if="open?.dialog === 'ask'" :project-id="projectId" :ask="asks.find(a => a.id === (open as { askId?: string }).askId)" :readers="readers" @close="closeEditor" @saved="saved" />
     <PortalVersionDialog v-else-if="open?.dialog === 'version'" :project-id="projectId" :deliverable="editing.deliverable" :draft="editing.draft" @close="closeEditor" @saved="saved" />
     <PortalPublishDialog
-      v-else-if="open?.dialog === 'review'" :project-id="projectId" :portal="portal" :can-publish="canPublish" v-model:picked="ticked"
+      v-else-if="open?.dialog === 'review'" :project-id="projectId" :portal="portal" :can-publish="canPublish" :ticks="ticks"
       @close="close" @edit="d => edit(d, true)" @discard="discardDraft" @copy="id => copy(id, true)" @published="published" @stale="reload"
     />
     <PortalMilestonesDialog v-else-if="open?.dialog === 'milestone'" :project-id="projectId" @close="closeEditor" @saved="saved" />

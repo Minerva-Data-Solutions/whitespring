@@ -180,6 +180,12 @@ describe('OR-5 conversations of a project', () => {
     // A reply after it is the latest thing again.
     await say(w, logo.id, 'Thanks')
     expect((await talks(w))[0]).toMatchObject({ excerpt: 'Thanks', decision: null })
+
+    // H7: an approval of a version taken back says so.
+    const second = await nextVersion(w, logo.id)
+    await portalDecide(w.carla, second.id, { decision: 'approved' })
+    await withdrawVersion(w.admin, second.id)
+    expect((await talks(w))[0]).toMatchObject({ decision: { state: 'approved', versionNumber: 2, withdrawn: true } })
   })
 
   it('never shows an internal note, and one does not move a conversation up', async () => {

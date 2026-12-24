@@ -318,7 +318,7 @@ export async function portalSubmitAnswer(actor: Actor, answerId: string, key?: s
     // Sent and still there would have closed the ask: this one was taken back.
     if (answer.submittedAt) fail(409, 'answer_changed')
     const held = (await filesOfAnswers(tx, [answerId])).map(f => f.documentId)
-    if ((seen.fileIds && !sameItems(seen.fileIds, held)) || (seen.revision && seen.revision !== revisionOf(answer.body))) fail(409, 'answer_changed')
+    if ((seen.fileIds && !sameItems(seen.fileIds, held)) || (seen.revision !== undefined && seen.revision !== revisionOf(answer.body))) fail(409, 'answer_changed')
     if (takesText(ask.kind) ? !answer.body : !held.length) fail(409, 'answer_empty')
     const now = new Date()
     await tx.update(clientAskAnswers).set({ submittedAt: now, updatedAt: now }).where(eq(clientAskAnswers.id, answerId))

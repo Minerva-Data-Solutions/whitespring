@@ -2,7 +2,7 @@
 // `client` (the portal thread). Writing to the client thread exposes text to the client: publish permission.
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { getDb } from '../database'
-import { comments, deliverables, user } from '../database/schema'
+import { comments, deliverables, projects, user } from '../database/schema'
 import { requirePublisher, type Actor } from './access/actor'
 import { fail, notFound } from './errors'
 import { onceByKey } from './idempotency'
@@ -16,6 +16,7 @@ async function visibleDeliverable(actor: Actor, id: string) {
   const [d] = await getDb().select({ projectId: deliverables.projectId }).from(deliverables).where(eq(deliverables.id, id))
   if (!d) notFound()
   await requireVisibleProject(actor, d!.projectId)
+  return d!.projectId
 }
 
 export async function listComments(actor: Actor, deliverableId: string, audience?: 'internal' | 'client') {
@@ -29,9 +30,11 @@ export async function listComments(actor: Actor, deliverableId: string, audience
 }
 
 export async function createComment(actor: Actor, deliverableId: string, input: { audience: 'internal' | 'client', body: string }, key?: string) {
-  await visibleDeliverable(actor, deliverableId)
+  const projectId = await visibleDeliverable(actor, deliverableId)
   if (input.audience === 'client') requirePublisher(actor)
   return onceByKey(actor.userId, key, `comments.create:${deliverableId}`, async (tx) => {
+    // Takes turns with archiving and restoring the file: whether the client sees it is asked once, for good.
+    if (input.audience === 'client') await tx.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId)).for('share')
     const [row] = await tx.insert(comments).values({ resourceType: 'deliverable', resourceId: deliverableId, audience: input.audience, authorId: actor.userId, body: input.body }).returning()
     if (input.audience === 'client') {
       const [shared] = await tx.select({ projectId: deliverables.projectId }).from(deliverables).where(and(eq(deliverables.id, deliverableId), sharedFile()))

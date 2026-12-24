@@ -5,7 +5,7 @@ export interface PortalTalk {
   type: 'client_request' | 'deliverable', id: string, title: string, status: 'new' | 'in_progress' | 'resolved' | 'discarded' | null
   at: string, excerpt: string, last: { name: string, fromTeam: boolean, mine: boolean }, unread: number
   /** Of a file: an answer without words, newer than its latest message. */
-  decision?: { state: 'approved' | 'changes_requested', versionNumber: number } | null
+  decision?: { state: 'approved' | 'changes_requested', versionNumber: number, withdrawn: boolean } | null
 }
 /** One entry of a thread: a message, or a decision on a version (with its comment, if it has one). */
 export interface PortalMessage {

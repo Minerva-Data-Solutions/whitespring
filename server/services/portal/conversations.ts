@@ -72,7 +72,7 @@ export async function conversationsOf(db: DbOrTx, projectId: string, a: Reader, 
     .orderBy(comments.resourceId, desc(comments.createdAt), desc(comments.id))
   // An answer given without words is news too (J5); one with a comment is already told by its comment.
   const decisions = await db.selectDistinctOn([deliverableVersions.deliverableId], {
-    resourceId: deliverableVersions.deliverableId, state: versionDecisions.decision, versionNumber: deliverableVersions.number,
+    resourceId: deliverableVersions.deliverableId, state: versionDecisions.decision, versionNumber: deliverableVersions.number, versionStatus: deliverableVersions.status,
     createdAt: versionDecisions.decidedAt, authorId: versionDecisions.decidedBy, authorName: user.name, authorRole: user.role,
   }).from(versionDecisions)
     .innerJoin(deliverableVersions, eq(deliverableVersions.id, versionDecisions.versionId))
@@ -96,7 +96,7 @@ export async function conversationsOf(db: DbOrTx, projectId: string, a: Reader, 
     const row = talk('deliverable', d, null, message)
     const decided = decisionOf.get(d.id)
     if (!decided || decided.createdAt <= message.createdAt) return row
-    return { ...row, at: decided.createdAt, excerpt: '', last: writer(a.userId, decided), decision: { state: decided.state, versionNumber: decided.versionNumber } }
+    return { ...row, at: decided.createdAt, excerpt: '', last: writer(a.userId, decided), decision: { state: decided.state, versionNumber: decided.versionNumber, withdrawn: decided.versionStatus === 'withdrawn' } }
   }
   return [
     ...requests.map(r => talk('client_request', r, r.status, lastOf.get(r.id) ?? r, r.closedAt)),

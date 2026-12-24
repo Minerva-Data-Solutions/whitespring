@@ -6,7 +6,7 @@ import { covers, inviteCovers, scopeText } from '~/utils/portal-access'
 import { listNames, type PortalDraft, type PortalKind, type ProjectPortalView } from '~/utils/portal-team'
 import { draftKey } from '#shared/utils/portal-drafts'
 
-const props = defineProps<{ projectId: string, clientId: string, portal: ProjectPortalView, canPublish: boolean, published: number }>()
+const props = defineProps<{ projectId: string, clientId: string, portal: ProjectPortalView, canPublish: boolean, published: number, ticks: DraftTicks, reload: () => Promise<void> }>()
 const emit = defineEmits<{ write: [kind: 'info' | 'update'], add: [dialog: 'link' | 'contact' | 'version' | 'ask'], edit: [draft: PortalDraft], changed: [], opened: [], history: [] }>()
 const { t } = useI18n()
 const { day } = useFormat()
@@ -19,16 +19,13 @@ const milestones = computed(() => project.value?.milestones ?? [])
 // ---- what is ticked
 const drafts = computed(() => props.portal.drafts.filter(d => d.kind !== 'milestone' && !d.newerPublished))
 const of = (...kinds: PortalKind[]) => drafts.value.filter(d => kinds.includes(d.kind))
-const picked = ref(new Set(drafts.value.filter(d => d.mine && d.kind !== 'link').map(draftKey)))
-const known = new Set(drafts.value.map(draftKey))
+props.ticks.start(drafts.value.filter(d => d.mine && d.kind !== 'link'))
 // What is prepared from here on starts ticked.
-watch(drafts, (now) => {
-  for (const d of now) if (!known.has(draftKey(d))) { known.add(draftKey(d)); if (d.mine) picked.value.add(draftKey(d)) }
+watch(drafts, (now, before) => {
+  const known = new Set(before.map(draftKey))
+  for (const d of now) if (d.mine && !known.has(draftKey(d))) props.ticks.set(d, true)
 })
-function toggle(key: string, on: boolean) {
-  if (on) picked.value.add(key)
-  else picked.value.delete(key)
-}
+const moved = computed(() => drafts.value.filter(d => props.ticks.moved.value.has(draftKey(d))).map(d => d.title || t(`portalTeam.kinds.${d.kind}`)))
 
 /** Ticking a milestone prepares it, so the preview shows it; only the ones ticked here go out. */
 const stones = ref(new Set<string>())
@@ -49,8 +46,8 @@ const unshared = computed(() => milestones.value.filter(m => !m.sharedWithClient
 async function shareAll() {
   for (const m of unshared.value.filter(m => !stones.value.has(m.id))) await share(m, true)
 }
-const pickAllLinks = () => { for (const d of of('link')) picked.value.add(draftKey(d)) }
-const items = computed(() => props.portal.drafts.filter(d => (d.kind === 'milestone' ? stones.value.has(d.id) : picked.value.has(draftKey(d)) && !d.newerPublished)))
+const pickAllLinks = () => { for (const d of of('link')) props.ticks.set(d, true) }
+const items = computed(() => props.portal.drafts.filter(d => (d.kind === 'milestone' ? stones.value.has(d.id) && d.mine : props.ticks.has(d) && !d.newerPublished)))
 
 // ---- the sentence
 const sentence = ref(props.portal.info.objective ?? '')
@@ -60,11 +57,11 @@ async function saveSentence() {
   saving.value++
   try {
     await $fetch<unknown>(`/api/v1/projects/${props.projectId}/portal` as string, { method: 'PATCH', body: { version: props.portal.version, clientObjective: sentence.value.trim() || null } })
-    picked.value.add(draftKey({ kind: 'info', id: props.projectId }))
+    if (info.value) props.ticks.set(info.value, true)
   }
   catch (e) { toasts.error(e) }
   finally { saving.value-- }
-  emit('changed')
+  await props.ticks.keeping(d => d.kind === 'info', props.reload)
 }
 const info = computed(() => of('info')[0])
 const contact = computed(() => of('contact')[0])
@@ -119,9 +116,9 @@ const step = 'size-8 shrink-0 grid place-items-center rounded-full border border
             <div class="flex flex-col gap-2 min-w-0 flex-1">
               <h3 id="setup-say" class="font-bold">{{ t('portalSetup.say') }}</h3>
               <textarea v-model="sentence" class="textarea w-full" rows="3" maxlength="2000" aria-labelledby="setup-say" :placeholder="t('portalTeam.sayPlaceholder')" @change="saveSentence" />
-              <label v-if="info && !info.mine" :class="row">
-                <input type="checkbox" class="checkbox checkbox-sm mt-0.5" :checked="picked.has(draftKey(info))" @change="toggle(draftKey(info), ($event.target as HTMLInputElement).checked)">
-                <span class="text-sm">{{ t('portalSetup.include') }} · {{ t('portalTeam.checkFirst', { name: info.authorName }) }}</span>
+              <label v-if="info && (!info.mine || !ticks.has(info))" :class="row">
+                <input type="checkbox" class="checkbox checkbox-sm mt-0.5" :checked="ticks.has(info)" @change="ticks.set(info, ($event.target as HTMLInputElement).checked)">
+                <span class="text-sm">{{ t('portalSetup.include') }}<template v-if="!info.mine"> · {{ t('portalTeam.checkFirst', { name: info.authorName }) }}</template></span>
               </label>
             </div>
           </div>
@@ -152,12 +149,12 @@ const step = 'size-8 shrink-0 grid place-items-center rounded-full border border
               <div class="flex flex-col gap-2">
                 <p class="flex items-center gap-3">
                   <span :class="[tile, 'bg-(--tone-teal)']" aria-hidden="true"><AppIcon name="link" :size="16" /></span>
-                  <span class="min-w-0"><span class="block text-sm font-semibold">{{ t('portalSetup.links') }}</span><span class="block text-meta muted">{{ t('portalSetup.count', { n: of('link').filter(d => picked.has(draftKey(d))).length, m: of('link').length }) }}</span></span>
+                  <span class="min-w-0"><span class="block text-sm font-semibold">{{ t('portalSetup.links') }}</span><span class="block text-meta muted">{{ t('portalSetup.count', { n: of('link').filter(d => ticks.has(d)).length, m: of('link').length }) }}</span></span>
                 </p>
                 <ul v-if="of('link').length" class="flex flex-col pl-2">
                   <li v-for="d in of('link')" :key="d.id" class="flex items-center gap-2">
                     <label :class="row">
-                      <input type="checkbox" class="checkbox checkbox-sm mt-0.5" :checked="picked.has(draftKey(d))" @change="toggle(draftKey(d), ($event.target as HTMLInputElement).checked)">
+                      <input type="checkbox" class="checkbox checkbox-sm mt-0.5" :checked="ticks.has(d)" @change="ticks.set(d, ($event.target as HTMLInputElement).checked)">
                       <span class="min-w-0 [overflow-wrap:anywhere]"><span class="block text-sm font-semibold">{{ d.title }}</span><span class="block text-meta muted">{{ d.url }}<template v-if="!d.mine && d.authorName"> · {{ t('portalTeam.checkFirst', { name: d.authorName }) }}</template></span></span>
                     </label>
                     <button type="button" class="btn btn-ghost btn-sm pointer-coarse:h-11" @click="emit('edit', d)">{{ t('common.edit') }}<span class="sr-only">: {{ d.title }}</span></button>
@@ -177,7 +174,7 @@ const step = 'size-8 shrink-0 grid place-items-center rounded-full border border
                 <ul v-if="of('update').length" class="flex flex-col pl-2">
                   <li v-for="d in of('update')" :key="d.id" class="flex items-center gap-2">
                     <label :class="row">
-                      <input type="checkbox" class="checkbox checkbox-sm mt-0.5" :checked="picked.has(draftKey(d))" @change="toggle(draftKey(d), ($event.target as HTMLInputElement).checked)">
+                      <input type="checkbox" class="checkbox checkbox-sm mt-0.5" :checked="ticks.has(d)" @change="ticks.set(d, ($event.target as HTMLInputElement).checked)">
                       <span class="min-w-0 [overflow-wrap:anywhere]"><span class="block text-sm font-semibold">{{ d.title || t('portalTeam.kinds.update') }}</span><span v-if="!d.mine && d.authorName" class="block text-meta muted">{{ t('portalTeam.checkFirst', { name: d.authorName }) }}</span></span>
                     </label>
                     <button type="button" class="btn btn-ghost btn-sm pointer-coarse:h-11" @click="emit('edit', d)">{{ t('common.edit') }}<span class="sr-only">: {{ d.title }}</span></button>
@@ -189,7 +186,7 @@ const step = 'size-8 shrink-0 grid place-items-center rounded-full border border
               <div class="flex flex-wrap items-center gap-3">
                 <span :class="[tile, 'bg-(--tone-lilac)']" aria-hidden="true"><AppIcon name="user" :size="16" /></span>
                 <label v-if="contact" :class="[row, 'basis-32']">
-                  <input type="checkbox" class="checkbox checkbox-sm mt-0.5" :checked="picked.has(draftKey(contact))" @change="toggle(draftKey(contact), ($event.target as HTMLInputElement).checked)">
+                  <input type="checkbox" class="checkbox checkbox-sm mt-0.5" :checked="ticks.has(contact)" @change="ticks.set(contact, ($event.target as HTMLInputElement).checked)">
                   <span class="min-w-0 [overflow-wrap:anywhere]"><span class="block text-sm font-semibold">{{ t('portalTeam.contactForm.title') }}</span><span class="block text-meta muted">{{ contact.title || t('portalTeam.noContact') }}<template v-if="!contact.mine && contact.authorName"> · {{ t('portalTeam.checkFirst', { name: contact.authorName }) }}</template></span></span>
                 </label>
                 <p v-else class="min-w-0 flex-1 basis-32"><span class="block text-sm font-semibold">{{ t('portalTeam.contactForm.title') }}</span><span class="block text-meta muted">{{ portal.contact.published?.valid ? portal.contact.published.name : t('portalTeam.noContact') }}</span></p>
@@ -204,7 +201,7 @@ const step = 'size-8 shrink-0 grid place-items-center rounded-full border border
                 <ul v-if="of('version', 'ask').length" class="flex flex-col pl-2">
                   <li v-for="d in of('version', 'ask')" :key="draftKey(d)" class="flex items-center gap-2">
                     <label :class="row">
-                      <input type="checkbox" class="checkbox checkbox-sm mt-0.5" :checked="picked.has(draftKey(d))" @change="toggle(draftKey(d), ($event.target as HTMLInputElement).checked)">
+                      <input type="checkbox" class="checkbox checkbox-sm mt-0.5" :checked="ticks.has(d)" @change="ticks.set(d, ($event.target as HTMLInputElement).checked)">
                       <span class="min-w-0 [overflow-wrap:anywhere]"><span class="block text-sm font-semibold">{{ d.kind === 'version' ? t('portalTeam.versionTitle', { title: d.title, n: d.number }) : d.title }}</span><span v-if="!d.mine && d.authorName" class="block text-meta muted">{{ t('portalTeam.checkFirst', { name: d.authorName }) }}</span></span>
                     </label>
                     <button type="button" class="btn btn-ghost btn-sm pointer-coarse:h-11" @click="emit('edit', d)">{{ t('common.edit') }}<span class="sr-only">: {{ d.title }}</span></button>
@@ -261,6 +258,7 @@ const step = 'size-8 shrink-0 grid place-items-center rounded-full border border
     <div class="stuck-bar rounded-box bg-base-content text-base-100 px-4 py-3 flex flex-wrap items-center gap-3 max-xl:sticky max-xl:bottom-3 max-sm:bottom-20 max-xl:z-10">
       <p class="mr-auto basis-56 flex-1 text-sm [overflow-wrap:anywhere]" role="status">
         <b>{{ t('portalSetup.private') }}</b>
+        <template v-if="moved.length">{{ t('portalSetup.moved', { names: listNames(moved) }) }}</template>
         {{ !canPublish ? t('portalSetup.opensPublisher') : readers.length ? t('portalSetup.willSee', { names: listNames(readers) }, readers.length) : t('portalTeam.nobody') }}
       </p>
       <button v-if="canPublish" type="button" class="btn btn-sm btn-primary pointer-coarse:h-11" :disabled="!!saving" @click="reviewing = true">{{ t('portalSetup.review') }}</button>

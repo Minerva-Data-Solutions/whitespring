@@ -232,6 +232,8 @@ describe('OR-3 asks: the client sends', () => {
     const second = await portalOpenAnswer(w.carla, a.id, { body: 'Second' }) // another tab
 
     await expectFail(portalSubmitAnswer(w.carla, first.id, undefined, { revision: first.revision }), 409, 'answer_changed')
+    // H9: an empty revision is one too, not the lack of it.
+    await expectFail(portalSubmitAnswer(w.carla, first.id, undefined, { revision: '' }), 409, 'answer_changed')
     expect((await teamAsk(w, a.id)).answer).toBeNull()
     await portalSubmitAnswer(w.carla, second.id, undefined, { revision: second.revision })
 

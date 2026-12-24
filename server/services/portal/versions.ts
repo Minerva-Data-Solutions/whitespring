@@ -2,7 +2,8 @@
 // registry and the version routes. Permissions belong to the callers.
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { DbOrTx, Tx } from '../../database'
-import { deliverableVersions, deliverables, files, user, versionDecisions } from '../../database/schema'
+import { deliverableVersions, deliverables, files, projects, user, versionDecisions } from '../../database/schema'
+import { fromMyAccount } from './access'
 
 export async function versionFiles(db: DbOrTx, versionIds: string[]) {
   const rows = versionIds.length
@@ -14,13 +15,19 @@ export async function versionFiles(db: DbOrTx, versionIds: string[]) {
 
 export type DecisionState = 'pending' | 'approved' | 'changes_requested'
 
-/** The current decision of each version (its latest row). The id of who decided never leaves the services. */
+/**
+ * The current decision of each version: the latest one of the project's client. What another account decided, on a
+ * project moved before its client was fixed, answers for nobody here. The id of who decided never leaves the services.
+ */
 export async function decisionsOf(db: DbOrTx, versionIds: string[]) {
   const rows = versionIds.length
     ? await db.selectDistinctOn([versionDecisions.versionId], {
       versionId: versionDecisions.versionId, state: versionDecisions.decision, decidedAt: versionDecisions.decidedAt, decidedByName: user.name, decidedBy: versionDecisions.decidedBy,
     }).from(versionDecisions).innerJoin(user, eq(user.id, versionDecisions.decidedBy))
-      .where(inArray(versionDecisions.versionId, versionIds)).orderBy(versionDecisions.versionId, desc(versionDecisions.decidedAt), desc(versionDecisions.id))
+      .innerJoin(deliverableVersions, eq(deliverableVersions.id, versionDecisions.versionId))
+      .innerJoin(deliverables, eq(deliverables.id, deliverableVersions.deliverableId)).innerJoin(projects, eq(projects.id, deliverables.projectId))
+      .where(and(inArray(versionDecisions.versionId, versionIds), fromMyAccount({ clientAccountId: projects.clientId }, versionDecisions.decidedBy)))
+      .orderBy(versionDecisions.versionId, desc(versionDecisions.decidedAt), desc(versionDecisions.id))
     : []
   return new Map(rows.map(({ versionId, ...decision }) => [versionId, decision]))
 }
