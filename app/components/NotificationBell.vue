@@ -21,9 +21,8 @@ const order = computed<NoticeOrder>({
 })
 const [{ data: list, refresh: relist }, { data: counted, refresh: recount }] = await Promise.all([
   useRead<Notice[]>(`${props.base}/notifications`, { query: computed(() => ({ limit: 30, order: order.value })), default: () => [] }),
-  // The number is the server's total, not what is unread in this page of 30: it is the same count a push puts on the
-  // app icon. Kept when a refresh fails, so a lost connection does not clear the badge. Shared with the phone menu.
-  useRead<{ unread: number }>(`${props.base}/notifications/unread-count`),
+  // Kept when a refresh fails, so a lost connection does not clear the badge. Shared with the phone menu.
+  useUnreadCount(props.base),
 ])
 const { unread, summon } = useNotificationBell()
 if (counted.value) unread.value = counted.value.unread
@@ -152,7 +151,7 @@ const uid = useId()
 
 <template>
   <div ref="root" class="relative" @focusout="onFocusOut">
-    <button ref="bell" type="button" class="btn btn-sm btn-square indicator" :aria-expanded="open" :aria-controls="`${uid}-panel`" @click="toggle">
+    <button ref="bell" type="button" class="btn btn-sm btn-square indicator pointer-coarse:size-11" :aria-expanded="open" :aria-controls="`${uid}-panel`" @click="toggle">
       <span class="sr-only">{{ t('notify.open') }}</span>
       <AppIcon name="bell" :size="18" :class="{ 'bell-ring': ringing }" @animationend="ringing = false" />
       <span v-if="unread" class="indicator-item badge badge-xs bg-[var(--tone-rose)] text-base-content num">{{ unread }}<span class="sr-only"> {{ t('notify.unread') }}</span></span>
@@ -165,12 +164,12 @@ const uid = useId()
       <div class="card-body p-2 gap-1 min-h-0">
         <div class="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-1">
           <span class="font-bold mr-auto">{{ t('notify.title') }}</span>
-          <button v-if="unread" type="button" class="btn btn-ghost btn-sm" @click="readAll">{{ t('notify.markAll') }}</button>
+          <button v-if="unread" type="button" class="btn btn-ghost btn-sm pointer-coarse:h-11" @click="readAll">{{ t('notify.markAll') }}</button>
         </div>
         <!-- The chosen order carries a check, not only a tint (in a dark theme the tint alone is faint). -->
         <div class="px-2 pb-1">
           <div class="join" role="group" :aria-label="t('notify.order')">
-            <button v-for="o in NOTICE_ORDERS" :key="o" type="button" class="btn btn-xs join-item gap-1" :class="{ 'pick-on': order === o }" :aria-pressed="order === o" @click="order = o"><AppIcon v-if="order === o" name="check" :size="12" />{{ t(`notify.orders.${o}`) }}</button>
+            <button v-for="o in NOTICE_ORDERS" :key="o" type="button" class="btn btn-xs join-item gap-1 pointer-coarse:h-11" :class="{ 'pick-on': order === o }" :aria-pressed="order === o" @click="order = o"><AppIcon v-if="order === o" name="check" :size="12" />{{ t(`notify.orders.${o}`) }}</button>
           </div>
         </div>
         <p v-if="!list.length" class="text-sm muted px-2 py-3">{{ t('notify.empty') }}</p>

@@ -3,7 +3,7 @@
 // downloads always go through an authorised handler (never served statically).
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
-import { mkdir, rename, rm, statfs } from 'node:fs/promises'
+import { copyFile, mkdir, rename, rm, statfs } from 'node:fs/promises'
 import { Readable } from 'node:stream'
 import { basename, join } from 'node:path'
 import type { Actor } from './access/actor'
@@ -174,4 +174,18 @@ export async function storeStream(stream: Readable, name: string, limit = MAX_FI
   }
 }
 
+/** A second copy, under its own key, of a file that was already checked when it came in. */
+export async function copyStored(file: StoredFile): Promise<StoredFile> {
+  await assertDiskSpace(file.sizeBytes)
+  const storageKey = randomBytes(16).toString('hex')
+  await mkdir(join(filesDir(), storageKey.slice(0, 2)), { recursive: true })
+  await copyFile(filePath(file.storageKey), filePath(storageKey))
+  return { ...file, storageKey }
+}
+
 export const discard = (storageKey: string) => rm(filePath(storageKey), { force: true })
+
+/** Removes files a committed change left without owner. One that cannot go stays on the volume: the change stands. */
+export async function discardDetached(storageKeys: string[]) {
+  for (const key of storageKeys) await discard(key).catch((err: NodeJS.ErrnoException) => console.error('detached_file_not_removed', err.code))
+}

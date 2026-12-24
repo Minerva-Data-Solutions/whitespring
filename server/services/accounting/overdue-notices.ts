@@ -27,7 +27,8 @@ function accountingRecipients(db: DbOrTx, includeAgents: boolean) {
     .where(and(includeAgents ? undefined : eq(user.kind, 'person'), inArray(user.role, ['admin', 'member']), eq(internalMemberships.canManageAccounting, true), or(isNull(user.banned), eq(user.banned, false))))
 }
 
-export type AccountingNotice = Omit<NotifyInput, 'userId'>
+/** A team notice: accounting never writes to clients through here. */
+export type AccountingNotice = Omit<Extract<NotifyInput, { projectId?: never }>, 'userId'>
 
 /** Tell every accounting person each notice, in order. Returns how many notices were created (repeats are not). */
 export async function notifyAccounting(db: DbOrTx, notices: AccountingNotice[], { includeAgents = false } = {}) {

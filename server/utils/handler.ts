@@ -1,4 +1,5 @@
 import { createReadStream } from 'node:fs'
+import { pipeline } from 'node:stream/promises'
 import type { H3Event } from 'h3'
 import type { z } from 'zod'
 import { authorize, needsApprovalFor } from '../contracts/authorize'
@@ -7,6 +8,8 @@ import { fail } from '../services/errors'
 import { requireActor, type Actor } from '../services/access/actor'
 import { consumeRate, type RateState } from '../services/access/rate-limit'
 import { asValidationError } from '../services/validation'
+import { zipStream, type ZipEntry } from '../services/zip'
+import { viewableAs } from '../../shared/utils/viewable'
 
 type Out<T> = T extends z.ZodType ? z.output<T> : undefined
 export interface ApiContext<C extends Contract> {
@@ -36,7 +39,7 @@ export function defineApi<const C extends Contract, R>(contract: C, fn: (ctx: Ap
         actor,
         params: contract.params ? contract.params.parse(getRouterParams(event, { decode: true })) : undefined,
         query: contract.query ? contract.query.parse(getQuery(event)) : undefined,
-        body: contract.body && !contract.multipart ? contract.body.parse(await readBody(event)) : undefined,
+        body: contract.body && !sendsParts(event, contract) ? contract.body.parse(await readBody(event)) : undefined,
         key: contract.idempotencyKey ? getHeader(event, 'idempotency-key') ?? undefined : undefined,
       } as ApiContext<C>
       if (await needsApprovalFor(contract, actor, ctx.params, ctx.body)) {
@@ -55,6 +58,10 @@ export function defineApi<const C extends Contract, R>(contract: C, fn: (ctx: Ap
   })
 }
 
+/** The handler reads the parts of a multipart body itself. */
+const sendsParts = (event: H3Event, c: Contract) =>
+  c.multipart === true || (c.multipart === 'optional' && !!getHeader(event, 'content-type')?.toLowerCase().startsWith('multipart/form-data'))
+
 const names = new Map<Contract, string>(Object.entries(routes).map(([k, v]) => [v as Contract, k]))
 const operationName = (c: Contract) => names.get(c)!
 const pick = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined))
@@ -69,20 +76,48 @@ export function sendFile(event: H3Event, body: string, type: string, filename: s
   return body
 }
 
-function attachmentHeaders(event: H3Event, f: { name: string, type: string, size: number }) {
+function fileHeaders(f: { name: string, type: string, size?: number }, disposition: 'attachment' | 'inline') {
   const ascii = f.name.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_')
-  setHeaders(event, {
+  return {
     'Content-Type': f.type,
-    'Content-Length': String(f.size),
-    'Content-Disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(f.name)}`,
+    ...(f.size === undefined ? {} : { 'Content-Length': String(f.size) }),
+    'Content-Disposition': `${disposition}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(f.name)}`,
     'Cache-Control': 'private, no-store',
-    'Content-Security-Policy': "default-src 'none'; sandbox",
-  })
+  }
+}
+
+function attachmentHeaders(event: H3Event, f: { name: string, type: string, size: number }) {
+  setHeaders(event, { ...fileHeaders(f, 'attachment'), 'Content-Security-Policy': "default-src 'none'; sandbox" })
 }
 
 /** Stream a stored file as an attachment: never inline, never cached, sandboxed even if a browser tried to render it. */
 export function sendStoredFile(event: H3Event, f: { path: string, name: string, type: string, size: number }) {
   attachmentHeaders(event, f)
+  return sendStream(event, createReadStream(f.path))
+}
+
+/**
+ * A ZIP made while it is sent. `pipeline` reads only as fast as the reader takes it, and stops reading (closing the
+ * open file) as soon as they leave.
+ */
+export async function sendZip(event: H3Event, { name, entries }: { name: string, entries: ZipEntry[] }) {
+  setHeaders(event, { ...fileHeaders({ name, type: 'application/zip' }, 'attachment'), 'X-Content-Type-Options': 'nosniff' })
+  await pipeline(zipStream(entries), event.node.res).catch((err: NodeJS.ErrnoException) => {
+    if (err.code !== 'ERR_STREAM_PREMATURE_CLOSE') console.error('zip_stream_failed', err.code)
+  })
+}
+
+/** Show a stored file on screen: only what its content says is an image (up to 10 MB) or a PDF; 415 otherwise. */
+export function sendInlineFile(event: H3Event, f: { path: string, name: string, type: string, size: number }) {
+  const view = viewableAs(f)
+  if (!view) fail(415, 'not_viewable')
+  setHeaders(event, {
+    ...fileHeaders(f, 'inline'),
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    // Browsers do not render a sandboxed PDF; an image needs nothing but itself.
+    'Content-Security-Policy': view === 'pdf' ? "frame-ancestors 'none'" : "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+  })
   return sendStream(event, createReadStream(f.path))
 }
 

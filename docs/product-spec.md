@@ -42,8 +42,8 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
   respostes; a la fitxa, «Revisor» dins de «Més». Un revisor que no és intern respon `400 invalid_user`. Mentre la tasca
   és «En revisió», surt a la fila del revisor a Tasques › Equip.
 - **Fitxa de projecte en seccions (v0.24.0):** Tasques (Llista i Tauler, amb cerca i filtre de persona compartits; la
-  Llista té també filtre d'estat), Fites, Client (Actualitzacions, Lliurables, Sol·licituds, Documents del client,
-  Portal), Seguiment (des de la v0.38.0 una sola pestanya; abans Hores, Economia, Pressupost i contracte),
+  Llista té també filtre d'estat), Fites, Portal (des de la v0.48.0 una sola pestanya;
+  abans Client: Actualitzacions, Lliurables, Sol·licituds, Documents del client i Portal), Seguiment (des de la v0.38.0 una sola pestanya; abans Hores, Economia, Pressupost i contracte),
   Automatitzacions i Configuració. Al mòbil, un selector
   «Secció». La vista va a l'adreça (`?tab=`) i enrere la restaura. Un formulari amb canvis sense desar avisa abans de
   canviar de vista o de sortir. La llista de Projectes mostra el responsable i el seguiment (hores sobre pressupost,
@@ -184,8 +184,9 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
   i, amb «Imports», en euros; «Passos següents»; «Seguiment» amb Reunió / Trucada / Nota / Correu, la darrera entrada i
   «Mostra'n N més»), **Projectes** (avanç fetes / no cancel·lades, entrega, oferta d'origen, servei, documents del
   client per revisar), **Facturació** (només amb la marca de comptabilitat: per vèncer i vençut per moneda, i els
-  pressupostos i factures) i **Dades** (contactes, dades i facturació, seguiment comercial, enllaços, accés al portal).
-  Tot surt de `GET /clients/{id}/overview`.
+  pressupostos i factures) i **Dades** (contactes, dades i facturació, seguiment comercial, enllaços)
+  i, des de la v0.48.0, **Portal** (qui hi entra, invitacions pendents i cada projecte amb de qui és el torn, de
+  `GET /clients/{id}/portal`). La resta surt de `GET /clients/{id}/overview`.
 - **Desfés:** moure d'etapa, completar o cancel·lar un pas, i enviar o perdre una oferta tenen «Desfés» al toast i a
   l'entrada del seguiment (`GET /clients/{id}/feed`, `POST /clients/{id}/feed/{eventId}/undo`) mentre res no ho hagi
   canviat després, ni tan sols la nota o el pas creat amb ell, i encara que passi alhora (`409 undo_stale`). El toast
@@ -899,11 +900,35 @@ tresoreria.
 - Spec: [payroll-dividends](../product/specs/payroll-dividends.md).
 
 ### Portal de client
-- Tot neix privat: publicar és una acció explícita amb autor i data (permís `publish`).
-- El client veu, només dels projectes concedits amb portal actiu: objectiu i estat publicats, fites compartides, novetats, entregables i versions publicades.
-- El client aprova versions o demana canvis, obre sol·licituds (pregunta, canvi, incidència), porta fitxers (amb antivirus ClamAV opcional i quota) i rep avisos. Comentaris interns i de client són audiències separades i immutables.
-- Les respostes del portal són projeccions explícites: mai costos, marges, estimacions, tasques internes ni hores detallades.
-- Specs: [economia-i-portal](../product/specs/economia-i-portal.md), [portal-client](../product/specs/portal-client.md).
+Refet a la v0.48.0: el client veu de seguida què li toca i com va; l'equip ho porta tot des d'una pestanya.
+
+- **Tot neix privat.** L'equip prepara esborranys («Com va», novetats, versions, peticions, fites, enllaços, persona de
+  contacte) i els publica junts, tot o res, amb un sol avís i un sol correu per persona (permís «Publicació»). Si algú ha
+  canviat un esborrany mentrestant, no surt res i es torna a ensenyar. Cada cosa publicada es pot retirar des de
+  l'historial, que diu què quedarà a la vista.
+- **Què hi troba el client**, només dels projectes concedits amb el portal obert: «Et toca a tu» (versions per aprovar i
+  peticions, amb la data), com va en una frase, el camí de fites, novetats, enllaços i la persona de contacte; **Fitxers**
+  (tots, amb versions i «Baixa-ho tot» en un ZIP) i **Converses** (cada tema amb el seu fil i el que no ha llegit). Un
+  projecte acabat es continua consultant, amb el correu de la persona de contacte o el d'ajuda de Configuració.
+- **Versions:** un fitxer o una adreça web, amb aprovació opcional i data de resposta. El client la mira a pantalla
+  completa, la compara amb l'anterior i l'aprova o demana canvis. Els PDF s'obren a part (sense miniatura).
+- **Peticions al client:** fitxers, fotos, un text o una resposta curta, amb data. El que envia es pot retirar fins que
+  l'equip ho mira. **Recordatoris** manuals, com a molt un al dia per element.
+- **«Escriu-nos»:** un dubte, un canvi o un problema, amb un sol camp. Els fitxers passen per l'antivirus (si n'hi ha) i
+  per la quota.
+- **La pestanya Portal del projecte:** «Ens toca», «Esperem» i «Ja fet», afegir coses, publicar i, al costat, la
+  previsualització amb les mateixes pantalles i projeccions que el client. La primera vegada, tres passos (què feu, què hi
+  surt, qui ho veurà) i «Revisa i obre'l», que publica i obre alhora.
+- **Pausar:** el client deixa de veure el projecte; el que es publica o es respon mentrestant s'entrega un sol cop en
+  reobrir, igual que quan algú accepta la invitació més tard.
+- **Accessos:** la pestanya Portal del client diu qui hi entra i a què. Un projecte amb portal ja no pot canviar de client.
+- Les respostes del portal són projeccions explícites: mai costos, marges, estimacions, tasques internes ni hores
+  detallades. Comentaris interns i de client són audiències separades i immutables.
+- No hi són (decidit): factures i pressupostos, hores, última visita del client, recordatoris automàtics ni push per als clients.
+- **Límits coneguts:** tancar una sol·licitud amb un motiu mentre el portal està en pausa no s'afegeix a l'avís de
+  reobertura (el motiu sí que es veu en entrar), i les respostes entregades en reobrir no marquen la conversa com a no llegida.
+- Specs: [client-portal](../product/specs/client-portal.md); d'abans, [economia-i-portal](../product/specs/economia-i-portal.md)
+  i [portal-client](../product/specs/portal-client.md).
 
 ### Avisos i correu
 - Avisos dins l'app (campana) i, si hi ha SMTP, per correu, amb preferències per tipus. Correu per bústia de sortida a PostgreSQL: un error de correu mai fa fallar l'acció.

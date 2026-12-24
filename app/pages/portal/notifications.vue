@@ -7,7 +7,7 @@ useHead({ title: t('notify.title') })
 
 <template>
   <div class="flex flex-col gap-4 sm:gap-6">
-    <NuxtLink to="/portal" class="link link-hover text-sm font-medium w-fit inline-flex items-center gap-1"><AppIcon name="back" :size="16" />{{ t('portal.back') }}</NuxtLink>
+    <NuxtLink to="/portal" class="link link-hover text-sm font-medium w-fit inline-flex items-center gap-1 pointer-coarse:min-h-11"><AppIcon name="back" :size="16" />{{ t('portal.back') }}</NuxtLink>
     <h1 class="page-title">{{ t('notify.title') }}</h1>
     <NotificationPrefs base="/api/v1/portal" />
     <InstallApp v-slot="{ open }">

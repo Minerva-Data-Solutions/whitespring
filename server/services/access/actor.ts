@@ -103,6 +103,9 @@ export async function actorFromBearer(authorization: string): Promise<Actor> {
  */
 export const actsAsAssistant = (actor: Actor | undefined) => !!(actor?.oauth || actor?.assistant)
 
+/** Agents and assistants never run outward actions themselves: a person approves what they propose. */
+export const proposesOutward = (actor: Actor) => actor.kind === 'agent' || actsAsAssistant(actor)
+
 export const hasBearer = (authorization: string | undefined): authorization is string => /^bearer\s/i.test(authorization ?? '')
 
 /** Session cookie or API token. A Bearer header never falls back to the cookie. */
@@ -153,6 +156,11 @@ export function requireInternal(actor: Actor) {
 
 /** SQL: the active people of the team (admins and members, not agents, not deactivated). */
 export const activePeople = () => and(inArray(user.role, ['admin', 'member']), eq(user.kind, 'person'), sql`coalesce(${user.banned}, false) = false`)
+
+/** The publish permission: what reaches the client is an explicit act of someone who holds it. */
+export function requirePublisher(actor: Actor) {
+  if (actor.role === 'client' || !actor.canPublish) fail(403, 'forbidden')
+}
 
 export function requireAdmin(actor: Actor) {
   if (actor.role !== 'admin') fail(403, 'forbidden')

@@ -7,7 +7,7 @@ import { and, desc, eq, inArray, lt, or, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx } from '../database'
 import {
-  automationRules, clientRequests, deliverableVersions, deliverables, internalMemberships, oauthGrants, projectUpdates, proposalEdits, proposals, projects, tasks, user,
+  automationRules, clientAskAnswers, clientAsks, clientRequests, deliverableVersions, deliverables, internalMemberships, oauthGrants, projectLinks, projectUpdates, proposalEdits, proposals, projects, tasks, user,
   type ProposalOperation, type ProposalStatus,
 } from '../database/schema'
 import { ProposalEdit, ProposalInput, routes, type Contract } from '../contracts/routes'
@@ -18,6 +18,8 @@ import { fail, notFound } from './errors'
 import { onceByKey } from './idempotency'
 import { notify, recipient } from './notifications'
 import { requireVisibleProject } from './projects'
+import { isSent } from './portal/sent'
+import { bindReviewedRevisions } from './proposal-revisions'
 import { emitEvent } from './automations/events'
 
 export const PROPOSAL_TTL_DAYS = 7
@@ -40,11 +42,11 @@ function contractOf(name: string): Contract | undefined {
 
 /** Proposable: an internal JSON write route a token may call, not admin-only. */
 function proposable(c: Contract) {
-  return c.auth === 'any' && (c.audience ?? 'internal') === 'internal' && c.method !== 'get' && !c.produces && !c.multipart && !c.adminOnly && !NOT_PROPOSABLE_TAGS.has(c.tag)
+  return c.auth === 'any' && (c.audience ?? 'internal') === 'internal' && c.method !== 'get' && !c.produces && c.multipart !== true && !c.adminOnly && !NOT_PROPOSABLE_TAGS.has(c.tag)
 }
 
 /** Validate one operation against its contract; returns what it requires. */
-async function checkOperation(op: ProposalOperation, step: number): Promise<{ contract: Contract, required: Permission[] }> {
+async function checkOperation(actor: Actor, op: ProposalOperation, step: number): Promise<{ contract: Contract, required: Permission[] }> {
   const c = contractOf(op.operation)
   if (!c || !proposable(c)) fail(400, 'operation_not_allowed', { step, operation: op.operation })
   const issues: { path: string, code: string }[] = []
@@ -60,7 +62,7 @@ async function checkOperation(op: ProposalOperation, step: number): Promise<{ co
   check('query', c!.query, op.query)
   check('body', c!.body, op.body)
   if (issues.length) fail(400, 'operation_invalid', { step, issues })
-  if (!(await isOutward(c!, op.params, op.body))) return { contract: c!, required: [] }
+  if (!(await isOutward(c!, actor, op.params, op.body))) return { contract: c!, required: [] }
   const also = c!.approvalAlso?.(op.body)
   return { contract: c!, required: [c!.approval!, ...(also ? [also] : [])] }
 }
@@ -87,6 +89,9 @@ async function projectOf(db: DbOrTx, c: Contract, op: ProposalOperation): Promis
     case 'deliverable-versions': return one(db.select({ projectId: deliverables.projectId }).from(deliverableVersions)
       .innerJoin(deliverables, eq(deliverables.id, deliverableVersions.deliverableId)).where(eq(deliverableVersions.id, id)))
     case 'requests': return one(db.select({ projectId: clientRequests.projectId }).from(clientRequests).where(eq(clientRequests.id, id)))
+    case 'links': return one(db.select({ projectId: projectLinks.projectId }).from(projectLinks).where(eq(projectLinks.id, id)))
+    case 'asks': return one(db.select({ projectId: clientAsks.projectId }).from(clientAsks).where(eq(clientAsks.id, id)))
+    case 'ask-answers': return one(db.select({ projectId: clientAsks.projectId }).from(clientAskAnswers).innerJoin(clientAsks, eq(clientAsks.id, clientAskAnswers.askId)).where(and(eq(clientAskAnswers.id, id), isSent)))
     case 'tasks': return one(db.select({ projectId: tasks.projectId }).from(tasks).where(eq(tasks.id, id)))
     default: return null
   }
@@ -110,9 +115,10 @@ async function touchedProjects(db: DbOrTx, actor: Actor, ops: ProposalOperation[
 export async function createProposal(actor: Actor, input: ProposalInput, key?: string) {
   requireInternal(actor)
   const ops = input.operations.map(o => ({ operation: o.operation, ...(o.params ? { params: o.params } : {}), ...(o.query ? { query: o.query } : {}), ...(o.body !== undefined ? { body: o.body } : {}) }))
-  const required = [...new Set((await Promise.all(ops.map((o, i) => checkOperation(o, i)))).flatMap(r => r.required))].sort()
+  const required = [...new Set((await Promise.all(ops.map((o, i) => checkOperation(actor, o, i)))).flatMap(r => r.required))].sort()
   const db = getDb()
   const touched = await touchedProjects(db, actor, ops)
+  await bindReviewedRevisions(db, ops)
   const created = await onceByKey(actor.userId, key, 'proposals.create', async (tx) => {
     const [p] = await tx.insert(proposals).values({
       title: input.title, reason: input.reason, proposedBy: actor.userId, required, projectId: touched[0] ?? null, operations: ops,
@@ -265,7 +271,7 @@ export async function getProposal(actor: Actor, id: string) {
       const c = contractOf(o.operation)
       return {
         step, operation: o.operation, method: c?.method.toUpperCase() ?? '', path: c?.path ?? '', summary: c?.summary ?? '',
-        outward: await isOutward(c, o.params, o.body),
+        outward: await isOutward(c, actor, o.params, o.body),
         params: o.params ?? null, query: o.query ?? null, body: o.body ?? null,
         editable: editableFields(c, o),
         result: o.result ?? null,
@@ -304,7 +310,7 @@ export async function editProposal(actor: Actor, id: string, input: z.infer<type
     const body = op!.body as Record<string, unknown>
     changes.push({ step: e.step, field: e.field, before: (body[e.field] as string) ?? null, after: e.value })
     body[e.field] = e.value
-    await checkOperation(op!, e.step)
+    await checkOperation(actor, op!, e.step)
   }
   await getDb().transaction(async (tx) => {
     const [u] = await tx.update(proposals).set({ operations: ops, version: sql`${proposals.version} + 1`, updatedAt: new Date() })

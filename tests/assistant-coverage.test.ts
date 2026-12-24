@@ -50,6 +50,8 @@ const CASES: [string, string, string][] = [
   ['Quines peticions té Acme?', 'listRequests', 'client requests'],
   ['Fes-ne una tasca', 'createTaskFromRequest', 'task from request'],
   ['Publica una actualització al portal', 'createUpdate', 'portal update'],
+  // v0.48.0 OR-6: the «Escriu-me la novetat de la setmana» button of the project's Portal tab.
+  ['Escriu la novetat de la setmana per al client', 'clientUpdateDraft', 'client update draft'],
   ['Afegeix 300 € de llicències', 'addDirectCost', ''],
   ['Puja el pressupost a 50 h', 'reviseBudget', ''],
   ['Tarifa per hora del projecte', 'createHourlyRate', 'project hourly rate'],

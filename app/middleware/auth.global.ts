@@ -23,5 +23,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
   }
   const inPortal = to.path === '/portal' || to.path.startsWith('/portal/')
   if (me.value.role === 'client' && !inPortal) return navigateTo('/portal')
-  if (me.value.role !== 'client' && inPortal) return navigateTo('/today')
+  // The team sees a project's pages only as the preview of its Portal tab, which reads the team's own endpoint.
+  const preview = !!to.query.preview && to.path.startsWith('/portal/projects/')
+  if (me.value.role !== 'client' && inPortal && !preview) return navigateTo('/today')
 })

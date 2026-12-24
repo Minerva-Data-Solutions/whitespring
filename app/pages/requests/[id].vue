@@ -4,6 +4,7 @@ interface Detail {
   id: string, projectId: string, projectName: string, kind: 'question' | 'change' | 'issue', title: string, status: 'new' | 'in_progress' | 'resolved' | 'discarded'
   createdByName: string, createdByTeam: boolean, createdAt: string, version: number, body: string, closedReason: string | null
   comments: { id: string, audience: 'internal' | 'client', body: string, createdAt: string, authorName: string, fromClient: boolean }[]
+  follows: { id: string, title: string } | null
   tasks: { id: string, title: string, status: string }[]
 }
 const { t } = useI18n()
@@ -66,6 +67,7 @@ async function unlink(taskId: string) {
           <NuxtLink :to="`/projects/${r.projectId}`" class="link link-hover font-medium">{{ r.projectName }}</NuxtLink>
           <span aria-hidden="true">·</span><span>{{ r.createdByName }}<template v-if="r.createdByTeam"> ({{ t('requests.byTeam') }})</template></span>
           <span aria-hidden="true">·</span><span>{{ when(r.createdAt) }}</span>
+          <NuxtLink v-if="r.follows" :to="`/requests/${r.follows.id}`" class="link basis-full inline-flex items-center pointer-coarse:min-h-11 [overflow-wrap:anywhere]">{{ t('portal.chat.follows', { title: r.follows.title }) }}</NuxtLink>
         </div>
         <template #actions><TalkToAgent type="client_request" :id="r.id" :label="r.title" responsive /></template>
       </PageHeader>

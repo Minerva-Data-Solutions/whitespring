@@ -4,7 +4,7 @@ import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
-const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { accountingClientId: string, creditNoteId: string, plannedQuoteId: string, draftInvoiceId: string, issuedInvoiceId: string, quoteId: string, templateId: string, assistantThreadId: string, bankProjectId: string, healthProjectId: string, projectId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string, ruleProposalId: string, clientId: string, goalId: string, itemsGoalId: string, lastMonday: string, sheetTaskId: string, reviewTaskId: string }
+const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { accountingClientId: string, creditNoteId: string, plannedQuoteId: string, draftInvoiceId: string, issuedInvoiceId: string, quoteId: string, templateId: string, assistantThreadId: string, bankProjectId: string, healthProjectId: string, projectId: string, finishedProjectId: string, deliverableId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string, ruleProposalId: string, clientId: string, goalId: string, itemsGoalId: string, lastMonday: string, sheetTaskId: string, reviewTaskId: string }
 /** Seeded expenses (accounting-expenses OR-10), some keyed per project (`toConfirm:a11y`). */
 const ids = state as unknown as Record<string, string>
 type Role = 'admin' | 'member' | 'client' | null
@@ -29,7 +29,7 @@ const VIEWS: View[] = [
   { name: 'clients', role: 'admin', path: '/clients' },
   { name: 'projects', role: 'admin', path: '/projects' },
   // Every view of the project page by its address (`?tab=`): on a phone the sections are a select, not tabs.
-  ...['tasks', 'board', 'milestones', 'updates', 'deliverables', 'requests', 'clientDocs', 'portal', 'summary', 'finance', 'budget', 'settings'].map(tab => ({ name: `project-${tab}`, role: 'admin' as Role, path: `${P}?tab=${tab}` })),
+  ...['tasks', 'board', 'milestones', 'portal', 'summary', 'finance', 'budget', 'settings'].map(tab => ({ name: `project-${tab}`, role: 'admin' as Role, path: `${P}?tab=${tab}` })),
   // ui-review ronda 1: the list filtered from the address (a chip), and a due date being edited in its row.
   { name: 'project-tasks-filtered', role: 'admin', path: `${P}?tab=tasks&status=all&q=a` },
   // ui-review C ronda 3: the project list's selection mode (a box per row).
@@ -208,6 +208,11 @@ const VIEWS: View[] = [
   { name: 'client-record-projects', role: 'admin', path: `/clients/${state.clientId}?tab=projects` },
   { name: 'client-record-billing', role: 'admin', path: `/clients/${state.clientId}?tab=billing` },
   { name: 'client-record-data', role: 'admin', path: `/clients/${state.clientId}?tab=data` },
+  // client-portal OR-7: the client's «Portal» tab and its access dialogs.
+  { name: 'client-record-portal', role: 'admin', path: `/clients/${state.clientId}?tab=portal` },
+  { name: 'client-record-portal-member', role: 'member', path: `/clients/${state.clientId}?tab=portal` },
+  { name: 'client-portal-invite', role: 'admin', path: `/clients/${state.clientId}?tab=portal`, open: 'Convida algú' },
+  { name: 'client-portal-person', role: 'admin', path: `/clients/${state.clientId}?tab=portal`, open: 'Gestiona l\'accés: Carla Client' },
   { name: 'client-record-stage', role: 'admin', path: `/clients/${state.clientId}`, open: '~Canvia l\'etapa' },
   { name: 'client-record-feed', role: 'admin', path: `/clients/${state.clientId}`, act: async (page) => { const more = page.getByRole('button', { name: /^Mostra'n/ }); if (await more.count()) await more.click() } },
   { name: 'client-step-form', role: 'admin', path: `/clients/${state.clientId}`, open: 'Planifica' },
@@ -234,8 +239,34 @@ const VIEWS: View[] = [
   { name: 'goal-items-member', role: 'member', path: `/goals/${state.itemsGoalId}` },
   { name: 'portal', role: 'client', path: '/portal' },
   { name: 'portal-project', role: 'client', path: `/portal/projects/${state.projectId}` },
-  { name: 'portal-change-request', role: 'client', path: `/portal/projects/${state.projectId}`, open: 'Demana canvis' },
-  { name: 'portal-new-request', role: 'client', path: `/portal/projects/${state.projectId}`, open: 'Nova sol·licitud' },
+  // client-portal OR-4: a finished project, the files and conversations of one, and what the team puts on the client's home.
+  { name: 'portal-finished', role: 'client', path: `/portal/projects/${state.finishedProjectId}` },
+  { name: 'portal-files', role: 'client', path: `/portal/projects/${state.projectId}/files` },
+  { name: 'portal-conversations', role: 'client', path: `/portal/projects/${state.projectId}/conversations` },
+  // client-portal OR-7: preparing a first opening, its review, who sees a portal, and a paused one.
+  { name: 'project-portal-setup', role: 'admin', path: `/projects/${state.unopenedProjectId}?tab=portal`, act: previewAtEnd },
+  { name: 'project-portal-open', role: 'admin', path: `/projects/${state.unopenedProjectId}?tab=portal`, open: 'Revisa i obre\'l', act: previewAtEnd },
+  { name: 'project-portal-access', role: 'admin', path: `${P}?tab=portal`, open: 'Qui hi entra' },
+  { name: 'project-portal-paused', role: 'admin', path: `/projects/${state.pausedProjectId}?tab=portal` },
+  { name: 'project-portal-milestones', role: 'admin', path: `${P}?tab=portal`, open: 'Fita' },
+  { name: 'project-portal-link', role: 'admin', path: `${P}?tab=portal`, open: 'Enllaç fix' },
+  { name: 'project-portal-contact', role: 'admin', path: `${P}?tab=portal`, open: 'Contacte' },
+  { name: 'portal-review', role: 'client', path: `/portal/projects/${state.projectId}/files/${state.deliverableId}` },
+  { name: 'portal-change-request', role: 'client', path: `/portal/projects/${state.projectId}/files/${state.deliverableId}`, open: 'Vull canvis' },
+  // client-portal OR-3: the dialogs that answer an ask, and on the team side a new ask and a response.
+  { name: 'portal-ask-photos', role: 'client', path: `/portal/projects/${state.projectId}`, open: '~Tria fotos' },
+  { name: 'portal-ask-files', role: 'client', path: `/portal/projects/${state.projectId}`, open: '~Tria fitxers' },
+  { name: 'portal-ask-text', role: 'client', path: `/portal/projects/${state.projectId}`, open: '~Escriu-ho' },
+  { name: 'portal-ask-sent', role: 'client', path: `/portal/projects/${state.projectId}/files`, open: '~Mira : Fotos' },
+  // client-portal OR-5: a file the client brought, sending more, a closed conversation and «Escriu-nos».
+  { name: 'portal-document', role: 'client', path: `/portal/projects/${state.projectId}/files`, open: '~Mira : briefing' },
+  { name: 'portal-upload', role: 'client', path: `/portal/projects/${state.projectId}/files`, open: 'Envia fitxers' },
+  { name: 'portal-conversation-closed', role: 'client', path: `/portal/projects/${state.projectId}/conversations?c=client_request:${state.closedRequestId}` },
+  { name: 'project-ask-new', role: 'admin', path: `${P}?tab=portal`, open: '~Petició' },
+  { name: 'project-ask-response', role: 'admin', path: `${P}?tab=portal`, open: '~Mira les fotos' },
+  // client-portal OR-6: answering a client's file, and reviewing what is prepared.
+  { name: 'project-portal-review', role: 'admin', path: `${P}?tab=portal`, open: 'Revisa i publica' },
+  { name: 'portal-write', role: 'client', path: `/portal/projects/${state.projectId}/conversations`, open: 'Escriu-nos' },
   { name: 'portal-request', role: 'client', path: `/portal/requests/${state.requestId}` },
   { name: 'portal-notifications', role: 'client', path: '/portal/notifications' },
   // v0.12.0 block-editor: the task sheet, the block editor's «/» menu, block menu, shortcuts, «ask an agent» and a review.
@@ -658,6 +689,12 @@ async function workedOpen(page: Page) {
   return dlg
 }
 
+/** The preview's own bottom bar covers whatever is at its fold: looked at from the end, where nothing is under it. */
+async function previewAtEnd(page: Page) {
+  const frame = page.frameLocator('iframe')
+  await frame.locator('.team-draft-mark').waitFor()
+  await frame.locator('html').evaluate(e => e.ownerDocument.defaultView!.scrollTo(0, e.scrollHeight))
+}
 async function boardReady(page: Page) {
   await page.locator('.board').waitFor()
 }

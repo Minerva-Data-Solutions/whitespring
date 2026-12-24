@@ -1,0 +1,2 @@
+ALTER TABLE "client_requests" ADD COLUMN "follows_id" uuid;--> statement-breakpoint
+ALTER TABLE "client_requests" ADD CONSTRAINT "client_requests_follows_id_client_requests_id_fk" FOREIGN KEY ("follows_id") REFERENCES "public"."client_requests"("id") ON DELETE no action ON UPDATE no action;

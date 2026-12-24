@@ -22,18 +22,25 @@ import { addExternalRef, createProject, getProject, listProjects, saveMilestone,
 import { getClient, listClients, saveClient, saveContact } from '../server/services/clients'
 import { getHourlyPrices, setClientPrice, setCompanyPrice } from '../server/services/prices'
 import { createComment, listComments } from '../server/services/comments'
-import { addVersion, createDeliverable, listDecisions, listDeliverables, publishVersion, updateDeliverable, withdrawVersion } from '../server/services/deliverables'
+import { addVersion, copyVersion, createDeliverable, listDecisions, listDeliverables, publishVersion, updateDeliverable, updateVersion, withdrawVersion } from '../server/services/deliverables'
 import { financeOverview, projectFinance } from '../server/services/finance'
 import { getClientQuota, setClientQuota } from '../server/services/client-quota'
 import { archiveClientDocument, linkDocumentTask, listClientDocuments, reviewClientDocument, unlinkDocumentTask } from '../server/services/client-documents'
+import { createClientAsk, listClientAsks, portalAddAskFile, portalAsks, portalBeginAskUpload, portalOpenAnswer, portalSubmitAnswer, storeAskFile, updateClientAsk } from '../server/services/portal/asks'
+import { remindClient } from '../server/services/portal/reminders'
 import { Readable } from 'node:stream'
 import { commentOnRequest, createRequestForClient, createTaskFromRequest, getRequest, linkRequestTask, listRequests, setRequestStatus, unlinkRequestTask } from '../server/services/client-requests'
 import { importCsv } from '../server/services/imports'
 import { createHourlyRate, hourlyImpact, listHourlyRates, setBilling, updateHourlyRate } from '../server/services/hourly'
 import { acceptInvitation, createInvitation, listPendingInvitations, peekInvitation } from '../server/services/invitations'
 import { copyBlock, createBlock, listBlocks, moveRemaining, planningLoad, previewBlock, updateBlock } from '../server/services/planning'
-import { portalBeginUpload, portalMarkRead, portalNotificationPreferences, portalNotifications, portalUnreadNotifications, portalSetNotificationPreference, portalComment, portalComments, portalCreateRequest, portalDocuments, portalStoreDocument, portalWithdrawDocument, portalDecide, portalReplyRequest, portalRequest, portalRequests, portalDeliverables, portalProject, portalProjects, portalUpdates } from '../server/services/portal'
-import { setProjectPortal, publishProjectInfo } from '../server/services/publishing'
+import { portalBeginUpload, portalMarkRead, portalNotificationPreferences, portalNotifications, portalUnreadNotifications, portalSetNotificationPreference, portalComment, portalComments, portalConversations, portalReadConversation, portalCreateRequest, portalDocuments, portalStoreDocument, portalWithdrawDocument, portalDecide, portalReplyRequest, portalRequest, portalRequests, portalDeliverables, portalHome, portalNews, portalProject, portalProjects, portalUpdates } from '../server/services/portal'
+import { createProjectLink, updateProjectLink } from '../server/services/portal/links'
+import { setProjectPortal, publishProjectInfo, setMilestoneShareDraft } from '../server/services/publishing'
+import { getClientPortal } from '../server/services/portal/client'
+import { getProjectPortal } from '../server/services/portal/overview'
+import { previewProjectPortal } from '../server/services/portal/preview'
+import { discardPortalDraft, listPortalPublications, publishPortal, withdrawPortalItem } from '../server/services/portal/publications'
 import { addDirectCost, createRate, listDirectCosts, listRates, rateImpact, updateDirectCost, updateRate } from '../server/services/rates'
 import { capacity, capacityWeek } from '../server/services/capacity/forecast'
 import { addHoliday, createAbsence, deleteAbsence, deleteHoliday, deleteSchedule, importHolidays, listAbsences, listHolidays, listSchedules, setSchedule, updateAbsence } from '../server/services/capacity/availability'
@@ -650,6 +657,20 @@ beforeAll(async () => {
   r('listDeliverables', await listDeliverables(admin, project.id))
   r('createComment', await createComment(admin, d.id, { audience: 'client', body: 'Here it is' }))
   r('listComments', await listComments(admin, d.id))
+  {
+    // Publishing together (v0.48.0): drafts, review, publication, withdrawal and discard.
+    r('setMilestoneShareDraft', await setMilestoneShareDraft(admin, project.id, ms.id, true))
+    await setProjectPortal(admin, project.id, { version: (await getProject(admin, project.id)).version, clientObjective: 'A faster site', contactId: admin.userId })
+    await createUpdate(admin, project.id, { title: 'Week 2', body: 'Soon' })
+    await addVersion(admin, (await createDeliverable(admin, project.id, { title: 'Poster' })).id, { file: { data: PDF, name: 'c.pdf' } })
+    const { drafts } = r('getProjectPortal', await getProjectPortal(admin, project.id)) as Awaited<ReturnType<typeof getProjectPortal>>
+    r('publishPortal', await publishPortal(admin, project.id, drafts))
+    r('withdrawPortalItem', await withdrawPortalItem(admin, project.id, { kind: 'info', id: project.id }))
+    r('listPortalPublications', await listPortalPublications(admin, project.id))
+    await createUpdate(admin, project.id, { body: 'Never' })
+    const [never] = (await getProjectPortal(admin, project.id)).drafts
+    r('discardPortalDraft', await discardPortalDraft(admin, project.id, never!))
+  }
 
   const inv = r('createInvitation', await createInvitation(admin, { email: 'mia@x.test', role: 'member' })) as { token: string }
   r('peekInvitation', await peekInvitation(inv.token))
@@ -659,6 +680,7 @@ beforeAll(async () => {
   const { userId } = await acceptInvitation({ token: ci.token, name: 'Carla', password: 'a-long-password-1' })
   await inviteClientUser(admin, client.id, { allProjects: false, projectIds: [project.id] })
   r('listClientAccess', await listClientAccess(admin, client.id))
+  r('getClientPortal', await getClientPortal(admin, client.id))
   const link = r('createResetLink', await createResetLink(admin, userId!)) as { token: string }
   r('peekPasswordReset', await peekPasswordReset(link.token))
   r('completePasswordReset', await completePasswordReset(link.token, 'another-password-1'))
@@ -671,9 +693,13 @@ beforeAll(async () => {
   r('portalComment', await portalComment(clientUser, d.id, { body: 'Nice' }))
   r('portalComments', await portalComments(clientUser, d.id))
   r('portalDecide', await portalDecide(clientUser, v.id, { decision: 'changes_requested', comment: 'Bigger logo' }))
+  r('portalComments', await portalComments(clientUser, d.id))
   r('portalDeliverables', await portalDeliverables(clientUser, project.id))
   r('listDeliverables', await listDeliverables(admin, project.id))
   r('listDecisions', await listDecisions(admin, d.id))
+  const copy = r('copyVersion', await copyVersion(admin, v2.id)) as { id: string, revision: number }
+  r('updateVersion', await updateVersion(admin, copy.id, { revision: copy.revision, url: 'https://acme.test', dueDate: '2027-01-15' }))
+  r('listDeliverables', await listDeliverables(admin, project.id))
   r('getClientQuota', await getClientQuota(admin, client.id))
   r('setClientQuota', await setClientQuota(admin, client.id, 2_000_000_000))
   const req = r('portalCreateRequest', await portalCreateRequest(clientUser, project.id, { kind: 'change', title: 'New logo', body: 'Bigger' })) as { id: string }
@@ -688,6 +714,11 @@ beforeAll(async () => {
   const reqRow = r('listRequests', await listRequests(admin, {})) as { id: string, version: number }[]
   r('setRequestStatus', await setRequestStatus(admin, req.id, { version: reqRow.find(x => x.id === req.id)!.version, status: 'discarded', reason: 'Duplicate' }))
   r('getRequest', await getRequest(admin, req.id))
+  const again = r('portalCreateRequest', await portalCreateRequest(clientUser, project.id, { body: 'Again', followsId: req.id })) as { id: string }
+  r('portalRequest', await portalRequest(clientUser, again.id))
+  r('getRequest', await getRequest(admin, again.id))
+  r('portalConversations', await portalConversations(clientUser, project.id))
+  r('portalReadConversation', await portalReadConversation(clientUser, 'client_request', req.id))
   r('portalNotifications', await portalNotifications(clientUser, {}))
   r('portalUnreadNotifications', await portalUnreadNotifications(clientUser))
   r('portalMarkNotificationsRead', await portalMarkRead(clientUser, { all: true }))
@@ -699,8 +730,35 @@ beforeAll(async () => {
   r('linkDocumentTask', await linkDocumentTask(admin, doc.id, rt.id))
   r('listClientDocuments', await listClientDocuments(admin, project.id))
   r('unlinkDocumentTask', await unlinkDocumentTask(admin, doc.id, rt.id))
-  r('portalWithdrawDocument', await portalWithdrawDocument(clientUser, doc.id))
   r('archiveClientDocument', await archiveClientDocument(admin, doc.id, false))
+  r('portalWithdrawDocument', await portalWithdrawDocument(clientUser, doc.id))
+
+  const ask = r('createClientAsk', await createClientAsk(admin, project.id, { kind: 'files', title: 'Logos', dueDate: '2027-01-15' })) as { id: string, version: number }
+  const changedAsk = r('updateClientAsk', await updateClientAsk(admin, ask.id, { version: ask.version, detail: 'In vector format' })) as { version: number }
+  await publishPortal(admin, project.id, [{ kind: 'ask', id: ask.id, revision: changedAsk.version }])
+  r('remindClientAsk', await remindClient(admin, 'ask', ask.id))
+  const answer = r('portalOpenAnswer', await portalOpenAnswer(clientUser, ask.id, {})) as { id: string }
+  const upload = await portalBeginAskUpload(clientUser, answer.id, PDF.length)
+  r('portalUploadAskFile', await portalAddAskFile(clientUser, upload, await storeAskFile(clientUser, Readable.from([PDF]), 'logo.pdf')))
+  r('portalAsks', await portalAsks(clientUser, project.id))
+  r('portalSubmitAnswer', await portalSubmitAnswer(clientUser, answer.id))
+  r('portalAsks', await portalAsks(clientUser, project.id))
+  r('listClientAsks', await listClientAsks(admin, project.id))
+  const pending = await createDeliverable(admin, project.id, { title: 'Poster' })
+  const pv = await addVersion(admin, pending.id, { file: { data: PDF, name: 'poster.pdf' } })
+  await publishVersion(admin, pv.id)
+  r('remindDeliverableVersion', await remindClient(admin, 'version', pv.id))
+  const fixed = r('createProjectLink', await createProjectLink(admin, project.id, { title: 'Preview', url: 'https://example.com/' })) as { id: string, version: number }
+  await publishPortal(admin, project.id, [{ kind: 'link', id: fixed.id, revision: fixed.version }])
+  r('listPortalPublications', await listPortalPublications(admin, project.id))
+  r('updateProjectLink', await updateProjectLink(admin, fixed.id, { version: fixed.version + 1, title: 'New preview' }))
+  r('getProjectPortal', await getProjectPortal(admin, project.id))
+  r('portalHome', await portalHome(clientUser))
+  r('portalProject', await portalProject(clientUser, project.id))
+  r('portalNews', await portalNews(clientUser, project.id))
+  // The preview returns the client's own shapes; an opened thread of each kind is checked with the rest.
+  moreResults.push(['previewProjectPortal', await previewProjectPortal(admin, project.id, { view: 'live', open: `client_request:${req.id}` })])
+  r('previewProjectPortal', await previewProjectPortal(admin, project.id, { view: 'draft', open: `deliverable:${d.id}` }))
 
   r('createOwnToken', await createOwnToken(admin, { name: 'cli', scope: 'read', expiresInDays: 30 }))
   r('listOwnTokens', await listOwnTokens(admin))

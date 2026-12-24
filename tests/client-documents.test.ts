@@ -55,7 +55,7 @@ describe('client documents (portal-client 03/04)', () => {
     expect(d1).toMatchObject({ name: 'brief.pdf', type: 'application/pdf', reviewStatus: 'pending' })
     const seen = await portalDocuments(pere, web.id) // same account, other user
     expect(seen.map(d => [d.name, d.uploadedByName, d.canWithdraw])).toEqual([['logo.png', 'carla', false], ['brief.pdf', 'carla', false]])
-    expect(Object.keys(seen[0]!).sort()).toEqual(['canWithdraw', 'createdAt', 'id', 'name', 'reviewStatus', 'size', 'type', 'uploadedByName'])
+    expect(Object.keys(seen[0]!).sort()).toEqual(['canWithdraw', 'createdAt', 'id', 'mine', 'name', 'reviewStatus', 'size', 'type', 'uploadedByName'])
     expect((await portalRequest(carla, req.id)).attachments.map(a => a.name)).toEqual(['logo.png'])
     const inside = await listClientDocuments(ana, web.id)
     expect(inside.map(d => [d.name, d.reviewStatus, d.scanStatus, d.requestTitle])).toEqual([['logo.png', 'pending', 'not_scanned', 'Logo nou'], ['brief.pdf', 'pending', 'not_scanned', null]])
@@ -90,7 +90,12 @@ describe('client documents (portal-client 03/04)', () => {
     expect(await portalDocuments(carla, web.id)).toEqual([])
     await expectFail(portalDocumentFile(carla, d.id), 404)
     expect((await listClientDocuments(ana, web.id, { archived: true }))[0]!.archivedAt).toBeInstanceOf(Date)
-    await archiveClientDocument(admin, d.id, false)
+    // Taken back stays taken back; what the team archived can be brought back.
+    await expectFail(archiveClientDocument(admin, d.id, false), 409, 'file_withdrawn')
+    const kept = await upload(carla, web.id, 'logo.pdf')
+    await archiveClientDocument(admin, kept.id, true)
+    expect(await portalDocuments(carla, web.id)).toEqual([])
+    await archiveClientDocument(admin, kept.id, false)
     expect((await portalDocuments(carla, web.id)).length).toBe(1)
   })
 

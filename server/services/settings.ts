@@ -40,7 +40,7 @@ export async function getLegal() {
 }
 
 export type SettingsPatch = Partial<Pick<typeof instanceSettings.$inferInsert,
-  'companyName' | 'brandName' | 'logoUrl' | 'primaryColor' | 'locale' | 'currency' | 'timezone' | 'longSessionMinutes' | 'workdayStart' | 'legalText' | 'clientFileQuotaBytes' | 'appShortName' | 'defaultTheme'>>
+  'companyName' | 'brandName' | 'logoUrl' | 'primaryColor' | 'locale' | 'currency' | 'timezone' | 'longSessionMinutes' | 'workdayStart' | 'legalText' | 'clientFileQuotaBytes' | 'appShortName' | 'defaultTheme' | 'supportEmail'>>
   & { healthThresholds?: HealthThresholds | null, version?: number }
 
 export async function updateSettings(actor: Actor, { version, healthThresholds: thresholds, ...rest }: SettingsPatch) {

@@ -177,7 +177,7 @@ describe('OR-5 portal projects', () => {
     const detail = await portalProject(client, web.id)
     const draftOnly = await portalProject(client, app.id)
     for (const p of list) expect(Object.keys(p).sort()).toEqual(['closed', 'id', 'name', 'objective', 'publishedAt', 'status'])
-    expect(Object.keys(detail).sort()).toEqual(['closed', 'id', 'milestones', 'name', 'objective', 'publishedAt', 'status'])
+    expect(Object.keys(detail).sort()).toEqual(['alsoSeenBy', 'closed', 'contact', 'contactEmail', 'currentMilestoneId', 'id', 'links', 'milestones', 'name', 'objective', 'publishedAt', 'status'])
     expect(detail).toMatchObject({ objective: 'A faster, clearer website', status: 'in_progress', milestones: [{ id: shared.id, title: 'Design approved', dueDate: '2026-12-01', done: false }] })
     expect(Object.keys(detail.milestones[0]!).sort()).toEqual(['done', 'dueDate', 'id', 'title'])
     expect(draftOnly).toMatchObject({ objective: null, status: null, publishedAt: null, milestones: [] })

@@ -30,6 +30,8 @@ export const instanceSettings = pgTable('instance_settings', {
   /** Terms of use and privacy text (Markdown) shown at /legal and linked from the portal and the invitation page. */
   legalText: text('legal_text'),
   legalUpdatedAt: ts('legal_updated_at'),
+  /** Shown to a client on a finished project without a valid contact person (client-portal B37); null = none. */
+  supportEmail: text('support_email'),
   /** Installed app (installable-app 07): optional short name under the icon; null = the brand name. */
   appShortName: text('app_short_name'),
   /** Content hash of the uploaded app icon (PNG files in `FILES_DIR/app-icon/`); null = the neutral Whitespring mark. */
@@ -187,11 +189,17 @@ export const emailOutbox = pgTable('email_outbox', {
   /** A stored file sent as attachment (OR-7: an invoice's PDF). The worker reads it from disk when sending. */
   attachmentFileId: uuid('attachment_file_id').references(() => files.id),
   attachmentName: text('attachment_name'),
-  status: text('status', { enum: ['pending', 'sent', 'failed'] }).notNull().default('pending'),
+  /** `dropped`: never sent, because what it was about no longer stood (the reader's access, or the invitation). */
+  status: text('status', { enum: ['pending', 'sent', 'failed', 'dropped'] }).notNull().default('pending'),
   attempts: integer('attempts').notNull().default(0),
   nextAttemptAt: ts('next_attempt_at').notNull().defaultNow(),
   lastError: text('last_error'),
   sentAt: ts('sent_at'),
+  /** Of a portal mail: the client user it is for and the project it is about, checked again before sending. */
+  readerId: text('reader_id'),
+  projectId: uuid('project_id'),
+  /** Of a client invitation's mail: not sent once the invitation is used, revoked or expired. */
+  invitationId: uuid('invitation_id'),
   ...stamps(),
 }, t => [
   index('email_outbox_pending').on(t.status, t.nextAttemptAt),
@@ -211,8 +219,9 @@ export const passwordResets = pgTable('password_resets', {
 
 // Notifications (v0.5.0, us-diari ticket 02). The title is written for the recipient, only with what they can see.
 /** Kinds the team receives, and kinds client users receive in the portal (portal-client 05). */
-export const TEAM_NOTIFICATION_KINDS = ['task_assigned', 'client_comment', 'due_soon', 'long_session', 'version_approved', 'version_changes_requested', 'client_request', 'client_request_reply', 'client_files', 'proposal_received', 'proposal_resolved', 'agent_message', 'calendar_reauth', 'calendar_rejected_move', 'automation', 'automation_paused', 'webhook_disabled', 'next_step', 'next_step_overdue', 'goal_to_close', 'goal_closed', 'description_suggestion', 'project_moved', 'month_close_due', 'month_close_review', 'hour_bank_threshold', 'capacity_overload', 'invoice_overdue', 'invoice_recurring_due', 'invoice_recurring_created', 'invoice_recurring_failed', 'invoice_recurring_completed', 'expense_payable_overdue', 'expense_recurring_due', 'expense_to_confirm', 'expense_recurring_failed', 'project_health', 'payment_ready'] as const
-export const CLIENT_NOTIFICATION_KINDS = ['update_published', 'version_published', 'request_reply'] as const
+export const TEAM_NOTIFICATION_KINDS = ['task_assigned', 'client_comment', 'due_soon', 'long_session', 'version_approved', 'version_changes_requested', 'client_request', 'client_request_reply', 'client_files', 'proposal_received', 'proposal_resolved', 'agent_message', 'calendar_reauth', 'calendar_rejected_move', 'automation', 'automation_paused', 'webhook_disabled', 'next_step', 'next_step_overdue', 'goal_to_close', 'goal_closed', 'description_suggestion', 'project_moved', 'month_close_due', 'month_close_review', 'hour_bank_threshold', 'capacity_overload', 'invoice_overdue', 'invoice_recurring_due', 'invoice_recurring_created', 'invoice_recurring_failed', 'invoice_recurring_completed', 'expense_payable_overdue', 'expense_recurring_due', 'expense_to_confirm', 'expense_recurring_failed', 'project_health', 'payment_ready', 'client_ask_answered'] as const
+/** `update_published` and `version_published` are no longer created since v0.48.0 (one `portal_published` per publication). */
+export const CLIENT_NOTIFICATION_KINDS = ['portal_published', 'portal_reminder', 'update_published', 'version_published', 'request_reply'] as const
 export const NOTIFICATION_KINDS = [...TEAM_NOTIFICATION_KINDS, ...CLIENT_NOTIFICATION_KINDS] as const
 export const notifications = pgTable('notifications', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -223,6 +232,8 @@ export const notifications = pgTable('notifications', {
   resourceId: text('resource_id').notNull(),
   /** App path to open (relative, e.g. `/projects/<id>`). */
   path: text('path').notNull(),
+  /** Of a client's notice: the project it is about. It shows only while they can still see that project. */
+  projectId: uuid('project_id'),
   /** Makes scheduled notifications idempotent (one digest per day, one alert per session). */
   dedupeKey: text('dedupe_key'),
   /** Whoever did it (v0.45.0): a person, an agent or a client user; null = the installation itself (a schedule, a rule). */
@@ -246,7 +257,7 @@ export const notificationPreferences = pgTable('notification_preferences', {
 
 // Web Push (installable-app 06, v0.25.0). Team only; off without VAPID keys.
 /** Kinds pushed unless the person turns them off: the ones that ask for action. Every other team kind is off by default. */
-export const PUSH_DEFAULT_KINDS = ['task_assigned', 'client_comment', 'client_request', 'client_request_reply', 'version_approved', 'version_changes_requested', 'proposal_received', 'agent_message', 'long_session', 'expense_payable_overdue', 'expense_recurring_due', 'expense_to_confirm', 'project_health'] as const satisfies readonly (typeof TEAM_NOTIFICATION_KINDS[number])[]
+export const PUSH_DEFAULT_KINDS = ['task_assigned', 'client_comment', 'client_request', 'client_request_reply', 'version_approved', 'version_changes_requested', 'proposal_received', 'agent_message', 'long_session', 'expense_payable_overdue', 'expense_recurring_due', 'expense_to_confirm', 'project_health', 'client_ask_answered'] as const satisfies readonly (typeof TEAM_NOTIFICATION_KINDS[number])[]
 
 /**
  * One browser or installed app of a person. `endpoint` is a credential (whoever knows it can push to the device):

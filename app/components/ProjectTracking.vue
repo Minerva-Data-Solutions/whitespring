@@ -41,7 +41,7 @@ defineExpose({ refresh })
 </script>
 
 <template>
-  <div class="flex flex-col gap-4 sm:gap-5 max-w-4xl" data-tracking>
+  <div class="flex flex-col gap-4 sm:gap-5" data-tracking>
     <LoadError v-if="error" @retry="refresh()" />
     <div v-else-if="!data && pending" class="skeleton h-40 w-full" />
     <template v-else-if="data && c">

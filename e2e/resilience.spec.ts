@@ -331,12 +331,12 @@ test('a form being sent stays reachable, says so, and an old answer does not clo
 test.describe('client portal', () => {
   test.use({ storageState: 'e2e/.state/client.json' })
 
-  test('deliverables that fail to load are not «no deliverables yet»', async ({ page }) => {
+  test('files that fail to load are not «nothing shared yet»', async ({ page }) => {
     await page.goto('/portal')
     await ready(page)
     await failing(page, `**/api/v1/portal/projects/${state.projectId}/deliverables`)
-    await go(page, `/portal/projects/${state.projectId}`)
-    const section = page.locator('section', { has: page.getByRole('heading', { name: 'Lliurables' }) })
+    await go(page, `/portal/projects/${state.projectId}/files`)
+    const section = page.locator('section', { has: page.getByRole('heading', { name: 'El que us hem compartit' }) })
     await expect(section.getByRole('alert')).toBeVisible()
     await expect(section.getByText('Torna-ho a provar')).toBeVisible()
   })

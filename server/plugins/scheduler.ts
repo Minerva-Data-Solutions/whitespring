@@ -3,7 +3,8 @@
 // first working day of a month, the month-close notices (once per month); from 08:00, overdue invoices and expenses
 // to pay (once per invoice or expense), and recurring expenses (notice before, the expense to confirm on the day, once
 // per renewal), and recurring invoices (one document per contract period). Project health runs at most once an hour
-// per project (notice to the owner when it worsens, once a day).
+// per project (notice to the owner when it worsens, once a day). Files a client uploaded to an ask and never sent are
+// deleted after a day.
 // No external cron.
 import { toZoned } from '../../shared/utils/tz'
 import { runDueDigest, runLongSessionCheck } from '../services/notifications'
@@ -17,6 +18,7 @@ import { runCapacityNotices } from '../services/capacity/notices'
 import { runNextStepNotices } from '../services/pipeline/next-steps'
 import { expireProposals } from '../services/proposals'
 import { runHealthCheck } from '../services/health/check'
+import { runUnsentAnswerCleanup } from '../services/portal/asks'
 import { getSettings } from '../services/settings'
 import { expireActions, purgeExpiredThreads } from '../services/assistant/threads'
 
@@ -31,6 +33,7 @@ export default defineNitroPlugin(() => {
       await expireProposals()
       await expireActions()
       await purgeExpiredThreads()
+      await runUnsentAnswerCleanup()
       await runNextStepNotices()
       await runGoalNotices()
       await runMonthCloseNotices()

@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="ca" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Whitespring · portal de client · ronda 1</title>
+<!--
+  Maqueta interactiva del portal de client (2026-12-24): què veu el client i com ho prepara l'equip.
+  Dades fictícies. Icones copiades d'app/utils/icons.ts; DM Sans de server/pdf/fonts (camí relatiu).
+  Paràmetres: ?s=<pantalla> · theme=light|dark · st=approved,changes,photos,published · dlg=<diàleg> · shot=1
+-->
+<style>
+@font-face { font-family: "DM Sans"; src: url("../../../server/pdf/fonts/DMSans%5Bopsz,wght%5D.ttf") format("truetype"); font-weight: 100 1000; font-display: swap; }
+:root {
+  --base-100: #fbf8f2; --base-200: #f2ece0; --base-300: #342f2b; --ink: #342f2b;
+  --primary: #4d5575; --primary-content: #f8f5ef; --focus: #4d5575; --late: #aa2e4a;
+  --line: color-mix(in oklab, var(--ink) 14%, transparent); --field-line: color-mix(in oklab, var(--ink) 62%, transparent);
+  --muted: color-mix(in oklab, var(--ink) 76%, transparent); --hover: color-mix(in oklab, var(--ink) 6%, transparent);
+  --tone-sky: #c9d4e6; --tone-sage: #c6d9ba; --tone-sand: #ecd8af; --tone-rose: #f9c0c4; --tone-lilac: #e1c4e5; --tone-teal: #a7d7d3;
+  --edge: var(--base-300); --shadow-ink: #342f2b; --sel-bg: var(--ink); --sel-fg: var(--base-100); --veil: rgb(0 0 0 / .4);
+  --ask: color-mix(in oklab, var(--tone-sand) 42%, var(--base-100)); --raised: var(--base-100); --chrome: var(--base-100);
+  --m1: #4d5575; --m2: #342f2b; --m3: #8f98bd; color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --base-100: #24211e; --base-200: #1b1917; --base-300: #8f887d; --ink: #ede6d9;
+  --primary: #8f98bd; --primary-content: #1b1917; --focus: #a9b1d3; --late: #f08695;
+  --tone-sky: #324a63; --tone-sage: #3c4e31; --tone-sand: #5d4d2d; --tone-rose: #673c40; --tone-lilac: #553e58; --tone-teal: #205050;
+  --edge: color-mix(in oklab, var(--base-300) 45%, var(--base-100)); --shadow-ink: rgb(0 0 0 / .5); --veil: rgb(0 0 0 / .55);
+  --sel-bg: color-mix(in oklab, var(--primary) 24%, var(--base-100)); --sel-fg: var(--ink); --raised: color-mix(in oklab, var(--ink) 6%, var(--base-100));
+  --chrome: var(--base-200); --field-line: var(--base-300); --m1: #8f98bd; --m2: #4d5575; --m3: #ede6d9; color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; }
+body { font: 400 15px/1.5 "DM Sans", system-ui, sans-serif; color: var(--ink); background: var(--base-200); -webkit-font-smoothing: antialiased; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; text-align: inherit; padding: 0; }
+a { color: inherit; } ul, ol { list-style: none; padding: 0; }
+h1, h2, h3 { letter-spacing: -.015em; line-height: 1.2; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+svg.i { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.muted { color: var(--muted); } .meta { font-size: 13px; line-height: 1.4; } .row { display: flex; align-items: center; gap: 10px; } .grow { flex: 1; min-width: 0; }
+.b { font-weight: 700; } .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* controls */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border: 1.5px solid var(--edge); border-radius: 8px; background: var(--base-100); font-weight: 600; font-size: 14.5px; white-space: nowrap; transition: transform .08s, box-shadow .08s; text-decoration: none; }
+.btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-ink); } .btn:active { transform: translate(1px, 1px); box-shadow: none; }
+.btn.pri { background: var(--primary); color: var(--primary-content); box-shadow: 2px 2px 0 var(--shadow-ink); } .btn.pri:hover { box-shadow: 3px 3px 0 var(--shadow-ink); }
+.btn.big { min-height: 48px; font-size: 16px; padding: 0 20px; } .btn.sm { min-height: 34px; font-size: 13.5px; padding: 0 12px; }
+.btn.ghost { border-color: transparent; background: none; } .btn.ghost:hover { background: var(--hover); box-shadow: none; transform: none; }
+.btn.wide { width: 100%; }
+.icb { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; border: 1.5px solid transparent; position: relative; } .icb:hover { background: var(--hover); }
+.pill { display: inline-flex; align-items: center; gap: 5px; border: 1.5px solid var(--edge); border-radius: 99px; font-size: 12.5px; font-weight: 600; padding: 1px 9px; background: var(--base-100); white-space: nowrap; }
+.sage { background: var(--tone-sage); } .sand { background: var(--tone-sand); } .sky { background: var(--tone-sky); } .rose { background: var(--tone-rose); } .lilac { background: var(--tone-lilac); } .teal { background: var(--tone-teal); }
+.av { flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 99px; border: 1.5px solid var(--edge); font-size: 12.5px; font-weight: 700; } .av.s { width: 26px; height: 26px; font-size: 10.5px; } .av.l { width: 46px; height: 46px; font-size: 15px; }
+.avs { display: inline-flex; } .avs .av + .av { margin-left: -8px; }
+.card { background: var(--base-100); border: 1.5px solid var(--edge); border-radius: 14px; }
+.field { display: flex; flex-direction: column; gap: 6px; } .field > span { font-weight: 600; font-size: 14px; }
+.in { width: 100%; border: 1.5px solid var(--field-line); border-radius: 8px; background: var(--base-100); padding: 9px 12px; } textarea.in { resize: vertical; min-height: 96px; }
+.seg { display: inline-flex; border: 1.5px solid var(--edge); border-radius: 8px; overflow: hidden; background: var(--base-100); } .seg button { padding: 5px 12px; font-size: 13.5px; font-weight: 600; display: inline-flex; gap: 6px; align-items: center; } .seg button[aria-pressed="true"] { background: var(--sel-bg); color: var(--sel-fg); }
+.sw { width: 42px; height: 24px; border: 1.5px solid var(--edge); border-radius: 99px; background: var(--base-200); position: relative; flex: none; } .sw::after { content: ""; position: absolute; width: 15px; height: 15px; top: 3px; left: 4px; border-radius: 99px; background: var(--muted); transition: left .12s; } .sw[aria-checked="true"] { background: var(--tone-sage); } .sw[aria-checked="true"]::after { left: 20px; background: var(--ink); }
+
+/* ---------- client portal ---------- */
+.portal { container: portal / inline-size; background: var(--base-200); }
+.full .portal { min-height: 100vh; display: flex; flex-direction: column; } .full .p-main { width: 100%; flex: 1; } .full .rev { flex: 1; }
+.p-top { background: var(--chrome); border-bottom: 1.5px solid var(--edge); display: flex; align-items: center; gap: 20px; padding: 0 28px; height: 64px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 17px; letter-spacing: -.02em; white-space: nowrap; }
+.p-tabs { display: flex; gap: 4px; align-self: stretch; margin-left: 12px; }
+.p-tabs button { position: relative; padding: 0 14px; font-weight: 500; color: var(--muted); display: inline-flex; align-items: center; gap: 7px; } .p-tabs button:hover { color: var(--ink); }
+.p-tabs button[aria-current] { font-weight: 700; color: var(--ink); } .p-tabs button[aria-current]::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: -1.5px; height: 3px; background: var(--ink); border-radius: 3px 3px 0 0; }
+.n { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: var(--tone-rose); border: 1.5px solid var(--edge); font-size: 11.5px; font-weight: 700; }
+.p-bottom { display: none; }
+.p-main { max-width: 1080px; margin: 0 auto; padding: 34px 28px 60px; display: flex; flex-direction: column; gap: 24px; }
+.p-h1 { font-size: 32px; font-weight: 800; }
+.cols { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; } .stack { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.sec { padding: 22px 24px; } .sec > h2, .h2 { font-size: 18px; font-weight: 700; }
+/* what the client has to do */
+.ask { background: var(--ask); border: 1.5px solid var(--edge); border-radius: 14px; box-shadow: 4px 4px 0 var(--shadow-ink); padding: 20px 24px 8px; }
+.ask > h2 { font-size: 20px; font-weight: 800; }
+.ask li { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; gap: 18px; align-items: center; padding: 16px 0; border-top: 1px solid var(--line); } .ask li:first-child { border-top: 0; }
+.ask .t { font-size: 17px; font-weight: 700; line-height: 1.3; }
+.thumb { width: 112px; height: 80px; border: 1.5px solid var(--edge); border-radius: 8px; overflow: hidden; display: grid; place-items: center; } .thumb svg:not(.i) { width: 100%; height: 100%; display: block; }
+.calm { display: flex; align-items: center; gap: 16px; padding: 18px 24px; background: color-mix(in oklab, var(--tone-sage) 45%, var(--base-100)); }
+.tick { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 99px; background: var(--tone-sage); border: 1.5px solid var(--edge); }
+/* the path of the project */
+.say { display: flex; gap: 12px; align-items: flex-start; } .say p:first-child { font-size: 16.5px; line-height: 1.45; }
+.path { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: 24px; }
+.path li { position: relative; padding-top: 40px; padding-right: 12px; } .path li::before { content: ""; position: absolute; top: 13px; left: 0; right: 0; height: 4px; background: var(--line); } .path li.done::before { background: var(--ink); } .path li:last-child::before { display: none; }
+.dot { position: absolute; top: 0; left: 0; width: 30px; height: 30px; border-radius: 99px; border: 2px solid var(--field-line); background: var(--base-100); display: grid; place-items: center; }
+.done .dot { background: var(--ink); color: var(--base-100); border-color: var(--ink); } .now .dot { background: var(--tone-sky); border-color: var(--ink); box-shadow: 0 0 0 5px color-mix(in oklab, var(--tone-sky) 45%, transparent); } .now .dot::after { content: ""; width: 10px; height: 10px; border-radius: 99px; background: var(--ink); }
+.path b { display: block; font-size: 15px; line-height: 1.3; } .path .meta { color: var(--muted); }
+/* news */
+.news { display: flex; flex-direction: column; } .news > li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 14px; padding: 16px 0; border-top: 1px solid var(--line); } .news > li:first-child { border-top: 0; padding-top: 12px; } .news > li:last-child { padding-bottom: 0; }
+.nic { width: 34px; height: 34px; border-radius: 9px; border: 1.5px solid var(--edge); display: grid; place-items: center; }
+.link-row { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); font-weight: 600; text-decoration: none; width: 100%; } .link-row:first-of-type { border-top: 0; } .link-row:hover b { text-decoration: underline; text-underline-offset: 3px; }
+/* review */
+.rev { display: grid; grid-template-columns: minmax(0, 1fr) 380px; min-height: calc(100vh - 64px); }
+.rev-stage { padding: 24px 32px 48px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.rev-doc { border: 1.5px solid var(--edge); border-radius: 12px; overflow: hidden; background: #fff; max-width: 760px; width: 100%; margin: 0 auto; } .rev-doc svg { display: block; width: 100%; }
+.rev-side { background: var(--base-100); border-left: 1.5px solid var(--edge); padding: 26px 26px 40px; display: flex; flex-direction: column; gap: 22px; }
+.choice { display: flex; flex-direction: column; gap: 10px; }
+.bub { display: flex; gap: 10px; align-items: flex-end; } .bub > div { max-width: 82%; border: 1.5px solid var(--edge); border-radius: 14px 14px 14px 4px; padding: 9px 13px; background: var(--base-100); } .bub.me { flex-direction: row-reverse; } .bub.me > div { border-radius: 14px 14px 4px 14px; background: color-mix(in oklab, var(--tone-sky) 60%, var(--base-100)); } .bub.int > div { background: color-mix(in oklab, var(--tone-lilac) 55%, var(--base-100)); border-style: dashed; }
+.thread { display: flex; flex-direction: column; gap: 14px; }
+.decide { display: none; }
+/* files */
+.files { display: grid; grid-template-columns: repeat(auto-fill, minmax(216px, 1fr)); gap: 18px; } .file { overflow: hidden; display: flex; flex-direction: column; text-align: left; } .file .pic { height: 132px; border-bottom: 1.5px solid var(--edge); overflow: hidden; display: grid; place-items: center; background: var(--base-200); } .file .pic svg:not(.i) { width: 100%; height: 100%; } .file .tx { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; } button.file:hover { box-shadow: 3px 3px 0 var(--shadow-ink); }
+.drop { border: 2px dashed var(--field-line); border-radius: 14px; padding: 22px; display: flex; align-items: center; justify-content: center; gap: 16px; text-align: left; flex-wrap: wrap; }
+/* conversations */
+.conv { display: grid; grid-template-columns: 320px minmax(0, 1fr); min-height: 540px; overflow: hidden; } .conv-list { border-right: 1.5px solid var(--edge); } .conv-list button { display: flex; flex-direction: column; gap: 5px; width: 100%; padding: 14px 18px; border-bottom: 1px solid var(--line); } .conv-list .pill { align-self: flex-start; } .conv-list button:hover { background: var(--hover); } .conv-list button[aria-current] { background: var(--base-200); box-shadow: inset 4px 0 0 var(--ink); }
+.conv-th { display: flex; flex-direction: column; } .compose { display: flex; gap: 10px; align-items: flex-end; border-top: 1.5px solid var(--edge); padding: 14px 18px; } .compose textarea { min-height: 42px; height: 42px; }
+/* project cards */
+.pcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; } .pcard { padding: 20px 22px; text-align: left; display: flex; flex-direction: column; gap: 12px; } .pcard:hover { box-shadow: 4px 4px 0 var(--shadow-ink); }
+.mini { display: flex; gap: 5px; } .mini i { flex: 1; height: 8px; border-radius: 9px; border: 1.5px solid var(--edge); background: var(--base-100); } .mini i.d { background: var(--ink); } .mini i.c { background: var(--tone-sky); }
+
+@container portal (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); } .p-main { padding: 26px 24px 44px; } }
+@container portal (max-width: 620px) {
+  .p-top { height: 56px; padding: 0 16px; gap: 6px; } .p-top .p-tabs, .p-top .who { display: none; }
+  .p-main { padding: 20px 16px 104px; gap: 18px; } .p-h1 { font-size: 25px; } .stack, .cols { gap: 18px; } .sec { padding: 18px; }
+  .p-bottom { display: grid; grid-template-columns: repeat(3, 1fr); position: sticky; bottom: 0; background: var(--chrome); border-top: 1.5px solid var(--edge); padding: 6px 8px 10px; z-index: 5; } .p-bottom button { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12.5px; font-weight: 600; padding: 6px; border-radius: 9px; color: var(--muted); position: relative; border: 1.5px solid transparent; } .p-bottom button[aria-current] { color: var(--ink); background: var(--base-200); border-color: var(--edge); } .p-bottom .n { position: absolute; top: 0; left: calc(50% + 8px); }
+  .ask { padding: 16px 16px 4px; } .ask li { grid-template-columns: 72px minmax(0, 1fr); gap: 12px; } .ask .thumb { width: 72px; height: 60px; } .ask li .btn { grid-column: 1 / -1; min-height: 46px; } .ask .t { font-size: 16px; }
+  .path { grid-auto-flow: row; margin-top: 18px; } .path li { padding: 3px 0 20px 46px; min-height: 58px; } .path li::before { top: 0; bottom: 0; left: 13px; right: auto; width: 4px; height: auto; } .path li:last-child { padding-bottom: 0; min-height: 0; }
+  .rev { grid-template-columns: minmax(0, 1fr); } .rev-stage { padding: 16px; } .rev-side { border-left: 0; border-top: 1.5px solid var(--edge); padding: 20px 16px 120px; } .rev-side .choice.desk { display: none; }
+  .decide { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; position: sticky; bottom: 0; background: var(--chrome); border-top: 1.5px solid var(--edge); padding: 12px 16px 16px; z-index: 5; }
+  .conv { grid-template-columns: minmax(0, 1fr); min-height: 0; } .conv.open { min-height: 560px; } .conv-list { border-right: 0; } .conv-th { display: none; } .conv.open .conv-list { display: none; } .conv.open .conv-th { display: flex; } .files { grid-template-columns: 1fr 1fr; gap: 12px; }
+}
+
+/* ---------- team ---------- */
+.app { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
+.side { background: var(--chrome); border-right: 1.5px solid var(--edge); padding: 18px 12px; display: flex; flex-direction: column; gap: 3px; } .side .brand { padding: 0 8px 14px; } .side small { padding: 12px 12px 4px; font-size: 13px; color: var(--muted); }
+.nav { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 11px; border: 1.5px solid transparent; border-radius: 8px; font-size: 14px; font-weight: 500; width: 100%; } .nav[aria-current] { background: var(--base-200); border-color: var(--edge); box-shadow: 0 2px 0 var(--shadow-ink); font-weight: 600; } .nav .n { margin-left: auto; }
+.t-main { padding: 24px 32px 40px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.t-tabs { display: flex; gap: 24px; border-bottom: 1.5px solid var(--line); } .t-tabs button { padding: 8px 0 10px; font-weight: 500; color: var(--muted); font-size: 14.5px; } .t-tabs button { border-bottom: 3px solid transparent; margin-bottom: -1.5px; } .t-tabs button[aria-current] { color: var(--ink); font-weight: 700; border-bottom-color: var(--ink); }
+.bar { display: flex; align-items: center; gap: 14px; padding: 12px 18px; flex-wrap: wrap; }
+.work { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 22px; align-items: start; }
+.panel { padding: 18px; } .panel h2 { font-size: 16px; font-weight: 700; margin-bottom: 12px; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .flat .p-bottom, .flat .decide, .flat .pub { position: static !important; } .tile { border: 1.5px solid var(--edge); border-radius: 10px; padding: 12px 4px 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; background: var(--base-100); font-weight: 600; font-size: 13.5px; } .tile:hover { box-shadow: 3px 3px 0 var(--shadow-ink); transform: translate(-1px, -1px); } .tile .nic { width: 30px; height: 30px; }
+.todo li { display: flex; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line); align-items: flex-start; } .todo li:first-child { border-top: 0; padding-top: 0; } .todo li:last-child { padding-bottom: 0; }
+.frame { border: 1.5px solid var(--edge); border-radius: 14px; overflow: hidden; background: var(--base-200); } .frame.phone { width: 390px; margin: 0 auto; border-radius: 30px; border-width: 6px; }
+.frame-h { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.pub { position: sticky; top: 12px; z-index: 6; margin-bottom: 14px; display: flex; align-items: center; gap: 14px; background: var(--ink); color: var(--base-100); border-radius: 12px; padding: 12px 14px 12px 20px; } .pub .btn { color: var(--primary-content); }
+:root[data-theme="dark"] .pub { background: var(--raised); color: var(--ink); border: 1.5px solid var(--edge); }
+.ed { position: relative; } .ed > .pen { position: absolute; top: -13px; right: 14px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; background: var(--base-100); border: 1.5px solid var(--edge); border-radius: 99px; font-size: 12.5px; font-weight: 600; padding: 2px 11px; } .ed > .pen:hover { background: var(--tone-sky); }
+.portal .draft, .portal .ask li.draft, .portal .news > li.draft { border: 2px dashed var(--primary); border-radius: 12px; padding: 12px; margin: 8px -14px; background: color-mix(in oklab, var(--primary) 7%, var(--base-100)); } .draft + li { border-top: 0 !important; } .dp { background: var(--primary); color: var(--primary-content); border-color: var(--primary); }
+.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: start; } .lane { display: flex; flex-direction: column; gap: 12px; } .lane h2 { font-size: 16px; display: flex; gap: 8px; align-items: center; } .pc { padding: 15px 16px; display: flex; flex-direction: column; gap: 10px; text-align: left; width: 100%; } .pc:hover { box-shadow: 3px 3px 0 var(--shadow-ink); }
+.step { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 14px; padding: 20px; } .num { width: 32px; height: 32px; border-radius: 99px; border: 1.5px solid var(--edge); display: grid; place-items: center; font-weight: 800; } .opts { display: flex; flex-direction: column; } .opts > div { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); } .opts > div:first-child { border-top: 0; }
+
+/* dialogs */
+.veil { position: fixed; inset: 0; background: var(--veil); display: grid; place-items: center; padding: 20px; z-index: 50; } .dlg { background: var(--raised); border: 1.5px solid var(--edge); border-radius: 14px; box-shadow: 6px 6px 0 var(--shadow-ink); width: 100%; max-width: 560px; max-height: calc(100vh - 40px); overflow: auto; padding: 24px; display: flex; flex-direction: column; gap: 18px; } .dlg.w { max-width: 860px; } .dlg h2 { font-size: 21px; font-weight: 800; }
+.kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .kinds button { border: 1.5px solid var(--edge); border-radius: 10px; padding: 14px 10px; display: flex; flex-direction: column; align-items: center; gap: 9px; text-align: center; font-weight: 600; font-size: 14px; line-height: 1.3; background: var(--base-100); } .kinds button[aria-pressed="true"] { background: var(--sel-bg); color: var(--sel-fg); }
+.chk { display: grid; grid-template-columns: 22px 34px minmax(0, 1fr); gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); cursor: pointer; } .chk:first-child { border-top: 0; } .chk input { width: 20px; height: 20px; accent-color: var(--ink); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; } .toast { position: fixed; bottom: 26px; left: 50%; translate: -50% 0; background: var(--tone-sage); border: 1.5px solid var(--edge); border-radius: 8px; box-shadow: 4px 4px 0 var(--shadow-ink); padding: 11px 18px; font-weight: 600; z-index: 60; }
+@media (max-width: 620px) { .veil { padding: 0; place-items: end stretch; } .dlg { border-radius: 16px 16px 0 0; box-shadow: none; padding: 20px 16px 24px; } .two { grid-template-columns: 1fr; } }
+.demo { position: fixed; right: 14px; bottom: 14px; z-index: 40; background: var(--base-100); border: 1.5px solid var(--edge); border-radius: 10px; padding: 8px 10px; font-size: 12.5px; max-width: 250px; } .demo summary { cursor: pointer; font-weight: 700; } .demo button { display: block; padding: 3px 0; text-decoration: underline; } .shot .demo { display: none; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const I = {
+  today: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>', tasks: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/>', week: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>', time: '<path d="M9 3h6M12 3v3"/><circle cx="12" cy="14" r="7"/><path d="M12 14v-4"/>',
+  clients: '<circle cx="9" cy="9" r="3.5"/><path d="M3 19a6 6 0 0 1 12 0M16 5.5a3.5 3.5 0 0 1 0 7M18 19a6 6 0 0 0-2-4.5"/>', projects: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>', inbox: '<path d="M4 13 6.5 5h11L20 13v6H4v-6Z"/><path d="M4 13h5l1 2h4l1-2h5"/>', proposal: '<path d="M6 3h9l4 4v14H6V3Z"/><path d="M14 3v5h5M9 13l2 2 4-4"/>', chat: '<path d="M4 5h16v11H9l-5 4V5Z"/>', spark: '<path d="M11 4c.7 4.3 2.7 6.3 7 7-4.3.7-6.3 2.7-7 7-.7-4.3-2.7-6.3-7-7 4.3-.7 6.3-2.7 7-7Z"/><path d="M18.5 3v3M17 4.5h3"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', warn: '<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17v.5"/>', bell: '<path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20a2 2 0 0 0 4 0"/>', back: '<path d="M19 12H5M11 6l-6 6 6 6"/>', right: '<path d="m10 6 6 6-6 6"/>', download: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13 7 4 4"/>', check: '<path d="m5 12 5 5 9-10"/>', close: '<path d="M6 6l12 12M18 6 6 18"/>', help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 16.5v.5"/>',
+  upload: '<path d="M12 16V5M7 9l5-5 5 5M5 20h14"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>', home: '<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4v-9Z"/>', flag: '<path d="M6 21V4M6 5h11l-2 4 2 4H6"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>', out: '<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>', eye: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12Z"/><circle cx="12" cy="12" r="3"/>', photo: '<rect x="3.500" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.500"/><path d="m4 17 5-4 3 2.500 3.500-3.500 5 5"/>', mail: '<rect x="3.500" y="5.500" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/>', hand: '<path d="M8 12V5.500a1.500 1.500 0 0 1 3 0V11V4.500a1.500 1.500 0 0 1 3 0V11V6a1.500 1.500 0 0 1 3 0v8a6 6 0 0 1-6 6c-3 0-4.500-1.500-6-4l-1.500-2.500a1.500 1.500 0 0 1 2.500-1.500L8 14"/>', phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>', screen: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6"/>', clip: '<path d="m19 11-7.500 7.500a4 4 0 0 1-6-6L13 5a2.700 2.700 0 0 1 4 4l-7.500 7.500a1.300 1.300 0 0 1-2-2L14 8"/>',
+}
+const i = (n, s = 18) => `<svg class="i" aria-hidden="true" viewBox="0 0 24 24" width="${s}" height="${s}">${I[n]}</svg>`
+const mark = (s = 26) => `<svg aria-hidden="true" viewBox="16 16 96 96" width="${s}" height="${s}"><polygon fill="var(--m1)" points="16,39 32,39 44,69 56,39 72,39 84,69 96,39 112,39 92,89 76,89 64,59 52,89 36,89"/><polygon fill="var(--m2)" points="36,89 56,39 64,59 52,89"/><polygon fill="var(--m3)" points="56,39 74,44 84,69 76,89"/></svg>`
+const nord = (s = 28) => `<svg aria-hidden="true" viewBox="0 0 28 28" width="${s}" height="${s}"><rect x=".75" y=".75" width="26.500" height="26.500" rx="7" fill="var(--tone-teal)" stroke="var(--edge)" stroke-width="1.500"/><path d="M8 20V8l12 12V8" fill="none" stroke="var(--ink)" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round"/></svg>`
+const av = (n, tone, c = '') => `<span class="av ${tone} ${c}" aria-hidden="true">${n}</span>`
+const MARC = c => av('MV', 'teal', c), CARLA = c => av('CP', 'lilac', c), JORDI = c => av('JP', 'sand', c)
+
+/** The deliverable being reviewed: a drawn home page of a carpentry shop. */
+function site(v = 2, crop = false) {
+  const a = v === 2 ? { bg: '#f7f1e6', ink: '#3a2d22', acc: '#b5673a', wall: '#dfe5dc' } : { bg: '#ffffff', ink: '#2a2a2a', acc: '#7d7d7d', wall: '#e8e8e8' }
+  const table = (x, y, s, c) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="0" y="0" width="200" height="16" rx="4" fill="${c}"/><path d="M22 16 12 96M178 16l10 80" stroke="${c}" stroke-width="10" stroke-linecap="round"/></g>`
+  const chair = (x, y, s, c) => `<g transform="translate(${x} ${y}) scale(${s})" stroke="${c}" stroke-width="9" stroke-linecap="round" fill="none"><path d="M10 0v104M10 54h52v50M10 8h2"/><path d="M10 54h54" stroke-width="13"/></g>`
+  return `<svg viewBox="0 0 800 ${crop ? 560 : 1010}" preserveAspectRatio="xMidYMin slice" role="img" aria-label="Disseny de la portada, versió ${v}"><rect width="800" height="1010" fill="${a.bg}"/>
+  <g font-family="DM Sans, sans-serif" fill="${a.ink}"><text x="44" y="56" font-size="24" font-weight="800">Fusteria Pujol</text><g font-size="17" font-weight="500"><text x="462" y="55">Botiga</text><text x="550" y="55">A mida</text><text x="640" y="55">El taller</text></g></g>
+  <rect y="88" width="800" height="392" fill="${a.wall}"/><rect y="404" width="800" height="76" fill="${a.acc}" opacity=".28"/>${table(430, 290, 1.500, a.acc)}${chair(378, 300, 1.250, a.ink)}<g transform="translate(560 214)"><path d="M26 76h34l-5-46H31Z" fill="${a.ink}" opacity=".8"/><path d="M43 30C30 10 18 8 8 12M43 30C48 6 60 0 74 4M43 30V-6" stroke="#6f8a5f" stroke-width="7" fill="none" stroke-linecap="round"/></g>
+  <g font-family="DM Sans, sans-serif" fill="${a.ink}"><text x="44" y="190" font-size="46" font-weight="800">Mobles fets</text><text x="44" y="242" font-size="46" font-weight="800">a mà, a la Vall</text><text x="46" y="282" font-size="18">Des de 1968, amb fusta del país.</text></g><rect x="44" y="312" width="186" height="52" rx="8" fill="${a.acc}"/><text x="137" y="345" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="18" font-weight="700" fill="#fff">Mira la botiga</text>
+  <text x="44" y="548" font-family="DM Sans, sans-serif" font-size="28" font-weight="800" fill="${a.ink}">Els més buscats</text>
+  ${[['Taula Roure', '780 €'], ['Cadira Vall', '165 €'], ['Prestatge', '240 €']].map(([n, p], k) => `<g transform="translate(${44 + k * 244} 578)"><rect width="224" height="190" rx="12" fill="${a.wall}"/>${k === 0 ? table(36, 70, .76, a.acc) : k === 1 ? chair(82, 40, 1.050, a.acc) : `<g fill="${a.acc}"><rect x="42" y="50" width="140" height="10" rx="3"/><rect x="42" y="96" width="140" height="10" rx="3"/><rect x="42" y="142" width="140" height="10" rx="3"/></g><g fill="${a.ink}" opacity=".7"><rect x="60" y="66" width="12" height="30"/><rect x="76" y="70" width="12" height="26"/><rect x="130" y="112" width="26" height="30" rx="5"/></g>`}<g font-family="DM Sans, sans-serif" fill="${a.ink}"><text y="220" font-size="18" font-weight="700">${n}</text><text y="244" font-size="16">${p}</text></g></g>`).join('')}
+  <rect y="880" width="800" height="130" fill="${a.ink}"/><text x="44" y="952" font-family="DM Sans, sans-serif" font-size="20" font-weight="700" fill="${a.bg}">Vine al taller · Obert de dilluns a dissabte</text></svg>`
+}
+
+const q = new URLSearchParams(location.search)
+const flags = new Set((q.get('st') ?? '').split(',').filter(Boolean))
+const S = { s: q.get('s') ?? 'c-home', dlg: q.get('dlg'), approved: flags.has('approved'), changes: flags.has('changes'), asking: flags.has('asking'), photos: flags.has('photos'), published: flags.has('published'), phone: flags.has('phone'), open: flags.has('open'), kind: 0, askKind: 0, ver: 2, note: false, toast: '', show: { path: true, news: true, files: true, chat: true, links: true, who: true }, pick: [true, true, true] }
+document.documentElement.dataset.theme = q.get('theme') ?? 'light'
+if (q.get('shot')) document.body.classList.add('shot')
+if (q.get('flat')) document.body.classList.add('flat')
+
+/* ---------- the client's side ---------- */
+const TABS = [['c-home', 'Inici', 'home'], ['c-files', 'Fitxers', 'projects'], ['c-chat', 'Converses', 'chat']]
+const top_ = (cur, preview, quiet = S.s === 't-setup') => `<header class="p-top"><span class="brand">${nord()}Estudi Nord</span>
+  <nav class="p-tabs" aria-label="Portal">${TABS.map(([k, l]) => `<button ${preview ? 'tabindex="-1"' : `data-go="${k}"`} ${cur === k ? 'aria-current="page"' : ''}>${l}${k === 'c-chat' && !quiet ? '<span class="n">1</span>' : ''}</button>`).join('')}</nav><span class="grow"></span>
+  <button class="icb" aria-label="Avisos, 2 de nous">${i('bell', 20)}${quiet ? '' : '<span class="n" style="position:absolute;top:-1px;right:-2px">2</span>'}</button><span class="row who">${CARLA()}<span class="b" style="font-size:14px">Carla</span></span></header>`
+const bottom = cur => `<nav class="p-bottom" aria-label="Portal">${TABS.map(([k, l, ic]) => `<button data-go="${k}" ${cur === k ? 'aria-current="page"' : ''}>${i(ic, 21)}${l}${k === 'c-chat' ? '<span class="n">1</span>' : ''}</button>`).join('')}</nav>`
+const shell = (cur, body) => `<div class="full"><div class="portal">${top_(cur)}${body}${bottom(cur)}</div></div>`
+
+const STOPS = [['Idees i estructura', 'Fet el 4 de des.', 'done'], ['Disseny', 'Ara mateix', 'now'], ['Botiga en proves', '18 de gen.', ''], ['Web publicat', '5 de febr.', '']]
+const path = () => `<ol class="path">${STOPS.map(([t, d, c]) => `<li class="${c}"><span class="dot">${c === 'done' ? i('check', 16) : ''}</span><b>${t}</b><span class="meta">${d}</span></li>`).join('')}</ol>`
+
+function asks(team) {
+  if (S.s === 't-setup') return '<section class="card calm"><span class="tick">' + i('check', 22) + '</span><div><h2 class="h2">No et cal fer res</h2><p>T\'avisarem per correu quan et necessitem.</p></div></section>'
+  const go = s => (team ? 'tabindex="-1"' : s)
+  const list = []
+  if (!S.approved && !S.changes) list.push(`<li><span class="thumb">${site(2, true)}</span><div><p class="t">Mira el disseny de la portada i digue'ns si t'agrada</p><p class="meta muted">Versió 2 · abans de divendres 8 de gener</p></div><button class="btn pri" ${go('data-go="c-review"')}>Mira-ho i respon</button></li>`)
+  if (!S.photos) list.push(`<li><span class="thumb teal">${i('photo', 34)}</span><div><p class="t">Envia'ns fotos del taller</p><p class="meta muted">Unes 10. Fetes amb el mòbil ja van bé · abans del 12 de gener</p></div><button class="btn" ${go('data-dlg="photos"')}>${i('upload')}Puja les fotos</button></li>`)
+  const isNew = team && !S.published
+  if (isNew || (S.published && S.pick[2])) list.push(`<li class="${isNew ? 'draft' : ''}"><span class="thumb lilac">${i('edit', 32)}</span><div><p class="t">Explica'ns la història del taller</p><p class="meta muted">Quatre línies per a la pàgina «El taller»</p>${isNew ? `<span class="pill dp" style="margin-top:6px">Esborrany</span>` : ''}</div><button class="btn" ${go('')}>Escriu-ho</button></li>`)
+  if (!list.length) return `<section class="card calm"><span class="tick">${i('check', 22)}</span><div><h2 class="h2">No et cal fer res</h2><p>T'avisarem per correu quan et necessitem.</p></div></section>`
+  return `<section class="ask" aria-labelledby="h-ask"><h2 id="h-ask">Et toca a tu <span class="muted" style="font-weight:500">· ${list.length === 1 ? '1 cosa' : `${list.length} coses`}</span></h2><ul>${list.join('')}</ul></section>`
+}
+function news(team) {
+  const isNew = team && !S.published
+  const items = []
+  if (S.s === 't-setup') return '<li><span class="nic sky">' + i('flag') + '</span><div><p class="b">Benvinguda, Carla!</p><p>Aquí veuràs com avança el projecte i què necessitem de tu.</p><p class="meta muted">Marc · avui</p></div></li>'
+  if (isNew || (S.published && S.pick[1])) items.push(`<li class="${isNew ? 'draft' : ''}"><span class="nic sage">${i('chat')}</span><div><p class="b">El pagament ja funciona ${isNew ? '<span class="pill dp">Esborrany</span>' : ''}</p><p>A la botiga de proves ja es pot pagar amb targeta i amb Bizum.</p><p class="meta muted">Marc · avui</p></div></li>`)
+  if (S.approved) items.push(`<li><span class="nic sage">${i('check')}</span><div><p class="b">Has aprovat el disseny de la portada</p><p class="meta muted">Versió 2 · avui</p></div></li>`)
+  items.push(`<li><span class="nic sand">${i('photo')}</span><div><p class="b">Versió 2 de la portada</p><p>Hem fet servir els colors de la fusta i hem posat els mobles més venuts a dalt.</p><p class="meta muted">Marc · dimarts</p></div></li>`,
+    `<li><span class="nic sky">${i('flag')}</span><div><p class="b">Hem tancat l'estructura del web</p><p>Tindrà quatre pàgines: Inici, Botiga, A mida i El taller.</p><p class="meta muted">Marc · 4 de desembre</p></div></li>`)
+  return items.join('')
+}
+function projectHome(team) {
+  const pen = (label, dlg = 'edit') => (team ? `<button class="pen" data-dlg="${dlg}">${i('edit', 14)}${label}</button>` : '')
+  const say = S.published && S.pick[0] || team && !S.published ? 'Estem acabant el disseny. Quan ens donis el vist-i-plau, comencem a muntar la botiga.' : 'Estem fent el disseny de la portada i de la fitxa de producte.'
+  const show = S.show
+  return `<main class="p-main"><div><button class="muted row" style="gap:6px;font-weight:600;font-size:14px" ${team ? 'tabindex="-1"' : 'data-go="c-all"'}>${i('back', 15)}Els teus projectes</button><h1 class="p-h1">Web i botiga en línia</h1></div>
+  <div class="${team ? 'ed' : ''}">${asks(team)}</div>
+  ${show.path ? `<section class="card sec ${team ? 'ed' : ''}">${pen('Canvia el text')}<div class="say ${team && !S.published ? 'draft' : ''}">${MARC()}<div><p>${say}</p><p class="meta muted">Marc, d'Estudi Nord · avui ${team && !S.published ? '<span class="pill dp">Esborrany</span>' : ''}</p></div></div>${path()}</section>` : ''}
+  <div class="cols"><div class="stack">${show.news ? `<section class="card sec ${team ? 'ed' : ''}">${pen('Nova', 'news')}<h2>Novetats</h2><ul class="news">${news(team)}</ul></section>` : ''}</div>
+  <div class="stack">${show.who ? `<section class="card sec ${team ? 'ed' : ''}">${pen('Canvia')}<div class="row">${MARC('l')}<div><p class="b">Marc Vidal</p><p class="meta muted">Porta el teu projecte</p></div></div><button class="btn wide" style="margin-top:14px" ${team ? 'tabindex="-1"' : 'data-dlg="ask"'}>${i('chat')}Escriu-nos</button></section>` : ''}
+  ${show.links ? `<section class="card sec ${team ? 'ed' : ''}">${pen('Afegeix')}<h2 style="margin-bottom:6px">Enllaços</h2><a class="link-row">${i('screen')}<b class="grow">Botiga de proves</b>${i('out', 15)}</a><a class="link-row">${i('week')}<b class="grow">Reserva una trucada</b>${i('out', 15)}</a></section>` : ''}</div></div></main>`
+}
+const cHome = () => shell('c-home', projectHome(false))
+const cAll = () => `<div class="full"><div class="portal">${top_('').replace(/<nav class="p-tabs".*?<\/nav>/s, '')}<main class="p-main"><h1 class="p-h1">Hola, Carla</h1>${asks(false)}
+  <h2 class="h2">Els teus projectes</h2><div class="pcards">
+  <button class="card pcard" data-go="c-home"><span class="row"><b class="grow" style="font-size:18px">Web i botiga en línia</b><span class="pill sand">Et toca a tu</span></span><span class="mini" aria-hidden="true"><i class="d"></i><i class="c"></i><i></i><i></i></span><span><b>Disseny</b> <span class="muted">· després, botiga en proves el 18 de gener</span></span></button>
+  <button class="card pcard"><span class="row"><b class="grow" style="font-size:18px">Catàleg imprès 2027</b><span class="pill">Hi treballem</span></span><span class="mini" aria-hidden="true"><i class="d"></i><i class="d"></i><i class="c"></i></span><span><b>Impremta</b> <span class="muted">· el rebràs el 15 de gener</span></span></button></div>
+  <button class="btn ghost" style="align-self:flex-start">Projectes acabats (1)${i('right', 16)}</button></main></div></div>`
+
+function review() {
+  const decided = S.approved || S.changes
+  const buttons = `<button class="btn pri big" data-act="approve">${i('check', 20)}Aprova-la</button><button class="btn big" data-act="asking">${i('edit', 18)}Vull canvis</button>`
+  const side = decided
+    ? `<div class="card calm" style="flex-direction:column;align-items:flex-start;padding:20px"><span class="tick">${i(S.approved ? 'check' : 'chat', 22)}</span><div><h2 style="font-size:21px;font-weight:800">${S.approved ? 'Fet, l\'has aprovada' : 'Rebut, hi treballem'}</h2><p style="margin-top:6px">${S.approved ? 'En Marc ja ho sap. Ara comencem a muntar la botiga.' : 'En Marc ja té els teus comentaris. T\'avisarem quan hi hagi la versió 3.'}</p></div><button class="btn sm" data-act="undo">Canvia la resposta</button></div>
+       ${S.photos ? '' : `<button class="card pcard" style="padding:16px" data-dlg="photos"><span class="meta muted">Et queda 1 cosa</span><span class="row"><b class="grow">Envia'ns fotos del taller</b>${i('right')}</span></button>`}`
+    : S.asking
+      ? `<form class="choice" data-form="changes"><label class="field"><span style="font-size:19px;font-weight:800">Què hi canviaries?</span><textarea class="in" rows="5" placeholder="Per exemple: la foto de dalt, més clara"></textarea></label><button type="button" class="btn sm ghost" style="align-self:flex-start">${i('clip')}Adjunta un fitxer</button><button class="btn pri big">Envia els canvis</button><button type="button" class="btn ghost" data-act="cancel">Torna enrere</button></form>`
+      : `<div class="choice desk"><h2 style="font-size:21px;font-weight:800">Què et sembla?</h2>${buttons}<p class="meta muted">Queda amb el teu nom i la data. No és una signatura i pots canviar-ho després.</p></div>`
+  return `<div class="full"><div class="portal"><header class="p-top"><button class="btn ghost" style="padding:0 8px" data-go="c-home">${i('back')}Inici</button><b class="grow" style="font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Disseny de la portada</b><button class="btn sm">${i('download', 16)}Baixa'l</button></header>
+  <div class="rev"><div class="rev-stage"><div class="row" style="flex-wrap:wrap;max-width:760px;width:100%;margin:0 auto"><div class="seg" role="group" aria-label="Versió">${[2, 1].map(v => `<button aria-pressed="${S.ver === v}" data-ver="${v}">Versió ${v}${v === 2 ? ' · nova' : ''}</button>`).join('')}</div><span class="muted meta grow" style="min-width:220px">${S.ver === 2 ? 'Colors de fusta i els mobles més venuts, a dalt.' : 'La primera proposta, del 9 de desembre.'}</span></div><div class="rev-doc">${site(S.ver)}</div></div>
+  <aside class="rev-side">${side}<section><h2 class="h2" style="margin-bottom:14px">Comentaris</h2><div class="thread"><div class="bub me">${CARLA('s')}<div><p>Podem posar els mobles més venuts a dalt?</p><p class="meta muted">9 de des.</p></div></div><div class="bub">${MARC('s')}<div><p>I tant! Ja ho tens a la versió 2.</p><p class="meta muted">Marc · dimarts</p></div></div></div><div class="row" style="margin-top:16px"><input class="in" placeholder="Escriu un comentari" aria-label="Escriu un comentari"><button class="btn">Envia</button></div></section></aside></div>
+  ${decided || S.asking ? '' : `<div class="decide">${buttons}</div>`}</div></div>`
+}
+function files() {
+  const mine = [['Logo.pdf', '2,1 MB · 2 de des.', 'proposal', 'sand'], ['Llista de preus.xlsx', '48 KB · 3 de des.', 'tasks', 'sage'], ...(S.photos ? [['Fotos del taller', '10 fotos · avui', 'photo', 'teal']] : [])]
+  return shell('c-files', `<main class="p-main"><h1 class="p-h1">Fitxers</h1><section class="stack" style="gap:14px"><h2 class="h2">D'Estudi Nord per a tu</h2><div class="files">
+  <button class="card file" data-go="c-review"><span class="pic">${site(2, true)}</span><span class="tx"><b>Disseny de la portada</b><span class="meta muted">Versió 2 · dimarts</span>${S.approved ? `<span class="pill sage">${i('check', 13)}Aprovada</span>` : '<span class="pill sand">Et toca a tu</span>'}</span></button>
+  <button class="card file"><span class="pic sky" style="place-items:center">${`<svg viewBox="0 0 216 132"><g fill="none" stroke="var(--ink)" stroke-width="2"><rect x="83" y="22" width="50" height="24" rx="5"/><path d="M108 46v18M36 82V64h144v18M84 82V64M132 82V64"/><rect x="14" y="82" width="44" height="24" rx="5"/><rect x="62" y="82" width="44" height="24" rx="5"/><rect x="110" y="82" width="44" height="24" rx="5"/><rect x="158" y="82" width="44" height="24" rx="5"/></g></svg>`}</span><span class="tx"><b>Estructura del web</b><span class="meta muted">Versió 1 · 4 de des.</span><span class="pill sage">${i('check', 13)}Aprovada</span></span></button></div></section>
+  <section class="stack" style="gap:14px"><h2 class="h2">Els que ens has enviat</h2><div class="drop"><span class="nic teal" style="width:44px;height:44px">${i('upload', 22)}</span><span><b>Arrossega fitxers aquí</b><br><span class="meta muted">Fotos, PDF, Word o Excel, fins a 50 MB</span></span><button class="btn" data-dlg="photos">Tria'ls</button></div><div class="card" style="padding:4px 20px">${mine.map(([n, m, ic, t]) => `<div class="link-row"><span class="nic ${t}">${i(ic)}</span><span class="grow"><b>${n}</b><br><span class="meta muted" style="font-weight:400">${m}</span></span><span class="pill sage">${i('check', 13)}Rebut</span></div>`).join('')}</div></section></main>`)
+}
+const chat = () => shell('c-chat', `<main class="p-main"><div class="row"><h1 class="p-h1 grow">Converses</h1><button class="btn pri" data-dlg="ask">${i('plus')}Escriu-nos</button></div><div class="card conv ${S.open ? 'open' : ''}"><div class="conv-list">
+  <button aria-current="true" data-act="open"><span class="row"><b class="grow">Podem cobrar amb Bizum?</b><span class="n">1</span></span><span class="muted meta">Marc: Sí, ja hi és. Prova-ho a…</span><span class="pill sky">T'hem respost</span></button>
+  <button><b>Disseny de la portada</b><span class="muted meta">Marc: I tant! Ja ho tens a la…</span><span class="pill">Sobre un fitxer</span></button><button><b>Canviar el telèfon del peu</b><span class="muted meta">Anna: Canviat.</span><span class="pill sage">${i('check', 13)}Resolt</span></button></div>
+  <div class="conv-th"><div class="row" style="padding:16px 20px;border-bottom:1px solid var(--line)"><button class="icb phone-back" data-act="close" aria-label="Torna a les converses" style="${S.open ? '' : 'display:none'}">${i('back')}</button><h2 class="h2 grow">Podem cobrar amb Bizum?</h2></div><div class="thread" style="padding:20px;flex:1"><div class="bub me">${CARLA('s')}<div><p>Molts clients ens ho demanen a la botiga. Es pot posar al web?</p><p class="meta muted">Ahir, 18:20</p></div></div><div class="bub">${MARC('s')}<div><p>Sí, ja hi és. Prova-ho a la botiga de proves i digue'ns què tal.</p><p class="meta muted">Marc · avui, 9:05</p></div></div></div><div class="compose"><button class="icb" aria-label="Adjunta un fitxer">${i('clip')}</button><textarea class="in" placeholder="Respon" aria-label="Respon"></textarea><button class="btn pri">Envia</button></div></div></div></main>`)
+
+/* ---------- the team's side ---------- */
+const NAV = [['Dia a dia'], ['today', 'Avui'], ['tasks', 'Tasques'], ['week', 'Planificació'], ['time', 'Temps'], ['Projectes i clients'], ['clients', 'Clients'], ['projects', 'Projectes', 't-portal'], ['eye', 'Portals', 't-all', 2], ['proposal', 'Propostes'], ['chat', 'Converses']]
+const app = (cur, body) => `<div class="app"><aside class="side"><span class="brand">${mark()}Whitespring</span>${NAV.map(([ic, l, go, n]) => (l ? `<button class="nav" ${go ? `data-go="${go}"` : ''} ${cur === l ? 'aria-current="page"' : ''}>${i(ic)}${l}${n ? `<span class="n">${n}</span>` : ''}</button>` : `<small>${ic}</small>`)).join('')}</aside><main class="t-main">${body}</main></div>`
+const head = () => `<div class="row"><div class="grow"><p class="meta muted row" style="gap:6px">${i('back', 15)}Projectes</p><h1 style="font-size:28px;font-weight:800">Web i botiga en línia</h1></div><span class="muted">Fusteria Pujol</span><span class="pill sage">Actiu</span></div><nav class="t-tabs">${['Tasques', 'Fites', 'Portal del client', 'Seguiment', 'Configuració'].map(x => `<button ${x === 'Portal del client' ? 'aria-current="page"' : ''}>${x}</button>`).join('')}</nav>`
+const ADD = [['chat', 'Novetat', 'sage', 'news'], ['photo', 'Lliurament', 'sand', 'deliver'], ['hand', 'Petició', 'lilac', 'request'], ['flag', 'Fita', 'sky', 'mile'], ['link', 'Enllaç', 'teal', 'link'], ['user', 'Contacte', 'rose', 'edit']]
+const preview = () => `<div class="frame ${S.phone ? 'phone' : ''}"><div class="portal">${top_('c-home', true)}${projectHome(true)}${S.phone ? bottom('c-home') : ''}</div></div>`
+const portal = () => app('Projectes', `${head()}
+  <div class="card bar"><span class="pill sage">${i('eye', 14)}Obert</span><span class="row" style="gap:8px"><span class="avs">${CARLA('s')}${JORDI('s')}</span><span>Hi entren <b>Carla</b> i <b>Jordi</b></span></span><button class="btn sm ghost">${i('plus', 16)}Convida</button><span class="grow"></span><span class="meta muted row" style="gap:6px">${i('lock', 15)}Mai hi surten tasques, hores ni imports</span></div>
+  <div class="work"><div class="stack" style="gap:18px"><section class="card panel"><h2>Què hi vols posar?</h2><div class="tiles">${ADD.map(([ic, l, t, d]) => `<button class="tile" data-dlg="${d}"><span class="nic ${t}">${i(ic, 17)}</span>${l}</button>`).join('')}</div><button class="btn sm ghost wide" style="margin-top:8px" data-dlg="agent">${i('spark', 16)}Fes-me un esborrany de novetat</button></section>
+  <section class="card panel"><h2 class="row">Ens toca <span class="n">2</span></h2><ul class="todo"><li><span class="nic sky">${i('chat', 17)}</span><div class="grow"><p class="b">Pregunta de la Carla</p><p class="meta muted">«Es pot canviar l'ordre del menú?» · fa 2 h</p><button class="btn sm" style="margin-top:8px" data-dlg="reply">Respon</button></div></li><li><span class="nic sand">${i('projects', 17)}</span><div class="grow"><p class="b">Fitxer nou: Logo.pdf</p><p class="meta muted">Carla · ahir</p><button class="btn sm" style="margin-top:8px">Mira'l</button></div></li></ul></section>
+  <section class="card panel"><h2>Esperem la Carla</h2><ul class="todo"><li><div class="grow"><p class="b">Vist-i-plau de la portada</p><p class="meta muted">Fins divendres 8 · fa 2 dies</p></div><button class="btn sm">Recorda-li-ho</button></li><li><div class="grow"><p class="b">Fotos del taller</p><p class="meta muted">Fins al 12 de gener</p></div></li></ul></section></div>
+  <div><div class="frame-h"><h2 class="grow" style="font-size:16px">Així ho veu la Carla</h2><div class="seg" role="group" aria-label="Mida"><button aria-pressed="${!S.phone}" data-act="desk">${i('screen', 16)}Ordinador</button><button aria-pressed="${S.phone}" data-act="phone">${i('phone', 16)}Mòbil</button></div></div>${S.published ? '' : `<div class="pub"><span class="grow"><b>3 canvis preparats.</b> La Carla encara no els veu.</span><button class="btn pri" data-dlg="publish">Revisa i publica</button></div>`}${preview()}</div></div>`)
+const OPTS = [['path', 'flag', 'sky', 'El camí del projecte', 'Les fites, i on som ara'], ['news', 'chat', 'sage', 'Novetats', 'El que expliques cada setmana'], ['who', 'user', 'lilac', 'Persona de contacte', 'Qui porta el projecte'], ['links', 'link', 'teal', 'Enllaços', 'Web de proves, reserva de trucada…']]
+const setup = () => app('Projectes', `${head()}<div><h2 style="font-size:22px;font-weight:800">Prepara el portal de la Fusteria Pujol</h2><p class="muted">Tres passos. Ningú hi entra fins que l'obres.</p></div><div class="work" style="grid-template-columns:420px minmax(0,1fr)"><div class="stack" style="gap:16px">
+  <section class="card step"><span class="num sage">1</span><div class="stack" style="gap:10px"><h3 style="font-size:17px">Què esteu fent, en una frase</h3><textarea class="in" aria-label="Què esteu fent">Estem fent el disseny de la portada i de la fitxa de producte.</textarea></div></section>
+  <section class="card step"><span class="num sky">2</span><div><h3 style="font-size:17px;margin-bottom:6px">Què hi surt</h3><div class="opts">${OPTS.map(([k, ic, t, l, m]) => `<div><span class="nic ${t}">${i(ic, 17)}</span><span class="grow"><b>${l}</b><br><span class="meta muted">${m}</span></span><button class="sw" role="switch" aria-checked="${S.show[k]}" aria-label="${l}" data-sw="${k}"></button></div>`).join('')}</div><p class="meta muted" style="margin-top:8px">Els fitxers, les converses i el que li demanes hi són sempre.</p></div></section>
+  <section class="card step"><span class="num sand">3</span><div class="stack" style="gap:10px"><h3 style="font-size:17px">Qui hi entra</h3><div class="row">${CARLA('s')}<span class="grow">carla@fusteriapujol.test</span><button class="icb" aria-label="Treu la Carla">${i('close', 16)}</button></div><input class="in" placeholder="Afegeix un correu" aria-label="Afegeix un correu"></div></section>
+  <button class="btn pri big wide" data-go="t-portal">Obre el portal i convida la Carla</button></div><div><h2 style="font-size:16px;margin:0 0 12px">Així ho veurà la Carla</h2><div class="frame" style="max-height:900px"><div class="portal">${top_('c-home', true)}${projectHome(false)}</div></div></div></div>`)
+const card = (c, tone, p, what, when, go) => `<button class="card pc" ${go ? 'data-go="t-portal"' : ''}><span class="row"><span class="av s ${tone}">${c.split(' ').map(x => x[0]).join('').slice(0, 2)}</span><span class="grow"><b>${p}</b><br><span class="meta muted">${c}</span></span></span><span>${what}</span><span class="meta muted">${when}</span></button>`
+const all = () => app('Portals', `<div class="row"><h1 class="grow" style="font-size:28px;font-weight:800">Portals dels clients</h1><button class="btn" data-go="t-setup">${i('plus')}Prepara un portal</button></div><div class="board">
+  <section class="lane"><h2><span class="nic rose">${i('inbox', 17)}</span>Ens toca <span class="n">2</span></h2>${card('Fusteria Pujol', 'lilac', 'Web i botiga en línia', 'La Carla pregunta per l\'ordre del menú', 'Fa 2 h', 1)}${card('Vall Fosca', 'teal', 'App de reserves', 'Volen canvis al flux de reserva', 'Ahir')}</section>
+  <section class="lane"><h2><span class="nic sand">${i('time', 17)}</span>Esperem el client</h2>${card('Fusteria Pujol', 'lilac', 'Catàleg imprès 2027', 'Vist-i-plau de la coberta', 'Fa 6 dies · recorda-li-ho')}${card('Els Pins', 'sky', 'Pla de formació', 'Llista d\'assistents', 'Fins dilluns')}</section>
+  <section class="lane"><h2><span class="nic sage">${i('check', 17)}</span>Tot al dia</h2>${card('Vall Fosca', 'teal', 'Manteniment web', 'Última novetat: còpies revisades', 'Fa 4 dies')}${card('Cal Ros', 'rose', 'Carta digital', 'Res de nou des de fa 3 setmanes', 'Explica\'ls com va')}</section></div><section class="card panel row" style="flex-wrap:wrap;gap:10px 14px"><span class="grow"><b>2 projectes encara no tenen portal</b><br><span class="muted meta">Identitat de Cal Ros · Botiga de l'Hort</span></span><button class="btn sm" data-go="t-setup">Prepara'n un</button></section>`)
+
+/* ---------- dialogs ---------- */
+const dlg = (title, body, w = '') => `<div class="veil" data-veil><div class="dlg ${w}" role="dialog" aria-modal="true" aria-label="${title}"><div class="row"><h2 class="grow">${title}</h2><button class="icb" data-act="x" aria-label="Tanca">${i('close')}</button></div>${body}</div></div>`
+const kinds = (list, cur, key) => `<div class="kinds" role="group">${list.map(([ic, l], k) => `<button type="button" aria-pressed="${cur === k}" data-kind="${key}:${k}">${i(ic, 24)}${l}</button>`).join('')}</div>`
+const D = {
+  ask: () => dlg('Escriu-nos', `${kinds([['help', 'Tinc un dubte'], ['edit', 'Vull canviar una cosa'], ['warn', 'Alguna cosa no va']], S.kind, 'kind')}<label class="field"><span>Explica'ns-ho</span><textarea class="in" rows="5" placeholder="${['Què vols saber?', 'Què canviaries, i on?', 'Què passa, i què feies quan ha passat?'][S.kind]}"></textarea></label><div class="row"><button class="btn ghost" style="padding:0 8px">${i('clip')}Adjunta</button><span class="grow"></span><button class="btn pri big" data-act="sent">Envia</button></div><p class="meta muted">T'arriba la resposta aquí i per correu.</p>`),
+  photos: () => dlg('Envia\'ns fotos del taller', `<p>Unes 10. Fetes amb el mòbil ja van bé.</p><div class="drop" style="flex-direction:column;padding:34px 20px;text-align:center"><span class="nic teal" style="width:56px;height:56px">${i('photo', 28)}</span><b>Arrossega-les aquí</b><button class="btn">Tria-les del dispositiu</button></div><button class="btn pri big" data-act="photos">Envia les fotos</button>`),
+  publish: () => dlg('Publica 3 canvis', `<div>${[['chat', 'sky', 'Com va el projecte', 'Estem acabant el disseny. Quan ens donis…'], ['chat', 'sage', 'Novetat', 'El pagament ja funciona'], ['hand', 'lilac', 'Petició', 'Explica\'ns la història del taller']].map(([ic, t, k, x], n) => `<label class="chk"><input type="checkbox" data-pick="${n}" ${S.pick[n] ? 'checked' : ''}><span class="nic ${t}">${i(ic, 17)}</span><span><b>${k}</b><br><span class="muted">${x}</span></span></label>`).join('')}</div><div class="card" style="background:var(--base-200);padding:14px 16px;display:flex;gap:12px">${i('mail', 20)}<span><b>Carla i Jordi rebran un sol correu</b><br><span class="muted">«Tens novetats de Web i botiga en línia»</span></span></div><div class="row"><span class="grow"></span><button class="btn ghost" data-act="x">Encara no</button><button class="btn pri big" data-act="publish">Publica ${S.pick.filter(Boolean).length === 1 ? '1 canvi' : `${S.pick.filter(Boolean).length} canvis`}</button></div>`),
+  request: () => dlg('Demana una cosa a la Carla', `<div class="two"><div class="stack" style="gap:16px">${kinds([['photo', 'Fitxers'], ['edit', 'Un text'], ['help', 'Una resposta']], S.askKind, 'askKind')}<label class="field"><span>Què necessites?</span><input class="in" value="${['Envia\'ns fotos del taller', 'Explica\'ns la història del taller', 'Quins dies obriu per Nadal?'][S.askKind]}"></label><label class="field"><span>Un detall que l'ajudi</span><input class="in" value="${['Unes 10. Fetes amb el mòbil ja van bé', 'Quatre línies per a la pàgina «El taller»', 'Ho posarem al peu del web'][S.askKind]}"></label><label class="field"><span>Per a quan?</span><input class="in" type="date" value="2027-01-12"></label></div><div><p class="b" style="font-size:14px;margin-bottom:8px">Així ho veurà</p><div class="portal" style="border-radius:12px"><section class="ask" style="padding:14px 16px"><h2 style="font-size:16px">Et toca a tu</h2><div style="display:flex;flex-direction:column;gap:10px;padding-top:12px"><span class="thumb ${['teal', 'lilac', 'sky'][S.askKind]}">${i(['photo', 'edit', 'help'][S.askKind], 32)}</span><b style="font-size:16px">${['Envia\'ns fotos del taller', 'Explica\'ns la història del taller', 'Quins dies obriu per Nadal?'][S.askKind]}</b><span class="meta muted">${['Unes 10. Fetes amb el mòbil ja van bé', 'Quatre línies per a la pàgina «El taller»', 'Ho posarem al peu del web'][S.askKind]} · abans del 12 de gener</span><span class="btn">${['Puja les fotos', 'Escriu-ho', 'Respon'][S.askKind]}</span></div></section></div></div></div><div class="row"><span class="grow"></span><button class="btn ghost" data-act="x">Cancel·la</button><button class="btn pri" data-act="x">Afegeix-ho als canvis</button></div>`, 'w'),
+  reply: () => dlg('Es pot canviar l\'ordre del menú?', `<div class="thread"><div class="bub">${CARLA('s')}<div><p>Voldríem que «A mida» sortís abans que «Botiga».</p><p class="meta muted">Carla · fa 2 h</p></div></div><div class="bub me int">${av('AS', 'rose', 's')}<div><p>És un canvi de cinc minuts, el faig jo.</p><p class="meta muted">Anna · només l'equip</p></div></div></div><div class="card" style="overflow:hidden"><div class="seg" style="border:0;border-bottom:1.5px solid var(--edge);border-radius:0;display:flex"><button aria-pressed="${!S.note}" data-act="toClient">${i('mail', 16)}Respon a la Carla</button><button aria-pressed="${S.note}" data-act="toTeam">${i('lock', 16)}Nota per a l'equip</button></div><textarea class="in" style="border:0;border-radius:0;${S.note ? 'background:color-mix(in oklab, var(--tone-lilac) 40%, var(--base-100))' : ''}" placeholder="${S.note ? 'La Carla no ho veurà' : 'Li arribarà al portal i per correu'}" aria-label="Resposta"></textarea></div><div class="row"><button class="btn">${i('tasks')}Fes-ne una tasca</button><span class="grow"></span><button class="btn pri" data-act="x">${S.note ? 'Desa la nota' : 'Envia a la Carla'}</button></div>`),
+}
+D.news = () => dlg('Explica com va', `<label class="field"><span>Títol</span><input class="in" value="El pagament ja funciona"></label><label class="field"><span>Què ha passat?</span><textarea class="in" rows="4">A la botiga de proves ja es pot pagar amb targeta i amb Bizum.</textarea></label><div class="row"><button class="btn ghost" style="padding:0 8px">${i('photo')}Afegeix una imatge</button><span class="grow"></span><button class="btn pri" data-act="x">Afegeix-ho als canvis</button></div>`)
+D.edit = () => dlg('Com va el projecte', `<label class="field"><span>En una o dues frases</span><textarea class="in" rows="3">Estem acabant el disseny. Quan ens donis el vist-i-plau, comencem a muntar la botiga.</textarea></label><div class="row"><span class="grow"></span><button class="btn pri" data-act="x">Afegeix-ho als canvis</button></div>`)
+
+D.deliver = () => dlg('Lliura una cosa', `<div class="drop"><span class="nic sand" style="width:44px;height:44px">${i('upload', 22)}</span><span><b>Arrossega el fitxer aquí</b><br><span class="meta muted">o enganxa un enllaç: Figma, vídeo, web de proves</span></span><button class="btn">Tria'l</button></div><label class="field"><span>Nom</span><input class="in" value="Fitxa de producte"></label><label class="field"><span>En què s'ha de fixar?</span><textarea class="in" rows="2" placeholder="Per exemple: mira si el preu es veu prou"></textarea></label><div class="row"><button class="sw" role="switch" aria-checked="true" aria-label="Demana-li el vist-i-plau"></button><span class="grow"><b>Demana-li el vist-i-plau</b><br><span class="meta muted">Li sortirà a «Et toca a tu»</span></span><input class="in" type="date" value="2027-01-15" style="width:auto" aria-label="Per a quan"></div><div class="row"><span class="grow"></span><button class="btn ghost" data-act="x">Cancel·la</button><button class="btn pri" data-act="x">Afegeix-ho als canvis</button></div>`)
+D.mile = () => dlg('Ensenya una fita', `<p>Ja són al projecte. Tria quines veu la Carla al camí.</p><div>${STOPS.map(([t, d]) => `<label class="chk" style="grid-template-columns:22px minmax(0,1fr) auto"><input type="checkbox" checked><b>${t}</b><span class="muted meta">${d}</span></label>`).join('')}</div><div class="row"><button class="btn ghost" style="padding:0 8px">${i('plus')}Fita nova</button><span class="grow"></span><button class="btn pri" data-act="x">Afegeix-ho als canvis</button></div>`)
+D.link = () => dlg('Afegeix un enllaç', `<label class="field"><span>Adreça</span><input class="in" value="https://proves.fusteriapujol.test"></label><label class="field"><span>Com li direm</span><input class="in" value="Botiga de proves"></label><div class="row"><span class="grow"></span><button class="btn pri" data-act="x">Afegeix-ho als canvis</button></div>`)
+D.agent = () => dlg('Esborrany de novetat', `<p class="muted">Fet amb les tasques acabades i les fites d'aquesta setmana. Llegeix-lo abans d'afegir-lo.</p><textarea class="in" rows="5" aria-label="Esborrany">Aquesta setmana hem acabat la versió 2 de la portada i el pagament de la botiga de proves. La setmana vinent farem la fitxa de producte.</textarea><div class="row"><span class="grow"></span><button class="btn ghost" data-act="x">Descarta'l</button><button class="btn pri" data-act="x">Afegeix-ho als canvis</button></div>`)
+
+const SCREENS = { 'c-all': ['Client · tots els projectes', cAll], 'c-home': ['Client · inici del projecte', cHome], 'c-review': ['Client · revisar', review], 'c-files': ['Client · fitxers', files], 'c-chat': ['Client · converses', chat], 't-all': ['Equip · tots els portals', all], 't-setup': ['Equip · preparar', setup], 't-portal': ['Equip · portal del projecte', portal] }
+const demo = () => `<details class="demo"><summary>Maqueta: pantalles</summary>${Object.entries(SCREENS).map(([k, [l]]) => `<button data-go="${k}">${l}</button>`).join('')}<button data-act="theme">Clar / fosc</button></details>`
+function render() {
+  document.getElementById('root').innerHTML = SCREENS[S.s][1]() + (S.dlg && D[S.dlg] ? D[S.dlg]() : '') + (S.toast ? `<div class="toast" role="status">${S.toast}</div>` : '') + demo()
+}
+const say = (m) => { S.toast = m; setTimeout(() => { S.toast = ''; render() }, 2600) }
+const ACT = {
+  approve() { S.approved = true; S.changes = S.asking = false }, asking() { S.asking = true }, cancel() { S.asking = false }, undo() { S.approved = S.changes = false }, photos() { S.photos = true; S.dlg = null; say('Fotos enviades. Gràcies!') }, sent() { S.dlg = null; say('Enviat. Et respondrem aquí i per correu.') },
+  publish() { S.published = true; S.dlg = null; say('Publicat. La Carla ja ho veu.') }, x() { S.dlg = null }, phone() { S.phone = true }, desk() { S.phone = false }, open() { S.open = true }, close() { S.open = false }, toClient() { S.note = false }, toTeam() { S.note = true }, theme() { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark' },
+}
+document.addEventListener('click', (e) => {
+  if (e.target.matches('[data-veil]')) { S.dlg = null; return render() }
+  const b = e.target.closest('[data-go],[data-act],[data-dlg],[data-sw],[data-ver],[data-kind]'); if (!b) return
+  const d = b.dataset
+  if (d.go) { S.s = d.go; S.dlg = null; scrollTo(0, 0) } else if (d.act) ACT[d.act]?.(); else if (d.dlg) S.dlg = d.dlg; else if (d.sw) S.show[d.sw] = !S.show[d.sw]; else if (d.ver) S.ver = +d.ver; else if (d.kind) { const [k, v] = d.kind.split(':'); S[k] = +v }
+  render()
+})
+document.addEventListener('change', (e) => { if (e.target.dataset.pick) { S.pick[+e.target.dataset.pick] = e.target.checked; render() } })
+document.addEventListener('submit', (e) => { e.preventDefault(); if (e.target.dataset.form === 'changes') { S.changes = true; S.asking = false; render() } })
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.dlg) { S.dlg = null; render() } })
+render()
+</script>
+</body>
+</html>

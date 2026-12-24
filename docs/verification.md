@@ -2,6 +2,21 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.48.0 — el portal de client, refet (2026-12-24)
+
+| Àmbit | Verificació | Resultat |
+|---|---|---|
+| Publicar, versions, peticions, converses, pausa, accessos i avisos | `tests/portal-*.test.ts`; detall a [la secció de sota](#v0480--el-portal-quan-les-coses-canvien-a-sota-2026-12-24) | En verd |
+| Bateria i build | `bun run test` (1.754 proves, 2 omeses; una de comptabilitat falla molt de tant en tant perquè busca «300» en un text amb identificadors aleatoris, i repetida passa), `bun run typecheck`, `bun run build`, `bun run check:docs` | En verd |
+| e2e completa | `ed25849b`, totes les pantalles en clar i fosc, escriptori i mòbil: 1.572 en verd, 51 omeses, cap error. Després de les últimes correccions i d'ajuntar-hi la v0.47.2, només portal, clients, lliurables i landing: 282 en verd | En verd |
+| Migracions 0064–0072 | Aplicades sobre dades fictícies amb el format de la v0.47.0: el que el client veia continua visible | Comprovat |
+| Seguretat i codi | Tres rondes de revisió independent ([1](../product/v0.48.0/judge/01-security-code/astra.md), [2](../product/v0.48.0/judge/02-security-code/astra.md), [3](../product/v0.48.0/judge/04-security-code/astra.md)). L'última demanava dues correccions abans de publicar: fetes, amb prova. No hi ha hagut una quarta ronda que ho confirmi | Corregit |
+| Interfície | Una ronda sobre l'app de debò ([informe](../product/v0.48.0/judge/03-ui-real-app/astra.md)): client 8,3–9,0; equip 7,6–8,4. Les 13 troballes corregides després, sense tornar a puntuar | Corregit |
+
+**Queda per fer o provar:** un iPhone real amb Safari, el correu de debò (producció no té SMTP) i el punt 20 del
+[backlog](../product/backlog.md).
+
+
 ## v0.47.2 — el tema fosc en lila (publicada 2026-12-24)
 
 | Àmbit | Verificació | Resultat |
@@ -1325,3 +1340,28 @@ Actualització: aquestes especificacions s'han executat després amb build de pr
 `bun run typecheck`: net.
 
 **No verificat:** zoom/reflow al 200 %, contrast mesurat amb la marca efectiva de la instal·lació, focus sota les barres fixes amb tacte real.
+
+## v0.48.0 — el portal quan les coses canvien a sota (2026-12-24)
+
+| Comportament | Prova |
+|---|---|
+| Client fix en un projecte amb portal; títols neutres; res retirat torna; fitxers vistos = fitxers enviats; avisos i correus segons l'accés d'ara (i files antigues amb projecte); cap fitxer perdut si falla un avís; escriptures comprovades en desar-se; sense bloqueigs creuats | `tests/portal-safety.test.ts` |
+| Títols neutres també en reobrir; arxiu recuperat entrega el que esperava; invitació que ja no val no s'envia; abast reduït sense perdre projectes amagats; comptadors de la fitxa per projecte | `tests/portal-access.test.ts` (G1, G3, G5, G6, G10) |
+| Text enviat = text vist; creació repetida d'una petició descartada; descartar mou la versió del projecte; «No cal resposta» només avança; número de la versió que es prepara; límit de 50 per publicació | `tests/portal-{asks,integrity,team,versions,publications}.test.ts` (G2, G9, G4, G7, G8, G11) |
+
+Les pantalles que hi canvien (diàleg de resposta, comptador de converses, enllaç d'una sol·licitud i la nota del client fix) no tenen prova automàtica.
+
+### Revisió de la interfície construïda
+
+| Comportament | Prova |
+|---|---|
+| U1: les marques de la revisió es conserven en editar i cancel·lar; una revisió nova només marca el teu únic esborrany | `tests/portal-drafts.test.ts` |
+| H2: un esborrany canviat o substituït per algú altre perd la marca i s'anomena | `tests/portal-drafts.test.ts` |
+| H1, H3, H7, H9: decisions només del client d'ara; resposta mentre s'arxiva el fitxer; aprovació retirada a la llista; revisió buida refusada | `tests/portal-{safety,access,conversations,asks}.test.ts` |
+| U2: al mòbil (390 i 320 px), tabulant per la pestanya Portal res enfocat queda sota les barres | `e2e/client-portal.spec.ts` |
+| U3: la llista de converses diu la decisió més recent | `tests/portal-conversations.test.ts › U3` |
+| U9: fitxers amb el mateix nom i minut es diuen diferent | `tests/sent-times.test.ts` |
+| U13: la revisió ensenya la novetat tal com la llegirà el client; l'avís d'una sol·licitud sense títol diu el projecte | `tests/portal-publications.test.ts › U13`, `tests/portal-safety.test.ts › U13` |
+
+U4–U8 i U10–U12 (error en els fitxers finals, mostra sense accés, marques de l'equip al mòbil, missatges sobre diàlegs, rebut,
+cursor, pestanya a la vista i objectius de 44 px) s'han comprovat al navegador i no tenen prova automàtica.

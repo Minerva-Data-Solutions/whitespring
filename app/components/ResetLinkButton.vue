@@ -16,10 +16,10 @@ async function copy() {
 
 <template>
   <span class="inline-flex flex-col gap-1">
-    <button type="button" class="btn btn-ghost btn-sm" :aria-label="`${t('reset.link')}: ${name}`" @click="generate">{{ t('reset.link') }}</button>
+    <button type="button" class="btn btn-ghost btn-sm self-start pointer-coarse:h-11" :aria-label="`${t('reset.link')}: ${name}`" @click="generate">{{ t('reset.link') }}</button>
     <span v-if="url" class="flex gap-1 items-center">
-      <input :value="url" readonly class="input input-sm w-56 font-mono" :aria-label="t('reset.link')">
-      <button type="button" class="btn btn-sm" @click="copy">{{ t('common.copy') }}</button>
+      <input :value="url" readonly class="input input-sm w-56 min-w-0 font-mono pointer-coarse:h-11" :aria-label="t('reset.link')">
+      <button type="button" class="btn btn-sm pointer-coarse:h-11" @click="copy">{{ t('common.copy') }}</button>
     </span>
   </span>
 </template>

@@ -16,6 +16,13 @@ const ErrorBody = z.object({
 
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorBody } } })
 
+function requestContent(body: z.ZodType, multipart: Contract['multipart']) {
+  if (!multipart) return { 'application/json': { schema: body } }
+  if (multipart === true) return { 'multipart/form-data': { schema: body } }
+  const withFile = (body as z.ZodObject).extend({ file: z.string().meta({ format: 'binary' }).optional() })
+  return { 'application/json': { schema: body }, 'multipart/form-data': { schema: withFile } }
+}
+
 function operation(name: string, c: Contract): ZodOpenApiOperationObject {
   const codes = [
     ...(c.body || c.query || c.params ? ['validation_error'] : []),
@@ -49,7 +56,7 @@ function operation(name: string, c: Contract): ZodOpenApiOperationObject {
       ...(c.query ? { query: c.query } : {}),
       ...(c.idempotencyKey ? { header: z.object({ 'idempotency-key': z.string().max(200).optional() }) } : {}),
     },
-    ...(c.body ? { requestBody: { required: true, content: { [c.multipart ? 'multipart/form-data' : 'application/json']: { schema: c.body } } } } : {}),
+    ...(c.body ? { requestBody: { required: !c.body.safeParse(undefined).success, content: requestContent(c.body, c.multipart) } } : {}),
     responses: {
       '200': success,
       '400': errorResponse('Invalid input or domain rule (see `data.code`)'),

@@ -55,7 +55,8 @@ export async function getClientOverview(actor: Actor, clientId: string) {
     // Raw, qualified SQL: in a select list Drizzle leaves column names bare, and `id` would be the task's own.
     done: sql<number>`(select count(*)::int from tasks t where t.project_id = projects.id and t.status = 'done')`,
     total: sql<number>`(select count(*)::int from tasks t where t.project_id = projects.id and t.status <> 'cancelled')`,
-    docsToReview: sql<number>`(select count(*)::int from client_documents d where d.project_id = projects.id and d.review_status = 'pending' and d.archived_at is null)`,
+    docsToReview: sql<number>`(select count(*)::int from client_documents d where d.project_id = projects.id and d.review_status = 'pending' and d.archived_at is null
+      and (d.ask_answer_id is null or exists (select 1 from client_ask_answers a where a.id = d.ask_answer_id and a.submitted_at is not null)))`,
   }).from(projects).where(and(eq(projects.clientId, clientId), sql`${projects.status} <> 'archived'`, projectVisible(actor)))
     .orderBy(sql`case ${projects.status} when 'active' then 0 when 'draft' then 1 when 'on_hold' then 2 else 3 end`, asc(projects.name))
   const visible = new Map(prows.map(p => [p.id, p]))

@@ -148,7 +148,7 @@ watch(push.stopped, (stopped) => {
 async function signOut() {
   // This browser stops receiving push for the person who leaves (the server's device goes with the session).
   await push.forget()
-  try { await $fetch('/api/auth/sign-out', { method: 'POST', body: {} }) }
+  try { await $fetch<unknown>('/api/auth/sign-out' as string, { method: 'POST', body: {} }) }
   catch (e) { console.error('[auth] sign-out failed', e) }
   me.value = null
   await navigateTo('/login')

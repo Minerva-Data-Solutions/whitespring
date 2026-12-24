@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 
-const creds = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { client: { email: string, password: string }, projectId: string }
+const creds = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { client: { email: string, password: string }, projectId: string, approveId: string }
 
 async function tabTo(page: Page, match: (el: { tag: string, type: string | null, text: string }) => boolean, max = 150) {
   for (let i = 0; i < max; i++) {
@@ -37,36 +37,37 @@ test('client, keyboard only: approve a version, open a request, attach a file', 
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/portal/)
 
-  await page.goto(`/portal/projects/${creds.projectId}`)
+  await page.goto(`/portal/projects/${creds.projectId}/files/${creds.approveId}`)
   await page.waitForLoadState('networkidle')
   await hydrated(page)
-  // The other viewport's run may have approved it already (same seeded data): then the button is disabled.
-  if (await page.getByRole('button', { name: /^Aprova la v/ }).isEnabled()) {
+  // A second run over the same seeded data finds it approved already: then there is nothing to press.
+  if (await page.getByRole('button', { name: /^Aprova la v/ }).isVisible()) {
     await tabTo(page, el => el.text.startsWith('Aprova la v'))
     await expectVisibleFocus(page)
     await page.keyboard.press('Enter')
   }
-  await expect(page.getByText('Aprovada', { exact: false }).first()).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^Has aprovat/ })).toBeVisible()
 
-  await tabTo(page, el => el.text === 'Nova sol·licitud')
+  // From the project's home, «Escriu-nos» opens the box of a new message, with the focus in it.
+  await page.goto(`/portal/projects/${creds.projectId}`)
+  await page.waitForLoadState('networkidle')
+  await hydrated(page)
+  await tabTo(page, el => el.text === 'Escriu-nos')
   await page.keyboard.press('Enter')
-  await tabTo(page, el => el.tag === 'INPUT' && el.type === 'radio')
-  await page.keyboard.press('ArrowRight') // radio group: question → change
-  await tabTo(page, el => el.tag === 'INPUT' && el.type !== 'radio')
-  await page.keyboard.type('Canviar el color del botó')
-  await page.keyboard.press('Tab')
-  await page.keyboard.type('El blau es veu poc.')
-  await tabTo(page, el => el.text === 'Envia la sol·licitud', 10)
+  await expect(page).toHaveURL(/\/conversations/)
+  await expect(page.getByRole('textbox', { name: 'Explica\'ns-ho' })).toBeFocused()
+  await page.keyboard.type('Canviar el color del botó\nEl blau es veu poc.')
+  await tabTo(page, el => el.text === 'Envia', 10)
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/\/portal\/requests\//)
+  await expect(page).toHaveURL(/c=client_request/)
   await expect(page.getByRole('heading', { name: 'Canviar el color del botó' })).toBeVisible()
   await hydrated(page)
 
-  // Attach a file to the new request: the field is reachable by keyboard and the upload is sent by keyboard.
-  await tabTo(page, el => el.tag === 'INPUT' && el.type === 'file')
+  // Attach a file to the new conversation: the button is reachable by keyboard and the file is sent by keyboard.
+  await tabTo(page, el => el.tag === 'BUTTON' && el.text === 'Adjunta un fitxer')
   await expectVisibleFocus(page)
   await page.locator('input[type=file]').setInputFiles({ name: 'captura.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% kb\n') })
-  await page.keyboard.press('Tab')
+  await tabTo(page, el => el.text === 'Envia', 5)
   await page.keyboard.press('Enter')
   await expect(page.getByRole('link', { name: 'captura.pdf' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)

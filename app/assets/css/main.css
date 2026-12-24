@@ -691,6 +691,22 @@ details[open] > summary.disclosure::before { transform: rotate(45deg); }
    element clear of them when it scrolls it into view. Card titles wrap with large text instead of pushing the page. */
 html { scroll-padding-top: 5rem; }
 @media (max-width: 1023.98px) { html { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom)); } }
+/* A page's own bar stuck over its content takes more room still: the portal's «Revisa i publica» bar, the client's
+   answer panel and the footer of the review. What is inside one is already in sight, so it takes that room back. */
+@media (max-width: 1279.98px) {
+  html:has(.stuck-bar) { scroll-padding-bottom: calc(8rem + env(safe-area-inset-bottom)); }
+  .stuck-bar * { scroll-margin-bottom: -8rem; }
+}
+@media (max-width: 899.98px) {
+  html:has(.stuck-panel) { scroll-padding-bottom: calc(17rem + env(safe-area-inset-bottom)); }
+  .stuck-panel * { scroll-margin-bottom: -17rem; }
+}
+@media (max-width: 639.98px) {
+  html:has(.stuck-bar) { scroll-padding-bottom: calc(15rem + env(safe-area-inset-bottom)); }
+  .stuck-bar * { scroll-margin-bottom: -15rem; }
+}
+.modal-box:has(.stuck-footer) { scroll-padding-bottom: 7rem; }
+.stuck-footer * { scroll-margin-bottom: -7rem; }
 .card-title { flex-wrap: wrap; }
 
 /* ---- Today (today-cockpit, v0.31.0): «Ara» | «Necessita atenció», «El dia» full width, then columns that grow with
@@ -1041,3 +1057,7 @@ details:has(> summary.disclosure), .today-fold { interpolate-size: allow-keyword
 
 /* v0.38.0: a notice row follows the finger left (swipe to mark it read); a vertical drag still scrolls the list. */
 .notice-row { touch-action: pan-y; }
+
+/* The team's portal preview (v0.48.0): what is still a draft is outlined, and only walking and reading answer. */
+.team-host:has(.team-draft-mark) { outline: 1.5px dashed var(--ink); outline-offset: 6px; border-radius: var(--radius-field); margin-block: .625rem; }
+[data-portal-preview] :is(button, input, textarea, select, label):not([data-nav]) { cursor: default; }

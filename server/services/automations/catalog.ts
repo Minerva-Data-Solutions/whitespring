@@ -108,6 +108,10 @@ export const EVENTS: Record<string, EventDef> = {
     group: 'portal', hasTask: false, fields: [actorKind], placeholders: common,
     sample: { documentId: null, requestId: null },
   },
+  'client_ask.answered': {
+    group: 'portal', hasTask: false, fields: [actorKind], placeholders: ['data.title', ...common],
+    sample: { askId: null, answerId: null, kind: 'photos', title: '' },
+  },
   'client_comment.created': {
     group: 'portal', hasTask: false,
     fields: [{ field: 'data.resourceType', kind: 'comment_resource' }],

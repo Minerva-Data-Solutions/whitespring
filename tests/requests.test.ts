@@ -59,7 +59,7 @@ describe('client requests (portal-client 02)', () => {
     expect(seen.bodyHtml).toContain('<strong>nou</strong>')
     expect(seen.comments.map(c => [c.authorName, c.fromTeam])).toEqual([['Admin', true], ['carla', false]])
     expect(JSON.stringify(seen)).not.toContain('INTERNAL-NOTE')
-    expect(Object.keys(seen).sort()).toEqual(['attachments', 'bodyHtml', 'canReply', 'closedReason', 'comments', 'createdAt', 'createdByName', 'id', 'kind', 'projectId', 'status', 'title', 'updatedAt'])
+    expect(Object.keys(seen).sort()).toEqual(['attachments', 'bodyHtml', 'canReply', 'closedReason', 'comments', 'createdAt', 'createdByName', 'follows', 'fromTeam', 'id', 'kind', 'mine', 'projectId', 'status', 'title', 'updatedAt'])
     const inside = await getRequest(ana, r.id)
     expect(inside.comments.map(c => c.audience)).toEqual(['internal', 'client', 'client'])
   })

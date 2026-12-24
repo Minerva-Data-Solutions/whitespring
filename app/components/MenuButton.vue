@@ -4,7 +4,7 @@ import type { IconName } from '~/utils/icons'
 // it focuses the checked item (or the first); the arrows, Home and End move; Esc, Tab away or a pick close it and give the
 // focus back to the button before the pick runs (a dialog it opens returns the focus there).
 export interface MenuItem { key: string, label: string, checked?: boolean, separated?: boolean, danger?: boolean }
-const props = defineProps<{ id: string, label: string, items: MenuItem[], icon?: IconName, text?: string, buttonClass?: string, radio?: boolean }>()
+const props = defineProps<{ id: string, label: string, items: MenuItem[], icon?: IconName, text?: string, buttonClass?: string, radio?: boolean, /** The button is named by what it shows (the slot), not by `label`. */ fromContent?: boolean }>()
 const emit = defineEmits<{ pick: [key: string] }>()
 
 const open = ref(false)
@@ -48,7 +48,7 @@ defineExpose({ focus: () => button.value?.focus({ preventScroll: true }) })
   <div class="relative shrink-0" @keydown="onKey" @focusout="onLeave">
     <button
       :id="`${props.id}-button`" ref="button" type="button" :class="buttonClass ?? 'btn btn-ghost btn-sm btn-square'" aria-haspopup="menu" :aria-expanded="open"
-      :aria-controls="open ? `${props.id}-menu` : undefined" :aria-label="label" :title="text ? undefined : label" @click="open ? close() : show()"
+      :aria-controls="open ? `${props.id}-menu` : undefined" :aria-label="fromContent ? undefined : label" :title="text || fromContent ? undefined : label" @click="open ? close() : show()"
     >
       <AppIcon v-if="icon" :name="icon" :size="16" /><slot>{{ text }}</slot>
     </button>

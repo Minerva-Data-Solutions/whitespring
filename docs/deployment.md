@@ -231,6 +231,21 @@ and API answers since v0.46.0 (brotli or gzip by `Accept-Encoding`, from 1 kB). 
 middleware at the reverse proxy is not needed; one already there leaves encoded answers alone. Requests a page of another
 site makes are answered uncompressed, so the size of an answer tells that site nothing.
 
+## Upgrading to v0.48.0 (client portal)
+
+Nothing manual: `migrate` applies migrations 0064–0072 before `app` starts. They only add: new tables and nullable
+columns, and they fill in the new columns from what is already there. What clients already see stays visible, and a
+portal that is on stays on. No new environment variable, dependency or image change.
+
+- **Recommended:** Configuració → «Correu d'ajuda per als clients» (`supportEmail`). It is what a client sees on a
+  finished project without a contact person. Empty by default: nothing is shown.
+- **Existing projects** whose portal was switched off but had something published count as «paused», not «never opened».
+- **The client of a project with a portal is fixed** from now on (409 `portal_in_use`).
+- **Agents and MCP:** publishing, withdrawing, reminding, opening and pausing go through proposals as before; discarding
+  a draft now needs `revision`.
+- **Going back** to v0.47.0 has not been tested. The migrations only add, so it should start on the migrated database; versions that are a web address have no file to download
+  there, and what was published together shows as separate items.
+
 ## Upgrading to v0.46.0 (faster)
 
 Rebuild the image; nothing else. No migration, no new variable, no new dependency. If you had enabled compression at the

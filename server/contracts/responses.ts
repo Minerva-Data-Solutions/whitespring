@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { CLIENT_SOURCES, CLIENT_STAGES, CLIENT_STATUSES, CONTRACT_TYPES, DESCRIPTION_FORMATS, LOST_REASONS, PROJECT_STATUSES, TASK_PRIORITIES, TASK_STATUSES } from '../database/schema/work'
 import { NOTIFICATION_KINDS } from '../database/schema/core'
 import { HEALTH_LEVELS, HEALTH_SIGNALS } from '../database/schema/health'
+import { ASK_KINDS, PORTAL_KINDS } from '../database/schema/portal'
 import { THEME_BASES, THEME_COLOR_KEYS } from '../database/schema/themes'
 import { PWA_WORKER_MODES } from '../../shared/utils/pwa-worker'
 import { TREE_SPECIES } from '../../shared/utils/work-tree'
@@ -741,7 +742,7 @@ export const PlannedProjectFile = z.object({
   id: id.meta({ description: 'Download it with GET /files/{id}' }), name: z.string(), mimeType: z.string(), sizeBytes: z.number().int(),
   scanStatus: z.enum(['clean', 'not_scanned']), createdAt: dt, createdBy: uid.meta({ description: 'Who asked for the upload link' }), createdByName: z.string(),
 }).meta({ id: 'PlannedProjectFile' })
-export const Settings = z.object({ id: z.number().int(), companyName: z.string(), brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), currency: z.string(), timezone: z.string(), longSessionMinutes: z.number().int(), workdayStart: z.string().meta({ description: 'HH:MM' }), legalText: n(z.string()).meta({ description: 'Terms of use and privacy (Markdown)' }), legalUpdatedAt: n(dt), clientFileQuotaBytes: z.number().int(), appShortName: n(z.string()).meta({ description: 'Short name under the installed app\'s icon; null = the brand name' }), appIconUpdatedAt: n(dt).meta({ description: 'When the installation\'s own app icon was uploaded; null = the neutral Whitespring mark. Its addresses are in /settings/public' }), appVersion: z.string().meta({ description: 'The Whitespring version this installation runs (e.g. 0.31.1)' }), healthThresholds: HealthThresholds, defaultTheme: z.string().meta({ description: 'Theme for people without their own: a preset id (`auto` follows the system) or a shared theme\'s uuid' }), version: z.number().int().meta({ description: 'Changes with every PATCH /settings; send it back to detect a concurrent change' }), ...stamps }).meta({ id: 'Settings' })
+export const Settings = z.object({ id: z.number().int(), companyName: z.string(), brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), currency: z.string(), timezone: z.string(), longSessionMinutes: z.number().int(), workdayStart: z.string().meta({ description: 'HH:MM' }), legalText: n(z.string()).meta({ description: 'Terms of use and privacy (Markdown)' }), legalUpdatedAt: n(dt), clientFileQuotaBytes: z.number().int(), supportEmail: n(z.string()).meta({ description: 'Shown to a client on a finished project without a valid contact person' }), appShortName: n(z.string()).meta({ description: 'Short name under the installed app\'s icon; null = the brand name' }), appIconUpdatedAt: n(dt).meta({ description: 'When the installation\'s own app icon was uploaded; null = the neutral Whitespring mark. Its addresses are in /settings/public' }), appVersion: z.string().meta({ description: 'The Whitespring version this installation runs (e.g. 0.31.1)' }), healthThresholds: HealthThresholds, defaultTheme: z.string().meta({ description: 'Theme for people without their own: a preset id (`auto` follows the system) or a shared theme\'s uuid' }), version: z.number().int().meta({ description: 'Changes with every PATCH /settings; send it back to detect a concurrent change' }), ...stamps }).meta({ id: 'Settings' })
 const AppIcons = z.object({ png512: z.string(), png192: z.string(), png180: z.string(), maskable512: z.string() }).meta({ description: 'Addresses of the app icon files (also the favicon); they change when the icon changes' })
 export const AppIcon = z.object({ custom: z.boolean().meta({ description: 'false = the neutral Whitespring mark' }), icons: AppIcons, updatedAt: n(dt) }).meta({ id: 'AppIcon' })
 export const PublicSettings = z.object({ brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), emailEnabled: z.boolean(), hasLegal: z.boolean().meta({ description: 'Whether /legal has a text' }), appShortName: z.string().meta({ description: 'Name under the installed app\'s icon (the brand name unless a short one is set)' }), appIcons: AppIcons, pwaWorker: z.enum(PWA_WORKER_MODES).meta({ description: 'Where the browser registers the service worker (`PWA_WORKER`): everywhere, only on devices with push on, or nowhere' }), defaultTheme: n(z.string()).meta({ description: 'The installation\'s theme for the pages before sign-in, when it is a preset id; null when it is a shared theme (those pages follow the system)' }) }).meta({ id: 'PublicSettings' })
@@ -755,14 +756,18 @@ export const Project = z.object({
   startDate: n(date), dueDate: n(date), currency: z.string(), contractType: z.enum(CONTRACT_TYPES), hourBankEndMonth: n(z.string()).optional().meta({ description: 'Hour banks: last month covered (YYYY-MM, inclusive); null = no end' }), billingIncrementMinutes: z.number().int(), estimatedRemainingMinutes: n(z.number().int()),
   portalEnabled: z.boolean(), templateId: n(id).meta({ description: "The template it was created from (information only)" }), needsPreparation: z.boolean().meta({ description: 'Won from an offer without preparing it: phases and payments, no tasks yet (POST /projects/{id}/prepare)' }), clientObjective: n(z.string()), clientStatus: n(z.enum(CLIENT_STATUSES)),
   publishedObjective: n(z.string()), publishedStatus: n(z.enum(CLIENT_STATUSES)), publishedAt: n(dt), publishedBy: n(uid), version: z.number().int(), ...stamps,
+  portalOpenedAt: n(dt).meta({ description: 'First time the portal was opened; with `portalEnabled` false it is paused' }), portalOpenedBy: n(uid),
+  clientContactId: n(uid).meta({ description: 'Draft contact person (GET /projects/{id}/portal)' }), publishedContactId: n(uid), clientInfoBy: n(uid), clientContactBy: n(uid), clientInfoRevision: z.number().int(),
+  publishedInfoPublicationId: n(id).meta({ description: 'The publication that put on the portal the «Com va» the client sees' }), publishedContactPublicationId: n(id).meta({ description: 'The same for the contact person' }),
 }).meta({ id: 'Project' })
 /** Budget seen by the actor: `agreedAmount` only with the finance permission. */
 const BudgetView = n(z.object({ revision: z.number().int(), budgetMinutes: n(z.number().int()), effectiveDate: date, agreedAmount: n(money).optional() }))
-export const Milestone = z.object({ id, projectId: id, title: z.string(), dueDate: n(date), status: z.enum(['open', 'done']), position: z.number().int(), tone: n(z.enum(PHASE_TONES)).meta({ description: 'Phase colour (`--tone-*`); null = by position' }), sharedWithClient: z.boolean(), ...stamps }).meta({ id: 'Milestone' })
+export const Milestone = z.object({ id, projectId: id, title: z.string(), dueDate: n(date), status: z.enum(['open', 'done']), position: z.number().int(), tone: n(z.enum(PHASE_TONES)).meta({ description: 'Phase colour (`--tone-*`); null = by position' }), sharedWithClient: z.boolean(), shareDraft: n(z.boolean()).meta({ description: 'Prepared change of `sharedWithClient`, not published yet' }), shareDraftBy: n(uid), ...stamps }).meta({ id: 'Milestone' })
 export const ProjectDetail = Project.extend({
   descriptionHtml: DescriptionHtml, openSuggestions: z.number().int(), openRequests: z.number().int(),
   area: z.object({ id, name: z.string(), kind: z.enum(['business', 'personal']) }),
   client: n(z.object({ id, name: z.string() })), legalEntity: n(z.object({ id, name: z.string() })),
+  clientFixed: z.boolean().meta({ description: 'The client can no longer be changed or removed: the portal has been opened, or the project holds something of theirs' }),
   milestones: z.array(Milestone), members: z.array(z.object({ userId: uid, name: z.string() })), externalRefs: z.array(ExternalRef),
   budget: z.object({ initial: BudgetView, current: BudgetView }),
   portal: z.object({
@@ -1268,15 +1273,108 @@ export const MonthFixedAmount = FixedLine.extend({ month: z.string(), overPendin
 
 const ContentStatus = z.enum(['draft', 'published', 'withdrawn'])
 export const ProjectUpdate = z.object({ id, projectId: id, title: n(z.string()), body: z.string(), status: ContentStatus, authorId: uid, publishedAt: n(dt), publishedBy: n(uid), withdrawnAt: n(dt), withdrawnBy: n(uid), version: z.number().int(), ...stamps }).meta({ id: 'ProjectUpdate' })
+
+const PortalKind = z.enum(PORTAL_KINDS)
+export const PortalDraft = z.object({
+  kind: PortalKind, id: id.meta({ description: 'The project for «Com va» (`info`) and `contact`' }), revision: z.number().int(),
+  title: z.string(), text: n(z.string()), previous: n(z.string()).meta({ description: 'The text or name it replaces' }),
+  bodyHtml: n(z.string()).meta({ description: 'News: `text` rendered as the client will read it' }),
+  number: n(z.number().int()), replaces: n(z.number().int()).meta({ description: 'Version number the client sees now' }), shared: n(z.boolean()).meta({ description: 'Milestones: show or hide' }),
+  file: n(z.object({ id, name: z.string(), type: z.string(), size: z.number().int() })), askKind: n(z.enum(ASK_KINDS)), url: n(z.string()).meta({ description: 'A version that is a website' }), dueDate: n(z.string()).meta({ description: 'YYYY-MM-DD: the day the answer to a version or an ask is wanted by' }),
+  newerPublished: n(z.number().int()).meta({ description: 'A newer version of the file is published: this draft cannot be' }), nextNumber: n(z.number().int()).meta({ description: 'The number it would take as a copy' }),
+  needsReply: z.boolean(), authorName: n(z.string()), mine: z.boolean(), updatedAt: dt,
+  replacesId: n(id).meta({ description: 'A link: the published one it will replace' }),
+}).meta({ id: 'PortalDraft' })
+const turn = { id, title: z.string(), by: z.string(), at: dt }
+const thread = { ...turn, type: z.enum(['client_request', 'deliverable']), gone: n(z.string()).meta({ description: 'Who wrote can no longer come in' }) }
+const TeamTurn = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('reply'), projectId: id, ...thread }),
+  z.object({ kind: z.literal('undelivered'), projectId: id, ...thread }),
+  z.object({ kind: z.literal('changes'), projectId: id, ...turn, number: z.number().int().meta({ description: 'The version to prepare' }), draft: z.boolean().meta({ description: 'It is already prepared' }) }),
+  z.object({ kind: z.literal('answer'), projectId: id, ...turn, askId: id, askKind: z.enum(ASK_KINDS), files: z.number().int() }),
+  z.object({ kind: z.literal('documents'), projectId: id, ...turn, ids: z.array(id) }),
+]).meta({ id: 'PortalTeamTurn' })
+const ClientTurn = z.object({
+  kind: z.enum(['approval', 'ask']), id: id.meta({ description: 'The version to approve, or the ask' }), title: z.string(), deliverableId: n(id), number: n(z.number().int()),
+  dueDate: n(z.string()), lastRemindedAt: n(dt), revision: z.number().int(),
+}).meta({ id: 'PortalClientTurn' })
+const done = { id, title: z.string(), at: dt }
+const PortalDone = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('thread'), ...done, state: z.enum(['replied', 'handled', 'resolved', 'discarded']) }),
+  z.object({ kind: z.literal('answer'), ...done, askId: id, by: z.string() }),
+  z.object({ kind: z.literal('document'), ...done, by: z.string(), archived: z.boolean() }),
+  z.object({ kind: z.literal('file'), ...done, number: n(z.number().int()), state: z.enum(['approved', 'shared', 'withdrawn', 'archived', 'empty']) }),
+]).meta({ id: 'PortalDone' })
+const ContactPerson = z.object({ id: uid, name: z.string(), valid: z.boolean().meta({ description: 'false = no longer active or no longer sees the project: the portal shows nobody' }) })
+export const ProjectLink = z.object({ id, title: z.string(), url: z.string(), status: ContentStatus, version: z.number().int(), replacesId: n(id).meta({ description: 'The published link this one will replace' }) }).meta({ id: 'ProjectLink' })
+export const ProjectPortal = z.object({
+  eligible: z.boolean().meta({ description: 'A client project in a business area' }), state: z.enum(['not_open', 'open', 'paused']), version: z.number().int().meta({ description: 'Project version, for PATCH' }),
+  readers: z.array(z.object({ name: z.string(), email: n(z.string()) })).meta({ description: 'Client users whose access covers the project' }),
+  pending: z.array(z.object({ email: n(z.string()) })).meta({ description: 'Invitations not accepted yet that will cover it' }),
+  mailConfigured: z.boolean(),
+  info: z.object({ objective: n(z.string()), status: n(z.enum(CLIENT_STATUSES)), publishedObjective: n(z.string()) }),
+  contact: z.object({ draft: n(ContactPerson), published: n(ContactPerson) }),
+  contactChoices: z.array(z.object({ id: uid, name: z.string() })).meta({ description: 'Who can be chosen as contact: active people of the team who see the project' }),
+  drafts: z.array(PortalDraft),
+  ours: z.array(TeamTurn).meta({ description: 'The team\'s turn, the oldest first' }),
+  waiting: z.array(ClientTurn).meta({ description: 'What we wait for: the same the client\'s home shows as theirs' }),
+  done: z.array(PortalDone).meta({ description: 'Nobody\'s turn, the latest first: closed or answered requests, looked-at responses and documents, files' }),
+}).meta({ id: 'ProjectPortal' })
+const VersionFile = z.object({ id, name: z.string(), type: z.string(), size: z.number().int() })
+const VersionWithdrawal = z.object({
+  seen: n(z.number().int()).meta({ description: 'The latest version the client would see; null = the file leaves the portal' }),
+  answer: z.enum(['approved', 'changes_requested', 'pending', 'none']).meta({ description: 'Its answer there: `pending` = the client has to answer again, `none` = nothing to answer' }),
+}).meta({ id: 'VersionWithdrawal', description: 'What withdrawing this published version would leave' })
+export const ClientPortal = z.object({
+  name: z.string().meta({ description: 'The client\'s name' }),
+  projects: z.array(z.object({
+    id, name: z.string(), status: z.string(), closed: z.boolean().meta({ description: 'Finished: read-only for the client' }), state: z.enum(['not_open', 'open', 'paused']), ownerName: n(z.string()),
+    readers: z.array(z.string()).meta({ description: 'Names of the client users whose access covers it' }), pending: z.number().int().meta({ description: 'Invitations not accepted yet that will cover it' }),
+    drafts: z.number().int(),
+    ours: z.number().int().meta({ description: 'As `ours` of GET /projects/{id}/portal' }), firstOurs: n(z.object({ kind: z.enum(['reply', 'undelivered', 'changes', 'answer', 'documents']), title: z.string(), by: z.string() })),
+    waiting: z.number().int().meta({ description: 'As `waiting` of GET /projects/{id}/portal' }), firstWaiting: n(z.object({ kind: z.enum(['approval', 'ask']), title: z.string(), dueDate: n(z.string()) })).meta({ description: 'The one wanted soonest' }),
+    milestones: z.array(z.boolean()).meta({ description: 'Whether each milestone is done, in order' }), currentMilestone: n(z.string()),
+  })),
+}).meta({ id: 'ClientPortal' })
+export const PortalPublication = z.object({
+  publicationId: id, publishedAt: dt, publishedByName: z.string(), delivered: z.boolean().meta({ description: 'false = saved and not told yet: nobody could enter, or the portal was paused' }), kind: PortalKind, id, title: n(z.string()), text: n(z.string()), previous: n(z.string()).meta({ description: 'What it replaced' }), number: n(z.number().int()), shared: n(z.boolean()),
+  state: z.enum(['published', 'replaced', 'withdrawn']),
+  version: n(z.object({ deliverableId: id, url: n(z.string()), file: n(VersionFile), approvalRequested: z.boolean(), dueDate: n(z.string()), revision: z.number().int(), withdrawal: n(VersionWithdrawal) })).meta({ description: 'A published version as it is now' }),
+  link: n(z.object({ id, url: z.string(), version: z.number().int() })).meta({ description: 'A published link as it is now; its `version` is what PATCH /links/{id} takes' }),
+}).meta({ id: 'PortalPublication' })
+export const PortalHistory = z.object({
+  items: z.array(PortalPublication),
+  nextCursor: n(id).meta({ description: 'Pass it as `cursor` for the older publications; null when there are no more' }),
+}).meta({ id: 'PortalHistory' })
 export const ProjectUpdateListItem = z.object({ id, title: n(z.string()), body: z.string(), bodyHtml: z.string().meta({ description: 'The body as the portal shows it (Markdown rendered and sanitised on the server)' }), status: ContentStatus, version: z.number().int(), authorName: z.string(), createdAt: dt, publishedAt: n(dt), publishedByName: n(z.string()), withdrawnAt: n(dt) }).meta({ id: 'ProjectUpdateListItem' })
+const AskFile = z.object({ name: z.string(), type: z.string(), size: z.number().int() })
+export const ClientAsk = z.object({
+  id, kind: z.enum(ASK_KINDS), title: z.string(), detail: n(z.string()), dueDate: n(z.string()), status: ContentStatus,
+  state: z.enum(['draft', 'waiting', 'answered', 'reviewed', 'withdrawn']).meta({ description: '`waiting` = the client\'s turn; `answered` = sent and not looked at yet' }),
+  version: z.number().int(), authorName: z.string(), createdAt: dt, publishedAt: n(dt), withdrawnAt: n(dt), lastRemindedAt: n(dt),
+  answer: n(z.object({ id, body: n(z.string()), sentByName: z.string(), sentAt: dt, reviewedAt: n(dt), reviewedByName: n(z.string()), files: z.array(AskFile.extend({ documentId: id, fileId: id.meta({ description: 'Download with GET /files/{fileId}' }) })) })),
+}).meta({ id: 'ClientAsk' })
+const PortalAskFile = AskFile.extend({ id, createdAt: dt })
+export const PortalAsk = z.object({
+  id, kind: z.enum(ASK_KINDS), title: z.string(), detail: n(z.string()), dueDate: n(z.string()), publishedAt: dt,
+  state: z.enum(['waiting', 'sent', 'reviewed']), canAnswer: z.boolean(),
+  draft: n(z.object({ id, body: n(z.string()), files: z.array(PortalAskFile) })).meta({ description: 'My response not sent yet; only mine' }),
+  answer: n(z.object({ id, body: n(z.string()), sentByName: z.string(), sentAt: dt, mine: z.boolean(), canWithdraw: z.boolean(), files: z.array(PortalAskFile) })),
+}).meta({ id: 'PortalAsk' })
+export const Reminder = z.object({ readers: z.array(z.string()).meta({ description: 'Names of the client users it reached' }), lastRemindedAt: dt }).meta({ id: 'Reminder' })
 export const Deliverable = z.object({ id, projectId: id, title: z.string(), description: n(z.string()), archivedAt: n(dt), createdBy: uid, ...stamps }).meta({ id: 'Deliverable' })
-export const DeliverableVersion = z.object({ id, deliverableId: id, number: z.number().int(), note: n(z.string()), status: ContentStatus, authorId: uid, publishedAt: n(dt), publishedBy: n(uid), withdrawnAt: n(dt), withdrawnBy: n(uid), ...stamps }).meta({ id: 'DeliverableVersion' })
+export const DeliverableVersion = z.object({ id, deliverableId: id, number: z.number().int(), note: n(z.string()), url: n(z.string()), approvalRequested: z.boolean(), dueDate: n(z.string()), revision: z.number().int(), lastRemindedAt: n(dt), lastRemindedBy: n(uid), status: ContentStatus, authorId: uid, publishedAt: n(dt), publishedBy: n(uid), withdrawnAt: n(dt), withdrawnBy: n(uid), ...stamps }).meta({ id: 'DeliverableVersion' })
 export const VersionDecisionState = z.object({ state: z.enum(['pending', 'approved', 'changes_requested']), decidedAt: n(dt), decidedByName: n(z.string()) }).meta({ id: 'VersionDecisionState', description: 'Latest client decision (pending = none yet). Not a legal signature.' })
 export const DeliverableListItem = z.object({
   id, title: z.string(), description: n(z.string()), archivedAt: n(dt), createdAt: dt,
-  versions: z.array(z.object({ id, number: z.number().int(), note: n(z.string()), status: ContentStatus, authorName: z.string(), createdAt: dt, publishedAt: n(dt), withdrawnAt: n(dt), file: n(z.object({ id, name: z.string(), type: z.string(), size: z.number().int() })), decision: n(VersionDecisionState).meta({ description: 'Client decision on a published or withdrawn version; null for drafts' }) })),
+  versions: z.array(z.object({
+    id, number: z.number().int(), note: n(z.string()), url: n(z.string()), approvalRequested: z.boolean(), dueDate: n(z.string()), revision: z.number().int(),
+    status: ContentStatus, authorName: z.string(), createdAt: dt, publishedAt: n(dt), withdrawnAt: n(dt), lastRemindedAt: n(dt), file: n(VersionFile),
+    decision: n(VersionDecisionState).meta({ description: 'Client decision on a published or withdrawn version; null for drafts and when none is asked' }),
+    newerPublished: n(z.number().int()), nextNumber: n(z.number().int()), withdrawal: n(VersionWithdrawal),
+  })),
 }).meta({ id: 'DeliverableListItem' })
-export const VersionDecision = z.object({ id, versionId: id, number: z.number().int(), decision: z.enum(['approved', 'changes_requested']), decidedAt: dt, decidedByName: z.string(), comment: n(z.string()) }).meta({ id: 'VersionDecision' })
+export const VersionDecision = z.object({ id, versionId: id, number: z.number().int(), decision: z.enum(['approved', 'changes_requested']), decidedAt: dt, decidedByName: z.string(), comment: n(z.string()), withdrawn: z.boolean().meta({ description: 'The version it answered was withdrawn: it no longer counts' }) }).meta({ id: 'VersionDecision' })
 export const Comment = z.object({ id, resourceType: z.enum(['deliverable']), resourceId: id, audience: z.enum(['internal', 'client']), authorId: uid, body: z.string(), createdAt: dt }).meta({ id: 'Comment' })
 
 export const InvitationListItem = z.object({ id, email: n(z.string()), role: z.enum(['admin', 'member']), canManageAccounting: z.boolean(), expiresAt: dt, createdAt: dt }).meta({ id: 'InvitationListItem' })
@@ -1285,7 +1383,7 @@ export const ResetLink = z.object({ token: z.string().meta({ description: 'Shown
 export const InvitationPeek = z.object({ email: n(z.string()), role: z.enum(['admin', 'member', 'client']), clientName: n(z.string()) }).meta({ id: 'InvitationPeek' })
 export const ClientAccess = z.object({
   users: z.array(z.object({ userId: uid, name: z.string(), email: z.string(), allProjects: z.boolean(), grantedAt: dt, revokedAt: n(dt), projects: z.array(z.object({ id, name: z.string() })) })),
-  invitations: z.array(z.object({ id, email: n(z.string()), allProjects: z.boolean(), projectCount: n(z.number().int()), expiresAt: dt, createdAt: dt })),
+  invitations: z.array(z.object({ id, email: n(z.string()), allProjects: z.boolean(), projectCount: n(z.number().int()), projectIds: n(z.array(id)).meta({ description: 'The listed projects the caller sees' }), expiresAt: dt, createdAt: dt })),
 }).meta({ id: 'ClientAccess' })
 /** Admins get every field; other people get names for pickers. */
 export const UserListItem = z.object({
@@ -1304,6 +1402,7 @@ export const Notification = NotificationBase.extend({
 /** What a client user gets: no name of anyone in the team. */
 export const PortalNotification = NotificationBase.meta({ id: 'PortalNotification' })
 export const UnreadCount = z.object({ unread: z.number().int().min(0) }).meta({ id: 'UnreadCount' })
+export const PortalUnreadCount = UnreadCount.extend({ conversations: z.record(z.string(), z.number().int().min(1)).meta({ description: 'By project id; a project with nothing unread is not there' }) }).meta({ id: 'PortalUnreadCount' })
 export const NotificationPreferences = z.array(z.object({
   kind: NotificationKind, inApp: z.literal(true), email: z.boolean(),
   push: z.boolean().optional().meta({ description: 'Team only (absent for client users): pushed to my devices. Until I choose, on for the kinds that ask for action and off for the rest' }),
@@ -1349,31 +1448,35 @@ export const RequestListItem = z.object({
   id, projectId: id, projectName: z.string(), kind: RequestKind, title: z.string(), status: RequestStatus, createdByName: z.string(),
   createdByTeam: z.boolean(), createdAt: dt, updatedAt: dt, version: z.number().int(),
 }).meta({ id: 'RequestListItem' })
+const Followed = z.object({ id, title: z.string() }).meta({ description: 'The earlier request this one takes up again' })
 export const RequestDetail = RequestListItem.extend({
   body: z.string().meta({ description: 'Markdown' }), closedReason: n(z.string()), closedAt: n(dt),
   comments: z.array(z.object({ id, audience: z.enum(['internal', 'client']), body: z.string(), createdAt: dt, authorName: z.string(), fromClient: z.boolean() })),
   tasks: z.array(z.object({ id, title: z.string(), status: z.string() })),
+  follows: n(Followed),
 }).meta({ id: 'RequestDetail' })
 export const PortalRequestItem = z.object({
   id, kind: RequestKind, title: z.string(), status: RequestStatus, createdByName: z.string(), createdAt: dt, updatedAt: dt,
   closedReason: n(z.string()).meta({ description: 'Why it was discarded (or a note when resolved)' }),
 }).meta({ id: 'PortalRequestItem' })
 export const PortalRequestDetail = PortalRequestItem.extend({
-  projectId: id, bodyHtml: z.string(), canReply: z.boolean().meta({ description: 'Open request (new or in progress) of an open project' }),
-  comments: z.array(z.object({ id, authorName: z.string(), fromTeam: z.boolean(), bodyHtml: z.string(), createdAt: dt })),
+  projectId: id, fromTeam: z.boolean().meta({ description: 'The team registered it on the client\'s behalf' }), mine: z.boolean(), bodyHtml: z.string(), canReply: z.boolean().meta({ description: 'Open request (new or in progress) of an open project' }),
+  comments: z.array(z.object({ id, authorName: z.string(), fromTeam: z.boolean(), mine: z.boolean(), bodyHtml: z.string(), createdAt: dt })),
   attachments: z.array(z.lazy(() => PortalDocument)),
+  follows: n(Followed),
 }).meta({ id: 'PortalRequestDetail' })
 
 export const ClientQuota = z.object({ limitBytes: z.number().int(), usedBytes: z.number().int(), overridden: z.boolean().meta({ description: 'True when this client has its own quota' }) }).meta({ id: 'ClientQuota' })
 
 export const PortalDocument = z.object({
   id, name: z.string(), size: z.number().int(), type: z.string(), uploadedByName: z.string(), createdAt: dt,
-  reviewStatus: z.enum(['pending', 'reviewed']).meta({ description: 'Pending until the team has looked at it' }), canWithdraw: z.boolean(),
+  reviewStatus: z.enum(['pending', 'reviewed']).meta({ description: 'Pending until the team has looked at it' }), mine: z.boolean().meta({ description: 'I brought it' }), canWithdraw: z.boolean(),
 }).meta({ id: 'PortalDocument' })
 export const ClientDocument = z.object({
   id, fileId: id.meta({ description: 'Download with GET /files/{fileId}' }), name: z.string(), size: z.number().int(), type: z.string(),
   scanStatus: z.enum(['clean', 'not_scanned']), uploadedByName: z.string(), createdAt: dt, reviewStatus: z.enum(['pending', 'reviewed']),
   reviewedByName: n(z.string()), reviewedAt: n(dt), archivedAt: n(dt), requestId: n(id), requestTitle: n(z.string()),
+  withdrawn: z.boolean().meta({ description: 'The client took it back: kept, but it cannot be restored or reviewed' }),
   tasks: z.array(z.object({ id, title: z.string() })),
 }).meta({ id: 'ClientDocument' })
 

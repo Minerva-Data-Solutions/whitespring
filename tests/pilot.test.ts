@@ -40,9 +40,9 @@ describe('pilot readiness (us-diari 06)', () => {
     expect(await outbox()).toEqual([]) // drafts never mail
     await publishUpdate(admin, up.id, up.version)
     let mails = await outbox()
-    expect(mails.map(m => [m.to, m.kind])).toEqual([['carla@acme.test', 'clientUpdate']]) // Pere only sees «Acme app»
+    expect(mails.map(m => [m.to, m.kind])).toEqual([['carla@acme.test', 'clientPublished']]) // Pere only sees «Acme app»
     expect(mails[0]!.subject).toContain('Acme web')
-    expect(mails[0]!.text).toContain('«Setmana 1»')
+    expect(mails[0]!.text).toContain('· Setmana 1')
     expect(mails[0]!.text).toContain(`/portal/projects/${web.id}`)
     expect(mails[0]!.text).not.toContain('INTERNAL-DRAFT-BODY')
 

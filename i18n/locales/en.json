@@ -228,6 +228,8 @@
       "lead": "Newest first. The full list is on GitHub.",
       "new": "New",
       "all": "All releases on GitHub",
+      "v48d": "24 December",
+      "v48": "The client portal, rebuilt: each client sees what is theirs to do and how the project is going",
       "v47d": "24 December",
       "v47": "A new logo: a white spring on lilac, in the app and on its icon",
       "v44d": "23 December",
@@ -235,9 +237,7 @@
       "v42d": "16 December",
       "v42": "The work tree: a 3D tree on Today that grows with the hours",
       "v41d": "15 December",
-      "v41": "Payroll and dividends in accounting, with CASS and IRPF",
-      "v40d": "15 December",
-      "v40": "Due dates drag onto the Planning calendar"
+      "v41": "Payroll and dividends in accounting, with CASS and IRPF"
     },
     "install": {
       "kicker": "Install",

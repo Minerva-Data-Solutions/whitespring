@@ -21,8 +21,11 @@ export function useAssistant() {
   const quick = () => { threadId.value = null; mode.value = 'quick' }
   const full = () => { mode.value = 'full' }
   const close = () => { mode.value = 'closed' }
+  /** Words a button elsewhere puts in the box of a new conversation; the person reads them and sends them. */
+  const prompt = useState<string>('assistant-prompt', () => '')
+  const ask = (text: string) => { quick(); prompt.value = text }
   return {
-    mode, open, threadId, pageContext, quick, full, close,
+    mode, open, threadId, pageContext, quick, full, close, prompt, ask,
     /** Ctrl/⌘ + J: the quick bar, or close whatever is open. */
     toggleQuick: () => { if (open.value) close(); else quick() },
     /** The header button: the large modal with the conversation there was, or close it. */

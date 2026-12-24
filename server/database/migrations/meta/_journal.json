@@ -449,6 +449,69 @@
       "when": 1798024003829,
       "tag": "0063_notice_actor",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1798115736075,
+      "tag": "0064_client_portal",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1798117928687,
+      "tag": "0065_version_web_approval",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1798120323197,
+      "tag": "0066_client_asks",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798123755029,
+      "tag": "0067_client_home",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1798127143809,
+      "tag": "0068_client_request_follows",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798129542223,
+      "tag": "0069_client_thread_handled",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1798132628974,
+      "tag": "0070_portal_notice_project",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1798132877147,
+      "tag": "0071_portal_published_entry",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1798137521075,
+      "tag": "0072_invitation_mail",
+      "breakpoints": true
     }
   ]
 }

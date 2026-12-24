@@ -2,12 +2,13 @@
 // (links are shared by hand). Mails are written to an outbox inside the caller's transaction and sent by a worker,
 // so a mail failure never fails the action; failures are retried with backoff and never logged with content.
 import { access } from 'node:fs/promises'
-import { and, asc, eq, lte, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, isNull, lte, sql } from 'drizzle-orm'
 import { createTransport } from 'nodemailer'
 import ca from '../../i18n/locales/ca.json'
 import { getDb, type DbOrTx } from '../database'
-import { emailOutbox, files } from '../database/schema'
+import { emailOutbox, files, invitations } from '../database/schema'
 import { filePath } from './files'
+import { portalRecipients } from './portal/readers'
 import { getSettings } from './settings'
 
 export interface SmtpConfig { host: string, port: number, secure: boolean, user?: string, password?: string, from: string }
@@ -22,18 +23,26 @@ export function smtpConfig(env: Record<string, string | undefined> = process.env
   }
 }
 
-type MailKey = 'invite' | 'clientInvite' | 'reset' | 'notification' | 'clientUpdate' | 'clientVersion' | 'clientReply'
+type MailKey = 'invite' | 'clientInvite' | 'reset' | 'notification' | 'clientPublished' | 'clientReply' | 'clientComment' | 'clientReminder'
+/** Mails about a project to a client user (the last two are no longer queued, but may still be waiting). */
+const PORTAL_MAILS: string[] = ['clientPublished', 'clientReply', 'clientComment', 'clientReminder', 'clientUpdate', 'clientVersion']
 /** A template with its `{name}` placeholders filled (unknown ones left empty). */
 export const fill = (s: string, vars: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? '')
 
-/** Queue a templated mail if SMTP is configured. Returns whether it was queued. */
-export async function enqueueMail(db: DbOrTx, kind: MailKey, to: string, vars: Record<string, string>) {
+/** What a queued mail depends on, checked again before sending. */
+type MailSubject = { readerId: string, projectId: string } | { invitationId: string }
+
+/**
+ * Queue a templated mail if SMTP is configured. Returns whether it was queued. A portal mail names its reader and
+ * project: without them, or once that reader no longer sees the project, it is never sent.
+ */
+export async function enqueueMail(db: DbOrTx, kind: MailKey, to: string, vars: Record<string, string>, about?: MailSubject) {
   if (!smtpConfig()) return false
   const { brandName } = await getSettings(db)
   const v = { brand: brandName, ...vars }
   const m = ca.mail as Record<string, string>
   await db.insert(emailOutbox).values({
-    to, kind,
+    to, kind, ...about,
     subject: fill(m[`${kind}Subject`]!, v),
     text: `${fill(m[`${kind}Text`]!, v)}\n\n${fill(m.footer!, v)}\n`,
   })
@@ -77,6 +86,25 @@ async function attachmentOf(db: DbOrTx, fileId: string, filename: string): Promi
   return [{ filename, path, contentType: f.mimeType }]
 }
 
+/** Cancels the unsent mail of invitations that stop being valid. One being sent right now is left to the worker. */
+export async function dropInvitationMail(db: DbOrTx, invitationIds: string[]) {
+  if (!invitationIds.length) return
+  const unsent = db.select({ id: emailOutbox.id }).from(emailOutbox)
+    .where(and(eq(emailOutbox.status, 'pending'), inArray(emailOutbox.invitationId, invitationIds))).for('update', { skipLocked: true })
+  await db.update(emailOutbox).set({ status: 'dropped', updatedAt: new Date() }).where(inArray(emailOutbox.id, unsent))
+}
+
+/** Whether what a due mail is about still stands. */
+async function stillWanted(db: DbOrTx, m: typeof emailOutbox.$inferSelect) {
+  if (m.invitationId) {
+    const [open] = await db.select({ id: invitations.id }).from(invitations)
+      .where(and(eq(invitations.id, m.invitationId), isNull(invitations.usedAt), isNull(invitations.revokedAt), gt(invitations.expiresAt, new Date())))
+    return !!open
+  }
+  if (!PORTAL_MAILS.includes(m.kind)) return true
+  return !!m.projectId && (await portalRecipients(db, m.projectId)).some(r => r.id === m.readerId)
+}
+
 /** Send due mails (at most `limit`). Rows are locked with SKIP LOCKED so several replicas never send twice. */
 export async function processOutbox(transport: MailTransport | null = defaultTransport(), limit = 10) {
   const from = smtpConfig()?.from
@@ -87,6 +115,10 @@ export async function processOutbox(transport: MailTransport | null = defaultTra
       .where(and(eq(emailOutbox.status, 'pending'), lte(emailOutbox.nextAttemptAt, sql`now()`)))
       .orderBy(asc(emailOutbox.createdAt)).limit(limit).for('update', { skipLocked: true })
     for (const m of due) {
+      if (!await stillWanted(tx, m)) {
+        await tx.update(emailOutbox).set({ status: 'dropped', updatedAt: new Date() }).where(eq(emailOutbox.id, m.id))
+        continue
+      }
       const attempts = m.attempts + 1
       try {
         const attachments = m.attachmentFileId ? await attachmentOf(tx, m.attachmentFileId, m.attachmentName!) : undefined

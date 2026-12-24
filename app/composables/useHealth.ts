@@ -19,7 +19,7 @@ export interface ProjectHealthView {
 /** Where each signal is solved, as a tab of the project. */
 const SOLVE: Record<HealthCode, Record<string, string>> = {
   budget_ahead: { tab: 'tracking' }, milestone_overdue: { tab: 'milestones' }, project_due: { tab: 'settings' }, inactive: { tab: 'tasks' },
-  requests_unanswered: { tab: 'requests' }, tasks_blocked: { tab: 'tasks', status: 'blocked' }, hour_bank_exhausted: { tab: 'tracking' }, cost_incomplete: { tab: 'tracking', sessions: 'unvalued' }, hours_budget: { tab: 'tracking' },
+  requests_unanswered: { tab: 'portal' }, tasks_blocked: { tab: 'tasks', status: 'blocked' }, hour_bank_exhausted: { tab: 'tracking' }, cost_incomplete: { tab: 'tracking', sessions: 'unvalued' }, hours_budget: { tab: 'tracking' },
 }
 
 export function useHealth() {

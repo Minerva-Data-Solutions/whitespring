@@ -14,7 +14,7 @@ export interface FilePart { stored: StoredFile | null, fields: Record<string, st
  * already being stored: it is awaited either way and then dropped (`400 invalid_upload`). A store failure is rethrown.
  * The caller records the file and calls `discard` if that fails.
  */
-export async function readFilePart(event: H3Event, store: (stream: Readable, filename: string) => Promise<StoredFile>): Promise<FilePart> {
+export async function readFilePart(event: H3Event, store: (stream: Readable, filename: string) => Promise<StoredFile>, limits = { fields: 2, parts: 3, fieldSize: 1024 }): Promise<FilePart> {
   let stored: StoredFile | null = null
   let failure: unknown
   let pending: Promise<void> = Promise.resolve()
@@ -22,7 +22,7 @@ export async function readFilePart(event: H3Event, store: (stream: Readable, fil
   let broken: unknown
   const fields: Record<string, string> = {}
   await new Promise<void>((resolve) => {
-    const bb = Busboy({ headers: getRequestHeaders(event) as Record<string, string>, limits: { files: 1, fields: 2, parts: 3, fieldSize: 1024 } })
+    const bb = Busboy({ headers: getRequestHeaders(event) as Record<string, string>, limits: { files: 1, ...limits } })
     bb.on('file', (name, stream, info) => {
       if (name !== 'file' || !info.filename || started) { stream.resume(); return }
       started = true

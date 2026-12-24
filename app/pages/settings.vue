@@ -67,8 +67,8 @@ const capacityWho = ref(me.value?.id ?? '')
 const who = (u: { name: string, kind?: string }) => (u.kind === 'agent' ? `${u.name} (${t('api.agent')})` : u.name)
 
 // ---- general
-const general = reactive({ companyName: '', brandName: '', appShortName: '', logoUrl: '', primaryColor: '#4d5575', timezone: '', currency: 'EUR', longSessionMinutes: 600, workdayStart: '09:00', legalText: '', quotaGb: 1, defaultTheme: 'auto' })
-watchEffect(() => settings.value && Object.assign(general, { ...settings.value, appShortName: settings.value.appShortName ?? '', logoUrl: settings.value.logoUrl ?? '', legalText: settings.value.legalText ?? '', quotaGb: (settings.value.clientFileQuotaBytes ?? 1e9) / 1e9, defaultTheme: settings.value.defaultTheme ?? 'auto' }))
+const general = reactive({ companyName: '', brandName: '', appShortName: '', logoUrl: '', primaryColor: '#4d5575', timezone: '', currency: 'EUR', longSessionMinutes: 600, workdayStart: '09:00', legalText: '', supportEmail: '', quotaGb: 1, defaultTheme: 'auto' })
+watchEffect(() => settings.value && Object.assign(general, { ...settings.value, appShortName: settings.value.appShortName ?? '', logoUrl: settings.value.logoUrl ?? '', legalText: settings.value.legalText ?? '', supportEmail: settings.value.supportEmail ?? '', quotaGb: (settings.value.clientFileQuotaBytes ?? 1e9) / 1e9, defaultTheme: settings.value.defaultTheme ?? 'auto' }))
 /** The installation's theme (themes OR-1, OR-3): the presets and every theme shared with the team. */
 const sharedThemes = computed(() => (themeList.value ?? []).filter(x => !x.preset && x.shared))
 const defaultThemes = computed(() => [
@@ -80,7 +80,7 @@ async function saveGeneral() {
   // The theme goes only when it changes: an unchanged shared theme is not checked again.
   const themeChanged = general.defaultTheme !== (settings.value?.defaultTheme ?? 'auto')
   try {
-    settings.value = await $fetch<Settings>('/api/v1/settings' as string, { method: 'PATCH', body: (({ quotaGb, defaultTheme, ...g }) => ({ ...g, appShortName: g.appShortName.trim() || null, logoUrl: g.logoUrl || null, legalText: g.legalText.trim() || null, clientFileQuotaBytes: Math.round(quotaGb * 1e9), ...(themeChanged ? { defaultTheme } : {}) }))(general) })
+    settings.value = await $fetch<Settings>('/api/v1/settings' as string, { method: 'PATCH', body: (({ quotaGb, defaultTheme, ...g }) => ({ ...g, appShortName: g.appShortName.trim() || null, logoUrl: g.logoUrl || null, legalText: g.legalText.trim() || null, supportEmail: g.supportEmail.trim() || null, clientFileQuotaBytes: Math.round(quotaGb * 1e9), ...(themeChanged ? { defaultTheme } : {}) }))(general) })
     // Whoever has no theme of their own (the admin too) sees the new default: read again which one applies.
     if (themeChanged) me.value = await $fetch<Me>('/api/v1/me')
     toasts.success(t('common.saved'))
@@ -228,7 +228,7 @@ const pushOn = computed(() => pushConfig.value?.enabled === true)
         </select>
       </label>
 
-      <div class="@container flex flex-col gap-5 min-w-0 max-w-4xl">
+      <div class="@container flex flex-col gap-5 min-w-0">
         <header>
           <h2 class="text-xl font-extrabold tracking-tight">{{ current.label }}</h2>
           <p class="muted mt-1">{{ current.hint }}</p>
@@ -260,6 +260,7 @@ const pushOn = computed(() => pushConfig.value?.enabled === true)
           <legend class="section-title mb-3 float-left w-full @lg:col-span-2">{{ t('settings.sectionLimits') }}</legend>
           <label class="form-control"><span class="label">{{ t('settings.clientQuota') }}</span><input v-model.number="general.quotaGb" type="number" min="0" step="0.1" class="input input-sm w-32"></label>
           <label class="form-control"><span class="label">{{ t('settings.longSession') }}</span><input v-model.number="general.longSessionMinutes" type="number" min="30" max="1440" class="input input-sm w-32"></label>
+          <label class="form-control @lg:col-span-2"><span class="label">{{ t('settings.supportEmail') }}</span><input v-model="general.supportEmail" type="email" maxlength="200" class="input input-sm w-full max-w-sm" aria-describedby="support-email-help"><span id="support-email-help" class="text-meta muted">{{ t('settings.supportEmailHelp') }}</span></label>
         </fieldset>
         <fieldset class="border-t border-[var(--line)] pt-6">
           <legend class="section-title mb-3 float-left w-full">{{ t('settings.sectionLegal') }}</legend>

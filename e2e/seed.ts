@@ -34,11 +34,17 @@ const { saveClient } = await import('../server/services/clients')
 const { addVersion, createDeliverable, publishVersion } = await import('../server/services/deliverables')
 const { acceptInvitation, createBootstrapInvitation, createInvitation } = await import('../server/services/invitations')
 const { createBlock } = await import('../server/services/planning')
-const { createProject, getProject, saveMilestone } = await import('../server/services/projects')
+const { createProject, getProject, saveMilestone, updateProject } = await import('../server/services/projects')
 const { publishProjectInfo, setMilestoneSharing, setProjectPortal } = await import('../server/services/publishing')
 const { updateSettings, getSettings } = await import('../server/services/settings')
-const { portalBeginUpload, portalCreateRequest, portalStoreDocument } = await import('../server/services/portal')
-const { commentOnRequest } = await import('../server/services/client-requests')
+const { portalBeginUpload, portalCreateRequest, portalDecide, portalStoreDocument } = await import('../server/services/portal')
+const { picture } = await import('./picture')
+const { createClientAsk, portalAddAskFile, portalBeginAskUpload, portalOpenAnswer, portalSubmitAnswer, storeAskFile } = await import('../server/services/portal/asks')
+const { publishPortal } = await import('../server/services/portal/publications')
+const { createProjectLink } = await import('../server/services/portal/links')
+const { getProjectPortal } = await import('../server/services/portal/overview')
+const { commentOnRequest, getRequest, setRequestStatus } = await import('../server/services/client-requests')
+const { createComment } = await import('../server/services/comments')
 const { Readable } = await import('node:stream')
 const { createTask } = await import('../server/services/tasks')
 const { createEntry } = await import('../server/services/time')
@@ -99,12 +105,73 @@ await publishVersion(adm, ver.id)
 const grant = await inviteClientUser(adm, acme.id, { allProjects: true })
 const carlaId = (await acceptInvitation({ token: grant.token, name: 'Carla Client', email: creds.client.email, password: creds.client.password })).userId!
 const carla = await loadActor(carlaId)
+// client-portal OR-2: a picture with two versions (the first one got a change request), for the client's review page.
+const cover = await createDeliverable(adm, web.id, { title: 'Portada' })
+const first = await addVersion(adm, cover.id, { note: 'Primera idea.', file: { data: picture(1), name: 'portada-v1.png' } })
+await publishVersion(adm, first.id)
+await portalDecide(carla, first.id, { decision: 'changes_requested', comment: 'Podem posar els mobles més venuts a dalt?' })
+// client-portal OR-3: a published ask of each kind still waiting for the client, and one the client has answered.
+const askFor = async (kind: 'files' | 'photos' | 'text' | 'answer', title: string, detail: string, dueDate?: string) => {
+  const ask = await createClientAsk(adm, web.id, { kind, title, detail, dueDate })
+  await publishPortal(adm, web.id, [{ kind: 'ask', id: ask.id, revision: ask.version }])
+  return ask
+}
+await askFor('photos', 'Fotos del taller', 'Amb llum de dia: el banc, les eines i algun moble acabat.', addDays(monday, 9))
+await askFor('files', 'El logotip en vectorial', 'El fitxer que us va donar qui el va dibuixar (SVG, PDF o AI).', addDays(monday, 11))
+await askFor('text', 'La història del taller', 'Quatre ratlles: quan vau començar i què us agrada fer.')
+await askFor('answer', 'Quin horari hi posem?', 'El que voleu que es vegi a la pàgina de contacte.')
+const shown = await askFor('photos', 'Fotos de l\'equip', 'Una de cadascú, si pot ser treballant.')
+const answer = await portalOpenAnswer(carla, shown.id, {})
+for (const [n, name] of [[1, 'taller-1.png'], [2, 'taller-2.png']] as const) {
+  const data = picture(n)
+  await portalAddAskFile(carla, await portalBeginAskUpload(carla, answer.id, data.length), await storeAskFile(carla, Readable.from([data]), name))
+}
+await portalSubmitAnswer(carla, answer.id)
+const second = await addVersion(adm, cover.id, { note: 'Colors de fusta, i els més venuts a dalt.', file: { data: picture(2), name: 'portada-v2.png' } })
+await publishVersion(adm, second.id)
+// client-portal OR-4: the client's home — who to write to, two fixed links and the path of milestones; and a second,
+// finished project of the same client.
+const contactOf = async (projectId: string) => {
+  await setProjectPortal(adm, projectId, { version: (await getProject(adm, projectId)).version, contactId: adm.userId })
+  const draft = (await getProjectPortal(adm, projectId)).drafts.find(x => x.kind === 'contact')!
+  await publishPortal(adm, projectId, [{ kind: 'contact', id: draft.id, revision: draft.revision }])
+}
+await contactOf(web.id)
+for (const [title, url] of [['Web de proves', 'https://proves.acme.example'], ['Reserva una trucada', 'https://agenda.example.com/estudi']] as const) {
+  const link = await createProjectLink(adm, web.id, { title, url })
+  await publishPortal(adm, web.id, [{ kind: 'link', id: link.id, revision: link.version }])
+}
+await saveMilestone(adm, web.id, { title: ms.title, position: 1 }, ms.id)
+for (const [position, title, days, status] of [[0, 'Idees i estructura', -10, 'done'], [2, 'Botiga en proves', 24, 'open'], [3, 'Web publicat', 30, 'open']] as const) {
+  const made = await saveMilestone(adm, web.id, { title, position, status, dueDate: addDays(monday, days) })
+  await setMilestoneSharing(adm, web.id, made.id, true)
+}
+const catalog = await createProject(adm, { areaId: area.id, clientId: acme.id, name: 'Catàleg Acme', status: 'active' })
+await setProjectPortal(adm, catalog.id, { version: catalog.version, enabled: true, clientObjective: 'El catàleg ja és a impremta. Gràcies per tot!' })
+await publishProjectInfo(adm, catalog.id, (await getProject(adm, catalog.id)).version)
+await contactOf(catalog.id)
+const printed = await createDeliverable(adm, catalog.id, { title: 'Catàleg imprès' })
+await publishVersion(adm, (await addVersion(adm, printed.id, { note: 'La versió que ha anat a impremta.', file: { data: picture(1), name: 'cataleg.png' } })).id)
+await updateProject(adm, catalog.id, (await getProject(adm, catalog.id)).version, { status: 'completed' })
+// client-portal OR-7: a portal never opened (the preparation: milestones and a link that start unticked), and an
+// invitation still waiting. A paused portal is prepared further down, for another client.
+for (const [position, title] of [[0, 'Posada a punt'], [1, 'Primera revisió']] as const) await saveMilestone(adm, support.id, { title, position, status: 'open' })
+await createProjectLink(adm, support.id, { title: 'El vostre web', url: 'https://web.acme.example' })
+await inviteClientUser(adm, acme.id, { email: 'jordi@acme.example', allProjects: false, projectIds: [web.id] })
+// client-portal OR-5: a conversation that is closed, and (below) the team's reply in a file's thread.
+const phone = await portalCreateRequest(carla, web.id, { body: 'Canviar el telèfon del peu\nEl que hi surt és l\'antic.' })
+await commentOnRequest(adm, phone.id, { audience: 'client', body: 'Canviat.' })
+await setRequestStatus(adm, phone.id, { version: (await getRequest(adm, phone.id)).version, status: 'resolved' })
 const req = await portalCreateRequest(carla, web.id, { kind: 'issue', title: 'El formulari no envia', body: 'Des del mòbil no passa res.' })
 await commentOnRequest(adm, req.id, { audience: 'client', body: 'Ho mirem avui.' })
 await commentOnRequest(adm, req.id, { audience: 'internal', body: 'Revisar el CSRF del formulari.' })
 const pdf = Buffer.from('%PDF-1.4\n% briefing\n')
 await portalStoreDocument(carla, await portalBeginUpload(carla, web.id, null, pdf.length), Readable.from([pdf]), 'briefing.pdf')
 await portalStoreDocument(carla, await portalBeginUpload(carla, web.id, req.id, pdf.length), Readable.from([pdf]), 'captura.pdf')
+await createComment(adm, cover.id, { audience: 'client', body: 'Ja ho tens a la **versió 2**: els més venuts, a dalt.' })
+// client-portal OR-6: something prepared and not published (the team's preview shows it), and a question to answer.
+await createUpdate(adm, web.id, { title: 'La botiga ja es pot provar', body: 'Hi podeu fer comandes de prova des de l\'enllaç de sota.' })
+await portalCreateRequest(carla, web.id, { body: 'Podrem canviar els preus nosaltres?\nO us ho hem de demanar cada vegada?' })
 // v0.7.0 agents-actius: an agent with proposals (one for the matrix, two for the keyboard walks) and a conversation.
 const { createAgent } = await import('../server/services/agents')
 const { setAreaMember } = await import('../server/services/areas')
@@ -495,13 +562,14 @@ await setExpensesPeriod(adm, exemple.id, { closedUntil: addDays(today, -60), rea
 // v0.30.0 project health: «Llançament Beta» is at risk (an overdue milestone with open work); every project gets its
 // first team reading, so the list shows its badge.
 const launchBeta = await createProject(adm, { areaId: area.id, clientId: beta.id, name: 'Llançament Beta', status: 'active' })
+for (const enabled of [true, false]) await setProjectPortal(adm, betaWeb.id, { version: (await getProject(adm, betaWeb.id)).version, enabled })
 const launchMilestone = await saveMilestone(adm, launchBeta.id, { title: 'Disseny aprovat', dueDate: addDays(today, -4) })
 await createTask(adm, launchBeta.id, { title: 'Revisar els esbossos', milestoneId: launchMilestone.id, estimateMinutes: 120 })
 await (await import('../server/services/health/check')).runHealthCheck()
 
-await updateSettings(adm, { primaryColor: '#e16c50', legalText: '## Qui som\n\nText fictici per a les proves.\n\n## Dades\n\n- Nom i correu' })
+await updateSettings(adm, { primaryColor: '#e16c50', supportEmail: 'ajuda@example.com', legalText: '## Qui som\n\nText fictici per a les proves.\n\n## Dades\n\n- Nom i correu' })
 
 await mkdir('e2e/.state', { recursive: true })
-await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, requestId: req.id, proposalId: proposal.id, threadId: thread.id, ruleProposalId: ruleProposal.id, clientId: acme.id, fusteriaId: fusteria.id, goalId: counter.id, itemsGoalId: launch.id, sheetTaskId: t1.id, reviewTaskId: styleA11y.id, lastMonday: addDays(thisMonday, -7), prevMonth, bankProjectId: bankProject.id, healthProjectId: launchBeta.id, assistantThreadId: assistantThread.id, templateId: webTemplate.id, accountingClientId: fiscalClient.id, draftInvoiceId: draftInvoice.id, issuedInvoiceId: issuedInvoice.id, quoteId: quote.id, creditNoteId: creditNote.id, plannedQuoteId: plannedQuote.id, mainAccountId: mainAccount.id, ...expenseIds, ...assetIds }, null, 2), { mode: 0o600 })
+await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, finishedProjectId: catalog.id, unopenedProjectId: support.id, pausedProjectId: betaWeb.id, deliverableId: cover.id, approveId: d.id, requestId: req.id, closedRequestId: phone.id, proposalId: proposal.id, threadId: thread.id, ruleProposalId: ruleProposal.id, clientId: acme.id, fusteriaId: fusteria.id, goalId: counter.id, itemsGoalId: launch.id, sheetTaskId: t1.id, reviewTaskId: styleA11y.id, lastMonday: addDays(thisMonday, -7), prevMonth, bankProjectId: bankProject.id, healthProjectId: launchBeta.id, assistantThreadId: assistantThread.id, templateId: webTemplate.id, accountingClientId: fiscalClient.id, draftInvoiceId: draftInvoice.id, issuedInvoiceId: issuedInvoice.id, quoteId: quote.id, creditNoteId: creditNote.id, plannedQuoteId: plannedQuote.id, mainAccountId: mainAccount.id, ...expenseIds, ...assetIds }, null, 2), { mode: 0o600 })
 await closeDb()
 console.log(`[e2e] seeded ${dbName}`)
