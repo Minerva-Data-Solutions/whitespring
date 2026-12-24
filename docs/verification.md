@@ -2,6 +2,21 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.48.0 — el portal de client, refet (@@STATE@@)
+
+| Àmbit | Verificació | Resultat |
+|---|---|---|
+| Publicar, versions, peticions, converses, pausa, accessos i avisos | `tests/portal-*.test.ts`; detall a [la secció de sota](#v0480--el-portal-quan-les-coses-canvien-a-sota-2026-12-24) | En verd |
+| Bateria i build | `bun run test` (1.753 en verd, 2 omeses), `bun run typecheck`, `bun run build`, `bun run check:docs` | En verd |
+| e2e completa | `ed25849b`, totes les pantalles en clar i fosc, escriptori i mòbil: @@E2E@@. Després de les últimes correccions, només portal, clients, lliurables i landing: 282 en verd | En verd |
+| Migracions 0064–0072 | Aplicades sobre dades fictícies amb el format de la v0.47.0: el que el client veia continua visible | Comprovat |
+| Seguretat i codi | Tres rondes de revisió independent ([1](../product/v0.48.0/judge/01-security-code/astra.md), [2](../product/v0.48.0/judge/02-security-code/astra.md), [3](../product/v0.48.0/judge/04-security-code/astra.md)). L'última demanava dues correccions abans de publicar: fetes, amb prova. No hi ha hagut una quarta ronda que ho confirmi | Corregit |
+| Interfície | Una ronda sobre l'app de debò ([informe](../product/v0.48.0/judge/03-ui-real-app/astra.md)): client 8,3–9,0; equip 7,6–8,4. Les 13 troballes corregides després, sense tornar a puntuar | Corregit |
+
+**Queda per fer o provar:** un iPhone real amb Safari, el correu de debò (producció no té SMTP) i els punts 20 del
+[backlog](../product/backlog.md).
+
+@@DEPLOY@@
 ## v0.47.0 — logo «Molla» (publicada 2026-12-24)
 
 | Àmbit | Verificació | Resultat |
