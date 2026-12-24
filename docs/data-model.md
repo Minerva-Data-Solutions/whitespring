@@ -1,6 +1,6 @@
 # Model de dades
 
-Esquema vigent de PostgreSQL (migracions 0000–0058). La font és el codi: `server/database/schema/<domini>.ts` (Drizzle) i, per al que Drizzle no expressa, les migracions SQL de `server/database/migrations/`. Aquest document en descriu la intenció i les regles; si hi ha diferències, mana l'esquema i cal corregir aquest document.
+Esquema vigent de PostgreSQL (migracions 0000–0071). La font és el codi: `server/database/schema/<domini>.ts` (Drizzle) i, per al que Drizzle no expressa, les migracions SQL de `server/database/migrations/`. Aquest document en descriu la intenció i les regles; si hi ha diferències, mana l'esquema i cal corregir aquest document.
 
 ## Convencions
 
@@ -330,6 +330,10 @@ La migració 0067 (additiva) crea `project_links` i afegeix `instance_settings.s
 
 La migració 0068 (additiva) afegeix `client_requests.follows_id`. Els missatges sense llegir del client no tenen taula pròpia: són els seus avisos `request_reply` sense llegir de cada conversa.
 
+La migració 0070 (additiva) afegeix `email_outbox.reader_id` i `project_id`, i `notifications.project_id`, i els omple als avisos de client que ja hi havia: així un avís o un correu es torna a comprovar amb l'accés d'ara.
+
+La migració 0071 (additiva) afegeix a `projects` qui ha triat la persona de contacte en esborrany (`client_contact_by`) i quina publicació té el client en pantalla per a «Com va» i per al contacte (`published_info_publication_id`, `published_contact_publication_id`), que és la que es retira.
+
 La migració 0069 (additiva) crea `client_thread_handled`. El torn de l'equip tampoc es desa: es calcula dels fils, les peticions de canvis, les respostes enviades i els documents sense mirar.
 
 ### Agents (`agents.ts`)
@@ -420,6 +424,8 @@ entrades d'`audit_events` del client (`client.stage`, `next_step.done`, `next_st
 | 0049 | (dades) les sis categories d'actiu inicials (editables, sense rangs) i la sèrie `asset` (`A-{N:4}`, sense reinici) de cada societat existent |
 | 0050 | (dades) l'`opening_date` dels comptes existents = el dia del seu `created_at` a la zona horària de la instància |
 | 0064 | `portal_publications` i `portal_publication_items` append-only; (dades) `portal_opened_at` als projectes amb portal encès o amb alguna cosa publicada, i `portal_published` sense correu per a qui tenia apagats els dos correus de publicació |
+| 0070 | (dades) el projecte dels avisos de client que ja hi havia |
+| 0071 | (dades) la publicació de «Com va» que el client veu ara, a cada projecte que en té |
 
 ### Cerca sense accents (v0.33.0, migració 0051)
 
