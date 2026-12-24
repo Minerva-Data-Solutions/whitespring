@@ -242,8 +242,6 @@ h1 {
   --tone-sky: #c9d4e6; --tone-sage: #c6d9ba; --tone-sand: #ecd8af; --tone-rose: #f9c0c4; --tone-lilac: #e1c4e5; --tone-teal: #a7d7d3;
   /* Two roles a palette may point at any tone: the «now» card and whatever is running (timer, logged hours). */
   --tone-now: color-mix(in oklab, var(--tone-sky) 60%, var(--color-base-100)); --tone-running: var(--tone-sage); /* «Ara»: a wash of sky, lighter than a sky block */
-  /* The Whitespring mark (BrandMark): keep in step with MARK_COLORS in shared/utils/brand-mark.ts. */
-  --mark-silhouette: #4d5575; --mark-retorn: #342f2b; --mark-revers: #8f98bd;
   /* Colour roles (colors v2, docs/screenshots/colors-v2): what each kind of thing is drawn with, so a theme changes the
      values and never the order. Light themes keep Whitespring's ink: strong outlines, the selected item in solid ink.
      Dark themes (below) step everything down: in the dark a light outline or a light block is the loudest thing on the
@@ -295,7 +293,6 @@ h1 {
   --hatch: color-mix(in oklab, var(--color-base-content) 9%, transparent); /* busy time: the dashed edge already says it */
   --veil-alpha: 55%;
   --pill-tone: 50%; --pill-base: var(--color-base-300); /* below the fields' outline: the words name the pill */
-  --mark-silhouette: var(--color-primary); --mark-retorn: color-mix(in oklab, var(--color-primary) 40%, var(--color-base-100)); --mark-revers: var(--color-base-content);
   --shadow-ink: rgba(0, 0, 0, .5); --nav-card-ink: color-mix(in oklab, var(--color-base-300) 55%, var(--color-base-200)); /* a black shadow vanishes on dark */
 }
 @media (prefers-color-scheme: dark) {
@@ -317,13 +314,11 @@ h1 {
     --hatch: color-mix(in oklab, var(--color-base-content) 9%, transparent); /* busy time: the dashed edge already says it */
     --veil-alpha: 55%;
     --pill-tone: 50%; --pill-base: var(--color-base-300); /* below the fields' outline: the words name the pill */
-    --mark-silhouette: var(--color-primary); --mark-retorn: color-mix(in oklab, var(--color-primary) 40%, var(--color-base-100)); --mark-revers: var(--color-base-content);
     --shadow-ink: rgba(0, 0, 0, .5); --nav-card-ink: color-mix(in oklab, var(--color-base-300) 55%, var(--color-base-200)); /* a black shadow vanishes on dark */
   }
 }
 :root[data-theme="whitespring-dark"] {
   --focus: #a9b1d3; --chart-result: #a9b1d3; --late: #f08695; --now: #e0a94f; --btn-edge: var(--color-base-300);
-  --mark-silhouette: #8f98bd; --mark-retorn: #4d5575; --mark-revers: #ede6d9;
   --tone-sky: #324a63; --tone-sage: #3c4e31; --tone-sand: #5d4d2d; --tone-rose: #673c40; --tone-lilac: #553e58; --tone-teal: #205050;
 }
 /* The other presets' tokens: the same values as shared/utils/theme-presets.ts. */
@@ -349,7 +344,6 @@ h1 {
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     --focus: #a9b1d3; --chart-result: #a9b1d3; --late: #f08695; --now: #e0a94f; --btn-edge: var(--color-base-300);
-    --mark-silhouette: #8f98bd; --mark-retorn: #4d5575; --mark-revers: #ede6d9;
     --tone-sky: #324a63; --tone-sage: #3c4e31; --tone-sand: #5d4d2d; --tone-rose: #673c40; --tone-lilac: #553e58; --tone-teal: #205050;
   }
 }

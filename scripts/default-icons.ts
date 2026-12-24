@@ -1,27 +1,19 @@
-// Draws the default icon files (public/icons/, public/favicon.ico) from the Whitespring mark (shared/utils/brand-mark.ts).
-// Run once when the mark changes: `bun scripts/default-icons.ts` (uses the Chromium that Playwright installs).
+// Draws the default icon files (public/icons/, public/favicon.ico) from the Whitespring logo (shared/utils/brand-mark.ts).
+// Run once when the logo changes: `bun scripts/default-icons.ts` (uses the Chromium that Playwright installs).
 import { writeFile } from 'node:fs/promises'
 import { chromium } from '@playwright/test'
 import { markSvg } from '../shared/utils/brand-mark'
 
-// The mark as files, for whoever needs it outside the app (README, a press page, another app): on its paper and stone
-// squares, and without a background.
-const svgs = {
-  'whitespring.svg': markSvg('light', { size: 512 }),
-  'whitespring-dark.svg': markSvg('dark', { size: 512 }),
-  'whitespring-transparent.svg': markSvg('light', { size: 512, background: false }),
-  'whitespring-transparent-dark.svg': markSvg('dark', { size: 512, background: false }),
-}
-for (const [file, svg] of Object.entries(svgs)) await writeFile(`public/icons/${file}`, svg)
+// The logo as a file, for whoever needs it outside the app (README, a press page, another app).
+await writeFile('public/icons/whitespring.svg', markSvg())
 
-// The app icons, on paper (a manifest has one theme: the light one). `scale`: the maskable icon keeps the W inside the
-// safe circle (80 % of the side); the others keep the drawing as it is. iOS rounds its icon and fills transparency with
-// black, so it gets square corners.
+// The app icons. iOS and Android cut the corners themselves, so theirs fill the square; the maskable icon also keeps the
+// coil inside the safe circle (80 % of the side).
 const pngs = [
-  { file: 'icon-512.png', size: 512, radius: 0.22, scale: 1 },
-  { file: 'icon-192.png', size: 192, radius: 0.22, scale: 1 },
-  { file: 'apple-touch-icon.png', size: 180, radius: 0, scale: 1 },
-  { file: 'maskable-512.png', size: 512, radius: 0, scale: 0.85 },
+  { file: 'icon-512.png', size: 512 },
+  { file: 'icon-192.png', size: 192 },
+  { file: 'apple-touch-icon.png', size: 180, radius: 0 },
+  { file: 'maskable-512.png', size: 512, radius: 0, scale: 0.82 },
 ]
 const favicon = [16, 32, 48]
 
@@ -33,8 +25,8 @@ const render = async (svg: string, size: number) => {
   await page.close()
   return png
 }
-for (const i of pngs) await writeFile(`public/icons/${i.file}`, await render(markSvg('light', i), i.size))
-await writeFile('public/favicon.ico', ico(await Promise.all(favicon.map(size => render(markSvg('light', { size, radius: 0.22 }), size))), favicon))
+for (const i of pngs) await writeFile(`public/icons/${i.file}`, await render(markSvg(i), i.size))
+await writeFile('public/favicon.ico', ico(await Promise.all(favicon.map(size => render(markSvg({ size }), size))), favicon))
 await browser.close()
 
 /** An ICO file holding PNG images (every browser since IE 11 reads them). */

@@ -3296,6 +3296,8 @@
       "lead": "La més nova, primer. La llista sencera és a GitHub.",
       "new": "Nou",
       "all": "Totes les versions a GitHub",
+      "v47d": "24 de desembre",
+      "v47": "Logo nou: una molla blanca sobre lila, a l'app i a la icona",
       "v44d": "23 de desembre",
       "v44": "Cinc espècies d'arbre per triar, i el bosc de tot l'equip",
       "v42d": "16 de desembre",
@@ -3303,9 +3305,7 @@
       "v41d": "15 de desembre",
       "v41": "Nòmines i dividends a comptabilitat, amb la CASS i l'IRPF",
       "v40d": "15 de desembre",
-      "v40": "Els venciments s'arrosseguen al calendari de Planificació",
-      "v39d": "13 de desembre",
-      "v39": "Factures recurrents per a manteniments, serveis i contractes"
+      "v40": "Els venciments s'arrosseguen al calendari de Planificació"
     },
     "install": {
       "kicker": "Instal·lació",

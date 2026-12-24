@@ -1,36 +1,33 @@
-// The Whitespring mark, «Biaix» (owner's design, 2026-12-07): a W folded on a bias. One silhouette and two folds on a
-// 128 × 128 grid; the geometry never changes, only the colours do. Drawn by app/components/BrandMark.vue (in the app,
-// no background) and by scripts/default-icons.ts (the icon files in public/icons/).
-import { APP_SURFACE } from './installed-app'
+// The Whitespring logo, «Molla» (owner's choice, 2026-12-24): a white coil, squeezed at the bottom and released at the
+// top, on a lilac tile. The drawing and its colours are the same everywhere and in every theme. Drawn by
+// app/components/BrandMark.vue (in the app) and by scripts/default-icons.ts (the icon files in public/icons/).
 
-/** The W, the fold that turns back under it («retorn», shaded) and the face that shows its back («revers», lit). */
-export const MARK_POLYGONS = {
-  silhouette: '16,39 32,39 44,69 56,39 72,39 84,69 96,39 112,39 92,89 76,89 64,59 52,89 36,89',
-  retorn: '36,89 56,39 64,59 52,89',
-  revers: '56,39 74,44 84,69 76,89',
+/** The tile's corner on the 128 × 128 grid. */
+export const MARK_RADIUS = 28
+
+/** The coil, drawn as round-ended strokes: the strands that pass behind first, the ones in front over them. */
+export const MARK_STROKE = 11.5
+export const MARK_STRANDS = {
+  back: 'M91 98L37 97.5M91 83.5L37 79.6M91 65.6L37 58.3M91 44.3L37 33.6',
+  front: 'M37 112L91 98M37 97.5L91 83.5M37 79.6L91 65.6M37 58.3L91 44.3M37 33.6L91 19.6',
 } as const
 
-/**
- * The mark's colours, all from the app's two themes (app/assets/css/main.css): paper and stone surfaces, the slate
- * indigo of the primary colour and the ink of the text. In the dark the indigo turns to its light tint, the shaded fold
- * to the deep indigo (the ink would sink into the dark surface) and the lit face to the dark theme's text colour.
- */
-export const MARK_COLORS = {
-  light: { background: APP_SURFACE.light, silhouette: '#4d5575', retorn: '#342f2b', revers: '#8f98bd' },
-  dark: { background: APP_SURFACE.dark, silhouette: '#8f98bd', retorn: '#4d5575', revers: '#ede6d9' },
-} as const
+export const MARK_COLORS = { tile: '#bd93f9', back: '#282a36', front: '#f8f8f2' } as const
 
 /**
- * The mark as an SVG document. `background: false` leaves it transparent; `scale` shrinks the W around the centre (a
- * maskable icon keeps it inside its safe circle); `radius` rounds the background (a share of the side).
+ * The logo as an SVG document. `radius: 0` fills the square to its corners (iOS and Android cut their own); `scale`
+ * shrinks the coil around the centre, so a maskable icon keeps it inside its safe circle.
  */
-export function markSvg(theme: keyof typeof MARK_COLORS, opts: { size?: number, background?: boolean, scale?: number, radius?: number } = {}) {
-  const c = MARK_COLORS[theme]
-  const { size = 512, background = true, scale = 1, radius = 0 } = opts
-  const bg = background ? `\n  <rect width="128" height="128"${radius ? ` rx="${+(128 * radius).toFixed(2)}"` : ''} fill="${c.background}"/>` : ''
-  const shape = Object.entries(MARK_POLYGONS).map(([part, points]) => `<polygon id="${part}" fill="${c[part as keyof typeof MARK_POLYGONS]}" points="${points}"/>`)
-  const body = scale === 1
-    ? shape.map(s => `\n  ${s}`).join('')
-    : `\n  <g transform="translate(64 64) scale(${scale}) translate(-64 -64)">${shape.map(s => `\n    ${s}`).join('')}\n  </g>`
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 128 128" role="img" aria-labelledby="title">\n  <title id="title">Whitespring</title>${bg}${body}\n</svg>\n`
+export function markSvg({ size = 512, scale = 1, radius = MARK_RADIUS }: { size?: number, scale?: number, radius?: number } = {}) {
+  const { tile, back, front } = MARK_COLORS
+  const about = scale === 1 ? '' : ` transform="translate(64 64) scale(${scale}) translate(-64 -64)"`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">Whitespring</title>
+  <rect width="128" height="128"${radius ? ` rx="${radius}"` : ''} fill="${tile}"/>
+  <g fill="none" stroke-linecap="round" stroke-width="${MARK_STROKE}"${about}>
+    <path stroke="${back}" d="${MARK_STRANDS.back}"/>
+    <path stroke="${front}" d="${MARK_STRANDS.front}"/>
+  </g>
+</svg>
+`
 }

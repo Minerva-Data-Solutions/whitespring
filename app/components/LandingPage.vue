@@ -43,7 +43,7 @@ const tiles = [
   { key: 'templates' }, { key: 'clients', tone: 'lilac', wide: true }, { key: 'portal' }, { key: 'goals' },
   { key: 'accounting', tone: 'sage', wide: true }, { key: 'automations' }, { key: 'exports' }, { key: 'agents', tone: 'teal', wide: true },
 ] as const
-const news = ['44', '42', '41', '40', '39'] as const
+const news = ['47', '44', '42', '41', '40'] as const
 const keys = [[['⌘', 'K'], 'k1'], [['T'], 'k2'], [['C'], 'k3'], [['?'], 'k4']] as const
 </script>
 
@@ -282,7 +282,7 @@ const keys = [[['⌘', 'K'], 'k1'], [['T'], 'k2'], [['C'], 'k3'], [['?'], 'k4']]
 
     <footer class="lp-footer">
       <div class="wrap">
-        <span>{{ tl('footer') }}</span>
+        <span class="signed"><BrandMark class="size-7 shrink-0" />{{ tl('footer') }}</span>
         <span class="links">
           <a v-if="code" :href="code" target="_blank" rel="noopener">GitHub</a>
           <a v-if="guide" :href="guide" target="_blank" rel="noopener">{{ tl('install.guide') }}</a>
@@ -452,6 +452,7 @@ kbd { font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1; p
 .closing :focus-visible { outline-color: #cdef6a; }
 .lp-footer { margin-top: 64px; border-top: 1.5px solid var(--edge-ink); background: var(--color-base-100); }
 .lp-footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-top: 26px; padding-bottom: 26px; font-size: 14px; }
+.signed { display: flex; align-items: center; gap: 10px; }
 .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .links a:hover { text-decoration: underline; }
 </style>

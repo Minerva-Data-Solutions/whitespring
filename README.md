@@ -1,3 +1,5 @@
+<img src="public/icons/whitespring.svg" width="96" height="96" alt="The Whitespring logo: a white spring on a lilac tile">
+
 # Whitespring
 
 Self-hosted operations app for service companies: clients, projects, tasks, weekly planning, a server-side timer,

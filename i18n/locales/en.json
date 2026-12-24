@@ -228,6 +228,8 @@
       "lead": "Newest first. The full list is on GitHub.",
       "new": "New",
       "all": "All releases on GitHub",
+      "v47d": "24 December",
+      "v47": "A new logo: a white spring on lilac, in the app and on its icon",
       "v44d": "23 December",
       "v44": "Five kinds of tree to choose from, and the whole team's forest",
       "v42d": "16 December",
@@ -235,9 +237,7 @@
       "v41d": "15 December",
       "v41": "Payroll and dividends in accounting, with CASS and IRPF",
       "v40d": "15 December",
-      "v40": "Due dates drag onto the Planning calendar",
-      "v39d": "13 December",
-      "v39": "Recurring invoices for maintenance, services and contracts"
+      "v40": "Due dates drag onto the Planning calendar"
     },
     "install": {
       "kicker": "Install",
