@@ -9,10 +9,15 @@ const [{ data: p, error, refresh }, { data: updates, error: updatesError, refres
   useRead(`/api/v1/portal/projects/${pid}/updates`, { default: () => [] }),
 ])
 const { data: deliverables, refresh: refreshDeliverables, error: deliverablesError } = await useRead(`/api/v1/portal/projects/${pid}/deliverables`, { default: () => [] })
-// A decision with a comment adds to the client thread: remount the threads so they show it.
-const threadKey = ref(0)
-async function decided() { await refreshDeliverables(); threadKey.value++ }
-const kb = (n: number) => (n < 1024 * 1024 ? `${Math.ceil(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`)
+
+/** What the latest version of a file waits for, in words and tone. */
+function state(d: (typeof deliverables.value)[number]) {
+  const v = d.versions[0]!
+  if (!v.approvalRequested) return { label: t('portal.fileState.info'), tone: 'badge-ghost' }
+  if (v.decision.state === 'approved') return { label: t('decision.state.approved'), tone: 'badge-success' }
+  if (v.decision.state === 'changes_requested') return { label: t('decision.state.changes_requested'), tone: 'badge-info' }
+  return v.canDecide ? { label: t('portal.fileState.yours'), tone: 'badge-warning' } : { label: t('portal.fileState.unanswered'), tone: 'badge-ghost' }
+}
 useHead({ title: () => p.value?.name ?? t('portal.title') })
 </script>
 
@@ -35,27 +40,18 @@ useHead({ title: () => p.value?.name ?? t('portal.title') })
           <h2 id="h-del" class="card-title">{{ t('portal.deliverables') }}</h2>
           <LoadError v-if="deliverablesError" compact @retry="refreshDeliverables()" />
           <p v-else-if="!deliverables.length" class="text-sm muted">{{ t('portal.noDeliverables') }}</p>
-          <div v-for="d in deliverables" :key="d.id">
-            <h3 class="font-bold">{{ d.title }}</h3>
-            <ul class="flex flex-col gap-2 mt-1">
-              <li v-for="(v, i) in d.versions" :key="v.id" class="text-sm">
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="font-mono">v{{ v.number }}</span>
-                  <span v-if="i === 0" class="badge badge-sm badge-primary">{{ t('portal.latest') }}</span>
-                  <a v-if="v.file" :href="`/api/v1/portal/deliverable-versions/${v.id}/file`" class="link">{{ t('portal.download') }} {{ v.file.name }}</a>
-                  <span v-if="v.file" class="muted">{{ kb(v.file.size) }}</span>
-                  <span class="text-meta muted">{{ day(v.publishedAt) }}</span>
-                </div>
-                <!-- Rendered and sanitised on the server (services/markdown.ts). -->
-                <div v-if="v.noteHtml" class="mt-1 [&_a]:link" v-html="v.noteHtml" />
-                <VersionDecision v-if="i === 0 || v.decision.state !== 'pending'" class="mt-2" :version-id="v.id" :number="v.number" :decision="v.decision" :can-decide="v.canDecide" @decided="decided" />
-              </li>
-            </ul>
-            <details class="mt-2">
-              <summary class="cursor-pointer text-sm opacity-80">{{ t('comments.title') }}</summary>
-              <PortalComments :key="`${d.id}-${threadKey}`" :deliverable-id="d.id" :read-only="p.closed" />
-            </details>
-          </div>
+          <ul v-else class="rows">
+            <li v-for="d in deliverables" :key="d.id">
+              <NuxtLink :to="`/portal/projects/${pid}/files/${d.id}`" class="flex flex-wrap items-center gap-x-3 gap-y-1 min-h-11 group">
+                <span class="flex-1 min-w-40">
+                  <span class="block font-bold break-words group-hover:underline underline-offset-4">{{ d.title }}</span>
+                  <span class="text-meta muted">{{ t('portal.versionAt', { n: d.versions[0]!.number, date: day(d.versions[0]!.publishedAt) }) }}</span>
+                </span>
+                <span class="badge" :class="state(d).tone">{{ state(d).label }}</span>
+                <AppIcon name="right" />
+              </NuxtLink>
+            </li>
+          </ul>
         </div>
       </section>
       <PortalRequests :project-id="pid" :closed="p.closed" />

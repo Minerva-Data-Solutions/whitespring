@@ -6,10 +6,11 @@ import { clientDocuments, comments, deliverableVersions, deliverables, files, pl
 import { requirePublisher, type Actor } from './access/actor'
 import { audit } from './audit'
 import { fail, notFound } from './errors'
-import { discard, filePath, storeFile, type StoredFile } from './files'
-import { decisionsOf } from './portal'
+import { copyStored, discard, filePath, storeFile, type StoredFile } from './files'
 import { requireVisibleProject } from './projects'
 import { publishOne, withdrawPortalItem } from './portal/publications'
+import { afterWithdrawal, decisionsOf, deleteDraftVersion, detachFiles, lockNumbering, publishedVersions, versionFiles } from './portal/versions'
+import { webUrl } from '../../shared/utils/web-url'
 
 function requireInternal(actor: Actor) {
   if (actor.role === 'client') fail(403, 'forbidden')
@@ -42,9 +43,17 @@ export async function updateDeliverable(actor: Actor, id: string, patch: { title
   return d!
 }
 
-export interface VersionInput { note?: string | null, file?: { data: Buffer, name: string }, stored?: StoredFile }
+export interface VersionInput {
+  note?: string | null
+  /** A website instead of a file. */
+  url?: string | null
+  approvalRequested?: boolean
+  dueDate?: string | null
+  file?: { data: Buffer, name: string }
+  /** A file already streamed to disk by the upload handler; it is removed again if anything fails here. */
+  stored?: StoredFile
+}
 
-/** A new draft version (next number). The file is written first and removed again if the database write fails. */
 /** Checks before reading an upload: who may add a version, and to which deliverable (so no bytes are stored for nothing). */
 export async function assertCanAddVersion(actor: Actor, deliverableId: string) {
   requireInternal(actor)
@@ -52,29 +61,121 @@ export async function assertCanAddVersion(actor: Actor, deliverableId: string) {
   if (d.archivedAt) fail(409, 'deliverable_archived')
 }
 
-/** `stored`: a file already streamed to disk by the upload handler; it is removed again if anything fails here. */
+const addressOf = (url: string | null | undefined) => url?.trim() ? webUrl(url) ?? fail(400, 'invalid_url') : null
+
+/** A new draft version (next number). The file is written first and removed again if the database write fails. */
 export async function addVersion(actor: Actor, deliverableId: string, input: VersionInput) {
-  let stored: StoredFile | undefined = input.stored
+  let stored = input.stored
   try {
     await assertCanAddVersion(actor, deliverableId)
-    if (!input.file && !stored && !input.note?.trim()) fail(400, 'version_empty')
+    const url = addressOf(input.url)
+    const hasFile = !!(input.file || stored)
+    if (url && hasFile) fail(400, 'validation_error')
+    const note = input.note?.trim() || null
+    if (!url && !hasFile && !note) fail(400, 'version_empty')
     if (input.file) stored = await storeFile(input.file.data, input.file.name, { actor })
-  }
-  catch (err) {
-    if (input.stored) await discard(input.stored.storageKey)
-    throw err
-  }
-  try {
     return await getDb().transaction(async (tx) => {
-      // Serialise numbering per deliverable.
-      await tx.execute(sql`select 1 from ${deliverables} where ${deliverables.id} = ${deliverableId} for update`)
-      const [{ next }] = await tx.select({ next: sql<number>`coalesce(max(${deliverableVersions.number}), 0) + 1` }).from(deliverableVersions)
-        .where(eq(deliverableVersions.deliverableId, deliverableId)) as [{ next: number }]
-      const [v] = await tx.insert(deliverableVersions).values({ deliverableId, number: next, note: input.note?.trim() || null, authorId: actor.userId }).returning()
+      const last = await lockNumbering(tx, deliverableId)
+      const approvalRequested = input.approvalRequested ?? last.approvalRequested ?? true
+      if (input.dueDate && !approvalRequested) fail(409, 'approval_not_requested')
+      const [v] = await tx.insert(deliverableVersions)
+        .values({ deliverableId, number: last.number, note, url, approvalRequested, dueDate: input.dueDate ?? null, authorId: actor.userId }).returning()
       if (stored) await tx.insert(files).values({ ...stored, ownerType: 'deliverable_version', ownerId: v!.id, createdBy: actor.userId })
-      await audit(tx, actor, 'deliverable_version.create', 'deliverable_version', v!.id, { deliverableId, number: next, file: stored ? { type: stored.mimeType, size: stored.sizeBytes, scan: stored.scanStatus } : null })
+      await audit(tx, actor, 'deliverable_version.create', 'deliverable_version', v!.id, { deliverableId, number: v!.number, file: stored ? { type: stored.mimeType, size: stored.sizeBytes, scan: stored.scanStatus } : null })
       return v!
     })
+  }
+  catch (err) {
+    if (stored) await discard(stored.storageKey)
+    throw err
+  }
+}
+
+/** A version of a project the actor works on (404 otherwise), with its deliverable. */
+async function internalVersion(actor: Actor, versionId: string) {
+  requireInternal(actor)
+  const [version] = await getDb().select().from(deliverableVersions).where(eq(deliverableVersions.id, versionId))
+  if (!version) notFound()
+  return { version: version!, deliverable: await visibleDeliverable(actor, version!.deliverableId) }
+}
+
+/** Before reading the upload of an edit: who may touch this version. */
+export async function assertCanEditVersion(actor: Actor, versionId: string) {
+  await internalVersion(actor, versionId)
+}
+
+export type VersionPatch = Omit<VersionInput, 'file'> & { revision: number }
+
+/**
+ * A draft can change in everything but its number; a published version only in the day its answer is wanted by, which
+ * takes the publish permission. Every change moves the revision, so a review made before it no longer publishes.
+ */
+export async function updateVersion(actor: Actor, versionId: string, { revision, stored, ...patch }: VersionPatch) {
+  try {
+    await internalVersion(actor, versionId)
+    if (patch.url?.trim() && stored) fail(400, 'validation_error')
+    const { row, replaced } = await getDb().transaction(async (tx) => {
+      const [v] = await tx.select().from(deliverableVersions).where(eq(deliverableVersions.id, versionId)).for('update')
+      if (!v) notFound()
+      const published = v!.status === 'published'
+      const onlyDate = !stored && patch.note === undefined && patch.url === undefined && patch.approvalRequested === undefined
+      if (v!.status === 'withdrawn' || (published && !onlyDate)) fail(409, 'not_draft')
+      if (published) requirePublisher(actor)
+      if (v!.revision !== revision) fail(409, 'stale')
+
+      const approvalRequested = patch.approvalRequested ?? v!.approvalRequested
+      if (patch.dueDate && !approvalRequested) fail(409, 'approval_not_requested')
+      const dueDate = !approvalRequested ? null : patch.dueDate !== undefined ? patch.dueDate : v!.dueDate
+      const note = patch.note !== undefined ? patch.note?.trim() || null : v!.note
+      const url = stored ? null : patch.url !== undefined ? addressOf(patch.url) : v!.url
+      const replaced = stored || url ? await detachFiles(tx, versionId) : []
+      if (stored) await tx.insert(files).values({ ...stored, ownerType: 'deliverable_version', ownerId: versionId, createdBy: actor.userId })
+      if (!url && !note && !(await versionFiles(tx, [versionId])).size) fail(400, 'version_empty')
+
+      const [row] = await tx.update(deliverableVersions).set({ note, url, approvalRequested, dueDate, revision: revision + 1, updatedAt: new Date() })
+        .where(eq(deliverableVersions.id, versionId)).returning()
+      await audit(tx, actor, published ? 'deliverable_version.due_date' : 'deliverable_version.edit', 'deliverable_version', versionId,
+        { deliverableId: v!.deliverableId, ...(published ? { dueDate } : {}) })
+      return { row: row!, replaced }
+    })
+    for (const key of replaced) await discard(key)
+    return row
+  }
+  catch (err) {
+    if (stored) await discard(stored.storageKey)
+    throw err
+  }
+}
+
+/**
+ * A new draft, with the next number, holding what an earlier or withdrawn version had; no decision comes with it. A
+ * draft left behind a newer published version can never go out, so it moves: it keeps its date and the old one goes.
+ */
+export async function copyVersion(actor: Actor, versionId: string) {
+  const { version, deliverable } = await internalVersion(actor, versionId)
+  if (deliverable.archivedAt) fail(409, 'deliverable_archived')
+  const [file] = await getDb().select().from(files).where(and(eq(files.ownerType, 'deliverable_version'), eq(files.ownerId, versionId)))
+  const stored = file
+    ? await copyStored({ storageKey: file.storageKey, originalName: file.originalName, mimeType: file.mimeType, sizeBytes: file.sizeBytes, sha256: file.sha256, scanStatus: file.scanStatus })
+    : undefined
+  try {
+    const { row, replaced } = await getDb().transaction(async (tx) => {
+      const { number } = await lockNumbering(tx, deliverable.id)
+      const [source] = await tx.select().from(deliverableVersions).where(eq(deliverableVersions.id, versionId)).for('update')
+      if (!source || source.revision !== version.revision) fail(409, 'stale')
+      const latest = (await publishedVersions(tx, [deliverable.id])).get(deliverable.id)![0]
+      const behind = source!.status === 'draft' && !!latest && latest.number > source!.number
+      const [row] = await tx.insert(deliverableVersions).values({
+        deliverableId: deliverable.id, number, note: source!.note, url: source!.url, approvalRequested: source!.approvalRequested,
+        dueDate: behind ? source!.dueDate : null, authorId: actor.userId,
+      }).returning()
+      if (stored) await tx.insert(files).values({ ...stored, ownerType: 'deliverable_version', ownerId: row!.id, createdBy: actor.userId })
+      const replaced = behind ? await deleteDraftVersion(tx, versionId) : []
+      await audit(tx, actor, 'deliverable_version.create', 'deliverable_version', row!.id, { deliverableId: deliverable.id, number, from: source!.number })
+      return { row: row!, replaced }
+    })
+    for (const key of replaced) await discard(key)
+    return row
   }
   catch (err) {
     if (stored) await discard(stored.storageKey)
@@ -119,20 +220,29 @@ export async function listDeliverables(actor: Actor, projectId: string) {
   if (!ds.length) return []
   const vs = await db.select({
     id: deliverableVersions.id, deliverableId: deliverableVersions.deliverableId, number: deliverableVersions.number, note: deliverableVersions.note,
+    url: deliverableVersions.url, approvalRequested: deliverableVersions.approvalRequested, dueDate: deliverableVersions.dueDate, revision: deliverableVersions.revision,
     status: deliverableVersions.status, authorName: user.name, createdAt: deliverableVersions.createdAt, publishedAt: deliverableVersions.publishedAt, withdrawnAt: deliverableVersions.withdrawnAt,
   }).from(deliverableVersions).innerJoin(user, eq(user.id, deliverableVersions.authorId))
     .where(inArray(deliverableVersions.deliverableId, ds.map(d => d.id))).orderBy(desc(deliverableVersions.number))
-  const fs = vs.length
-    ? await db.select({ id: files.id, ownerId: files.ownerId, name: files.originalName, type: files.mimeType, size: files.sizeBytes }).from(files)
-      .where(and(eq(files.ownerType, 'deliverable_version'), inArray(files.ownerId, vs.map(v => v.id))))
-    : []
-  const decided = await decisionsOf(vs.filter(v => v.status !== 'draft').map(v => v.id))
+  const attached = await versionFiles(db, vs.map(v => v.id))
+  const seen = await publishedVersions(db, ds.map(d => d.id))
+  const decided = await decisionsOf(db, vs.filter(v => v.status !== 'draft').map(v => v.id))
   return ds.map(d => ({
     id: d.id, title: d.title, description: d.description, archivedAt: d.archivedAt, createdAt: d.createdAt,
-    versions: vs.filter(v => v.deliverableId === d.id).map(({ deliverableId: _d, ...v }) => {
-      const f = fs.find(x => x.ownerId === v.id)
-      const decision = v.status === 'draft' ? null : decided.get(v.id) ?? { state: 'pending' as const, decidedAt: null, decidedByName: null }
-      return { ...v, file: f ? { id: f.id, name: f.name, type: f.type, size: f.size } : null, decision }
+    versions: vs.filter(v => v.deliverableId === d.id).map(({ deliverableId: _d, ...v }, _i, all) => {
+      const published = seen.get(d.id)!
+      const behind = v.status === 'draft' && !!published[0] && published[0].number > v.number
+      const answer = decided.get(v.id)
+      return {
+        ...v,
+        file: attached.get(v.id) ?? null,
+        decision: v.status === 'draft' ? null
+          : answer ? { state: answer.state, decidedAt: answer.decidedAt, decidedByName: answer.decidedByName }
+            : v.approvalRequested ? { state: 'pending' as const, decidedAt: null, decidedByName: null } : null,
+        newerPublished: behind ? published[0]!.number : null,
+        nextNumber: behind ? all[0]!.number + 1 : null,
+        withdrawal: v.status === 'published' ? afterWithdrawal(published, v.id, decided) : null,
+      }
     }),
   }))
 }
@@ -144,6 +254,7 @@ export async function listDecisions(actor: Actor, deliverableId: string) {
   return getDb().select({
     id: versionDecisions.id, versionId: versionDecisions.versionId, number: deliverableVersions.number, decision: versionDecisions.decision,
     decidedAt: versionDecisions.decidedAt, decidedByName: user.name, comment: comments.body,
+    withdrawn: sql<boolean>`${deliverableVersions.status} = 'withdrawn'`,
   }).from(versionDecisions).innerJoin(deliverableVersions, eq(deliverableVersions.id, versionDecisions.versionId))
     .innerJoin(user, eq(user.id, versionDecisions.decidedBy)).leftJoin(comments, eq(comments.id, versionDecisions.commentId))
     .where(eq(deliverableVersions.deliverableId, deliverableId)).orderBy(desc(versionDecisions.decidedAt), desc(versionDecisions.id))
@@ -180,4 +291,11 @@ export async function hasPublishedVersion(deliverableId: string) {
   const [v] = await getDb().select({ id: deliverableVersions.id }).from(deliverableVersions)
     .where(and(eq(deliverableVersions.deliverableId, deliverableId), eq(deliverableVersions.status, 'published'))).limit(1)
   return !!v
+}
+
+/** The client already sees this version, so editing it changes what the client sees. */
+export async function isPublishedVersion(versionId: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(versionId)) return false
+  const [v] = await getDb().select({ status: deliverableVersions.status }).from(deliverableVersions).where(eq(deliverableVersions.id, versionId))
+  return v?.status === 'published'
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A modal dialog of the team's portal screen: open while mounted. Esc, the backdrop and the close button ask to close
 // (the parent decides); the focus goes back to whatever opened it.
-defineProps<{ title: string, lead?: string }>()
+defineProps<{ title: string, lead?: string, wide?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
 const id = useId()
@@ -13,7 +13,7 @@ onBeforeUnmount(() => dialog.value?.close())
 <template>
   <Teleport to="body">
     <dialog ref="dialog" class="modal modal-bottom sm:modal-middle" :aria-labelledby="id" @cancel.prevent="emit('close')">
-      <div class="modal-box sm:max-w-xl flex flex-col gap-4">
+      <div class="modal-box flex flex-col gap-4" :class="wide ? 'sm:max-w-4xl' : 'sm:max-w-xl'">
         <div class="flex items-start gap-3">
           <div class="mr-auto min-w-0">
             <h2 :id="id" class="section-title break-words">{{ title }}</h2>

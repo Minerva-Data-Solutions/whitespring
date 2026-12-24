@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // «Què s'ha publicat»: what went out, who did it and what the client sees now; publishers take one thing back.
-import { PORTAL_KIND_ICONS, listNames, type PortalEntry, type ProjectPortalView } from '~/utils/portal-team'
+// Versions also say what they are, and go on from here (client-portal OR-2).
+import { PORTAL_KIND_ICONS, listNames, withdrawalText, type PortalEntry, type ProjectPortalView, type TeamDeliverable } from '~/utils/portal-team'
 
-const props = defineProps<{ projectId: string, portal: ProjectPortalView, entries: PortalEntry[], canPublish: boolean }>()
-const emit = defineEmits<{ close: [], withdrawn: [] }>()
+const props = defineProps<{ projectId: string, portal: ProjectPortalView, entries: PortalEntry[], files: TeamDeliverable[], canPublish: boolean }>()
+const emit = defineEmits<{ close: [], changed: [], next: [deliverableId: string], copy: [versionId: string] }>()
 const { t } = useI18n()
 const { day } = useFormat()
 const toasts = useToasts()
@@ -13,16 +14,38 @@ const readers = computed(() => props.portal.readers.map(r => r.name))
 const name = (e: PortalEntry) => (e.kind === 'info' ? (e.text ? `«${e.text}»` : t('portalTeam.noSentence'))
   : e.kind === 'version' ? t('portalTeam.versionTitle', { title: e.title, n: e.number })
     : e.title || t(e.kind === 'contact' ? 'portalTeam.noContact' : `portalTeam.kinds.${e.kind}`))
+const nextNumber = (deliverableId: string) => (props.files.find(d => d.id === deliverableId)?.versions[0]?.number ?? 0) + 1
 
-async function withdraw(e: PortalEntry) {
+function withdrawText(e: PortalEntry) {
+  if (e.version?.withdrawal) return withdrawalText(t, e.number!, e.version.withdrawal)
   const what = e.kind === 'info' ? (e.previous ? t('portalTeam.withdrawText.info', { previous: e.previous }) : t('portalTeam.withdrawText.infoEmpty')) : t(`portalTeam.withdrawText.${e.kind}`)
-  const ok = await confirm({ title: t('portalTeam.withdrawTitle', { title: name(e) }), text: `${what} ${t('portalTeam.noMailSent')}`, confirmLabel: t('portalTeam.withdraw'), danger: true })
+  return `${what} ${t('portalTeam.noMailSent')}`
+}
+async function withdraw(e: PortalEntry) {
+  const ok = await confirm({ title: t('portalTeam.withdrawTitle', { title: name(e) }), text: withdrawText(e), confirmLabel: t('portalTeam.withdraw'), danger: true })
   if (!ok) return
   try {
     await $fetch<unknown>(`/api/v1/projects/${props.projectId}/portal/withdraw` as string, { method: 'POST', body: { kind: e.kind, itemId: e.id } })
   }
   catch (err) { toasts.error(err) }
-  emit('withdrawn')
+  emit('changed')
+}
+
+/** The version whose date is being changed. */
+const dating = ref<string>()
+const date = ref('')
+function changeDate(e: PortalEntry) {
+  dating.value = e.id
+  date.value = e.version!.dueDate ?? ''
+}
+async function saveDate(e: PortalEntry) {
+  try {
+    await $fetch<unknown>(`/api/v1/deliverable-versions/${e.id}` as string, { method: 'PATCH', body: { revision: e.version!.revision, dueDate: date.value || null } })
+    toasts.success(t('common.saved'))
+    dating.value = undefined
+  }
+  catch (err) { toasts.error(err) }
+  emit('changed')
 }
 </script>
 
@@ -32,13 +55,30 @@ async function withdraw(e: PortalEntry) {
     <ul v-else class="flex flex-col divide-y divide-[var(--line)] border-y border-[var(--line)]">
       <li v-for="e in entries" :key="`${e.publicationId}-${e.kind}-${e.id}`" class="py-3 flex items-start gap-3">
         <AppIcon :name="PORTAL_KIND_ICONS[e.kind]" :size="16" class="mt-0.5" />
-        <div class="min-w-0 flex-1 [overflow-wrap:anywhere]">
-          <p class="text-sm font-semibold" :class="{ muted: e.state !== 'published' }">{{ name(e) }}</p>
-          <p class="text-meta muted">
-            {{ t(`portalTeam.kinds.${e.kind}`) }} · {{ t('portalTeam.publishedBy', { date: day(e.publishedAt), name: e.publishedByName }) }}
-            <template v-if="e.kind === 'milestone' && e.shared === false"> · {{ t('portalTeam.hide') }}</template>
-            <template v-else-if="e.state !== 'published'"> · {{ t(`portalTeam.${e.state}`) }}</template>
-          </p>
+        <div class="min-w-0 flex-1 flex flex-col gap-1.5 [overflow-wrap:anywhere]">
+          <div>
+            <p class="text-sm font-semibold" :class="{ muted: e.state !== 'published' }">{{ name(e) }}</p>
+            <p class="text-meta muted">
+              {{ t(`portalTeam.kinds.${e.kind}`) }} · {{ t('portalTeam.publishedBy', { date: day(e.publishedAt), name: e.publishedByName }) }}
+              <template v-if="e.kind === 'milestone' && e.shared === false"> · {{ t('portalTeam.hide') }}</template>
+              <template v-else-if="e.state !== 'published'"> · {{ t(`portalTeam.${e.state}`) }}</template>
+            </p>
+          </div>
+          <template v-if="e.version">
+            <PortalVersionFacts class="text-meta" :title="name(e)" :url="e.version.url" :file="e.version.file" :approval-requested="e.version.approvalRequested" :due-date="e.version.dueDate" />
+            <form v-if="dating === e.id" v-submit="() => saveDate(e)" class="flex flex-wrap items-end gap-2">
+              <label class="form-control"><span class="label">{{ t('portalTeam.newDate') }}</span><input v-model="date" type="date" class="input input-sm pointer-coarse:h-11" autofocus></label>
+              <button class="btn btn-sm btn-primary pointer-coarse:h-11">{{ t('portalTeam.saveDate') }}</button>
+              <button type="button" class="btn btn-sm btn-ghost pointer-coarse:h-11" @click="dating = undefined">{{ t('common.cancel') }}</button>
+            </form>
+            <div v-else class="flex flex-wrap gap-2">
+              <template v-if="e.state === 'published'">
+                <button type="button" class="btn btn-xs pointer-coarse:h-11" @click="emit('next', e.version.deliverableId)">{{ t('portalTeam.nextVersion', { n: nextNumber(e.version.deliverableId) }) }}<span class="sr-only">: {{ e.title }}</span></button>
+                <button v-if="canPublish && e.version.approvalRequested" type="button" class="btn btn-xs pointer-coarse:h-11" @click="changeDate(e)">{{ t('portalTeam.changeDate') }}<span class="sr-only">: {{ name(e) }}</span></button>
+              </template>
+              <button v-else type="button" class="btn btn-xs pointer-coarse:h-11" @click="emit('copy', e.id)">{{ t('portalTeam.copyVersion') }}<span class="sr-only">: {{ name(e) }}</span></button>
+            </div>
+          </template>
         </div>
         <button v-if="canPublish && e.state === 'published'" type="button" class="btn btn-ghost btn-xs pointer-coarse:h-11" @click="withdraw(e)">{{ t('portalTeam.withdraw') }}<span class="sr-only">: {{ name(e) }}</span></button>
       </li>

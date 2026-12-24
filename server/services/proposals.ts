@@ -40,7 +40,7 @@ function contractOf(name: string): Contract | undefined {
 
 /** Proposable: an internal JSON write route a token may call, not admin-only. */
 function proposable(c: Contract) {
-  return c.auth === 'any' && (c.audience ?? 'internal') === 'internal' && c.method !== 'get' && !c.produces && !c.multipart && !c.adminOnly && !NOT_PROPOSABLE_TAGS.has(c.tag)
+  return c.auth === 'any' && (c.audience ?? 'internal') === 'internal' && c.method !== 'get' && !c.produces && c.multipart !== true && !c.adminOnly && !NOT_PROPOSABLE_TAGS.has(c.tag)
 }
 
 /** Validate one operation against its contract; returns what it requires. */

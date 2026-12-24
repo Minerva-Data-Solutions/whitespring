@@ -5,9 +5,19 @@ export type PortalKind = 'info' | 'update' | 'version' | 'milestone' | 'contact'
 export interface PortalDraft {
   kind: PortalKind, id: string, revision: number, title: string, text: string | null, previous: string | null
   number: number | null, replaces: number | null, shared: boolean | null
-  file: { id: string, name: string, type: string, size: number } | null
+  file: VersionFile | null, url: string | null, dueDate: string | null, newerPublished: number | null, nextNumber: number | null
   needsReply: boolean, authorName: string | null, mine: boolean, updatedAt: string
 }
+export interface VersionFile { id: string, name: string, type: string, size: number }
+/** What withdrawing a published version would leave the client with. */
+export interface Withdrawal { seen: number | null, answer: 'approved' | 'changes_requested' | 'pending' | 'none' }
+export interface TeamVersion {
+  id: string, number: number, note: string | null, url: string | null, approvalRequested: boolean, dueDate: string | null, revision: number
+  status: 'draft' | 'published' | 'withdrawn', authorName: string, createdAt: string, publishedAt: string | null, file: VersionFile | null
+  decision: { state: 'pending' | 'approved' | 'changes_requested', decidedAt: string | null, decidedByName: string | null } | null
+  newerPublished: number | null, nextNumber: number | null, withdrawal: Withdrawal | null
+}
+export interface TeamDeliverable { id: string, title: string, description: string | null, archivedAt: string | null, versions: TeamVersion[] }
 export interface ProjectPortalView {
   eligible: boolean, state: 'not_open' | 'open' | 'paused', version: number
   readers: { name: string, email: string | null }[]
@@ -20,8 +30,17 @@ export interface PortalEntry {
   publicationId: string, publishedAt: string, publishedByName: string, kind: PortalKind, id: string
   title: string | null, text: string | null, previous: string | null, number: number | null, shared: boolean | null
   state: 'published' | 'replaced' | 'withdrawn'
+  version: Pick<TeamVersion, 'url' | 'file' | 'approvalRequested' | 'dueDate' | 'revision' | 'withdrawal'> & { deliverableId: string } | null
 }
 
 export const PORTAL_KIND_ICONS: Record<PortalKind, IconName> = { info: 'chat', update: 'bell', version: 'upload', milestone: 'check', contact: 'user' }
 
 export const listNames = (names: string[]) => new Intl.ListFormat('ca', { type: 'conjunction' }).format(names)
+
+/** What the team is told before taking a published version back (B11). */
+export function withdrawalText(t: (key: string, named?: Record<string, unknown>) => string, number: number, left: Withdrawal) {
+  const effect = left.seen === null ? t('portalTeam.withdrawal.gone')
+    : left.seen > number ? t('portalTeam.withdrawal.older', { n: number, m: left.seen })
+      : t(`portalTeam.withdrawal.${left.answer}`, { n: left.seen })
+  return `${effect} ${t('portalTeam.withdrawal.kept')} ${t('portalTeam.noMailSent')}`
+}

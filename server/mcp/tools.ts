@@ -32,7 +32,7 @@ const answersJson = (c: Contract) => !!c.produces && !!c.response
 /** Routes a token may reach as tools: internal, token-usable, JSON in and out. */
 function eligible(name: string, c: Contract) {
   // The assistant chat's own routes are for people in the app, never tools (agent-chat).
-  return !EXCLUDED.has(name) && c.tag !== 'Assistant' && c.auth === 'any' && (c.audience ?? 'internal') === 'internal' && (!c.produces || answersJson(c)) && !c.multipart
+  return !EXCLUDED.has(name) && c.tag !== 'Assistant' && c.auth === 'any' && (c.audience ?? 'internal') === 'internal' && (!c.produces || answersJson(c)) && c.multipart !== true
 }
 
 const queryShape = (c: Contract) => {

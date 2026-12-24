@@ -14,6 +14,8 @@ import { onceByKey } from '../idempotency'
 import { getNotificationPreferences, listNotifications, markRead, notifyClientComment, notifyClientFiles, notifyRequestEvent, notifyVersionDecision, setNotificationPreference, unreadNotifications, type NotificationKind } from '../notifications'
 import { renderMarkdown } from '../markdown'
 import { portalIsOn } from './readers'
+import { decisionsOf, versionFiles, type DecisionState } from './versions'
+import { viewableAs } from '../../../shared/utils/viewable'
 import { emitEvent } from '../automations/events'
 
 /** The client user's active grant, or 401 (revoked between requests). */
@@ -44,19 +46,6 @@ const projectProjection = {
 async function requireOpenProject(projectId: string) {
   const [p] = await getDb().select({ closed: isClosed }).from(projects).where(eq(projects.id, projectId))
   if (p?.closed) fail(409, 'project_closed')
-}
-
-export type DecisionState = 'pending' | 'approved' | 'changes_requested'
-/** Current decision of each version (its latest row). Client-facing: the decider by name only. */
-export async function decisionsOf(versionIds: string[]) {
-  const out = new Map<string, { state: DecisionState, decidedAt: Date | null, decidedByName: string | null }>()
-  if (!versionIds.length) return out
-  const rows = await getDb().selectDistinctOn([versionDecisions.versionId], {
-    versionId: versionDecisions.versionId, decision: versionDecisions.decision, decidedAt: versionDecisions.decidedAt, name: user.name,
-  }).from(versionDecisions).innerJoin(user, eq(user.id, versionDecisions.decidedBy))
-    .where(inArray(versionDecisions.versionId, versionIds)).orderBy(versionDecisions.versionId, desc(versionDecisions.decidedAt), desc(versionDecisions.id))
-  for (const r of rows) out.set(r.versionId, { state: r.decision, decidedAt: r.decidedAt, decidedByName: r.name })
-  return out
 }
 
 export async function portalProjects(actor: Actor) {
@@ -101,29 +90,48 @@ export async function portalDeliverables(actor: Actor, projectId: string) {
   const [proj] = await db.select({ closed: isClosed }).from(projects).where(eq(projects.id, projectId))
   const rows = await db.select({
     deliverableId: deliverables.id, title: deliverables.title, id: deliverableVersions.id, number: deliverableVersions.number,
-    note: deliverableVersions.note, publishedAt: deliverableVersions.publishedAt,
+    note: deliverableVersions.note, url: deliverableVersions.url, approvalRequested: deliverableVersions.approvalRequested,
+    dueDate: deliverableVersions.dueDate, publishedAt: deliverableVersions.publishedAt,
   }).from(deliverableVersions).innerJoin(deliverables, eq(deliverables.id, deliverableVersions.deliverableId))
     .where(and(eq(deliverables.projectId, projectId), isNull(deliverables.archivedAt), eq(deliverableVersions.status, 'published')))
     .orderBy(asc(deliverables.title), desc(deliverableVersions.number))
-  const fs = rows.length
-    ? await db.select({ ownerId: files.ownerId, name: files.originalName, size: files.sizeBytes, type: files.mimeType }).from(files)
-      .where(and(eq(files.ownerType, 'deliverable_version'), inArray(files.ownerId, rows.map(r => r.id))))
-    : []
-  const decided = await decisionsOf(rows.map(r => r.id))
-  type Decision = { state: DecisionState, decidedAt: Date | null, decidedByName: string | null }
-  const out: { id: string, title: string, versions: { id: string, number: number, noteHtml: string | null, publishedAt: Date, file: { name: string, size: number, type: string } | null, decision: Decision, canDecide: boolean }[] }[] = []
+  const attached = await versionFiles(db, rows.map(r => r.id))
+  const decided = await decisionsOf(db, rows.map(r => r.id))
+  const out: { id: string, title: string, versions: PortalVersion[] }[] = []
   for (const r of rows) {
     let d = out.find(x => x.id === r.deliverableId)
     if (!d) out.push(d = { id: r.deliverableId, title: r.title, versions: [] })
-    const f = fs.find(x => x.ownerId === r.id)
+    const f = attached.get(r.id)
+    const file = f ? { name: f.name, size: f.size, type: f.type } : null
+    const answer = decided.get(r.id)
     // Rows are newest first per deliverable: only the latest published version can be decided, and only while open.
     const latest = d.versions.length === 0
     d.versions.push({
-      id: r.id, number: r.number, noteHtml: r.note ? renderMarkdown(r.note) : null, publishedAt: r.publishedAt!, file: f ? { name: f.name, size: f.size, type: f.type } : null,
-      decision: decided.get(r.id) ?? { state: 'pending', decidedAt: null, decidedByName: null }, canDecide: latest && !proj?.closed,
+      id: r.id, number: r.number, noteHtml: r.note ? renderMarkdown(r.note) : null, publishedAt: r.publishedAt!,
+      file, url: r.url, view: file ? viewableAs(file) : null, approvalRequested: r.approvalRequested, dueDate: r.dueDate,
+      decision: answer
+        ? { state: answer.state, decidedAt: answer.decidedAt, decidedByName: answer.decidedByName, mine: answer.decidedBy === actor.userId }
+        : { state: 'pending', decidedAt: null, decidedByName: null, mine: false },
+      canDecide: latest && !proj?.closed && r.approvalRequested,
     })
   }
   return out
+}
+
+interface PortalVersion {
+  id: string
+  number: number
+  noteHtml: string | null
+  publishedAt: Date
+  file: { name: string, size: number, type: string } | null
+  /** The website this version is, when it is not a file. */
+  url: string | null
+  /** How the file can be looked at on screen; null = download only. */
+  view: 'image' | 'pdf' | null
+  approvalRequested: boolean
+  dueDate: string | null
+  decision: { state: DecisionState, decidedAt: Date | null, decidedByName: string | null, mine: boolean }
+  canDecide: boolean
 }
 
 /** The file of a published version of a project shared with me; anything else is the same 404. */
@@ -183,7 +191,7 @@ export async function portalComment(actor: Actor, deliverableId: string, input: 
 export async function portalDecide(actor: Actor, versionId: string, input: { decision: 'approved' | 'changes_requested', comment?: string | null }, key?: string) {
   const a = await grantOf(actor)
   const db = getDb()
-  const [v] = await db.select({ deliverableId: deliverableVersions.deliverableId, number: deliverableVersions.number, projectId: deliverables.projectId, title: deliverables.title })
+  const [v] = await db.select({ deliverableId: deliverableVersions.deliverableId, number: deliverableVersions.number, approvalRequested: deliverableVersions.approvalRequested, projectId: deliverables.projectId, title: deliverables.title })
     .from(deliverableVersions).innerJoin(deliverables, eq(deliverables.id, deliverableVersions.deliverableId))
     .where(and(eq(deliverableVersions.id, versionId), eq(deliverableVersions.status, 'published'), isNull(deliverables.archivedAt)))
   if (!v) notFound()
@@ -193,6 +201,7 @@ export async function portalDecide(actor: Actor, versionId: string, input: { dec
     .where(and(eq(deliverableVersions.deliverableId, v!.deliverableId), eq(deliverableVersions.status, 'published')))
     .orderBy(desc(deliverableVersions.number)).limit(1)
   if (latest?.id !== versionId) fail(409, 'not_latest_version')
+  if (!v!.approvalRequested) fail(409, 'approval_not_requested')
   const comment = input.comment?.trim() || null
   if (input.decision === 'changes_requested' && !comment) fail(400, 'comment_required')
   const result = await onceByKey(actor.userId, key, `portal.decide:${versionId}`, async (tx) => {

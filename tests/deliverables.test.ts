@@ -70,7 +70,7 @@ describe('OR-7 deliverables and versions', () => {
     const v2 = await addVersion(admin, d.id, { note: 'DRAFT-NOTE', file: { data: PDF, name: 'brand-v2.pdf' } })
     expect(v2.number).toBe(2)
     const portal = await portalDeliverables(client, web.id)
-    expect(portal).toEqual([{ id: d.id, title: 'Brand book', versions: [{ id: v1.id, number: 1, noteHtml: '<p>First cut</p>\n', publishedAt: expect.any(Date), file: { name: 'brand-v1.pdf', size: PDF.length, type: 'application/pdf' }, decision: { state: 'pending', decidedAt: null, decidedByName: null }, canDecide: true }] }])
+    expect(portal).toEqual([{ id: d.id, title: 'Brand book', versions: [{ id: v1.id, number: 1, noteHtml: '<p>First cut</p>\n', publishedAt: expect.any(Date), file: { name: 'brand-v1.pdf', size: PDF.length, type: 'application/pdf' }, url: null, view: 'pdf', approvalRequested: true, dueDate: null, decision: { state: 'pending', decidedAt: null, decidedByName: null, mine: false }, canDecide: true }] }])
     expect(JSON.stringify(portal)).not.toMatch(/INTERNAL-DESCRIPTION|DRAFT-NOTE|storage|sha256|Ana|Admin/)
     const internal = await listDeliverables(admin, web.id)
     expect(internal[0]!.versions.map(v => [v.number, v.status])).toEqual([[2, 'draft'], [1, 'published']])

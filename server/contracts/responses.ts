@@ -1277,7 +1277,9 @@ export const PortalDraft = z.object({
   kind: PortalKind, id: id.meta({ description: 'The project for «Com va» (`info`) and `contact`' }), revision: z.number().int(),
   title: z.string(), text: n(z.string()), previous: n(z.string()).meta({ description: 'The text or name it replaces' }),
   number: n(z.number().int()), replaces: n(z.number().int()).meta({ description: 'Version number the client sees now' }), shared: n(z.boolean()).meta({ description: 'Milestones: show or hide' }),
-  file: n(z.object({ id, name: z.string(), type: z.string(), size: z.number().int() })), needsReply: z.boolean(), authorName: n(z.string()), mine: z.boolean(), updatedAt: dt,
+  file: n(z.object({ id, name: z.string(), type: z.string(), size: z.number().int() })), url: n(z.string()).meta({ description: 'A version that is a website' }), dueDate: n(z.string()).meta({ description: 'YYYY-MM-DD: the day the answer to a version is wanted by' }),
+  newerPublished: n(z.number().int()).meta({ description: 'A newer version of the file is published: this draft cannot be' }), nextNumber: n(z.number().int()).meta({ description: 'The number it would take as a copy' }),
+  needsReply: z.boolean(), authorName: n(z.string()), mine: z.boolean(), updatedAt: dt,
 }).meta({ id: 'PortalDraft' })
 export const ProjectPortal = z.object({
   eligible: z.boolean().meta({ description: 'A client project in a business area' }), state: z.enum(['not_open', 'open', 'paused']), version: z.number().int().meta({ description: 'Project version, for PATCH' }),
@@ -1287,19 +1289,30 @@ export const ProjectPortal = z.object({
   info: z.object({ objective: n(z.string()), status: n(z.enum(CLIENT_STATUSES)), publishedObjective: n(z.string()) }),
   drafts: z.array(PortalDraft),
 }).meta({ id: 'ProjectPortal' })
+const VersionFile = z.object({ id, name: z.string(), type: z.string(), size: z.number().int() })
+const VersionWithdrawal = z.object({
+  seen: n(z.number().int()).meta({ description: 'The latest version the client would see; null = the file leaves the portal' }),
+  answer: z.enum(['approved', 'changes_requested', 'pending', 'none']).meta({ description: 'Its answer there: `pending` = the client has to answer again, `none` = nothing to answer' }),
+}).meta({ id: 'VersionWithdrawal', description: 'What withdrawing this published version would leave' })
 export const PortalPublication = z.object({
   publicationId: id, publishedAt: dt, publishedByName: z.string(), kind: PortalKind, id, title: n(z.string()), text: n(z.string()), previous: n(z.string()).meta({ description: 'What it replaced' }), number: n(z.number().int()), shared: n(z.boolean()),
   state: z.enum(['published', 'replaced', 'withdrawn']),
+  version: n(z.object({ deliverableId: id, url: n(z.string()), file: n(VersionFile), approvalRequested: z.boolean(), dueDate: n(z.string()), revision: z.number().int(), withdrawal: n(VersionWithdrawal) })).meta({ description: 'A published version as it is now' }),
 }).meta({ id: 'PortalPublication' })
 export const ProjectUpdateListItem = z.object({ id, title: n(z.string()), body: z.string(), bodyHtml: z.string().meta({ description: 'The body as the portal shows it (Markdown rendered and sanitised on the server)' }), status: ContentStatus, version: z.number().int(), authorName: z.string(), createdAt: dt, publishedAt: n(dt), publishedByName: n(z.string()), withdrawnAt: n(dt) }).meta({ id: 'ProjectUpdateListItem' })
 export const Deliverable = z.object({ id, projectId: id, title: z.string(), description: n(z.string()), archivedAt: n(dt), createdBy: uid, ...stamps }).meta({ id: 'Deliverable' })
-export const DeliverableVersion = z.object({ id, deliverableId: id, number: z.number().int(), note: n(z.string()), status: ContentStatus, authorId: uid, publishedAt: n(dt), publishedBy: n(uid), withdrawnAt: n(dt), withdrawnBy: n(uid), ...stamps }).meta({ id: 'DeliverableVersion' })
+export const DeliverableVersion = z.object({ id, deliverableId: id, number: z.number().int(), note: n(z.string()), url: n(z.string()), approvalRequested: z.boolean(), dueDate: n(z.string()), revision: z.number().int(), lastRemindedAt: n(dt), lastRemindedBy: n(uid), status: ContentStatus, authorId: uid, publishedAt: n(dt), publishedBy: n(uid), withdrawnAt: n(dt), withdrawnBy: n(uid), ...stamps }).meta({ id: 'DeliverableVersion' })
 export const VersionDecisionState = z.object({ state: z.enum(['pending', 'approved', 'changes_requested']), decidedAt: n(dt), decidedByName: n(z.string()) }).meta({ id: 'VersionDecisionState', description: 'Latest client decision (pending = none yet). Not a legal signature.' })
 export const DeliverableListItem = z.object({
   id, title: z.string(), description: n(z.string()), archivedAt: n(dt), createdAt: dt,
-  versions: z.array(z.object({ id, number: z.number().int(), note: n(z.string()), status: ContentStatus, authorName: z.string(), createdAt: dt, publishedAt: n(dt), withdrawnAt: n(dt), file: n(z.object({ id, name: z.string(), type: z.string(), size: z.number().int() })), decision: n(VersionDecisionState).meta({ description: 'Client decision on a published or withdrawn version; null for drafts' }) })),
+  versions: z.array(z.object({
+    id, number: z.number().int(), note: n(z.string()), url: n(z.string()), approvalRequested: z.boolean(), dueDate: n(z.string()), revision: z.number().int(),
+    status: ContentStatus, authorName: z.string(), createdAt: dt, publishedAt: n(dt), withdrawnAt: n(dt), file: n(VersionFile),
+    decision: n(VersionDecisionState).meta({ description: 'Client decision on a published or withdrawn version; null for drafts and when none is asked' }),
+    newerPublished: n(z.number().int()), nextNumber: n(z.number().int()), withdrawal: n(VersionWithdrawal),
+  })),
 }).meta({ id: 'DeliverableListItem' })
-export const VersionDecision = z.object({ id, versionId: id, number: z.number().int(), decision: z.enum(['approved', 'changes_requested']), decidedAt: dt, decidedByName: z.string(), comment: n(z.string()) }).meta({ id: 'VersionDecision' })
+export const VersionDecision = z.object({ id, versionId: id, number: z.number().int(), decision: z.enum(['approved', 'changes_requested']), decidedAt: dt, decidedByName: z.string(), comment: n(z.string()), withdrawn: z.boolean().meta({ description: 'The version it answered was withdrawn: it no longer counts' }) }).meta({ id: 'VersionDecision' })
 export const Comment = z.object({ id, resourceType: z.enum(['deliverable']), resourceId: id, audience: z.enum(['internal', 'client']), authorId: uid, body: z.string(), createdAt: dt }).meta({ id: 'Comment' })
 
 export const InvitationListItem = z.object({ id, email: n(z.string()), role: z.enum(['admin', 'member']), canManageAccounting: z.boolean(), expiresAt: dt, createdAt: dt }).meta({ id: 'InvitationListItem' })

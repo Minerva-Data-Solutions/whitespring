@@ -5,12 +5,13 @@ import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import ca from '../../../i18n/locales/ca.json'
 import type { DbOrTx, Tx } from '../../database'
 import {
-  deliverableVersions, deliverables, files, milestones, portalPublicationItems, portalPublications, projectUpdates, projects, user, type PortalKind, type PublicationSnapshot,
+  deliverableVersions, deliverables, milestones, portalPublicationItems, portalPublications, projectUpdates, projects, user, type PortalKind, type PublicationSnapshot,
 } from '../../database/schema'
 import { loadActor, type Actor } from '../access/actor'
 import { projectVisible } from '../access/scope'
 import { audit } from '../audit'
 import { fail } from '../errors'
+import { deleteDraftVersion, publishedVersions, versionFiles } from './versions'
 
 /** One thing prepared and not published, with what a person needs to review it (B13). */
 export interface Draft {
@@ -29,6 +30,12 @@ export interface Draft {
   /** Milestone: true shows it, false hides it. */
   shared: boolean | null
   file: { id: string, name: string, type: string, size: number } | null
+  /** A version that is a website, and the day its answer is wanted by. */
+  url: string | null
+  dueDate: string | null
+  /** A version draft older than the published one cannot be published: that number, and the one it would take. */
+  newerPublished: number | null
+  nextNumber: number | null
   needsReply: boolean
   authorName: string | null
   mine: boolean
@@ -56,7 +63,7 @@ interface ItemKind {
 }
 
 const draftOf = (draft: Pick<Draft, 'kind' | 'id' | 'revision' | 'title' | 'updatedAt'> & Partial<Draft>): Draft => ({
-  text: null, previous: null, number: null, replaces: null, shared: null, file: null, needsReply: false, authorName: null, mine: false, ...draft,
+  text: null, previous: null, number: null, replaces: null, shared: null, file: null, url: null, dueDate: null, newerPublished: null, nextNumber: null, needsReply: false, authorName: null, mine: false, ...draft,
 })
 
 const nameOf = async (db: DbOrTx, userId: string | null) =>
@@ -192,17 +199,9 @@ const update: ItemKind = {
   },
 }
 
-/** The highest version number the client sees of each file. */
-async function publishedNumbers(db: DbOrTx, deliverableIds: string[]) {
-  if (!deliverableIds.length) return new Map<string, number>()
-  const rows = await db.select({ id: deliverableVersions.deliverableId, number: sql<number>`max(${deliverableVersions.number})` }).from(deliverableVersions)
-    .where(and(inArray(deliverableVersions.deliverableId, deliverableIds), eq(deliverableVersions.status, 'published'))).groupBy(deliverableVersions.deliverableId)
-  return new Map(rows.map(r => [r.id, r.number]))
-}
-
 /** A version of a file of this project, in the wanted state. */
 async function versionOf({ tx, project }: Context, id: string, status: 'draft' | 'published') {
-  const [v] = await tx.select({ deliverableId: deliverables.id, title: deliverables.title, number: deliverableVersions.number, note: deliverableVersions.note })
+  const [v] = await tx.select({ deliverableId: deliverables.id, title: deliverables.title, number: deliverableVersions.number, note: deliverableVersions.note, revision: deliverableVersions.revision })
     .from(deliverableVersions).innerJoin(deliverables, eq(deliverables.id, deliverableVersions.deliverableId))
     .where(and(eq(deliverableVersions.id, id), eq(deliverables.projectId, project.id), eq(deliverableVersions.status, status)))
   return v
@@ -214,32 +213,37 @@ const version: ItemKind = {
       .innerJoin(deliverables, eq(deliverables.id, deliverableVersions.deliverableId)).innerJoin(user, eq(user.id, deliverableVersions.authorId))
       .where(and(eq(deliverables.projectId, p.id), isNull(deliverables.archivedAt), eq(deliverableVersions.status, 'draft'))).orderBy(deliverableVersions.createdAt)
     if (!rows.length) return []
-    const attached = await db.select({ ownerId: files.ownerId, id: files.id, name: files.originalName, type: files.mimeType, size: files.sizeBytes }).from(files)
-      .where(and(eq(files.ownerType, 'deliverable_version'), inArray(files.ownerId, rows.map(r => r.v.id))))
-    const seen = await publishedNumbers(db, rows.map(r => r.v.deliverableId))
+    const attached = await versionFiles(db, rows.map(r => r.v.id))
+    const ids = [...new Set(rows.map(r => r.v.deliverableId))]
+    const seen = await publishedVersions(db, ids)
+    const last = await db.select({ id: deliverableVersions.deliverableId, number: sql<number>`max(${deliverableVersions.number})` }).from(deliverableVersions)
+      .where(inArray(deliverableVersions.deliverableId, ids)).groupBy(deliverableVersions.deliverableId)
     return rows.map(({ v, title, authorName }) => {
-      const { ownerId: _, ...file } = attached.find(f => f.ownerId === v.id) ?? { ownerId: null }
+      const latest = seen.get(v.deliverableId)![0]?.number ?? null
+      const behind = latest !== null && latest > v.number
       return draftOf({
-        kind: 'version', id: v.id, revision: 1, title, text: v.note, number: v.number, replaces: seen.get(v.deliverableId) ?? null,
-        file: 'id' in file ? file : null, needsReply: true, authorName, mine: v.authorId === actor.userId, updatedAt: v.updatedAt,
+        kind: 'version', id: v.id, revision: v.revision, title, text: v.note, number: v.number, replaces: behind ? null : latest,
+        newerPublished: behind ? latest : null, nextNumber: behind ? last.find(l => l.id === v.deliverableId)!.number + 1 : null,
+        file: attached.get(v.id) ?? null, url: v.url, dueDate: v.dueDate, needsReply: v.approvalRequested, authorName, mine: v.authorId === actor.userId, updatedAt: v.updatedAt,
       })
     })
   },
   async publish(ctx, id, revision) {
     const v = await versionOf(ctx, id, 'draft')
-    if (!v || (revision !== undefined && revision !== 1)) return null
+    if (!v || (revision !== undefined && revision !== v.revision)) return null
+    // The client never goes back to an older version (J1).
+    const latest = (await publishedVersions(ctx.tx, [v.deliverableId])).get(v.deliverableId)![0]
+    if (latest && latest.number > v.number) fail(409, 'newer_version_published', { items: [{ kind: 'version', id }] })
     const now = new Date()
     const [u] = await ctx.tx.update(deliverableVersions).set({ status: 'published', publishedAt: now, publishedBy: ctx.actor.userId, updatedAt: now })
-      .where(and(eq(deliverableVersions.id, id), eq(deliverableVersions.status, 'draft'))).returning({ id: deliverableVersions.id })
+      .where(and(eq(deliverableVersions.id, id), eq(deliverableVersions.status, 'draft'), eq(deliverableVersions.revision, v.revision))).returning({ id: deliverableVersions.id })
     if (!u) return null
     await audit(ctx.tx, ctx.actor, 'deliverable_version.publish', 'deliverable_version', id, { deliverableId: v.deliverableId })
     return { snapshot: { title: v.title, text: v.note, previous: null, number: v.number }, mailTitle: `${v.title} (v${v.number})` }
   },
   async discard(ctx, id) {
     if (!await versionOf(ctx, id, 'draft')) return false
-    const gone = await ctx.tx.delete(files).where(and(eq(files.ownerType, 'deliverable_version'), eq(files.ownerId, id))).returning({ key: files.storageKey })
-    await ctx.tx.delete(deliverableVersions).where(and(eq(deliverableVersions.id, id), eq(deliverableVersions.status, 'draft')))
-    return { storageKeys: gone.map(f => f.key) }
+    return { storageKeys: await deleteDraftVersion(ctx.tx, id) }
   },
   async withdraw(ctx, id) {
     const v = await versionOf(ctx, id, 'published')
@@ -254,10 +258,10 @@ const version: ItemKind = {
   async states(db, _project, entries) {
     const rows = await db.select({ id: deliverableVersions.id, deliverableId: deliverableVersions.deliverableId, number: deliverableVersions.number, status: deliverableVersions.status })
       .from(deliverableVersions).where(inArray(deliverableVersions.id, entries.map(e => e.resourceId)))
-    const newest = await publishedNumbers(db, rows.map(r => r.deliverableId))
+    const seen = await publishedVersions(db, rows.map(r => r.deliverableId))
     return entries.map((e) => {
       const v = rows.find(r => r.id === e.resourceId)
-      return v?.status !== 'published' ? 'withdrawn' : v.number < newest.get(v.deliverableId)! ? 'replaced' : 'published'
+      return v?.status !== 'published' ? 'withdrawn' : v.number < seen.get(v.deliverableId)![0]!.number ? 'replaced' : 'published'
     })
   },
 }

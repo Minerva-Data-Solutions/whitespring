@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // Deliverables and versions. Anyone on the project uploads drafts; the publish permission publishes or withdraws one
 // version at a time. Files are downloaded through the API (never a static URL).
-interface Version { id: string, number: number, note: string | null, status: 'draft' | 'published' | 'withdrawn', authorName: string, createdAt: string, publishedAt: string | null, file: { id: string, name: string, type: string, size: number } | null, decision: { state: 'pending' | 'approved' | 'changes_requested', decidedAt: string | null, decidedByName: string | null } | null }
-interface DecisionRow { id: string, number: number, decision: 'approved' | 'changes_requested', decidedAt: string, decidedByName: string, comment: string | null }
-interface Deliverable { id: string, title: string, description: string | null, archivedAt: string | null, versions: Version[] }
+import { withdrawalText, type TeamDeliverable as Deliverable, type TeamVersion as Version } from '~/utils/portal-team'
+
+interface DecisionRow { id: string, number: number, decision: 'approved' | 'changes_requested', decidedAt: string, decidedByName: string, comment: string | null, withdrawn: boolean }
 
 const props = defineProps<{ projectId: string, canPublish: boolean, portalEnabled: boolean }>()
 const { t } = useI18n()
@@ -66,9 +66,13 @@ async function upload(d: Deliverable, e: Event) {
   if (ok) closeUpload(d)
 }
 const publish = (v: Version) => act(() => $fetch<unknown>(`/api/v1/deliverable-versions/${v.id}/publish` as string, { method: 'POST' }))
-const withdraw = (v: Version) => act(() => $fetch<unknown>(`/api/v1/deliverable-versions/${v.id}/withdraw` as string, { method: 'POST' }))
+const { confirm } = useConfirm()
+async function withdraw(d: Deliverable, v: Version) {
+  const ok = await confirm({ title: t('portalTeam.withdrawTitle', { title: t('portalTeam.versionTitle', { title: d.title, n: v.number }) }), text: withdrawalText(t, v.number, v.withdrawal!), confirmLabel: t('portalTeam.withdraw'), danger: true })
+  if (ok) await act(() => $fetch<unknown>(`/api/v1/deliverable-versions/${v.id}/withdraw` as string, { method: 'POST' }))
+}
+const copy = (v: Version) => act(() => $fetch<unknown>(`/api/v1/deliverable-versions/${v.id}/copy` as string, { method: 'POST' }))
 const archive = (d: Deliverable) => act(() => $fetch<unknown>(`/api/v1/deliverables/${d.id}` as string, { method: 'PATCH', body: { archived: !d.archivedAt } }))
-const kb = (n: number) => (n < 1024 * 1024 ? `${Math.ceil(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`)
 // Published is a state: the sky tone and the word, never the action colour.
 const badge = { draft: 'badge-ghost', published: 'badge-info', withdrawn: 'badge-outline' } as const
 const { day } = useFormat()
@@ -136,16 +140,21 @@ async function loadHistory(d: Deliverable, e: Event) {
             </div>
             <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5">
               <a v-if="v.file" :href="`/api/v1/files/${v.file.id}`" class="link font-medium break-all">{{ v.file.name }}</a>
-              <span v-if="v.file" class="muted num">{{ kb(v.file.size) }}</span>
+              <span v-if="v.file" class="muted num">{{ fileSize(v.file.size) }}</span>
+              <a v-if="v.url" :href="v.url" target="_blank" rel="noopener noreferrer" class="link font-medium break-all">{{ v.url }}</a>
+              <span v-if="v.status !== 'withdrawn' && (!v.approvalRequested || v.dueDate)" class="text-meta muted">{{ v.approvalRequested ? t('portalTeam.needsApprovalBy', { date: day(v.dueDate!) }) : t('portalTeam.onlyInfo') }}</span>
               <span class="text-meta muted">{{ t('projectView.uploadedBy', { name: v.authorName, date: day(v.createdAt) }) }}</span>
             </div>
             <template v-if="v.note">
               <p class="whitespace-pre-line break-words" :class="{ 'line-clamp-3': !longNote[v.id] && v.note.length > 240 }">{{ v.note }}</p>
               <button v-if="v.note.length > 240" type="button" class="btn btn-ghost btn-sm self-start" :aria-expanded="!!longNote[v.id]" @click="longNote[v.id] = !longNote[v.id]">{{ longNote[v.id] ? t('projectView.noteLess') : t('projectView.noteMore') }}</button>
             </template>
-            <div v-if="canPublish && (v.status === 'draft' || v.status === 'published')" class="flex flex-wrap gap-2">
-              <button v-if="v.status === 'draft'" type="button" class="btn btn-primary btn-sm" @click="publish(v)">{{ t('portalCard.publish') }}</button>
-              <button v-if="v.status === 'published'" type="button" class="btn btn-ghost btn-sm" @click="withdraw(v)">{{ t('updates.withdraw') }}</button>
+            <p v-if="v.newerPublished" class="flex items-start gap-1.5"><AppIcon name="warn" :size="14" class="mt-1 shrink-0" />{{ t('portalTeam.blocked', { n: v.newerPublished }) }}</p>
+            <div class="flex flex-wrap gap-2 empty:hidden">
+              <button v-if="v.newerPublished" type="button" class="btn btn-sm" @click="copy(v)">{{ t('portalTeam.makeVersion', { n: v.nextNumber }) }}</button>
+              <button v-else-if="v.status === 'withdrawn' && !d.archivedAt" type="button" class="btn btn-ghost btn-sm" @click="copy(v)">{{ t('portalTeam.copyVersion') }}</button>
+              <button v-if="canPublish && v.status === 'draft' && !v.newerPublished" type="button" class="btn btn-primary btn-sm" @click="publish(v)">{{ t('portalCard.publish') }}</button>
+              <button v-if="canPublish && v.status === 'published'" type="button" class="btn btn-ghost btn-sm" @click="withdraw(d, v)">{{ t('updates.withdraw') }}</button>
             </div>
           </li>
         </ul>
@@ -153,7 +162,7 @@ async function loadHistory(d: Deliverable, e: Event) {
           <summary class="disclosure">{{ t('decision.history') }}</summary>
           <ul class="mt-2 flex flex-col gap-1">
             <li v-for="h in history[d.id] ?? []" :key="h.id">
-              <span class="font-mono">v{{ h.number }}</span> · {{ t(`decision.state.${h.decision}`) }} · {{ h.decidedByName }} · {{ day(h.decidedAt) }}
+              <span class="font-mono">v{{ h.number }}</span> · {{ t(`decision.state.${h.decision}`) }} · {{ h.decidedByName }} · {{ day(h.decidedAt) }}<template v-if="h.withdrawn"> · {{ t('portalTeam.versionWithdrawn') }}</template>
               <span v-if="h.comment" class="block muted whitespace-pre-line">{{ h.comment }}</span>
             </li>
           </ul>

@@ -1,6 +1,6 @@
 // Client portal access (v0.3.0). A client user belongs to one client account (MVP). Revoking keeps the row.
 import { sql } from 'drizzle-orm'
-import { boolean, char, check, index, integer, jsonb, pgTable, primaryKey, text, unique, uuid } from 'drizzle-orm/pg-core'
+import { boolean, char, check, date, index, integer, jsonb, pgTable, primaryKey, text, unique, uuid } from 'drizzle-orm/pg-core'
 import { user } from './auth'
 import { stamps, ts } from './columns'
 import { clientAccounts, projects, tasks } from './work'
@@ -65,6 +65,15 @@ export const deliverableVersions = pgTable('deliverable_versions', {
   number: integer('number').notNull(),
   /** Markdown note for the client, published with the version. */
   note: text('note'),
+  /** A website instead of a file (never both: the service checks it, the file lives in `files`). */
+  url: text('url'),
+  approvalRequested: boolean('approval_requested').notNull().default(true),
+  /** By when the client is asked to answer. */
+  dueDate: date('due_date'),
+  /** Optimistic lock of a draft, and what the publication review checks. */
+  revision: integer('revision').notNull().default(1),
+  lastRemindedAt: ts('last_reminded_at'),
+  lastRemindedBy: text('last_reminded_by').references(() => user.id),
   status: text('status', { enum: ['draft', 'published', 'withdrawn'] }).notNull().default('draft'),
   authorId: text('author_id').notNull().references(() => user.id),
   publishedAt: ts('published_at'),
@@ -75,6 +84,7 @@ export const deliverableVersions = pgTable('deliverable_versions', {
 }, t => [
   unique('deliverable_versions_number').on(t.deliverableId, t.number),
   check('deliverable_versions_status', sql`${t.status} in ('draft', 'published', 'withdrawn')`),
+  check('deliverable_versions_due', sql`${t.dueDate} is null or ${t.approvalRequested}`),
 ])
 
 /** Uploaded files: bytes on the private volume under a generated key, never served statically. */

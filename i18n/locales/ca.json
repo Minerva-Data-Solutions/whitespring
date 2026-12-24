@@ -720,7 +720,7 @@
     "kinds": {
       "info": "Com va",
       "update": "Novetat",
-      "version": "Fitxer",
+      "version": "Versió",
       "milestone": "Fita",
       "contact": "Contacte"
     },
@@ -738,8 +738,8 @@
     "show": "Es mostrarà al portal",
     "hide": "S'amagarà del portal",
     "versionTitle": "{title}, versió {n}",
+    "versionWithdrawn": "versió retirada, no compta",
     "replaces": "Substitueix la versió {n}",
-    "toApprove": "El client el pot aprovar o demanar canvis",
     "noContact": "Sense persona de contacte",
     "insteadOf": "En lloc de {name}",
     "reviewLead": "Tria què publiques ara.",
@@ -767,7 +767,6 @@
       "info": "El client tornarà a veure la frase anterior: «{previous}».",
       "infoEmpty": "El client deixarà de veure la frase.",
       "update": "La novetat desapareixerà del portal del client.",
-      "version": "El client deixarà de veure aquesta versió i el seu fitxer.",
       "milestone": "El client deixarà de veure la fita.",
       "contact": "El client tornarà a veure el contacte d'abans, si n'hi havia."
     },
@@ -782,8 +781,60 @@
     "newsTitle": "Títol",
     "newsTitlePlaceholder": "La fitxa de producte ja és a punt",
     "newsBody": "Què ha passat?",
-    "saveDraft": "Desa l'esborrany"
+    "saveDraft": "Desa l'esborrany",
+    "file": "Fitxer o web",
+    "fileHelp": "Un disseny, un document o una adreça",
+    "peek": "Mira",
+    "openPdf": "Obre el PDF",
+    "openSite": "Obre el web",
+    "downloadFile": "Baixa'l",
+    "needsApproval": "Per aprovar",
+    "needsApprovalBy": "Per aprovar, fins al {date}",
+    "onlyInfo": "Només per consultar",
+    "blocked": "Ja hi ha la versió {n} publicada: aquest esborrany no es pot publicar.",
+    "makeVersion": "Fes-ne la versió {n}",
+    "copyVersion": "Fes-ne una versió nova",
+    "copied": "Versió {n} en esborrany",
+    "nextVersion": "Puja la versió {n}",
+    "changeDate": "Canvia la data",
+    "newDate": "Resposta fins al",
+    "saveDate": "Desa la data",
+    "withdrawal": {
+      "pending": "El client tornarà a veure la versió {n}, i li tornarà a tocar respondre.",
+      "approved": "El client tornarà a veure la versió {n}, que ja havia aprovat.",
+      "changes_requested": "El client tornarà a veure la versió {n}, amb els canvis que hi va demanar.",
+      "none": "El client tornarà a veure la versió {n}, per consultar-la.",
+      "gone": "Desapareixerà del portal del client.",
+      "older": "La versió {n} deixarà de veure's. La versió {m} continua sent l'última.",
+      "kept": "El que hi hagi respost queda a l'historial i deixa de comptar. En podreu fer una versió nova."
+    },
+    "versionForm": {
+      "newTitle": "Fitxer o web",
+      "nextTitle": "Versió {n} de «{title}»",
+      "editTitle": "Edita la versió {n}",
+      "lead": "Queda en esborrany fins que es publiqui.",
+      "name": "Com es diu",
+      "namePlaceholder": "La portada",
+      "what": "Què és",
+      "kindFile": "Un fitxer",
+      "kindSite": "Una web",
+      "file": "Fitxer (fins a 50 MB)",
+      "currentFile": "Ara hi ha {name}. Tria-n'hi un altre només si el vols canviar.",
+      "address": "Adreça",
+      "addressPlaceholder": "https://",
+      "look": "En què s'ha de fixar?",
+      "changed": "Què ha canviat?",
+      "noteHelp": "El client ho veu al costat de la versió.",
+      "approval": "Demana-li que l'aprovi",
+      "approvalHelp": "Si no, només la podrà consultar.",
+      "due": "Resposta fins al",
+      "weeks": "En {n} setmana | En {n} setmanes",
+      "noDue": "Sense data",
+      "asked": "{name} va demanar, a la versió {n}:",
+      "willReplace": "Quan la publiquis, la versió {n} passarà a l'historial amb els seus comentaris."
+    }
   },
+
   "projectView": {
     "sections": "Seccions del projecte",
     "section": "Secció",
@@ -3059,7 +3110,7 @@
     "finance_forbidden": "No tens permís per veure o canviar imports.",
     "budget_has_revisions": "El pressupost ja té revisions.",
     "personal_area_private": "Els projectes personals no admeten participants.",
-    "invalid_url": "L'enllaç ha de començar per http:// o https://.",
+    "invalid_url": "L'adreça ha de començar per http:// o https://, sense usuari ni contrasenya.",
     "timer_running": "Ja tens un temporitzador en marxa.",
     "overlap": "Se solapa amb una altra sessió teva.",
     "invalid_interval": "El final ha de ser posterior a l'inici.",
@@ -3100,7 +3151,10 @@
     "not_published": "Només es pot retirar el que és publicat.",
     "file_too_large": "El fitxer supera els 50 MB.",
     "file_type_not_allowed": "Aquest tipus de fitxer no està permès (PDF, imatges, ofimàtica, ZIP o text).",
-    "version_empty": "Una versió necessita un fitxer o una nota.",
+    "version_empty": "Una versió necessita un fitxer, una adreça web o una nota.",
+    "newer_version_published": "Ja hi ha una versió més nova publicada: aquest esborrany no es pot publicar. Fes-ne una versió nova.",
+    "approval_not_requested": "Aquesta versió no demana aprovació.",
+    "not_viewable": "Aquest fitxer no es pot veure aquí: baixa'l.",
     "deliverable_archived": "El lliurable està arxivat.",
     "invalid_idempotency_key": "La clau d'idempotència no és vàlida (màxim 200 caràcters).",
     "reset_invalid": "L'enllaç de restabliment no és vàlid, ja s'ha fet servir o ha caducat.",
@@ -5442,11 +5496,90 @@
     "noUpdates": "Encara no hi ha cap actualització.",
     "deliverables": "Lliurables",
     "noDeliverables": "Encara no hi ha cap lliurable publicat.",
-    "latest": "Última",
-    "download": "Descarrega",
     "closedProjects": "Projectes acabats",
-    "closedNotice": "Aquest projecte està acabat: el pots consultar i baixar, però ja no s'hi poden fer canvis. Per a feina nova, parla amb l'equip."
+    "closedNotice": "Aquest projecte està acabat: el pots consultar i baixar, però ja no s'hi poden fer canvis. Per a feina nova, parla amb l'equip.",
+    "versionAt": "Versió {n} · {date}",
+    "fileState": {
+      "yours": "Et toca a tu",
+      "unanswered": "Sense resposta",
+      "info": "Per consultar"
+    },
+    "review": {
+      "home": "Inici",
+      "download": "Baixa'l",
+      "openSite": "Obre el web",
+      "openSiteVersion": "Obre la versió {n}",
+      "openPdf": "Obre el PDF",
+      "newTab": "S'obre en una pestanya nova.",
+      "address": "Adreça d'aquesta versió",
+      "version": "Versió {n}",
+      "latest": "Versió {n} · l'última",
+      "zoom": "Amplia",
+      "closeZoom": "Tanca",
+      "imageAlt": "{title}, versió {n}",
+      "compare": "Compara-la amb la {n}",
+      "see": "Mira la versió {n}",
+      "oldBanner": "Mires la versió {n}, l'antiga.",
+      "oldTitle": "La versió {n} és antiga",
+      "oldText": "Només es pot mirar. Les respostes i els comentaris van a la versió {n}.",
+      "backTo": "Torna a la versió {n}",
+      "backToTyping": "Torna al que escrivies",
+      "onlyTitle": "T'ho hem compartit perquè ho tinguis.",
+      "onlyText": "No cal que responguis res.",
+      "question": "Què et sembla la versió {n}?",
+      "approve": "Aprova la versió {n}",
+      "approveShort": "Aprova la v{n}",
+      "want": "Vull canvis",
+      "stands": {
+        "approved": "Ara consta com a aprovada. No canvia fins que en triïs una altra.",
+        "changes_requested": "Ara consta que demanes canvis. No canvia fins que en triïs una altra."
+      },
+      "leave": "Deixa-la com està",
+      "before": {
+        "mine": {
+          "approved": "La versió {n} la vas aprovar.",
+          "changes_requested": "A la versió {n} vas demanar canvis."
+        },
+        "other": {
+          "approved": "La versió {n} la va aprovar {name}.",
+          "changes_requested": "A la versió {n}, {name} va demanar canvis."
+        }
+      },
+      "due": "Resposta fins al {date}.",
+      "note": "En queda constància amb el teu nom. Ho pots canviar després i no és una signatura.",
+      "ask": "Què canviaries de la versió {n}?",
+      "askPlaceholder": "Per exemple: la foto de dalt, més clara",
+      "cancel": "Enrere",
+      "send": "Demana els canvis",
+      "receipt": {
+        "mine": {
+          "approved": "Has aprovat la versió {n}",
+          "changes_requested": "Has demanat canvis a la versió {n}"
+        },
+        "other": {
+          "approved": "{name} ha aprovat la versió {n}",
+          "changes_requested": "{name} ha demanat canvis a la versió {n}"
+        }
+      },
+      "after": {
+        "approved": "Seguim endavant. T'avisarem amb el pas següent.",
+        "changes_requested": "Ara ens toca a nosaltres. T'avisarem quan hi hagi la versió {n}."
+      },
+      "revise": "Canvia la resposta",
+      "nextLabel": "Següent",
+      "next": "Revisa i aprova {title}",
+      "backHome": "Torna a l'inici",
+      "unanswered": "El projecte està acabat: aquesta versió ja no es pot respondre.",
+      "gone": "Ja no és al portal",
+      "goneText": "L'equip l'ha retirat o no s'ha publicat. Si torna a caldre, t'avisarem.",
+      "comments": "Comentaris",
+      "noComments": "Encara no n'hi ha cap.",
+      "write": "Escriu un comentari",
+      "commentHelp": "Un comentari no aprova ni demana canvis.",
+      "commentOn": "Comenta la versió {n}"
+    }
   },
+
   "portalCard": {
     "title": "Portal del client",
     "on": "Activat",
@@ -6160,17 +6293,9 @@
       "changes_requested": "Canvis demanats"
     },
     "by": "{name}, {date}",
-    "approve": "Aprova la v{n}",
-    "requestChanges": "Demana canvis",
-    "whatChanges": "Quins canvis cal fer?",
-    "send": "Envia la petició",
-    "notSignature": "Queda registrat qui ha respost i quan. Pots canviar la resposta mentre aquesta versió estigui publicada. No és una signatura.",
-    "done": {
-      "approved": "Versió aprovada.",
-      "changes_requested": "Petició de canvis enviada a l'equip."
-    },
     "history": "Respostes del client"
   },
+
   "requests": {
     "title": "Sol·licituds dels clients",
     "tab": "Sol·licituds",
@@ -6337,6 +6462,9 @@
       "withdrawUpdate": "Retirar una actualització del portal",
       "createUpdate": "Crear un esborrany d'actualització",
       "editUpdate": "Editar un esborrany d'actualització",
+      "addVersion": "Crear un esborrany de versió",
+      "updateVersion": "Canviar una versió d'un lliurable",
+      "copyVersion": "Fer una versió nova a partir d'una altra",
       "publishVersion": "Publicar una versió d'un lliurable",
       "withdrawVersion": "Retirar una versió d'un lliurable",
       "setProjectPortal": "Activar el portal o editar-ne els textos",

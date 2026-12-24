@@ -19,9 +19,11 @@ const { t } = useI18n()
     <template v-else-if="draft.kind === 'version'">
       <p class="font-semibold">{{ t('portalTeam.versionTitle', { title: draft.title, n: draft.number }) }}</p>
       <p v-if="draft.text" class="whitespace-pre-wrap">{{ draft.text }}</p>
-      <p v-if="draft.file" class="muted">{{ draft.file.name }} · {{ fileSize(draft.file.size) }}</p>
+      <PortalVersionFacts
+        :title="t('portalTeam.versionTitle', { title: draft.title, n: draft.number })" :url="draft.url" :file="draft.file"
+        :approval-requested="draft.needsReply" :due-date="draft.dueDate"
+      />
       <p v-if="draft.replaces" class="muted">{{ t('portalTeam.replaces', { n: draft.replaces }) }}</p>
-      <p v-if="draft.needsReply" class="muted">{{ t('portalTeam.toApprove') }}</p>
     </template>
     <template v-else-if="draft.kind === 'milestone'">
       <p class="font-semibold">{{ draft.title }}</p>

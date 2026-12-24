@@ -22,7 +22,7 @@ import { addExternalRef, createProject, getProject, listProjects, saveMilestone,
 import { getClient, listClients, saveClient, saveContact } from '../server/services/clients'
 import { getHourlyPrices, setClientPrice, setCompanyPrice } from '../server/services/prices'
 import { createComment, listComments } from '../server/services/comments'
-import { addVersion, createDeliverable, listDecisions, listDeliverables, publishVersion, updateDeliverable, withdrawVersion } from '../server/services/deliverables'
+import { addVersion, copyVersion, createDeliverable, listDecisions, listDeliverables, publishVersion, updateDeliverable, updateVersion, withdrawVersion } from '../server/services/deliverables'
 import { financeOverview, projectFinance } from '../server/services/finance'
 import { getClientQuota, setClientQuota } from '../server/services/client-quota'
 import { archiveClientDocument, linkDocumentTask, listClientDocuments, reviewClientDocument, unlinkDocumentTask } from '../server/services/client-documents'
@@ -690,6 +690,9 @@ beforeAll(async () => {
   r('portalDeliverables', await portalDeliverables(clientUser, project.id))
   r('listDeliverables', await listDeliverables(admin, project.id))
   r('listDecisions', await listDecisions(admin, d.id))
+  const copy = r('copyVersion', await copyVersion(admin, v2.id)) as { id: string, revision: number }
+  r('updateVersion', await updateVersion(admin, copy.id, { revision: copy.revision, url: 'https://acme.test', dueDate: '2027-01-15' }))
+  r('listDeliverables', await listDeliverables(admin, project.id))
   r('getClientQuota', await getClientQuota(admin, client.id))
   r('setClientQuota', await setClientQuota(admin, client.id, 2_000_000_000))
   const req = r('portalCreateRequest', await portalCreateRequest(clientUser, project.id, { kind: 'change', title: 'New logo', body: 'Bigger' })) as { id: string }

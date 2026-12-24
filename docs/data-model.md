@@ -307,7 +307,7 @@ una despesa («Sous i salaris») i un ajust de tresoreria no es migren: ho fa un
 |---|---|---|
 | `client_access` / `client_project_access` | Accés d'un usuari de client al seu compte: tots els projectes amb portal o una llista | un compte per usuari; revocar conserva la fila |
 | `project_updates` | Novetats per al client | `draft` → `published` → `withdrawn`; publicat = autor i data (check), text immutable |
-| `deliverables` / `deliverable_versions` | Entregables i versions numerades | versió publicada immutable; arxivar, no esborrar |
+| `deliverables` / `deliverable_versions` | Entregables i versions numerades: cada versió és un fitxer **o** una adreça web (v0.48.0) | versió publicada immutable (només se'n pot canviar la data de resposta); arxivar, no esborrar |
 | `files` | Metadades de fitxers (bytes al volum privat amb clau generada) | sha256, mida, `scan_status` (`clean` \| `not_scanned`); mai servits estàticament; els infectats no es guarden. `owner_type`: `deliverable_version`, `client_document` i, des de la v0.26.0, `legal_entity_logo`, `invoice_pdf`, `quote_pdf` (sortida pròpia, sense antivirus), `planned_project` (document de la proposta) i, des de la v0.27.0, `expense` (justificant) i, des de la v0.28.0, `asset` (fitxers d'un actiu, sense `origin`; la columna no té `CHECK`, el tipus és a Drizzle). v0.27.0 (migració 0048): `origin` (`photo` \| `scan` \| `electronic_original`, check; nul a la resta de fitxers) i `detached_at` + `detached_by` (tots dos o cap, check): un justificant retirat es desvincula i es conserva |
 | `comments` | Comentaris d'entregables i sol·licituds | audiències `internal` i `client` separades; **append-only** (trigger, migració 0009) |
 | `version_decisions` | Aprovació o petició de canvis del client sobre una versió | append-only (trigger, migració 0016); petició de canvis amb comentari obligatori |
@@ -317,6 +317,8 @@ una despesa («Sous i salaris») i un ajust de tresoreria no es migren: ho fa un
 | `comment_deliveries` | v0.48.0: a qui podia arribar una resposta de l'equip i quan es va lliurar | nul `delivered_at` = desada i sense lliurar; encara no l'escriu res |
 
 v0.48.0 (migració 0064) afegeix a `projects` l'obertura del portal (`portal_opened_at`/`_by`; obert i després apagat = en pausa), la persona de contacte en esborrany i publicada (`client_contact_id`, `published_contact_id`) i qui ha canviat per últim cop els esborranys de «Com va» i contacte (`client_info_by`, `client_info_revision`, que fa de revisió en publicar); i a `milestones` el canvi preparat i no publicat (`share_draft`, `share_draft_by`).
+
+La migració 0065 (additiva) afegeix a `deliverable_versions` l'adreça (`url`), si es demana al client que l'aprovi (`approval_requested`, per defecte sí), la data de resposta (`due_date`, només si s'aprova: check), la revisió de l'esborrany (`revision`, que puja a cada edició i es comprova en editar i publicar) i l'últim recordatori (`last_reminded_at`/`_by`, encara no els escriu res). Les versions d'abans queden com a fitxer per aprovar, sense data.
 
 ### Agents (`agents.ts`)
 

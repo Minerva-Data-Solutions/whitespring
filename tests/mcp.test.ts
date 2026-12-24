@@ -18,7 +18,7 @@ describe('OR-3 MCP tools', () => {
   it('M6 a write token sees every eligible route of the chosen groups; never session, portal, public or binary routes', () => {
     const all = toolsFor(actor({ role: 'admin' }), parseToolsets('all'))
     const byName = new Map(all.map(t => [t.name, t.contract]))
-    for (const forbidden of ['createOwnToken', 'listAgents', 'createInvitation', 'updateSettings', 'portalProjects', 'peekInvitation', 'openapi', 'exportProjects', 'exportBlocksIcs', 'downloadFile', 'addVersion', 'exportData', 'rotateFeed'])
+    for (const forbidden of ['createOwnToken', 'listAgents', 'createInvitation', 'updateSettings', 'portalProjects', 'peekInvitation', 'openapi', 'exportProjects', 'exportBlocksIcs', 'downloadFile', 'uploadAssetFile', 'exportData', 'rotateFeed'])
       expect(byName.has(forbidden as never), forbidden).toBe(false)
     for (const c of byName.values()) {
       expect(c.auth).toBe('any')

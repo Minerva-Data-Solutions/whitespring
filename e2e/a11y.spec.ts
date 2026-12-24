@@ -4,7 +4,7 @@ import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
-const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { accountingClientId: string, creditNoteId: string, plannedQuoteId: string, draftInvoiceId: string, issuedInvoiceId: string, quoteId: string, templateId: string, assistantThreadId: string, bankProjectId: string, healthProjectId: string, projectId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string, ruleProposalId: string, clientId: string, goalId: string, itemsGoalId: string, lastMonday: string, sheetTaskId: string, reviewTaskId: string }
+const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { accountingClientId: string, creditNoteId: string, plannedQuoteId: string, draftInvoiceId: string, issuedInvoiceId: string, quoteId: string, templateId: string, assistantThreadId: string, bankProjectId: string, healthProjectId: string, projectId: string, deliverableId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string, ruleProposalId: string, clientId: string, goalId: string, itemsGoalId: string, lastMonday: string, sheetTaskId: string, reviewTaskId: string }
 /** Seeded expenses (accounting-expenses OR-10), some keyed per project (`toConfirm:a11y`). */
 const ids = state as unknown as Record<string, string>
 type Role = 'admin' | 'member' | 'client' | null
@@ -234,7 +234,8 @@ const VIEWS: View[] = [
   { name: 'goal-items-member', role: 'member', path: `/goals/${state.itemsGoalId}` },
   { name: 'portal', role: 'client', path: '/portal' },
   { name: 'portal-project', role: 'client', path: `/portal/projects/${state.projectId}` },
-  { name: 'portal-change-request', role: 'client', path: `/portal/projects/${state.projectId}`, open: 'Demana canvis' },
+  { name: 'portal-review', role: 'client', path: `/portal/projects/${state.projectId}/files/${state.deliverableId}` },
+  { name: 'portal-change-request', role: 'client', path: `/portal/projects/${state.projectId}/files/${state.deliverableId}`, open: 'Vull canvis' },
   { name: 'portal-new-request', role: 'client', path: `/portal/projects/${state.projectId}`, open: 'Nova sol·licitud' },
   { name: 'portal-request', role: 'client', path: `/portal/requests/${state.requestId}` },
   { name: 'portal-notifications', role: 'client', path: '/portal/notifications' },

@@ -12,6 +12,7 @@ import { notifyPortalPublication } from '../notifications'
 import { requireVisibleProject } from '../projects'
 import { type Context, type Draft, type ItemState, KINDS } from './items'
 import { portalRecipients } from './readers'
+import { versionDetails } from './versions'
 
 export interface ItemRef { kind: PortalKind, id: string }
 /** `revision`: the draft that was reviewed; left out by the routes that publish one thing and check it themselves. */
@@ -59,8 +60,9 @@ export async function publishPortal(actor: Actor, projectId: string, items: Requ
     const drafts = await listDrafts(tx, actor, ctx.project)
     const changed = items.filter(i => !drafts.some(d => d.kind === i.kind && d.id === i.id && d.revision === i.revision))
     if (changed.length) stale(changed)
-    const once = [...new Map(items.map(i => [`${i.kind}:${i.id}`, i])).values()]
-    return publishIn(ctx, once, { notice: true, stale: ref => stale([ref]) })
+    // In the order they were prepared, so two versions of one file go out oldest first.
+    const chosen = drafts.filter(d => items.some(i => i.kind === d.kind && i.id === d.id))
+    return publishIn(ctx, chosen, { notice: true, stale: ref => stale([ref]) })
   })
 }
 
@@ -115,8 +117,9 @@ export async function listPortalPublications(actor: Actor, projectId: string) {
     const found = await KINDS[kind].states(db, project, entries)
     entries.forEach((e, i) => states.set(e, found[i]!))
   }
+  const versions = await versionDetails(db, rows.filter(r => r.kind === 'version').map(r => r.resourceId))
   return rows.map((r) => {
     const { publicationId, publishedAt, publishedByName, kind, resourceId: id, snapshot: s } = r
-    return { publicationId, publishedAt, publishedByName, kind, id, title: s.title, text: s.text, previous: s.previous, number: s.number ?? null, shared: s.shared ?? null, state: states.get(r)! }
+    return { publicationId, publishedAt, publishedByName, kind, id, title: s.title, text: s.text, previous: s.previous, number: s.number ?? null, shared: s.shared ?? null, state: states.get(r)!, version: versions.get(id) ?? null }
   })
 }

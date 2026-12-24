@@ -5,14 +5,14 @@ import { PORTAL_KIND_ICONS, listNames, type PortalDraft, type ProjectPortalView 
 import { draftKey, preselectedDrafts } from '#shared/utils/portal-drafts'
 
 const props = defineProps<{ projectId: string, portal: ProjectPortalView, opened?: string | null }>()
-const emit = defineEmits<{ close: [], edit: [draft: PortalDraft], published: [count: number], stale: [] }>()
+const emit = defineEmits<{ close: [], edit: [draft: PortalDraft], copy: [versionId: string], published: [count: number], stale: [] }>()
 const { t } = useI18n()
 const message = useErrorMessage()
 
 const drafts = computed(() => props.portal.drafts)
 const picked = ref(new Set(preselectedDrafts(drafts.value, props.opened)))
 const chosen = computed(() => drafts.value.filter(d => picked.value.has(draftKey(d))))
-const mine = computed(() => drafts.value.filter(d => d.mine))
+const mine = computed(() => drafts.value.filter(d => d.mine && !d.newerPublished))
 const onlyMine = computed(() => chosen.value.length === mine.value.length && chosen.value.every(d => d.mine))
 function toggle(d: PortalDraft, on: boolean) {
   if (on) picked.value.add(draftKey(d))
@@ -53,8 +53,9 @@ async function publish() {
     <button v-if="mine.length > 1 && !onlyMine" type="button" class="btn btn-xs self-start pointer-coarse:h-11" @click="pickMine">{{ t('portalTeam.pickMine', { n: mine.length }) }}</button>
     <ul class="flex flex-col divide-y divide-[var(--line)] border-y border-[var(--line)]">
       <li v-for="d in drafts" :key="draftKey(d)" class="py-3 flex items-start gap-3">
+        <AppIcon v-if="d.newerPublished" name="warn" :size="16" class="mt-0.5" />
         <input
-          :id="`pick-${draftKey(d)}`" type="checkbox" class="checkbox checkbox-sm mt-0.5 pointer-coarse:checkbox-md" :checked="picked.has(draftKey(d))"
+          v-else :id="`pick-${draftKey(d)}`" type="checkbox" class="checkbox checkbox-sm mt-0.5 pointer-coarse:checkbox-md" :checked="picked.has(draftKey(d))"
           @change="toggle(d, ($event.target as HTMLInputElement).checked)"
         >
         <div class="flex flex-col gap-1 min-w-0 flex-1">
@@ -63,8 +64,12 @@ async function publish() {
             <span>{{ t(`portalTeam.kinds.${d.kind}`) }} · {{ d.mine ? t('portalTeam.yours') : d.authorName ? t('portalTeam.checkFirst', { name: d.authorName }) : '' }}</span>
           </label>
           <PortalDraftContent :draft="d" />
+          <template v-if="d.newerPublished">
+            <p class="font-semibold text-sm">{{ t('portalTeam.blocked', { n: d.newerPublished }) }}</p>
+            <button type="button" class="btn btn-xs self-start pointer-coarse:h-11" @click="emit('copy', d.id)">{{ t('portalTeam.makeVersion', { n: d.nextNumber }) }}</button>
+          </template>
         </div>
-        <button v-if="d.kind === 'info' || d.kind === 'update'" type="button" class="btn btn-ghost btn-xs pointer-coarse:h-11" @click="emit('edit', d)">{{ t('common.edit') }}<span class="sr-only">: {{ d.title || t(`portalTeam.kinds.${d.kind}`) }}</span></button>
+        <button v-if="!d.newerPublished && (d.kind === 'info' || d.kind === 'update' || d.kind === 'version')" type="button" class="btn btn-ghost btn-xs pointer-coarse:h-11" @click="emit('edit', d)">{{ t('common.edit') }}<span class="sr-only">: {{ d.title || t(`portalTeam.kinds.${d.kind}`) }}</span></button>
       </li>
     </ul>
 

@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 
-const creds = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { client: { email: string, password: string }, projectId: string }
+const creds = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { client: { email: string, password: string }, projectId: string, approveId: string }
 
 async function tabTo(page: Page, match: (el: { tag: string, type: string | null, text: string }) => boolean, max = 150) {
   for (let i = 0; i < max; i++) {
@@ -37,17 +37,20 @@ test('client, keyboard only: approve a version, open a request, attach a file', 
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/portal/)
 
-  await page.goto(`/portal/projects/${creds.projectId}`)
+  await page.goto(`/portal/projects/${creds.projectId}/files/${creds.approveId}`)
   await page.waitForLoadState('networkidle')
   await hydrated(page)
-  // The other viewport's run may have approved it already (same seeded data): then the button is disabled.
-  if (await page.getByRole('button', { name: /^Aprova la v/ }).isEnabled()) {
+  // A second run over the same seeded data finds it approved already: then there is nothing to press.
+  if (await page.getByRole('button', { name: /^Aprova la v/ }).isVisible()) {
     await tabTo(page, el => el.text.startsWith('Aprova la v'))
     await expectVisibleFocus(page)
     await page.keyboard.press('Enter')
   }
-  await expect(page.getByText('Aprovada', { exact: false }).first()).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^Has aprovat/ })).toBeVisible()
 
+  await page.goto(`/portal/projects/${creds.projectId}`)
+  await page.waitForLoadState('networkidle')
+  await hydrated(page)
   await tabTo(page, el => el.text === 'Nova sol·licitud')
   await page.keyboard.press('Enter')
   await tabTo(page, el => el.tag === 'INPUT' && el.type === 'radio')
