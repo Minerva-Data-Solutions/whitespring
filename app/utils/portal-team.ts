@@ -1,11 +1,12 @@
 // What the team's portal screen reads (GET /projects/{id}/portal and …/publications) and how it names things.
 import type { IconName } from '~/utils/icons'
+import type { AskKind } from '~/utils/portal-asks'
 
-export type PortalKind = 'info' | 'update' | 'version' | 'milestone' | 'contact'
+export type PortalKind = 'info' | 'update' | 'version' | 'milestone' | 'contact' | 'ask'
 export interface PortalDraft {
   kind: PortalKind, id: string, revision: number, title: string, text: string | null, previous: string | null
   number: number | null, replaces: number | null, shared: boolean | null
-  file: VersionFile | null, url: string | null, dueDate: string | null, newerPublished: number | null, nextNumber: number | null
+  file: VersionFile | null, askKind: AskKind | null, url: string | null, dueDate: string | null, newerPublished: number | null, nextNumber: number | null
   needsReply: boolean, authorName: string | null, mine: boolean, updatedAt: string
 }
 export interface VersionFile { id: string, name: string, type: string, size: number }
@@ -13,7 +14,7 @@ export interface VersionFile { id: string, name: string, type: string, size: num
 export interface Withdrawal { seen: number | null, answer: 'approved' | 'changes_requested' | 'pending' | 'none' }
 export interface TeamVersion {
   id: string, number: number, note: string | null, url: string | null, approvalRequested: boolean, dueDate: string | null, revision: number
-  status: 'draft' | 'published' | 'withdrawn', authorName: string, createdAt: string, publishedAt: string | null, file: VersionFile | null
+  status: 'draft' | 'published' | 'withdrawn', authorName: string, createdAt: string, publishedAt: string | null, lastRemindedAt: string | null, file: VersionFile | null
   decision: { state: 'pending' | 'approved' | 'changes_requested', decidedAt: string | null, decidedByName: string | null } | null
   newerPublished: number | null, nextNumber: number | null, withdrawal: Withdrawal | null
 }
@@ -33,7 +34,10 @@ export interface PortalEntry {
   version: Pick<TeamVersion, 'url' | 'file' | 'approvalRequested' | 'dueDate' | 'revision' | 'withdrawal'> & { deliverableId: string } | null
 }
 
-export const PORTAL_KIND_ICONS: Record<PortalKind, IconName> = { info: 'chat', update: 'bell', version: 'upload', milestone: 'check', contact: 'user' }
+export const PORTAL_KIND_ICONS: Record<PortalKind, IconName> = { info: 'chat', update: 'bell', version: 'upload', milestone: 'check', contact: 'user', ask: 'inbox' }
+
+/** Drafts with a form of their own; the rest are changed where they live. */
+export const EDITABLE: PortalKind[] = ['info', 'update', 'version', 'ask']
 
 export const listNames = (names: string[]) => new Intl.ListFormat('ca', { type: 'conjunction' }).format(names)
 

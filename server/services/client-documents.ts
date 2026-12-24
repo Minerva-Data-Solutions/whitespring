@@ -1,12 +1,13 @@
 // Client documents, internal side (v0.6.0, portal-client 03): what clients uploaded to a project, with review state,
 // the antivirus verdict, linked tasks and archive. Anyone who sees the project may review, link or archive.
-import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { getDb } from '../database'
-import { clientDocumentTasks, clientDocuments, clientRequests, files, tasks, user } from '../database/schema'
+import { clientAskAnswers, clientDocumentTasks, clientDocuments, clientRequests, files, tasks, user } from '../database/schema'
 import type { Actor } from './access/actor'
 import { audit } from './audit'
 import { fail, notFound } from './errors'
+import { sentDocument } from './portal/sent'
 import { requireVisibleProject } from './projects'
 
 function requireInternal(actor: Actor) {
@@ -27,7 +28,7 @@ export async function listClientDocuments(actor: Actor, projectId: string, f: { 
     .innerJoin(files, and(eq(files.ownerType, 'client_document'), eq(files.ownerId, clientDocuments.id)))
     .innerJoin(user, eq(user.id, clientDocuments.uploadedBy)).leftJoin(reviewer, eq(reviewer.id, clientDocuments.reviewedBy))
     .leftJoin(clientRequests, eq(clientRequests.id, clientDocuments.requestId))
-    .where(and(eq(clientDocuments.projectId, projectId), f.archived ? undefined : isNull(clientDocuments.archivedAt)))
+    .where(and(eq(clientDocuments.projectId, projectId), sentDocument(), f.archived ? undefined : isNull(clientDocuments.archivedAt)))
     .orderBy(desc(clientDocuments.createdAt))
   const links = rows.length
     ? await db.select({ documentId: clientDocumentTasks.documentId, id: tasks.id, title: tasks.title }).from(clientDocumentTasks)
@@ -38,7 +39,7 @@ export async function listClientDocuments(actor: Actor, projectId: string, f: { 
 
 async function requireDocument(actor: Actor, id: string) {
   requireInternal(actor)
-  const [d] = await getDb().select().from(clientDocuments).where(eq(clientDocuments.id, id))
+  const [d] = await getDb().select().from(clientDocuments).where(and(eq(clientDocuments.id, id), sentDocument()))
   if (!d) notFound()
   await requireVisibleProject(actor, d!.projectId).catch(() => notFound())
   return d!
@@ -48,7 +49,12 @@ export async function reviewClientDocument(actor: Actor, id: string) {
   const d = await requireDocument(actor, id)
   if (d.reviewStatus === 'reviewed') return { ok: true as const }
   await getDb().transaction(async (tx) => {
-    await tx.update(clientDocuments).set({ reviewStatus: 'reviewed', reviewedBy: actor.userId, reviewedAt: new Date(), updatedAt: new Date() }).where(eq(clientDocuments.id, id))
+    // The response first (the client taking it back locks it too); its last file looked at means it all is (B16).
+    if (d.askAnswerId) await tx.select({ id: clientAskAnswers.id }).from(clientAskAnswers).where(eq(clientAskAnswers.id, d.askAnswerId)).for('update')
+    const mine = { reviewedBy: actor.userId, reviewedAt: new Date(), updatedAt: new Date() }
+    await tx.update(clientDocuments).set({ ...mine, reviewStatus: 'reviewed' }).where(eq(clientDocuments.id, id))
+    if (d.askAnswerId) await tx.update(clientAskAnswers).set(mine).where(and(eq(clientAskAnswers.id, d.askAnswerId), isNull(clientAskAnswers.reviewedAt),
+      sql`not exists (select 1 from ${clientDocuments} where ${clientDocuments.askAnswerId} = ${clientAskAnswers.id} and ${clientDocuments.reviewStatus} = 'pending' and ${clientDocuments.archivedAt} is null)`))
     await audit(tx, actor, 'client_document.review', 'client_document', id, { projectId: d.projectId })
   })
   return { ok: true as const }

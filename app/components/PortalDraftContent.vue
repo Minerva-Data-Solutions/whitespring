@@ -25,6 +25,7 @@ const { t } = useI18n()
       />
       <p v-if="draft.replaces" class="muted">{{ t('portalTeam.replaces', { n: draft.replaces }) }}</p>
     </template>
+    <PortalAskRow v-else-if="draft.kind === 'ask'" :kind="draft.askKind!" :title="draft.title" :detail="draft.text" :due-date="draft.dueDate" />
     <template v-else-if="draft.kind === 'milestone'">
       <p class="font-semibold">{{ draft.title }}</p>
       <p class="muted">{{ t(draft.shared ? 'portalTeam.show' : 'portalTeam.hide') }}</p>

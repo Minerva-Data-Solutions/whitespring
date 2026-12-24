@@ -39,6 +39,8 @@ const { publishProjectInfo, setMilestoneSharing, setProjectPortal } = await impo
 const { updateSettings, getSettings } = await import('../server/services/settings')
 const { portalBeginUpload, portalCreateRequest, portalDecide, portalStoreDocument } = await import('../server/services/portal')
 const { picture } = await import('./picture')
+const { createClientAsk, portalAddAskFile, portalBeginAskUpload, portalOpenAnswer, portalSubmitAnswer, storeAskFile } = await import('../server/services/portal/asks')
+const { publishPortal } = await import('../server/services/portal/publications')
 const { commentOnRequest } = await import('../server/services/client-requests')
 const { Readable } = await import('node:stream')
 const { createTask } = await import('../server/services/tasks')
@@ -105,6 +107,23 @@ const cover = await createDeliverable(adm, web.id, { title: 'Portada' })
 const first = await addVersion(adm, cover.id, { note: 'Primera idea.', file: { data: picture(1), name: 'portada-v1.png' } })
 await publishVersion(adm, first.id)
 await portalDecide(carla, first.id, { decision: 'changes_requested', comment: 'Podem posar els mobles més venuts a dalt?' })
+// client-portal OR-3: a published ask of each kind still waiting for the client, and one the client has answered.
+const askFor = async (kind: 'files' | 'photos' | 'text' | 'answer', title: string, detail: string, dueDate?: string) => {
+  const ask = await createClientAsk(adm, web.id, { kind, title, detail, dueDate })
+  await publishPortal(adm, web.id, [{ kind: 'ask', id: ask.id, revision: ask.version }])
+  return ask
+}
+await askFor('photos', 'Fotos del taller', 'Amb llum de dia: el banc, les eines i algun moble acabat.', addDays(monday, 9))
+await askFor('files', 'El logotip en vectorial', 'El fitxer que us va donar qui el va dibuixar (SVG, PDF o AI).', addDays(monday, 11))
+await askFor('text', 'La història del taller', 'Quatre ratlles: quan vau començar i què us agrada fer.')
+await askFor('answer', 'Quin horari hi posem?', 'El que voleu que es vegi a la pàgina de contacte.')
+const shown = await askFor('photos', 'Fotos de l\'equip', 'Una de cadascú, si pot ser treballant.')
+const answer = await portalOpenAnswer(carla, shown.id, {})
+for (const [n, name] of [[1, 'taller-1.png'], [2, 'taller-2.png']] as const) {
+  const data = picture(n)
+  await portalAddAskFile(carla, await portalBeginAskUpload(carla, answer.id, data.length), await storeAskFile(carla, Readable.from([data]), name))
+}
+await portalSubmitAnswer(carla, answer.id)
 const second = await addVersion(adm, cover.id, { note: 'Colors de fusta, i els més venuts a dalt.', file: { data: picture(2), name: 'portada-v2.png' } })
 await publishVersion(adm, second.id)
 const req = await portalCreateRequest(carla, web.id, { kind: 'issue', title: 'El formulari no envia', body: 'Des del mòbil no passa res.' })

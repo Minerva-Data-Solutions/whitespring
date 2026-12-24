@@ -1,6 +1,6 @@
 // Client portal access (v0.3.0). A client user belongs to one client account (MVP). Revoking keeps the row.
 import { sql } from 'drizzle-orm'
-import { boolean, char, check, date, index, integer, jsonb, pgTable, primaryKey, text, unique, uuid } from 'drizzle-orm/pg-core'
+import { boolean, char, check, date, index, integer, jsonb, pgTable, primaryKey, text, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { user } from './auth'
 import { stamps, ts } from './columns'
 import { clientAccounts, projects, tasks } from './work'
@@ -203,6 +203,57 @@ export const clientRequestTasks = pgTable('client_request_tasks', {
  * attached to a request. Born pending review; the team marks it reviewed, links it to tasks or archives it (it then
  * leaves the portal and is kept). The client may withdraw their own (archived too: archive before delete).
  */
+/** Something the team asks the client for (v0.48.0): files, photos, a text or an answer. draft → published → withdrawn. */
+export const ASK_KINDS = ['files', 'photos', 'text', 'answer'] as const
+export type AskKind = typeof ASK_KINDS[number]
+
+export const clientAsks = pgTable('client_asks', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id').notNull().references(() => projects.id),
+  kind: text('kind', { enum: ASK_KINDS }).notNull(),
+  title: text('title').notNull(),
+  detail: text('detail'),
+  dueDate: date('due_date'),
+  status: text('status', { enum: ['draft', 'published', 'withdrawn'] }).notNull().default('draft'),
+  authorId: text('author_id').notNull().references(() => user.id),
+  publishedAt: ts('published_at'),
+  publishedBy: text('published_by').references(() => user.id),
+  withdrawnAt: ts('withdrawn_at'),
+  withdrawnBy: text('withdrawn_by').references(() => user.id),
+  lastRemindedAt: ts('last_reminded_at'),
+  lastRemindedBy: text('last_reminded_by').references(() => user.id),
+  version: integer('version').notNull().default(1),
+  ...stamps(),
+}, t => [
+  index('client_asks_project').on(t.projectId, t.createdAt),
+  check('client_asks_kind', sql`${t.kind} in ('files', 'photos', 'text', 'answer')`),
+  check('client_asks_status', sql`${t.status} in ('draft', 'published', 'withdrawn')`),
+  check('client_asks_published_has_author', sql`${t.status} = 'draft' or (${t.publishedAt} is not null and ${t.publishedBy} is not null)`),
+])
+
+/**
+ * One response to an ask: a text, or a group of files (`client_documents.ask_answer_id`).
+ * The team sees nothing of it until it is sent (`submittedAt`); an unsent one is deleted after a day.
+ */
+export const clientAskAnswers = pgTable('client_ask_answers', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  askId: uuid('ask_id').notNull().references(() => clientAsks.id),
+  body: text('body'),
+  createdBy: text('created_by').notNull().references(() => user.id),
+  submittedAt: ts('submitted_at'),
+  withdrawnAt: ts('withdrawn_at'),
+  reviewedAt: ts('reviewed_at'),
+  reviewedBy: text('reviewed_by').references(() => user.id),
+  ...stamps(),
+}, t => [
+  index('client_ask_answers_ask').on(t.askId),
+  uniqueIndex('client_ask_answers_one_sent').on(t.askId).where(sql`${t.submittedAt} is not null and ${t.withdrawnAt} is null`),
+  uniqueIndex('client_ask_answers_one_open').on(t.askId, t.createdBy).where(sql`${t.submittedAt} is null`),
+  check('client_ask_answers_withdrawn_was_sent', sql`${t.withdrawnAt} is null or ${t.submittedAt} is not null`),
+  check('client_ask_answers_reviewed_was_sent', sql`${t.reviewedAt} is null or ${t.submittedAt} is not null`),
+  check('client_ask_answers_review_has_author', sql`(${t.reviewedAt} is null) = (${t.reviewedBy} is null)`),
+])
+
 export const clientDocuments = pgTable('client_documents', {
   id: uuid('id').primaryKey().defaultRandom(),
   projectId: uuid('project_id').notNull().references(() => projects.id),
@@ -213,9 +264,12 @@ export const clientDocuments = pgTable('client_documents', {
   reviewedAt: ts('reviewed_at'),
   archivedAt: ts('archived_at'),
   archivedBy: text('archived_by').references(() => user.id),
+  /** The response to an ask this file is part of; null = a file the client sent on their own. */
+  askAnswerId: uuid('ask_answer_id').references(() => clientAskAnswers.id),
   ...stamps(),
 }, t => [
   index('client_documents_project').on(t.projectId, t.createdAt),
+  index('client_documents_answer').on(t.askAnswerId),
   index('client_documents_request').on(t.requestId),
   check('client_documents_review', sql`${t.reviewStatus} in ('pending', 'reviewed')`),
   check('client_documents_reviewed_has_author', sql`${t.reviewStatus} = 'pending' or (${t.reviewedBy} is not null and ${t.reviewedAt} is not null)`),
@@ -257,7 +311,7 @@ export interface PublicationSnapshot {
 }
 
 /** What can reach the portal (services/portal/items.ts). */
-export const PORTAL_KINDS = ['info', 'update', 'version', 'milestone', 'contact'] as const
+export const PORTAL_KINDS = ['info', 'update', 'version', 'milestone', 'contact', 'ask'] as const
 export type PortalKind = typeof PORTAL_KINDS[number]
 
 export const portalPublicationItems = pgTable('portal_publication_items', {

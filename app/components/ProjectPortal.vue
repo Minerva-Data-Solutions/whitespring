@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // The project's «Portal» tab (v0.48.0, client-portal): whether the client can look in and who does, what is prepared
 // and not published yet, and publishing it together. Writing needs only seeing the project; publishing, the permission.
-import { PORTAL_KIND_ICONS, listNames, type PortalDraft, type PortalEntry, type ProjectPortalView, type TeamDeliverable } from '~/utils/portal-team'
+import { EDITABLE, PORTAL_KIND_ICONS, listNames, type PortalDraft, type PortalEntry, type ProjectPortalView, type TeamDeliverable } from '~/utils/portal-team'
+import type { TeamAsk } from '~/utils/portal-asks'
 import { draftKey } from '#shared/utils/portal-drafts'
 
 const props = defineProps<{ projectId: string, canPublish: boolean }>()
@@ -13,16 +14,18 @@ const [
   { data: portal, refresh, error },
   { data: history, refresh: refreshHistory },
   { data: files, refresh: refreshFiles },
+  { data: asks, refresh: refreshAsks },
 ] = await Promise.all([
   useRead<ProjectPortalView>(() => `/api/v1/projects/${props.projectId}/portal`),
   useRead<PortalEntry[]>(() => `/api/v1/projects/${props.projectId}/portal/publications`, { default: () => [] }),
   useRead<TeamDeliverable[]>(() => `/api/v1/projects/${props.projectId}/deliverables`, { default: () => [] }),
+  useRead<TeamAsk[]>(() => `/api/v1/projects/${props.projectId}/asks`, { default: () => [] }),
 ])
 /** «N canvis publicats», until anything else changes. */
 const justPublished = ref(0)
 const reload = async () => {
   justPublished.value = 0
-  await Promise.all([refresh(), refreshHistory(), refreshFiles()])
+  await Promise.all([refresh(), refreshHistory(), refreshFiles(), refreshAsks()])
   emit('changed')
 }
 
@@ -31,7 +34,7 @@ const readers = computed(() => portal.value?.readers.map(r => r.name) ?? [])
 
 // ---- one dialog at a time; the editor opened from the review goes back to it with that draft ticked
 type Open = { dialog: 'history' } | { dialog: 'review', opened?: string | null } | { dialog: 'editor', kind: 'info' | 'update', draft?: PortalDraft, fromReview?: boolean }
-  | { dialog: 'version', deliverableId?: string, versionId?: string, fromReview?: boolean }
+  | { dialog: 'version', deliverableId?: string, versionId?: string, fromReview?: boolean } | { dialog: 'ask', askId?: string, fromReview?: boolean }
 const open = ref<Open | null>(null)
 const editing = computed(() => {
   if (open.value?.dialog !== 'version') return {}
@@ -45,11 +48,12 @@ function write(kind: 'info' | 'update', draft?: PortalDraft, fromReview = false)
 }
 function edit(d: PortalDraft, fromReview = false) {
   if (d.kind === 'version') open.value = { dialog: 'version', versionId: d.id, fromReview }
+  else if (d.kind === 'ask') open.value = { dialog: 'ask', askId: d.id, fromReview }
   else if (d.kind === 'info' || d.kind === 'update') write(d.kind, d, fromReview)
 }
 async function saved(id: string) {
-  const was = open.value as Extract<Open, { dialog: 'editor' | 'version' }>
-  const kind = was.dialog === 'editor' ? was.kind : 'version'
+  const was = open.value as Extract<Open, { dialog: 'editor' | 'version' | 'ask' }>
+  const kind = was.dialog === 'editor' ? was.kind : was.dialog
   const { fromReview } = was
   open.value = null
   await reload()
@@ -57,7 +61,7 @@ async function saved(id: string) {
   else toasts.success(t('common.saved'))
 }
 function closeEditor() {
-  const { fromReview } = open.value as Extract<Open, { dialog: 'editor' | 'version' }>
+  const { fromReview } = open.value as Extract<Open, { dialog: 'editor' | 'version' | 'ask' }>
   open.value = fromReview ? { dialog: 'review' } : null
 }
 async function published(count: number) {
@@ -123,25 +127,31 @@ const title = (d: PortalDraft) => (d.kind === 'info' ? d.text ?? t('portalTeam.n
     </div>
 
     <div class="grid gap-3 sm:gap-4 items-start lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-      <section class="card bg-base-100" aria-labelledby="portal-add">
-        <div class="card-body gap-3">
-          <h2 id="portal-add" class="card-title">{{ t('portalTeam.add') }}</h2>
-          <div class="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
-            <button type="button" class="btn h-auto py-3 flex-col items-start gap-1 text-left" @click="write('info')">
-              <span class="flex items-center gap-1.5 font-semibold"><AppIcon :name="PORTAL_KIND_ICONS.info" :size="16" />{{ t('portalTeam.say') }}</span>
-              <span class="text-meta muted font-normal">{{ t('portalTeam.sayHelp') }}</span>
-            </button>
-            <button type="button" class="btn h-auto py-3 flex-col items-start gap-1 text-left" @click="write('update')">
-              <span class="flex items-center gap-1.5 font-semibold"><AppIcon :name="PORTAL_KIND_ICONS.update" :size="16" />{{ t('portalTeam.news') }}</span>
-              <span class="text-meta muted font-normal">{{ t('portalTeam.newsHelp') }}</span>
-            </button>
-            <button type="button" class="btn h-auto py-3 flex-col items-start gap-1 text-left" @click="open = { dialog: 'version' }">
-              <span class="flex items-center gap-1.5 font-semibold"><AppIcon :name="PORTAL_KIND_ICONS.version" :size="16" />{{ t('portalTeam.file') }}</span>
-              <span class="text-meta muted font-normal">{{ t('portalTeam.fileHelp') }}</span>
-            </button>
+      <PortalTurns :asks="asks" :files="files" :portal="portal" :can-publish="canPublish" @changed="reload">
+        <section class="card bg-base-100" aria-labelledby="portal-add">
+          <div class="card-body gap-3">
+            <h2 id="portal-add" class="card-title">{{ t('portalTeam.add') }}</h2>
+            <div class="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
+              <button type="button" class="btn h-auto py-3 flex-col items-start gap-1 text-left" @click="write('info')">
+                <span class="flex items-center gap-1.5 font-semibold"><AppIcon :name="PORTAL_KIND_ICONS.info" :size="16" />{{ t('portalTeam.say') }}</span>
+                <span class="text-meta muted font-normal">{{ t('portalTeam.sayHelp') }}</span>
+              </button>
+              <button type="button" class="btn h-auto py-3 flex-col items-start gap-1 text-left" @click="write('update')">
+                <span class="flex items-center gap-1.5 font-semibold"><AppIcon :name="PORTAL_KIND_ICONS.update" :size="16" />{{ t('portalTeam.news') }}</span>
+                <span class="text-meta muted font-normal">{{ t('portalTeam.newsHelp') }}</span>
+              </button>
+              <button type="button" class="btn h-auto py-3 flex-col items-start gap-1 text-left" @click="open = { dialog: 'version' }">
+                <span class="flex items-center gap-1.5 font-semibold"><AppIcon :name="PORTAL_KIND_ICONS.version" :size="16" />{{ t('portalTeam.file') }}</span>
+                <span class="text-meta muted font-normal">{{ t('portalTeam.fileHelp') }}</span>
+              </button>
+              <button type="button" class="btn h-auto py-3 flex-col items-start gap-1 text-left" @click="open = { dialog: 'ask' }">
+                <span class="flex items-center gap-1.5 font-semibold"><AppIcon :name="PORTAL_KIND_ICONS.ask" :size="16" />{{ t('portalTeam.kinds.ask') }}</span>
+                <span class="text-meta muted font-normal">{{ t('portalTeam.askHelp') }}</span>
+              </button>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </PortalTurns>
       <section class="card bg-base-100 min-w-0" aria-labelledby="portal-drafts">
         <div class="card-body gap-1">
           <h2 id="portal-drafts" class="card-title">{{ t('portalTeam.drafts') }}</h2>
@@ -158,7 +168,7 @@ const title = (d: PortalDraft) => (d.kind === 'info' ? d.text ?? t('portalTeam.n
                 <button v-if="d.newerPublished" type="button" class="btn btn-sm pointer-coarse:h-11" @click="copy(d.id)">{{ t('portalTeam.makeVersion', { n: d.nextNumber }) }}<span class="sr-only">: {{ title(d) }}</span></button>
                 <template v-else>
                   <button v-if="d.kind === 'version' && (d.file || d.url)" type="button" class="btn btn-ghost btn-sm pointer-coarse:h-11" @click="peeked = d">{{ t('portalTeam.peek') }}<span class="sr-only">: {{ title(d) }}</span></button>
-                  <button v-if="d.kind === 'info' || d.kind === 'update' || d.kind === 'version'" type="button" class="btn btn-sm pointer-coarse:h-11" @click="edit(d)">{{ t('common.edit') }}<span class="sr-only">: {{ title(d) }}</span></button>
+                  <button v-if="EDITABLE.includes(d.kind)" type="button" class="btn btn-sm pointer-coarse:h-11" @click="edit(d)">{{ t('common.edit') }}<span class="sr-only">: {{ title(d) }}</span></button>
                 </template>
                 <button type="button" class="btn btn-ghost btn-sm pointer-coarse:h-11" @click="discardDraft(d)">{{ t('portalTeam.discard') }}<span class="sr-only">: {{ title(d) }}</span></button>
               </div>
@@ -170,6 +180,7 @@ const title = (d: PortalDraft) => (d.kind === 'info' ? d.text ?? t('portalTeam.n
 
     <PortalPeekDialog v-if="peeked" :title="title(peeked)" :url="peeked.url" :file="peeked.file" @close="peeked = null" />
     <PortalDraftEditor v-if="open?.dialog === 'editor'" :project-id="projectId" :kind="open.kind" :portal="portal" :draft="open.draft" @close="closeEditor" @saved="saved" />
+    <PortalAskDialog v-else-if="open?.dialog === 'ask'" :project-id="projectId" :ask="asks.find(a => a.id === (open as { askId?: string }).askId)" :readers="readers" @close="closeEditor" @saved="saved" />
     <PortalVersionDialog v-else-if="open?.dialog === 'version'" :project-id="projectId" :deliverable="editing.deliverable" :draft="editing.draft" @close="closeEditor" @saved="saved" />
     <PortalPublishDialog
       v-else-if="open?.dialog === 'review'" :project-id="projectId" :portal="portal" :opened="open.opened"

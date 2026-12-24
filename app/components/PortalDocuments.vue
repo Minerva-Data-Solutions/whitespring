@@ -5,6 +5,8 @@ const props = defineProps<{ projectId: string, closed: boolean }>()
 const { t } = useI18n()
 const toasts = useToasts()
 const { confirm } = useConfirm()
+/** An answer to an ask adds to this list. */
+defineExpose({ reload: () => refresh() })
 const { data: docs, refresh } = await useRead<Doc[]>(() => `/api/v1/portal/projects/${props.projectId}/documents`, { default: () => [] })
 const { day } = useFormat()
 const kb = (n: number) => (n < 1024 * 1024 ? `${Math.ceil(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`)

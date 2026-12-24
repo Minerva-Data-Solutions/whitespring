@@ -67,12 +67,14 @@ describe('approval marker (agents-actius 01)', () => {
       'createProjectTemplate:finance', 'updateProjectTemplate:finance', 'actRecurringInvoice:accounting', 'issueInvoice:accounting', 'createInvoicePayment:accounting', 'deleteInvoicePayment:accounting', 'sendInvoice:accounting', 'createInvoiceShareLink:accounting', 'sendQuote:accounting', 'acceptQuote:accounting', 'rejectQuote:accounting', 'createQuoteShareLink:accounting', 'invoiceMonthClose:accounting', 'saveProjectAsTemplate:finance', 'instantiateProjectTemplate:finance', 'createRate:finance', 'createRequestForClient:publish', 'deleteDirectCost:finance', 'moveProject:publish', 'publishPortal:publish', 'withdrawPortalItem:publish', 'publishProjectInfo:publish', 'publishUpdate:publish', 'updateProject:publish',
       'publishVersion:publish', 'reviseBudget:finance', 'changeBudget:finance', 'setCompanyPrice:finance', 'setClientPrice:finance', 'setBilling:finance', 'setBudget:finance', 'setMilestoneSharing:publish',
       'setProjectPortal:publish', 'setRequestStatus:publish', 'updateDeliverable:publish', 'updateMilestone:publish', 'updateVersion:publish', 'setHourBankEnd:finance', 'setHourBankTerms:finance', 'setMonthFixedAmount:finance', 'updateDirectCost:finance', 'updateHourlyRate:finance', 'updateRate:finance', 'withdrawUpdate:publish', 'withdrawVersion:publish',
+      'updateClientAsk:publish', 'withdrawClientAsk:publish', 'remindClientAsk:publish', 'remindDeliverableVersion:publish',
     ].sort())
     // A new write route in these families, or with an amount or a client audience in its body, must be marked or
     // listed here as not outward (drafts, previews, internal-only state).
     // Discarding a portal draft or preparing a milestone changes nothing the client sees (client-portal OR-1).
+    // Preparing an ask is a draft, and looking at what the client sent is the team's own note (client-portal OR-3).
     // payExpense: recording that an expense was paid (and what the bank charged) moves no money (accounting-expenses OR-3).
-    const NOT_OUTWARD = new Set(['createRecurringInvoice', 'previewRecurringInvoice', 'createUpdate', 'editUpdate', 'createDeliverable', 'rateImpact', 'billingImpact', 'createTaskFromRequest', 'linkRequestTask', 'unlinkRequestTask', 'setClientQuota', 'payExpense', 'createTreasuryMovement', 'discardPortalDraft', 'setMilestoneShareDraft', 'addVersion', 'copyVersion'])
+    const NOT_OUTWARD = new Set(['createRecurringInvoice', 'previewRecurringInvoice', 'createUpdate', 'editUpdate', 'createDeliverable', 'rateImpact', 'billingImpact', 'createTaskFromRequest', 'linkRequestTask', 'unlinkRequestTask', 'setClientQuota', 'payExpense', 'createTreasuryMovement', 'discardPortalDraft', 'setMilestoneShareDraft', 'addVersion', 'copyVersion', 'createClientAsk', 'reviewAskAnswer'])
     const FAMILIES = new Set(['Publishing', 'Economics', 'Requests', 'Deliverables'])
     for (const [name, c] of Object.entries(routes) as [string, Contract][]) {
       // People-only routes never reach an agent, so they never need a proposal.

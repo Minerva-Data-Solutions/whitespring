@@ -4,6 +4,7 @@ const { t } = useI18n()
 const { day } = useFormat()
 const route = useRoute()
 const pid = String(route.params.id)
+const documents = useTemplateRef<{ reload: () => unknown }>('documents')
 const [{ data: p, error, refresh }, { data: updates, error: updatesError, refresh: refreshUpdates }] = await Promise.all([
   useRead(`/api/v1/portal/projects/${pid}`),
   useRead(`/api/v1/portal/projects/${pid}/updates`, { default: () => [] }),
@@ -29,6 +30,7 @@ useHead({ title: () => p.value?.name ?? t('portal.title') })
         <template v-if="p.status" #actions><span class="badge">{{ t(`portalStatus.${p.status}`) }}</span></template>
       </PageHeader>
       <div v-if="p.closed" role="status" class="alert alert-info"><span>{{ t('portal.closedNotice') }}</span></div>
+      <PortalAsks :project-id="pid" @changed="documents?.reload()" />
       <section class="card bg-base-100">
         <div class="card-body gap-2">
           <p class="whitespace-pre-line text-lg">{{ p.objective ?? t('portal.noInfo') }}</p>
@@ -55,7 +57,7 @@ useHead({ title: () => p.value?.name ?? t('portal.title') })
         </div>
       </section>
       <PortalRequests :project-id="pid" :closed="p.closed" />
-      <PortalDocuments :project-id="pid" :closed="p.closed" />
+      <PortalDocuments ref="documents" :project-id="pid" :closed="p.closed" />
       <section class="card bg-base-100" aria-labelledby="h-up">
         <div class="card-body gap-3">
           <h2 id="h-up" class="card-title">{{ t('portal.updates') }}</h2>

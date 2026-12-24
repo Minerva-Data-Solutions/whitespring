@@ -5,7 +5,7 @@ import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import ca from '../../../i18n/locales/ca.json'
 import type { DbOrTx, Tx } from '../../database'
 import {
-  deliverableVersions, deliverables, milestones, portalPublicationItems, portalPublications, projectUpdates, projects, user, type PortalKind, type PublicationSnapshot,
+  clientAsks, deliverableVersions, deliverables, milestones, portalPublicationItems, portalPublications, projectUpdates, projects, user, type AskKind, type PortalKind, type PublicationSnapshot,
 } from '../../database/schema'
 import { loadActor, type Actor } from '../access/actor'
 import { projectVisible } from '../access/scope'
@@ -30,7 +30,9 @@ export interface Draft {
   /** Milestone: true shows it, false hides it. */
   shared: boolean | null
   file: { id: string, name: string, type: string, size: number } | null
-  /** A version that is a website, and the day its answer is wanted by. */
+  /** An ask: what the client is asked for. */
+  askKind: AskKind | null
+  /** A version that is a website, and the day the answer to a version or an ask is wanted by. */
   url: string | null
   dueDate: string | null
   /** A version draft older than the published one cannot be published: that number, and the one it would take. */
@@ -63,7 +65,7 @@ interface ItemKind {
 }
 
 const draftOf = (draft: Pick<Draft, 'kind' | 'id' | 'revision' | 'title' | 'updatedAt'> & Partial<Draft>): Draft => ({
-  text: null, previous: null, number: null, replaces: null, shared: null, file: null, url: null, dueDate: null, newerPublished: null, nextNumber: null, needsReply: false, authorName: null, mine: false, ...draft,
+  text: null, previous: null, number: null, replaces: null, shared: null, file: null, askKind: null, url: null, dueDate: null, newerPublished: null, nextNumber: null, needsReply: false, authorName: null, mine: false, ...draft,
 })
 
 const nameOf = async (db: DbOrTx, userId: string | null) =>
@@ -306,4 +308,38 @@ const milestone: ItemKind = {
   },
 }
 
-export const KINDS: Record<PortalKind, ItemKind> = { info, update, version, milestone, contact }
+const ask: ItemKind = {
+  async drafts(db, actor, p) {
+    const rows = await db.select({ a: clientAsks, authorName: user.name }).from(clientAsks).innerJoin(user, eq(user.id, clientAsks.authorId))
+      .where(and(eq(clientAsks.projectId, p.id), eq(clientAsks.status, 'draft'))).orderBy(clientAsks.createdAt)
+    return rows.map(({ a, authorName }) => draftOf({
+      kind: 'ask', id: a.id, revision: a.version, title: a.title, text: a.detail, askKind: a.kind, dueDate: a.dueDate, needsReply: true, authorName, mine: a.authorId === actor.userId, updatedAt: a.updatedAt,
+    }))
+  },
+  async publish({ tx, actor, project }, id, revision) {
+    const now = new Date()
+    const [a] = await tx.update(clientAsks).set({ status: 'published', publishedAt: now, publishedBy: actor.userId, version: sql`${clientAsks.version} + 1`, updatedAt: now })
+      .where(and(eq(clientAsks.id, id), eq(clientAsks.projectId, project.id), eq(clientAsks.status, 'draft'), revision === undefined ? undefined : eq(clientAsks.version, revision))).returning()
+    if (!a) return null
+    await audit(tx, actor, 'client_ask.publish', 'client_ask', id, { projectId: project.id })
+    return { snapshot: { title: a.title, text: a.detail, previous: null }, mailTitle: a.title }
+  },
+  async discard({ tx, project }, id) {
+    const gone = await tx.delete(clientAsks).where(and(eq(clientAsks.id, id), eq(clientAsks.projectId, project.id), eq(clientAsks.status, 'draft'))).returning({ id: clientAsks.id })
+    return gone.length ? { storageKeys: [] } : false
+  },
+  async withdraw({ tx, actor, project }, id) {
+    const now = new Date()
+    const [a] = await tx.update(clientAsks).set({ status: 'withdrawn', withdrawnAt: now, withdrawnBy: actor.userId, version: sql`${clientAsks.version} + 1`, updatedAt: now })
+      .where(and(eq(clientAsks.id, id), eq(clientAsks.projectId, project.id), eq(clientAsks.status, 'published'))).returning({ id: clientAsks.id })
+    if (!a) return false
+    await audit(tx, actor, 'client_ask.withdraw', 'client_ask', id, { projectId: project.id })
+    return true
+  },
+  async states(db, _project, entries) {
+    const rows = await db.select({ id: clientAsks.id, status: clientAsks.status }).from(clientAsks).where(inArray(clientAsks.id, entries.map(e => e.resourceId)))
+    return entries.map(e => rows.find(r => r.id === e.resourceId)?.status === 'published' ? 'published' : 'withdrawn')
+  },
+}
+
+export const KINDS: Record<PortalKind, ItemKind> = { info, update, version, milestone, contact, ask }

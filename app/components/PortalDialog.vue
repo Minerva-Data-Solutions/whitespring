@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A modal dialog of the team's portal screen: open while mounted. Esc, the backdrop and the close button ask to close
+// A modal dialog of the portal, both sides (a bottom sheet on a phone): open while mounted. Esc, the backdrop and the close button ask to close
 // (the parent decides); the focus goes back to whatever opened it.
 defineProps<{ title: string, lead?: string, wide?: boolean }>()
 const emit = defineEmits<{ close: [] }>()

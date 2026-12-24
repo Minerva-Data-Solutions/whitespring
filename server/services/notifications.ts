@@ -4,7 +4,7 @@
 import { and, count, desc, eq, exists, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
 import {
-  CLIENT_NOTIFICATION_KINDS, clientRequests, comments, deliverableVersions, deliverables, internalMemberships, NOTIFICATION_KINDS, PUSH_DEFAULT_KINDS, TEAM_NOTIFICATION_KINDS, notificationPreferences, notifications, projects, tasks, timeEntries, user,
+  CLIENT_NOTIFICATION_KINDS, clientAsks, clientRequests, comments, deliverableVersions, deliverables, internalMemberships, NOTIFICATION_KINDS, PUSH_DEFAULT_KINDS, TEAM_NOTIFICATION_KINDS, notificationPreferences, notifications, projects, tasks, timeEntries, user,
 } from '../database/schema'
 import ca from '../../i18n/locales/ca.json'
 import { addDays, toZoned } from '../../shared/utils/tz'
@@ -38,7 +38,7 @@ export interface NotifyInput {
   /** Whoever did it, shown beside the notice to the team; left out when nobody did (a schedule, an automation rule). */
   actorId?: string | null
   /** Client notices use their own mail template (portal-client 05); these are its variables (never content). */
-  clientMail?: { template: 'clientPublished' | 'clientReply', vars: Record<string, string> }
+  clientMail?: { template: 'clientPublished' | 'clientReply' | 'clientReminder', vars: Record<string, string> }
 }
 /** Who a notice is by: the person or agent acting, nobody when an automation rule runs as its creator. */
 export const doneBy = (actor: Pick<Actor, 'userId' | 'automation'>) => (actor.automation ? null : actor.userId)
@@ -105,6 +105,32 @@ export async function notifyVersionDecision(versionId: string, decision: 'approv
     await notify(db, {
       userId: id, kind: decision === 'approved' ? 'version_approved' : 'version_changes_requested', title: `${v.title} v${v.number}`,
       resourceType: 'deliverable', resourceId: v.deliverableId, path: `/projects/${v.projectId}`, dedupeKey: `decision:${decisionId}`, actorId: decidedBy,
+    })
+  }
+}
+
+/** A client sent what was asked: the project owner, and who wrote and published the ask (if they still see the project). */
+export async function notifyAskAnswered(askId: string, answerId: string, sentBy: string) {
+  const db = getDb()
+  const [a] = await db.select({ title: clientAsks.title, authorId: clientAsks.authorId, publishedBy: clientAsks.publishedBy, projectId: clientAsks.projectId, ownerId: projects.ownerId })
+    .from(clientAsks).innerJoin(projects, eq(projects.id, clientAsks.projectId)).where(eq(clientAsks.id, askId))
+  if (!a) return
+  for (const id of new Set([a.ownerId, a.authorId, a.publishedBy].filter(Boolean) as string[])) {
+    const to = await recipient(id)
+    if (!to || !(await sees(() => requireVisibleProject(to, a.projectId)))) continue
+    await notify(db, {
+      userId: id, kind: 'client_ask_answered', title: a.title, resourceType: 'client_ask', resourceId: askId, path: `/projects/${a.projectId}?tab=portal`,
+      dedupeKey: `ask_answer:${answerId}`, actorId: sentBy,
+    })
+  }
+}
+
+/** A reminder of something still waiting for the client, to each person who can see it. Once a day per element. */
+export async function notifyPortalReminder(db: DbOrTx, what: { resourceType: string, resourceId: string, title: string, path: string, day: string, project: string }, readers: { id: string }[]) {
+  for (const r of readers) {
+    await notify(db, {
+      userId: r.id, kind: 'portal_reminder', title: what.title, resourceType: what.resourceType, resourceId: what.resourceId, path: what.path,
+      dedupeKey: `remind:${what.resourceId}:${what.day}`, clientMail: { template: 'clientReminder', vars: { project: what.project, title: what.title, link: portalLink(what.path) } },
     })
   }
 }

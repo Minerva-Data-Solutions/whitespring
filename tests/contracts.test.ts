@@ -26,6 +26,8 @@ import { addVersion, copyVersion, createDeliverable, listDecisions, listDelivera
 import { financeOverview, projectFinance } from '../server/services/finance'
 import { getClientQuota, setClientQuota } from '../server/services/client-quota'
 import { archiveClientDocument, linkDocumentTask, listClientDocuments, reviewClientDocument, unlinkDocumentTask } from '../server/services/client-documents'
+import { createClientAsk, listClientAsks, portalAddAskFile, portalAsks, portalBeginAskUpload, portalOpenAnswer, portalSubmitAnswer, storeAskFile, updateClientAsk } from '../server/services/portal/asks'
+import { remindClient } from '../server/services/portal/reminders'
 import { Readable } from 'node:stream'
 import { commentOnRequest, createRequestForClient, createTaskFromRequest, getRequest, linkRequestTask, listRequests, setRequestStatus, unlinkRequestTask } from '../server/services/client-requests'
 import { importCsv } from '../server/services/imports'
@@ -720,6 +722,22 @@ beforeAll(async () => {
   r('unlinkDocumentTask', await unlinkDocumentTask(admin, doc.id, rt.id))
   r('portalWithdrawDocument', await portalWithdrawDocument(clientUser, doc.id))
   r('archiveClientDocument', await archiveClientDocument(admin, doc.id, false))
+
+  const ask = r('createClientAsk', await createClientAsk(admin, project.id, { kind: 'files', title: 'Logos', dueDate: '2027-01-15' })) as { id: string, version: number }
+  const changedAsk = r('updateClientAsk', await updateClientAsk(admin, ask.id, { version: ask.version, detail: 'In vector format' })) as { version: number }
+  await publishPortal(admin, project.id, [{ kind: 'ask', id: ask.id, revision: changedAsk.version }])
+  r('remindClientAsk', await remindClient(admin, 'ask', ask.id))
+  const answer = r('portalOpenAnswer', await portalOpenAnswer(clientUser, ask.id, {})) as { id: string }
+  const upload = await portalBeginAskUpload(clientUser, answer.id, PDF.length)
+  r('portalUploadAskFile', await portalAddAskFile(clientUser, upload, await storeAskFile(clientUser, Readable.from([PDF]), 'logo.pdf')))
+  r('portalAsks', await portalAsks(clientUser, project.id))
+  r('portalSubmitAnswer', await portalSubmitAnswer(clientUser, answer.id))
+  r('portalAsks', await portalAsks(clientUser, project.id))
+  r('listClientAsks', await listClientAsks(admin, project.id))
+  const pending = await createDeliverable(admin, project.id, { title: 'Poster' })
+  const pv = await addVersion(admin, pending.id, { file: { data: PDF, name: 'poster.pdf' } })
+  await publishVersion(admin, pv.id)
+  r('remindDeliverableVersion', await remindClient(admin, 'version', pv.id))
 
   r('createOwnToken', await createOwnToken(admin, { name: 'cli', scope: 'read', expiresInDays: 30 }))
   r('listOwnTokens', await listOwnTokens(admin))

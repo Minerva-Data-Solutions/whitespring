@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // «Revisa i publica» (client-portal R10): every draft with what it would send, the ones to publish ticked, and who
 // will see them. A colleague's draft is never ticked on its own (J10).
-import { PORTAL_KIND_ICONS, listNames, type PortalDraft, type ProjectPortalView } from '~/utils/portal-team'
+import { EDITABLE, PORTAL_KIND_ICONS, listNames, type PortalDraft, type ProjectPortalView } from '~/utils/portal-team'
 import { draftKey, preselectedDrafts } from '#shared/utils/portal-drafts'
 
 const props = defineProps<{ projectId: string, portal: ProjectPortalView, opened?: string | null }>()
@@ -69,7 +69,7 @@ async function publish() {
             <button type="button" class="btn btn-xs self-start pointer-coarse:h-11" @click="emit('copy', d.id)">{{ t('portalTeam.makeVersion', { n: d.nextNumber }) }}</button>
           </template>
         </div>
-        <button v-if="!d.newerPublished && (d.kind === 'info' || d.kind === 'update' || d.kind === 'version')" type="button" class="btn btn-ghost btn-xs pointer-coarse:h-11" @click="emit('edit', d)">{{ t('common.edit') }}<span class="sr-only">: {{ d.title || t(`portalTeam.kinds.${d.kind}`) }}</span></button>
+        <button v-if="!d.newerPublished && EDITABLE.includes(d.kind)" type="button" class="btn btn-ghost btn-xs pointer-coarse:h-11" @click="emit('edit', d)">{{ t('common.edit') }}<span class="sr-only">: {{ d.title || t(`portalTeam.kinds.${d.kind}`) }}</span></button>
       </li>
     </ul>
 

@@ -236,6 +236,13 @@ const VIEWS: View[] = [
   { name: 'portal-project', role: 'client', path: `/portal/projects/${state.projectId}` },
   { name: 'portal-review', role: 'client', path: `/portal/projects/${state.projectId}/files/${state.deliverableId}` },
   { name: 'portal-change-request', role: 'client', path: `/portal/projects/${state.projectId}/files/${state.deliverableId}`, open: 'Vull canvis' },
+  // client-portal OR-3: the dialogs that answer an ask, and on the team side a new ask and a response.
+  { name: 'portal-ask-photos', role: 'client', path: `/portal/projects/${state.projectId}`, open: '~Tria fotos' },
+  { name: 'portal-ask-files', role: 'client', path: `/portal/projects/${state.projectId}`, open: '~Tria fitxers' },
+  { name: 'portal-ask-text', role: 'client', path: `/portal/projects/${state.projectId}`, open: '~Escriu-ho' },
+  { name: 'portal-ask-sent', role: 'client', path: `/portal/projects/${state.projectId}`, open: '~Mira :' },
+  { name: 'project-ask-new', role: 'admin', path: `${P}?tab=portal`, open: '~Petició' },
+  { name: 'project-ask-response', role: 'admin', path: `${P}?tab=portal`, open: '~Mira :' },
   { name: 'portal-new-request', role: 'client', path: `/portal/projects/${state.projectId}`, open: 'Nova sol·licitud' },
   { name: 'portal-request', role: 'client', path: `/portal/requests/${state.requestId}` },
   { name: 'portal-notifications', role: 'client', path: '/portal/notifications' },

@@ -5,7 +5,7 @@ import { MAX_TASK_LINES } from '../../shared/utils/task-lines'
 import { NOTICE_ORDERS } from '../../shared/utils/notice-order'
 import * as R from './responses'
 import { CLIENT_NOTIFICATION_KINDS, TEAM_NOTIFICATION_KINDS } from '../database/schema/core'
-import { PORTAL_KINDS } from '../database/schema/portal'
+import { ASK_KINDS, PORTAL_KINDS } from '../database/schema/portal'
 import { CLIENT_STAGES, CLIENT_STATUSES, CONTRACT_TYPES, TASK_PRIORITIES } from '../database/schema/work'
 import { DESCRIPTION_RESOURCE_TYPES, PROPOSAL_STATUSES, THREAD_RESOURCE_TYPES } from '../database/schema/agents'
 import { AUTOMATION_STATUSES } from '../database/schema/automations'
@@ -168,6 +168,13 @@ const VersionBody = z.object({
   approvalRequested: z.boolean().optional().meta({ description: 'Whether the client is asked to approve it; a new version takes the previous one\'s answer, the first one asks' }),
   dueDate: dateOnly.nullish().meta({ description: 'The day the answer is wanted by; only when approval is asked' }),
 })
+const AskBody = z.object({
+  kind: z.enum(ASK_KINDS).meta({ description: 'What the client is asked for: files, photos (images only), a text or an answer' }),
+  title: text(200).meta({ description: 'The client sees it' }),
+  detail: optText(2000).meta({ description: 'Plain text that helps the client; they see it' }),
+  dueDate: dateOnly.nullish().meta({ description: 'The day it is wanted by' }),
+})
+const REMIND_ERRORS = ['forbidden', 'not_published', 'ask_closed', 'project_closed', 'portal_paused', 'no_readers', 'reminded_today']
 const VERSION_ERRORS = ['invalid_url', 'version_empty', 'approval_not_requested', 'file_too_large', 'file_type_not_allowed', 'file_infected', 'scan_unavailable', 'disk_full', 'invalid_upload']
 const ViewQuery = z.object({ view: z.enum(['1']).optional().meta({ description: 'Show it on screen instead of downloading it: images up to 10 MB and PDFs only' }) })
 
@@ -523,6 +530,23 @@ export const routes = {
   createComment: op({ method: 'post', path: '/deliverables/{id}/comments', tag: 'Deliverables', auth: 'any', approval: 'publish', approvalIf: (b: { audience?: string }) => b?.audience === 'client', idempotencyKey: true, summary: 'Comment on a deliverable. `client` audience is shown in the portal and needs the publish permission; the audience never changes', params: P.id, body: z.object({ audience: z.enum(['internal', 'client']), body: text(5000) }), response: R.Comment, errors: ['forbidden'] }),
   downloadFile: op({ method: 'get', path: '/files/{id}', tag: 'Deliverables', auth: 'any', produces: 'application/octet-stream', summary: 'Download a file of a deliverable version or client document of a visible project, or of a planned project (internal)', params: P.id, query: ViewQuery, errors: ['not_viewable'] }),
 
+  // ---- asks to the client (client-portal OR-3)
+  listClientAsks: op({ method: 'get', path: '/projects/{id}/asks', tag: 'Publishing', auth: 'any', summary: 'What the team has asked the client for, newest first, with each sent response (never one still being prepared)', params: P.id, response: z.array(R.ClientAsk) }),
+  createClientAsk: op({ method: 'post', path: '/projects/{id}/asks', tag: 'Publishing', auth: 'any', idempotencyKey: true, summary: 'Prepare something to ask the client for. It is a draft until published (POST /projects/{id}/portal/publications, kind `ask`)', params: P.id, body: AskBody, response: R.ClientAsk }),
+  updateClientAsk: op({ method: 'patch', path: '/asks/{id}', tag: 'Publishing', auth: 'any',
+    // A published ask only changes its date, and the client sees it.
+    approval: 'publish', approvalWhen: async ({ params }: { params?: { id?: string } }) => (await import('../services/portal/asks')).isPublishedAsk(String(params?.id ?? '')),
+    summary: 'Change a draft ask, or only the `dueDate` of a published one (publish permission). `version` is the one read; 409 stale if it moved', params: P.id, body: AskBody.partial().extend({ version: z.number().int().positive() }), response: R.ClientAsk, errors: ['forbidden', 'not_draft', 'stale'] }),
+  withdrawClientAsk: op({ method: 'post', path: '/asks/{id}/withdraw', tag: 'Publishing', auth: 'any', approval: 'publish', summary: 'Take a published ask back: the client no longer sees it. No mail is sent', params: P.id, response: Ok, errors: ['forbidden', 'not_published'] }),
+  remindClientAsk: op({ method: 'post', path: '/asks/{id}/remind', tag: 'Publishing', auth: 'any', approval: 'publish', summary: 'Remind the client of an ask still waiting: a notice and a mail to everyone who can see the project, at most once a day', params: P.id, response: R.Reminder, errors: REMIND_ERRORS }),
+  reviewAskAnswer: op({ method: 'post', path: '/ask-answers/{id}/review', tag: 'Publishing', auth: 'any', summary: 'Mark a response as looked at (its text or all its files); the client can no longer take it back', params: P.id, response: Ok }),
+  remindDeliverableVersion: op({ method: 'post', path: '/deliverable-versions/{id}/remind', tag: 'Deliverables', auth: 'any', approval: 'publish', summary: 'Remind the client of an approval still pending on the latest published version: a notice and a mail, at most once a day', params: P.id, response: R.Reminder, errors: [...REMIND_ERRORS, 'not_latest_version', 'approval_not_requested'] }),
+  portalAsks: op({ method: 'get', path: '/portal/projects/{id}/asks', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'What the team asks me for on a project shared with me, the soonest first, with what my account sent', params: P.id, response: z.array(R.PortalAsk) }),
+  portalOpenAnswer: op({ method: 'post', path: '/portal/asks/{id}/answers', tag: 'Portal', auth: 'any', audience: 'portal', idempotencyKey: true, summary: 'Start my response to an ask (one per person until it is sent). For a text or an answer, `body` is what is written so far', params: P.id, body: z.object({ body: z.string().max(5000).optional() }), response: z.object({ id }), errors: ['project_closed', 'ask_closed'] }),
+  portalUploadAskFile: op({ method: 'post', path: '/portal/ask-answers/{id}/files', tag: 'Portal', auth: 'any', audience: 'portal', multipart: true, summary: 'Add one file to my response (≤ 50 MB, the types of a client document; `photos` takes images only; up to 30). Nobody else sees it until the response is sent', params: P.id, body: z.object({ file: z.string().meta({ format: 'binary' }) }), response: z.object({ id, name: z.string(), size: z.number().int(), type: z.string() }), errors: ['project_closed', 'ask_closed', 'group_full', 'file_too_large', 'file_type_not_allowed', 'file_infected', 'scan_unavailable', 'quota_exceeded', 'upload_rate_limited', 'disk_full', 'file_required', 'invalid_upload'] }),
+  portalSubmitAnswer: op({ method: 'post', path: '/portal/ask-answers/{id}/submit', tag: 'Portal', auth: 'any', audience: 'portal', idempotencyKey: true, summary: 'Send my response with what has arrived', params: P.id, response: z.object({ id, sentAt: z.iso.datetime() }), errors: ['project_closed', 'ask_closed', 'answer_empty'] }),
+  portalWithdrawAnswer: op({ method: 'post', path: '/portal/ask-answers/{id}/withdraw', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Take my whole response back while the team has not looked at it', params: P.id, response: Ok, errors: ['project_closed', 'answer_reviewed'] }),
+
   // ---- portal (client users only)
   portalProjects: op({ method: 'get', path: '/portal/projects', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Projects shared with me (published information only)', response: z.array(PortalProject) }),
   portalProject: op({ method: 'get', path: '/portal/projects/{id}', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'One shared project with its shared milestones; 404 for anything not shared with me', params: P.id, response: PortalProject.extend({ milestones: z.array(z.object({ id, title: z.string(), dueDate: z.string().nullable(), done: z.boolean() })) }).meta({ id: 'PortalProjectDetail' }) }),
@@ -561,8 +585,8 @@ export const routes = {
   // ---- client documents (portal-client 03)
   portalUploadDocument: op({ method: 'post', path: '/portal/projects/{id}/documents', tag: 'Portal', auth: 'any', audience: 'portal', multipart: true, summary: 'Upload a document to a project shared with me (≤ 50 MB; PDF, images, OOXML/ODF without macros, txt/md/csv; scanned when the antivirus is on). `requestId` attaches it to an open request', params: P.id, query: z.object({ requestId: id.optional() }), body: z.object({ file: z.string().meta({ format: 'binary' }) }), response: R.PortalDocument.omit({ uploadedByName: true, canWithdraw: true }), errors: ['project_closed', 'request_closed', 'file_too_large', 'file_type_not_allowed', 'file_infected', 'scan_unavailable', 'quota_exceeded', 'upload_rate_limited', 'disk_full', 'file_required'] }),
   portalDocuments: op({ method: 'get', path: '/portal/projects/{id}/documents', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Documents my account brought to a project shared with me (not archived)', params: P.id, response: z.array(R.PortalDocument) }),
-  portalDocumentFile: op({ method: 'get', path: '/portal/client-documents/{id}/file', tag: 'Portal', auth: 'any', audience: 'portal', produces: 'application/octet-stream', summary: 'Download a document of a project shared with me', params: P.id }),
-  portalWithdrawDocument: op({ method: 'post', path: '/portal/client-documents/{id}/withdraw', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Withdraw a document I uploaded (it is archived, not deleted)', params: P.id, response: Ok, errors: ['project_closed'] }),
+  portalDocumentFile: op({ method: 'get', path: '/portal/client-documents/{id}/file', tag: 'Portal', auth: 'any', audience: 'portal', produces: 'application/octet-stream', summary: 'Download a document of a project shared with me', params: P.id, query: ViewQuery, errors: ['not_viewable'] }),
+  portalWithdrawDocument: op({ method: 'post', path: '/portal/client-documents/{id}/withdraw', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Withdraw a document I uploaded (it is archived, not deleted; a file of a response not sent yet is deleted)', params: P.id, response: Ok, errors: ['project_closed', 'answer_reviewed'] }),
   listClientDocuments: op({ method: 'get', path: '/projects/{id}/client-documents', tag: 'Client documents', auth: 'any', summary: 'Documents clients uploaded to a project, with review state, antivirus verdict and linked tasks', params: P.id, query: z.object({ archived: z.enum(['true', 'false']).optional().transform(v => v === 'true') }), response: z.array(R.ClientDocument) }),
   reviewClientDocument: op({ method: 'post', path: '/client-documents/{id}/review', tag: 'Client documents', auth: 'any', summary: 'Mark a client document as reviewed (audited)', params: P.id, response: Ok }),
   archiveClientDocument: op({ confirm: 'destructive', method: 'post', path: '/client-documents/{id}/archive', tag: 'Client documents', auth: 'any', summary: 'Archive a client document (it leaves the portal, kept) or bring it back', params: P.id, body: z.object({ archived: z.boolean() }), response: Ok }),

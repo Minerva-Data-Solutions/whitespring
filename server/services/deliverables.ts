@@ -7,6 +7,7 @@ import { requirePublisher, type Actor } from './access/actor'
 import { audit } from './audit'
 import { fail, notFound } from './errors'
 import { copyStored, discard, filePath, storeFile, type StoredFile } from './files'
+import { sentDocument } from './portal/sent'
 import { requireVisibleProject } from './projects'
 import { publishOne, withdrawPortalItem } from './portal/publications'
 import { afterWithdrawal, decisionsOf, deleteDraftVersion, detachFiles, lockNumbering, publishedVersions, versionFiles } from './portal/versions'
@@ -221,7 +222,7 @@ export async function listDeliverables(actor: Actor, projectId: string) {
   const vs = await db.select({
     id: deliverableVersions.id, deliverableId: deliverableVersions.deliverableId, number: deliverableVersions.number, note: deliverableVersions.note,
     url: deliverableVersions.url, approvalRequested: deliverableVersions.approvalRequested, dueDate: deliverableVersions.dueDate, revision: deliverableVersions.revision,
-    status: deliverableVersions.status, authorName: user.name, createdAt: deliverableVersions.createdAt, publishedAt: deliverableVersions.publishedAt, withdrawnAt: deliverableVersions.withdrawnAt,
+    status: deliverableVersions.status, authorName: user.name, createdAt: deliverableVersions.createdAt, publishedAt: deliverableVersions.publishedAt, withdrawnAt: deliverableVersions.withdrawnAt, lastRemindedAt: deliverableVersions.lastRemindedAt,
   }).from(deliverableVersions).innerJoin(user, eq(user.id, deliverableVersions.authorId))
     .where(inArray(deliverableVersions.deliverableId, ds.map(d => d.id))).orderBy(desc(deliverableVersions.number))
   const attached = await versionFiles(db, vs.map(v => v.id))
@@ -268,7 +269,7 @@ export async function internalFile(actor: Actor, fileId: string) {
   if (!f) notFound()
   if (f!.ownerType === 'client_document') {
     // A client's upload: whoever sees the project (archived ones included, they are kept).
-    const [d] = await db.select({ projectId: clientDocuments.projectId }).from(clientDocuments).where(eq(clientDocuments.id, f!.ownerId))
+    const [d] = await db.select({ projectId: clientDocuments.projectId }).from(clientDocuments).where(and(eq(clientDocuments.id, f!.ownerId), sentDocument()))
     if (!d) notFound()
     await requireVisibleProject(actor, d!.projectId).catch(() => notFound())
   }

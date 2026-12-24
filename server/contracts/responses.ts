@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { CLIENT_SOURCES, CLIENT_STAGES, CLIENT_STATUSES, CONTRACT_TYPES, DESCRIPTION_FORMATS, LOST_REASONS, PROJECT_STATUSES, TASK_PRIORITIES, TASK_STATUSES } from '../database/schema/work'
 import { NOTIFICATION_KINDS } from '../database/schema/core'
 import { HEALTH_LEVELS, HEALTH_SIGNALS } from '../database/schema/health'
-import { PORTAL_KINDS } from '../database/schema/portal'
+import { ASK_KINDS, PORTAL_KINDS } from '../database/schema/portal'
 import { THEME_BASES, THEME_COLOR_KEYS } from '../database/schema/themes'
 import { PWA_WORKER_MODES } from '../../shared/utils/pwa-worker'
 import { TREE_SPECIES } from '../../shared/utils/work-tree'
@@ -1277,7 +1277,7 @@ export const PortalDraft = z.object({
   kind: PortalKind, id: id.meta({ description: 'The project for «Com va» (`info`) and `contact`' }), revision: z.number().int(),
   title: z.string(), text: n(z.string()), previous: n(z.string()).meta({ description: 'The text or name it replaces' }),
   number: n(z.number().int()), replaces: n(z.number().int()).meta({ description: 'Version number the client sees now' }), shared: n(z.boolean()).meta({ description: 'Milestones: show or hide' }),
-  file: n(z.object({ id, name: z.string(), type: z.string(), size: z.number().int() })), url: n(z.string()).meta({ description: 'A version that is a website' }), dueDate: n(z.string()).meta({ description: 'YYYY-MM-DD: the day the answer to a version is wanted by' }),
+  file: n(z.object({ id, name: z.string(), type: z.string(), size: z.number().int() })), askKind: n(z.enum(ASK_KINDS)), url: n(z.string()).meta({ description: 'A version that is a website' }), dueDate: n(z.string()).meta({ description: 'YYYY-MM-DD: the day the answer to a version or an ask is wanted by' }),
   newerPublished: n(z.number().int()).meta({ description: 'A newer version of the file is published: this draft cannot be' }), nextNumber: n(z.number().int()).meta({ description: 'The number it would take as a copy' }),
   needsReply: z.boolean(), authorName: n(z.string()), mine: z.boolean(), updatedAt: dt,
 }).meta({ id: 'PortalDraft' })
@@ -1300,6 +1300,20 @@ export const PortalPublication = z.object({
   version: n(z.object({ deliverableId: id, url: n(z.string()), file: n(VersionFile), approvalRequested: z.boolean(), dueDate: n(z.string()), revision: z.number().int(), withdrawal: n(VersionWithdrawal) })).meta({ description: 'A published version as it is now' }),
 }).meta({ id: 'PortalPublication' })
 export const ProjectUpdateListItem = z.object({ id, title: n(z.string()), body: z.string(), bodyHtml: z.string().meta({ description: 'The body as the portal shows it (Markdown rendered and sanitised on the server)' }), status: ContentStatus, version: z.number().int(), authorName: z.string(), createdAt: dt, publishedAt: n(dt), publishedByName: n(z.string()), withdrawnAt: n(dt) }).meta({ id: 'ProjectUpdateListItem' })
+const AskFile = z.object({ name: z.string(), type: z.string(), size: z.number().int() })
+export const ClientAsk = z.object({
+  id, kind: z.enum(ASK_KINDS), title: z.string(), detail: n(z.string()), dueDate: n(z.string()), status: ContentStatus,
+  state: z.enum(['draft', 'waiting', 'answered', 'reviewed', 'withdrawn']).meta({ description: '`waiting` = the client\'s turn; `answered` = sent and not looked at yet' }),
+  version: z.number().int(), authorName: z.string(), createdAt: dt, publishedAt: n(dt), withdrawnAt: n(dt), lastRemindedAt: n(dt),
+  answer: n(z.object({ id, body: n(z.string()), sentByName: z.string(), sentAt: dt, reviewedAt: n(dt), reviewedByName: n(z.string()), files: z.array(AskFile.extend({ documentId: id, fileId: id.meta({ description: 'Download with GET /files/{fileId}' }) })) })),
+}).meta({ id: 'ClientAsk' })
+export const PortalAsk = z.object({
+  id, kind: z.enum(ASK_KINDS), title: z.string(), detail: n(z.string()), dueDate: n(z.string()), publishedAt: dt,
+  state: z.enum(['waiting', 'sent', 'reviewed']), canAnswer: z.boolean(),
+  draft: n(z.object({ id, body: n(z.string()), files: z.array(AskFile.extend({ id })) })).meta({ description: 'My response not sent yet; only mine' }),
+  answer: n(z.object({ id, body: n(z.string()), sentByName: z.string(), sentAt: dt, mine: z.boolean(), canWithdraw: z.boolean(), files: z.array(AskFile.extend({ id })) })),
+}).meta({ id: 'PortalAsk' })
+export const Reminder = z.object({ readers: z.array(z.string()).meta({ description: 'Names of the client users it reached' }), lastRemindedAt: dt }).meta({ id: 'Reminder' })
 export const Deliverable = z.object({ id, projectId: id, title: z.string(), description: n(z.string()), archivedAt: n(dt), createdBy: uid, ...stamps }).meta({ id: 'Deliverable' })
 export const DeliverableVersion = z.object({ id, deliverableId: id, number: z.number().int(), note: n(z.string()), url: n(z.string()), approvalRequested: z.boolean(), dueDate: n(z.string()), revision: z.number().int(), lastRemindedAt: n(dt), lastRemindedBy: n(uid), status: ContentStatus, authorId: uid, publishedAt: n(dt), publishedBy: n(uid), withdrawnAt: n(dt), withdrawnBy: n(uid), ...stamps }).meta({ id: 'DeliverableVersion' })
 export const VersionDecisionState = z.object({ state: z.enum(['pending', 'approved', 'changes_requested']), decidedAt: n(dt), decidedByName: n(z.string()) }).meta({ id: 'VersionDecisionState', description: 'Latest client decision (pending = none yet). Not a legal signature.' })
@@ -1307,7 +1321,7 @@ export const DeliverableListItem = z.object({
   id, title: z.string(), description: n(z.string()), archivedAt: n(dt), createdAt: dt,
   versions: z.array(z.object({
     id, number: z.number().int(), note: n(z.string()), url: n(z.string()), approvalRequested: z.boolean(), dueDate: n(z.string()), revision: z.number().int(),
-    status: ContentStatus, authorName: z.string(), createdAt: dt, publishedAt: n(dt), withdrawnAt: n(dt), file: n(VersionFile),
+    status: ContentStatus, authorName: z.string(), createdAt: dt, publishedAt: n(dt), withdrawnAt: n(dt), lastRemindedAt: n(dt), file: n(VersionFile),
     decision: n(VersionDecisionState).meta({ description: 'Client decision on a published or withdrawn version; null for drafts and when none is asked' }),
     newerPublished: n(z.number().int()), nextNumber: n(z.number().int()), withdrawal: n(VersionWithdrawal),
   })),
