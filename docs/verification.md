@@ -2,6 +2,15 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.47.0 — logo «Molla» (en curs)
+
+| Àmbit | Verificació | Resultat |
+|---|---|---|
+| Un sol dibuix | `tests/brand-mark.test.ts`: contrast entre les peces, la icona «maskable» dins del cercle segur i el fitxer SVG igual que la definició | En verd |
+| Bateria i build | `bun run test` (1.541 en verd, 2 omeses), `bun run typecheck`, `bun run build`, `bun run check:docs` | En verd |
+| e2e | `landing` i `installable`, escriptori i mòbil, amb axe en clar i fosc: 33 proves. La bateria completa no s'ha executat: només canvia el dibuix de la marca | En verd |
+| Aspecte | Build de producció amb dades fictícies: landing (clar, fosc i 390 px), peu, entrada en fosc i menú de l'app | Comprovat amb captures |
+
 ## v0.46.0 — tot immediat (publicada 2026-12-23)
 
 | Àmbit | Verificació | Resultat |

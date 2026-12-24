@@ -451,7 +451,7 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [Menú i Configuració](../product/plans/ui-ux/decisions/03-menu-i-configuracio.md) | CONFIRMAT (propietari, 2026-11-16: «revisat») | el menú mostra el que espera resposta (comptadors de `GET /api/v1/me/attention`), ensenya les dreceres, es pot reduir a un rail i al mòbil es fa servir amb teclat; Configuració s'ordena en «El meu compte» i «Empresa», cada secció amb adreça pròpia (`/settings?tab=…`) |
 | Comptadors del menú | INICIAL | `GET /api/v1/me/attention`: sol·licituds noves, propostes per decidir i converses sense llegir, amb els permisos de les llistes i un màxim de 200 per comptador; si no es poden refrescar, el menú no en mostra cap |
 | Canvis immediats | INICIAL | `useAsked`: un canvi cada cop per control, es veu el valor demanat i «S'està desant…», i després el del servidor amb «Desat»; desactivar una persona demana confirmació |
-| Marca «Biaix» | CONFIRMAT (disseny del propietari, 2026-12-07); colors del mode fosc INICIAL | la W plegada en biaix substitueix la W de traç: silueta i dos plecs («retorn» i «revers») en una graella de 128, geometria intacta. Una sola definició (`shared/utils/brand-mark.ts`) per a `BrandMark` (sense fons, colors per tema a `--mark-*`) i per als fitxers de `public/icons/` i `public/favicon.ico` (`bun scripts/default-icons.ts`). Clar: paper `#FBF8F2`, silueta pissarra `#4D5575`, retorn tinta `#342F2B`, revers indi clar `#8F98BD`. Fosc: superfície `#24211E`, silueta `#8F98BD`, retorn `#4D5575` (la tinta s'enfonsaria al fons), revers `#EDE6D9` |
+| Marca «Biaix» | SUBSTITUÏDA per [«Molla»](#logo-molla-v0470) (v0.47.0). CONFIRMAT (disseny del propietari, 2026-12-07); colors del mode fosc INICIAL | la W plegada en biaix substitueix la W de traç: silueta i dos plecs («retorn» i «revers») en una graella de 128, geometria intacta. Una sola definició (`shared/utils/brand-mark.ts`) per a `BrandMark` (sense fons, colors per tema a `--mark-*`) i per als fitxers de `public/icons/` i `public/favicon.ico` (`bun scripts/default-icons.ts`). Clar: paper `#FBF8F2`, silueta pissarra `#4D5575`, retorn tinta `#342F2B`, revers indi clar `#8F98BD`. Fosc: superfície `#24211E`, silueta `#8F98BD`, retorn `#4D5575` (la tinta s'enfonsaria al fons), revers `#EDE6D9` |
 
 ## Adreça pròpia i landing del producte (v0.28.1)
 
@@ -916,3 +916,15 @@ tota l'app i que tot sigui molt més ràpid.
 | Compressió | INICIAL | La fa l'app, també per a pàgines i API; a peticions d'un altre web, no |
 | Llista ràpida | INICIAL | Marcar una cosa ja no obre «Fet avui» ni hi porta el cursor: la fila marxa i el focus passa a la següent |
 | Animacions descartades | INICIAL | Canvi de pàgina, cercador, dreceres, moure's entre files i xifres: es fan servir contínuament i una animació les alentiria |
+
+## Logo «Molla» (v0.47.0)
+
+Encàrrec del propietari (2026-12-24): un logo memorable. Deu idees i una segona ronda amb tres molles i tres margarides
+([design/logos](../product/design/logos/index.html)); triada la molla en vertical amb el fons lila.
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| El logo | CONFIRMAT (propietari, 2026-12-24: «literalment així, tenim logo») | Molla blanca `#F8F8F2` amb el revers `#282A36` sobre un quadrat lila `#BD93F9`. Una sola definició, `shared/utils/brand-mark.ts`, per a `BrandMark` i per als fitxers de `public/icons/` i `/favicon.ico` (`bun scripts/default-icons.ts`) |
+| Igual en tots els temes | INICIAL | El logo porta el seu quadrat; ni segueix el color de marca de la instal·lació ni el tema. Sense variables `--mark-*` |
+| El mateix dibuix a totes les mides | INICIAL | També a 16 px, on les cinc tires s'ajunten una mica; una versió petita de tres tires queda com a opció |
+| Paleta de l'app i de la landing | INICIAL | No canvia: només canvia el logo |
