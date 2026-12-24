@@ -10,4 +10,4 @@
 | Decisions | [docs/decisions.md](../../docs/decisions.md) |
 | Proves | [docs/verification.md](../../docs/verification.md) |
 
-**Estat:** per publicar.
+**Estat:** publicada (2026-12-24), directament a `main`, release `v0.47.0`.
