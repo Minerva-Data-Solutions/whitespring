@@ -79,10 +79,10 @@ async function publish() {
     </ul>
 
     <div v-if="canPublish" class="rounded-field border border-(--edge) bg-base-200 px-3 py-2 text-sm flex items-start gap-2">
-      <AppIcon :name="portal.state === 'open' && readers.length ? 'inbox' : portal.state === 'paused' ? 'pause' : 'warn'" :size="16" class="mt-0.5" />
+      <AppIcon :name="portal.state === 'paused' ? 'pause' : readers.length ? 'inbox' : 'warn'" :size="16" class="mt-0.5" />
       <div class="min-w-0 [overflow-wrap:anywhere]">
         <template v-if="portal.state !== 'open'">
-          <p class="font-semibold">{{ t(portal.state === 'paused' ? 'portalTeam.pausedTitle' : 'portalTeam.notOpenTitle') }}</p>
+          <p class="font-semibold">{{ t('portalTeam.pausedTitle') }}</p>
           <p class="muted">{{ t('portalTeam.nobodyText') }}</p>
         </template>
         <template v-else-if="readers.length">

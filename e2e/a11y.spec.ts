@@ -208,6 +208,11 @@ const VIEWS: View[] = [
   { name: 'client-record-projects', role: 'admin', path: `/clients/${state.clientId}?tab=projects` },
   { name: 'client-record-billing', role: 'admin', path: `/clients/${state.clientId}?tab=billing` },
   { name: 'client-record-data', role: 'admin', path: `/clients/${state.clientId}?tab=data` },
+  // client-portal OR-7: the client's «Portal» tab and its access dialogs.
+  { name: 'client-record-portal', role: 'admin', path: `/clients/${state.clientId}?tab=portal` },
+  { name: 'client-record-portal-member', role: 'member', path: `/clients/${state.clientId}?tab=portal` },
+  { name: 'client-portal-invite', role: 'admin', path: `/clients/${state.clientId}?tab=portal`, open: 'Convida algú' },
+  { name: 'client-portal-person', role: 'admin', path: `/clients/${state.clientId}?tab=portal`, open: 'Gestiona l\'accés: Carla Client' },
   { name: 'client-record-stage', role: 'admin', path: `/clients/${state.clientId}`, open: '~Canvia l\'etapa' },
   { name: 'client-record-feed', role: 'admin', path: `/clients/${state.clientId}`, act: async (page) => { const more = page.getByRole('button', { name: /^Mostra'n/ }); if (await more.count()) await more.click() } },
   { name: 'client-step-form', role: 'admin', path: `/clients/${state.clientId}`, open: 'Planifica' },
@@ -238,6 +243,11 @@ const VIEWS: View[] = [
   { name: 'portal-finished', role: 'client', path: `/portal/projects/${state.finishedProjectId}` },
   { name: 'portal-files', role: 'client', path: `/portal/projects/${state.projectId}/files` },
   { name: 'portal-conversations', role: 'client', path: `/portal/projects/${state.projectId}/conversations` },
+  // client-portal OR-7: preparing a first opening, its review, who sees a portal, and a paused one.
+  { name: 'project-portal-setup', role: 'admin', path: `/projects/${state.unopenedProjectId}?tab=portal`, act: previewAtEnd },
+  { name: 'project-portal-open', role: 'admin', path: `/projects/${state.unopenedProjectId}?tab=portal`, open: 'Revisa i obre\'l', act: previewAtEnd },
+  { name: 'project-portal-access', role: 'admin', path: `${P}?tab=portal`, open: 'Qui hi entra' },
+  { name: 'project-portal-paused', role: 'admin', path: `/projects/${state.pausedProjectId}?tab=portal` },
   { name: 'project-portal-milestones', role: 'admin', path: `${P}?tab=portal`, open: 'Fita' },
   { name: 'project-portal-link', role: 'admin', path: `${P}?tab=portal`, open: 'Enllaç fix' },
   { name: 'project-portal-contact', role: 'admin', path: `${P}?tab=portal`, open: 'Contacte' },
@@ -679,6 +689,12 @@ async function workedOpen(page: Page) {
   return dlg
 }
 
+/** The preview's own bottom bar covers whatever is at its fold: looked at from the end, where nothing is under it. */
+async function previewAtEnd(page: Page) {
+  const frame = page.frameLocator('iframe')
+  await frame.locator('.team-draft-mark').waitFor()
+  await frame.locator('html').evaluate(e => e.ownerDocument.defaultView!.scrollTo(0, e.scrollHeight))
+}
 async function boardReady(page: Page) {
   await page.locator('.board').waitFor()
 }

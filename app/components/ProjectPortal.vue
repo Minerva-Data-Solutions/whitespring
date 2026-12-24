@@ -47,7 +47,7 @@ type Open = { dialog: 'history' | 'requests' } | { dialog: 'review', opened?: st
   | { dialog: 'version', deliverableId?: string, versionId?: string, fromReview?: boolean } | { dialog: 'ask', askId?: string, fromReview?: boolean }
   | { dialog: 'link', link?: LinkDraft, fromReview?: boolean } | { dialog: 'milestone' | 'contact', fromReview?: boolean }
   | { dialog: 'reply', type: ThreadType, id: string, title: string, at?: string, gone?: string | null, answer?: boolean }
-  | { dialog: 'response', askId: string } | { dialog: 'documents', only?: string[] } | { dialog: 'manage', item: WaitingTurn } | { dialog: 'file', id: string }
+  | { dialog: 'response', askId: string } | { dialog: 'documents', only?: string[] } | { dialog: 'manage', item: WaitingTurn } | { dialog: 'file', id: string } | { dialog: 'access' }
 type Editing = Extract<Open, { fromReview?: boolean }>
 const open = ref<Open | null>(null)
 const editing = computed(() => {
@@ -125,7 +125,7 @@ async function discardDraft(d: PortalDraft) {
 // ---- whose turn it is
 function act(x: TeamTurn) {
   if (x.kind === 'reply' || x.kind === 'undelivered') {
-    if (x.kind === 'undelivered' && !readers.value.length && props.clientId) return navigateTo(`/clients/${props.clientId}?tab=data`)
+    if (x.kind === 'undelivered' && !readers.value.length && props.clientId) return navigateTo(`/clients/${props.clientId}?tab=portal`)
     open.value = { dialog: 'reply', type: x.type, id: x.id, title: x.title, at: x.at, gone: x.gone, answer: x.kind === 'reply' }
   }
   else if (x.kind === 'changes') open.value = x.draft ? { dialog: 'review' } : { dialog: 'version', deliverableId: x.id }
@@ -153,11 +153,13 @@ function mark({ action, kind, id }: PreviewMark) {
   }
 }
 
-// ---- opening and pausing (the preparation of a first opening comes with its own screen)
+// ---- pausing and reopening (a first opening has its own screen, PortalSetup)
 const switching = ref(false)
-async function setOpen(enabled: boolean) {
-  const to = enabled ? 'open' : 'pause'
-  if (!await confirm({ title: t(`portalTeam.${to}Title`), text: t(`portalTeam.${to}Text`), confirmLabel: t(`portalTeam.${to}`) })) return
+async function switchOpen() {
+  const enabled = portal.value!.state !== 'open'
+  const to = enabled ? 'reopen' : 'pause'
+  open.value = null
+  if (!await confirm({ title: t(`portalTeam.${to}Title`), text: t(`portalTeam.${to}Text`), confirmLabel: t(`portalTeam.${enabled ? 'open' : 'pause'}`) })) return
   switching.value = true
   try { await $fetch<unknown>(`/api/v1/projects/${props.projectId}/portal` as string, { method: 'PATCH', body: { version: portal.value!.version, enabled } }) }
   catch (e) { toasts.error(e) }
@@ -185,10 +187,20 @@ const halfButton = 'btn btn-sm join-item flex-1 pointer-coarse:h-11'
 <template>
   <LoadError v-if="error" @retry="refresh()" />
   <div v-else-if="portal && !portal.eligible" class="flex flex-col gap-3 sm:gap-4">
-    <p class="card bg-base-100 card-body text-sm">{{ t('portalTeam.notEligible') }}</p>
+    <div class="card bg-base-100 card-body items-start gap-2">
+      <p class="font-semibold">{{ t('portalTeam.noPortalTitle') }}</p>
+      <p class="text-sm">{{ t(clientId ? 'portalTeam.noPortalPersonal' : 'portalTeam.noPortalNoClient') }}</p>
+      <NuxtLink :to="{ query: { tab: 'settings' } }" class="btn btn-sm pointer-coarse:h-11">{{ t('portalTeam.toSettings') }}</NuxtLink>
+    </div>
     <!-- A project that lost its client or moved to a personal area keeps what it had. -->
     <PortalTurns v-if="portal.done.length" class="max-w-md" :portal="portal" @act="act" @open="openDone" @file="id => open = { dialog: 'file', id }" @documents="open = { dialog: 'documents' }" @requests="open = { dialog: 'requests' }" />
   </div>
+  <PortalSetup
+    v-else-if="portal?.state === 'not_open' && clientId" :project-id="projectId" :client-id="clientId" :portal="portal" :can-publish="canPublish" :published="history.length"
+    @history="open = { dialog: 'history' }" @write="kind => write(kind)" @add="dialog => open = { dialog }" @edit="d => edit(d)" @changed="reload" @opened="reload"
+  >
+    <PortalPreview ref="preview" v-model:view="view" :project-id="projectId" :drafts="drafts.length" :state="portal.state" @mark="mark" />
+  </PortalSetup>
   <div v-else-if="portal" class="flex flex-col gap-3 sm:gap-4">
     <section class="card bg-base-100" :aria-label="t('projectView.leaves.portal')">
       <div class="card-body !flex-row flex-wrap items-center gap-x-4 gap-y-2 !py-3 text-sm">
@@ -199,13 +211,19 @@ const halfButton = 'btn btn-sm join-item flex-1 pointer-coarse:h-11'
           <span v-if="readers.length" class="flex -space-x-1.5"><AvatarDot v-for="(n, i) in readers.slice(0, 4)" :key="i" :name="n" /></span>
           <span class="[overflow-wrap:anywhere]">{{ !readers.length ? t('portalTeam.nobody') : t(portal.state === 'open' ? 'portalTeam.enters' : 'portalTeam.willEnter', { names: listNames(readers) }, readers.length) }}</span>
           <span v-if="portal.pending.length" class="muted">{{ t('portalTeam.pending', { n: portal.pending.length }, portal.pending.length) }}</span>
-          <button v-if="canPublish" type="button" class="btn btn-sm btn-ghost gap-1.5 pointer-coarse:h-11" :disabled="switching" @click="setOpen(portal.state !== 'open')">
-            <AppIcon :name="portal.state === 'open' ? 'pause' : 'play'" :size="14" />{{ t(portal.state === 'open' ? 'portalTeam.pause' : 'portalTeam.open') }}
+          <button v-if="canPublish && clientId" type="button" class="btn btn-sm gap-1.5 pointer-coarse:h-11" @click="open = { dialog: 'access' }">
+            <AppIcon name="user" :size="14" />{{ t('portalAccess.who') }}
           </button>
         </div>
         <span class="muted flex items-center gap-1.5"><AppIcon name="lock" :size="14" />{{ t('portalTeam.neverShown') }}</span>
       </div>
     </section>
+
+    <div v-if="portal.state === 'paused'" class="alert flex flex-wrap items-center gap-3" role="status">
+      <AppIcon name="pause" :size="16" />
+      <p class="mr-auto basis-56 flex-1 text-sm"><b>{{ t('portalTeam.pausedTitle') }}.</b> {{ t('portalTeam.pausedKeep') }}</p>
+      <button v-if="canPublish" type="button" class="btn btn-sm btn-primary gap-1.5 pointer-coarse:h-11" :disabled="switching" @click="switchOpen"><AppIcon name="play" :size="14" />{{ t('portalTeam.open') }}</button>
+    </div>
 
     <div v-if="lostContact" class="alert alert-warning flex flex-wrap items-center gap-3" role="status">
       <AppIcon name="warn" :size="16" />
@@ -257,8 +275,19 @@ const halfButton = 'btn btn-sm join-item flex-1 pointer-coarse:h-11'
     </div>
     <!-- On a phone the bar that stays in reach is kept short; the history is here. -->
     <button v-if="drafts.length" type="button" class="btn sm:hidden" :class="{ hidden: half !== 'work' }" @click="open = { dialog: 'history' }">{{ t('portalTeam.history') }}</button>
+  </div>
 
-    <PortalDraftEditor v-if="open?.dialog === 'editor'" :project-id="projectId" :kind="open.kind" :portal="portal" :draft="open.draft" @close="closeEditor" @saved="saved" />
+  <!-- Dialogs that a project without a portal needs too: what it already has stays reachable. -->
+  <template v-if="portal">
+    <PortalAccessDialog
+      v-if="open?.dialog === 'access' && clientId && portal.state !== 'not_open'" :project-id="projectId" :client-id="clientId" :state="portal.state"
+      @close="close" @changed="reload" @switch="switchOpen"
+    />
+    <PortalHistoryDialog
+      v-else-if="open?.dialog === 'history'" :project-id="projectId" :portal="portal" :entries="history" :files="files" :can-publish="canPublish"
+      @close="close" @changed="reload" @next="deliverableId => open = { dialog: 'version', deliverableId }" @copy="id => copy(id)" @link="editPublishedLink"
+    />
+    <PortalDraftEditor v-else-if="open?.dialog === 'editor'" :project-id="projectId" :kind="open.kind" :portal="portal" :draft="open.draft" @close="closeEditor" @saved="saved" />
     <PortalAskDialog v-else-if="open?.dialog === 'ask'" :project-id="projectId" :ask="asks.find(a => a.id === (open as { askId?: string }).askId)" :readers="readers" @close="closeEditor" @saved="saved" />
     <PortalVersionDialog v-else-if="open?.dialog === 'version'" :project-id="projectId" :deliverable="editing.deliverable" :draft="editing.draft" @close="closeEditor" @saved="saved" />
     <PortalPublishDialog
@@ -268,14 +297,6 @@ const halfButton = 'btn btn-sm join-item flex-1 pointer-coarse:h-11'
     <PortalMilestonesDialog v-else-if="open?.dialog === 'milestone'" :project-id="projectId" @close="closeEditor" @saved="saved" />
     <PortalLinkDialog v-else-if="open?.dialog === 'link'" :project-id="projectId" :link="open.link" @close="closeEditor" @saved="saved" />
     <PortalContactDialog v-else-if="open?.dialog === 'contact'" :project-id="projectId" :portal="portal" @close="closeEditor" @saved="saved" />
-  </div>
-
-  <!-- Dialogs that a project without a portal needs too: what it already has stays reachable. -->
-  <template v-if="portal">
-    <PortalHistoryDialog
-      v-if="open?.dialog === 'history'" :project-id="projectId" :portal="portal" :entries="history" :files="files" :can-publish="canPublish"
-      @close="close" @changed="reload" @next="deliverableId => open = { dialog: 'version', deliverableId }" @copy="id => copy(id)" @link="editPublishedLink"
-    />
     <PortalReplyDialog
       v-else-if="open?.dialog === 'reply'" :key="open.id" :project-id="projectId" :type="open.type" :id="open.id" :title="open.title" :at="open.at" :gone="open.gone" :answer="open.answer"
       :readers="readers" :can-publish="canPublish" @close="close" @changed="reload"

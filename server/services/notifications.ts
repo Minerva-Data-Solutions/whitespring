@@ -175,16 +175,17 @@ export async function notifyClientFiles(projectId: string, uploaderId: string, n
 const portalLink = (path: string) => `${appUrl()}${path}`
 
 /**
- * One publication on a project's portal: one notice for each reader and, if they keep that email on, one mail with the
- * titles of what is new (five at most). Never a body or a note. Runs inside the publish transaction.
+ * What is new on a project's portal: one notice for each reader and, if they keep that email on, one mail with the
+ * titles (five at most). Never a body or a note. Runs inside the transaction that publishes or delivers.
+ * `publicationId` null = only replies that had reached nobody.
  */
-export async function notifyPortalPublication(db: DbOrTx, project: { id: string, name: string }, publicationId: string, readers: { id: string }[], titles: string[]) {
+export async function notifyPortalPublication(db: DbOrTx, project: { id: string, name: string }, { publicationId, key }: { publicationId: string | null, key: string }, readers: { id: string }[], titles: string[]) {
   const path = `/portal/projects/${project.id}`
   const listed = titles.slice(0, 5).map(t => `· ${t}`)
   if (titles.length > 5) listed.push(fill(ca.mail.itemMore, { n: String(titles.length - 5) }))
   for (const r of readers) {
     await notify(db, {
-      userId: r.id, kind: 'portal_published', title: project.name, resourceType: 'portal_publication', resourceId: publicationId, path, dedupeKey: `pub:${publicationId}`,
+      userId: r.id, kind: 'portal_published', title: project.name, resourceType: publicationId ? 'portal_publication' : 'project', resourceId: publicationId ?? project.id, path, dedupeKey: key,
       clientMail: { template: 'clientPublished', vars: { project: project.name, items: listed.join('\n'), link: portalLink(path) } },
     })
   }

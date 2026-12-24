@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import type { Planned } from '~/components/ClientOffers.vue'
 import type { StepRef } from '~/components/StepDialog.vue'
+import type { ClientPortalData } from '~/utils/portal-access'
 // The client record (v0.38.0 visual-redesign OR-12): a header with the sales owner, the first contact, the stage path
-// with its days, «Canvia l'etapa» and the next step (complete it, or plan one), then four tabs — Comercial (offers in
-// stacks, the other steps, «Activitat»), Projectes, Facturació (accounting flag only) and Dades (contacts, billing data,
-// sales follow-up, links and portal access). What the header and tabs show comes from `GET /clients/{id}/overview`.
+// with its days, «Canvia l'etapa» and the next step (complete it, or plan one), then the tabs — Comercial (offers in
+// stacks, the other steps, «Activitat»), Projectes, Portal (who gets in and whose turn it is, v0.48.0), Facturació
+// (accounting flag only) and Dades (contacts, billing data, sales follow-up and links). What the header and tabs show
+// comes from `GET /clients/{id}/overview` and, for the portal, `GET /clients/{id}/portal`.
 interface Step { id: string, clientId: string, clientName: string, title: string, assigneeId: string, assigneeName: string, dueDate: string, dueTime: string | null, version: number }
 interface Overview {
   id: string, name: string, stage: string, stageChangedAt: string, daysInStage: number, lostReason: string | null, lostNote: string | null, version: number
@@ -15,7 +17,7 @@ interface Overview {
   projects: { id: string, name: string, status: string, startDate: string | null, dueDate: string | null, tasks: { done: number, total: number }, docsToReview: number, offer: { id: string, name: string } | null, service: { id: string, name: string } | null }[]
   billing?: { currency: string, due: string, dueCount: number, nextDueDate: string | null, overdue: string, overdueCount: number, oldestOverdueDate: string | null }[]
 }
-type Tab = 'sales' | 'projects' | 'billing' | 'data'
+type Tab = 'sales' | 'projects' | 'portal' | 'billing' | 'data'
 
 const { t, locale } = useI18n()
 const route = useRoute()
@@ -27,16 +29,18 @@ const id = String(route.params.id)
 const activity = ref<{ refresh: () => Promise<unknown> } | null>(null)
 const mover = ref<{ move: (c: { id: string, name: string, stage: string, version: number }, stage: string) => Promise<void> } | null>(null)
 const dialogs = ref<{ open: (m: 'plan' | 'complete' | 'edit' | 'convert', c: { id: string, name: string }, s?: StepRef | null) => Promise<void>, cancel: (c: { id: string, name: string }, s: StepRef) => Promise<void> } | null>(null)
-const [{ data: client, refresh: refreshClient, error }, { data: o, refresh: refreshOverview }] = await Promise.all([
+const [{ data: client, refresh: refreshClient, error }, { data: o, refresh: refreshOverview }, { data: portal, refresh: refreshPortal, error: portalError }] = await Promise.all([
   useRead(`/api/v1/clients/${id}`),
   useRead<Overview>(`/api/v1/clients/${id}/overview`),
+  useRead<ClientPortalData>(`/api/v1/clients/${id}/portal`),
 ])
 useHead({ title: () => client.value?.name ?? t('clients.title') })
-async function reload() { await Promise.all([refreshOverview(), refreshClient(), activity.value?.refresh()]) }
+async function reload() { await Promise.all([refreshOverview(), refreshClient(), refreshPortal(), activity.value?.refresh()]) }
+const ourTurns = computed(() => portal.value?.projects.reduce((n, p) => n + p.ours, 0) ?? 0)
 
 const today = computed(() => todayInTz(tz.value))
 const accounting = computed(() => !!me.value?.canManageAccounting)
-const TABS = computed<Tab[]>(() => (accounting.value ? ['sales', 'projects', 'billing', 'data'] : ['sales', 'projects', 'data']))
+const TABS = computed<Tab[]>(() => (accounting.value ? ['sales', 'projects', 'portal', 'billing', 'data'] : ['sales', 'projects', 'portal', 'data']))
 const tab = computed<Tab>(() => (TABS.value as string[]).includes(String(route.query.tab)) ? route.query.tab as Tab : 'sales')
 const setTab = (k: Tab) => router.replace({ query: { ...route.query, tab: k === 'sales' ? undefined : k } })
 
@@ -173,6 +177,7 @@ async function removeContact(cid: string) {
         {{ t(`crm.rec.tab.${k}`) }}
         <span v-if="k === 'sales' && (o.counts.openOffers || o.counts.toPrepare)" class="text-meta muted font-normal">{{ [o.counts.openOffers ? t('crm.rec.openN', o.counts.openOffers) : '', o.counts.toPrepare ? t('crm.rec.prepN', { n: o.counts.toPrepare }) : ''].filter(Boolean).join(' · ') }}</span>
         <span v-else-if="k === 'projects'" class="text-meta muted font-normal num">{{ o.counts.projects }}</span>
+        <span v-else-if="k === 'portal' && ourTurns" class="badge badge-sm border-(--edge) bg-(--tone-rose) font-semibold">{{ t('clientPortal.oursBadge', { n: ourTurns }, ourTurns) }}</span>
         <span v-else-if="k === 'billing' && overdue" class="text-meta font-semibold text-[var(--late)] inline-flex items-center gap-0.5"><AppIcon name="warn" :size="12" />{{ t('crm.rec.overdueN', overdue) }}</span>
       </button>
     </div>
@@ -224,6 +229,11 @@ async function removeContact(cid: string) {
           </li>
         </ul>
       </section>
+
+      <template v-else-if="tab === 'portal'">
+        <LoadError v-if="portalError" @retry="refreshPortal()" />
+        <ClientPortal v-else-if="portal" :client-id="id" :portal="portal" :can-publish="!!me?.canPublish" @changed="refreshPortal()" />
+      </template>
 
       <div v-else-if="tab === 'billing'" class="flex flex-col gap-4">
         <div class="flex flex-wrap items-center gap-2">
@@ -297,7 +307,6 @@ async function removeContact(cid: string) {
           </div>
         </form>
         <ExternalLinks resource="clients" :resource-id="id" :links="client.externalRefs" @changed="reload" />
-        <ClientAccess v-if="me?.canPublish" :client-id="id" :projects="client.projects" />
       </div>
     </div>
 

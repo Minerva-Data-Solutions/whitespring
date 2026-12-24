@@ -298,6 +298,8 @@ export const portalPublications = pgTable('portal_publications', {
 
 /** What an item said when it went out and what it replaced. */
 export interface PublicationSnapshot {
+  /** Its place among what was published together: a mail that waits lists the titles in the same order. */
+  position?: number
   title: string | null
   text: string | null
   previous: string | null

@@ -1322,8 +1322,19 @@ const VersionWithdrawal = z.object({
   seen: n(z.number().int()).meta({ description: 'The latest version the client would see; null = the file leaves the portal' }),
   answer: z.enum(['approved', 'changes_requested', 'pending', 'none']).meta({ description: 'Its answer there: `pending` = the client has to answer again, `none` = nothing to answer' }),
 }).meta({ id: 'VersionWithdrawal', description: 'What withdrawing this published version would leave' })
+export const ClientPortal = z.object({
+  name: z.string().meta({ description: 'The client\'s name' }),
+  projects: z.array(z.object({
+    id, name: z.string(), status: z.string(), closed: z.boolean().meta({ description: 'Finished: read-only for the client' }), state: z.enum(['not_open', 'open', 'paused']), ownerName: n(z.string()),
+    readers: z.array(z.string()).meta({ description: 'Names of the client users whose access covers it' }), pending: z.number().int().meta({ description: 'Invitations not accepted yet that will cover it' }),
+    drafts: z.number().int(),
+    ours: z.number().int().meta({ description: 'As `ours` of GET /projects/{id}/portal' }), firstOurs: n(z.object({ kind: z.enum(['reply', 'undelivered', 'changes', 'answer', 'documents']), title: z.string(), by: z.string() })),
+    waiting: z.number().int().meta({ description: 'As `waiting` of GET /projects/{id}/portal' }), firstWaiting: n(z.object({ kind: z.enum(['approval', 'ask']), title: z.string(), dueDate: n(z.string()) })).meta({ description: 'The one wanted soonest' }),
+    milestones: z.array(z.boolean()).meta({ description: 'Whether each milestone is done, in order' }), currentMilestone: n(z.string()),
+  })),
+}).meta({ id: 'ClientPortal' })
 export const PortalPublication = z.object({
-  publicationId: id, publishedAt: dt, publishedByName: z.string(), kind: PortalKind, id, title: n(z.string()), text: n(z.string()), previous: n(z.string()).meta({ description: 'What it replaced' }), number: n(z.number().int()), shared: n(z.boolean()),
+  publicationId: id, publishedAt: dt, publishedByName: z.string(), delivered: z.boolean().meta({ description: 'false = saved and not told yet: nobody could enter, or the portal was paused' }), kind: PortalKind, id, title: n(z.string()), text: n(z.string()), previous: n(z.string()).meta({ description: 'What it replaced' }), number: n(z.number().int()), shared: n(z.boolean()),
   state: z.enum(['published', 'replaced', 'withdrawn']),
   version: n(z.object({ deliverableId: id, url: n(z.string()), file: n(VersionFile), approvalRequested: z.boolean(), dueDate: n(z.string()), revision: z.number().int(), withdrawal: n(VersionWithdrawal) })).meta({ description: 'A published version as it is now' }),
   link: n(z.object({ id, url: z.string(), version: z.number().int() })).meta({ description: 'A published link as it is now; its `version` is what PATCH /links/{id} takes' }),
@@ -1364,7 +1375,7 @@ export const ResetLink = z.object({ token: z.string().meta({ description: 'Shown
 export const InvitationPeek = z.object({ email: n(z.string()), role: z.enum(['admin', 'member', 'client']), clientName: n(z.string()) }).meta({ id: 'InvitationPeek' })
 export const ClientAccess = z.object({
   users: z.array(z.object({ userId: uid, name: z.string(), email: z.string(), allProjects: z.boolean(), grantedAt: dt, revokedAt: n(dt), projects: z.array(z.object({ id, name: z.string() })) })),
-  invitations: z.array(z.object({ id, email: n(z.string()), allProjects: z.boolean(), projectCount: n(z.number().int()), expiresAt: dt, createdAt: dt })),
+  invitations: z.array(z.object({ id, email: n(z.string()), allProjects: z.boolean(), projectCount: n(z.number().int()), projectIds: n(z.array(id)).meta({ description: 'The listed projects the caller sees' }), expiresAt: dt, createdAt: dt })),
 }).meta({ id: 'ClientAccess' })
 /** Admins get every field; other people get names for pickers. */
 export const UserListItem = z.object({

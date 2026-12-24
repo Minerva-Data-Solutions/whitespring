@@ -2,13 +2,14 @@
 // author and date, gated by the publish permission and audited.
 import { and, eq, sql } from 'drizzle-orm'
 import { getDb } from '../database'
-import { milestones, projects, workAreas } from '../database/schema'
+import { milestones, projects } from '../database/schema'
 import type { CLIENT_STATUSES } from '../database/schema/work'
 import { requireInternal, requirePublisher, type Actor } from './access/actor'
-import { audit } from './audit'
 import { fail, notFound } from './errors'
 import { requireVisibleProject } from './projects'
 import { requireContact } from './portal/contact'
+import { deliverHeld } from './portal/deliveries'
+import { auditSwitch, requirePortalAllowed, switchedPortal } from './portal/opening'
 import { publishOne } from './portal/publications'
 
 export type ClientStatus = typeof CLIENT_STATUSES[number]
@@ -24,17 +25,14 @@ export interface PortalSettingsInput {
 
 /**
  * The drafts of «Com va» and the contact person (whoever sees the project), and opening or pausing the portal (publish
- * permission). Only client projects in business areas can be opened.
+ * permission). Only client projects in business areas can be opened; reopening tells what had reached nobody (B18).
  */
 export async function setProjectPortal(actor: Actor, projectId: string, input: PortalSettingsInput) {
   if (input.enabled === undefined) requireInternal(actor)
   else requirePublisher(actor)
   return getDb().transaction(async (tx) => {
     const p = await requireVisibleProject(actor, projectId, tx)
-    if (input.enabled) {
-      const [area] = await tx.select({ kind: workAreas.kind }).from(workAreas).where(eq(workAreas.id, p.areaId))
-      if (!p.clientId || area!.kind !== 'business') fail(400, 'portal_not_allowed')
-    }
+    if (input.enabled) await requirePortalAllowed(tx, p)
     if (input.contactId) await requireContact(tx, projectId, input.contactId)
     const { version, enabled, contactId, ...texts } = input
     const next = { ...texts, ...(contactId === undefined ? {} : { clientContactId: contactId }) }
@@ -42,14 +40,12 @@ export async function setProjectPortal(actor: Actor, projectId: string, input: P
     const [row] = await tx.update(projects).set({
       ...next,
       ...(redrafted ? { clientInfoBy: actor.userId, clientInfoRevision: sql`${projects.clientInfoRevision} + 1` } : {}),
-      ...(enabled === undefined ? {} : { portalEnabled: enabled }),
-      ...(enabled && !p.portalOpenedAt ? { portalOpenedAt: new Date(), portalOpenedBy: actor.userId } : {}),
+      ...(enabled === undefined ? {} : switchedPortal(actor, p, enabled)),
       version: sql`${projects.version} + 1`, updatedAt: new Date(),
     }).where(and(eq(projects.id, projectId), eq(projects.version, version))).returning({ version: projects.version, portalEnabled: projects.portalEnabled })
     if (!row) fail(409, 'stale')
-    if (enabled !== undefined && enabled !== p.portalEnabled) {
-      await audit(tx, actor, enabled ? 'portal.enable' : 'portal.disable', 'project', projectId)
-    }
+    if (enabled !== undefined) await auditSwitch(tx, actor, p, enabled)
+    if (enabled && !p.portalEnabled) await deliverHeld(tx, projectId)
     return row!
   })
 }

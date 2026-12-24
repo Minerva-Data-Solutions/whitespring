@@ -52,8 +52,16 @@ export interface Entry { resourceId: string, snapshot: PublicationSnapshot }
 
 export interface Context { tx: Tx, actor: Actor, project: typeof projects.$inferSelect }
 
-/** `snapshot` null = nothing changed; `mailTitle` null = not worth telling the client about. */
-export interface Outcome { snapshot: PublicationSnapshot | null, mailTitle: string | null }
+/** `snapshot` null = nothing changed. */
+export interface Outcome { snapshot: PublicationSnapshot | null }
+
+/** How the mail names what went out; null = not worth telling the client about. */
+export function mailTitleOf(kind: PortalKind, s: PublicationSnapshot): string | null {
+  if (kind === 'info') return ca.mail.itemInfo
+  if (kind === 'contact') return s.title ? ca.mail.itemContact : null
+  if (kind === 'version') return `${s.title} (v${s.number})`
+  return kind === 'milestone' && !s.shared ? null : s.title
+}
 
 interface ItemKind {
   drafts: (db: DbOrTx, actor: Actor, project: Context['project']) => Promise<Draft[]>
@@ -110,7 +118,7 @@ const info: ItemKind = {
     await tx.update(projects).set({ publishedObjective: p.clientObjective, publishedStatus: p.clientStatus, ...sentence(actor) }).where(eq(projects.id, p.id))
     await audit(tx, actor, 'portal.publish_info', 'project', p.id)
     const snapshot = infoDraft(p) ? { title: null, text: p.clientObjective, previous: p.publishedObjective, status: p.clientStatus, previousStatus: p.publishedStatus } : null
-    return { snapshot, mailTitle: ca.mail.itemInfo }
+    return { snapshot }
   },
   async discard({ tx, project: p }, id) {
     if (id !== p.id || !infoDraft(p)) return false
@@ -140,12 +148,12 @@ const contact: ItemKind = {
   },
   async publish({ tx, actor, project: p }, id, revision) {
     if (id !== p.id || (revision !== undefined && revision !== p.clientInfoRevision)) return null
-    if (!contactDraft(p)) return { snapshot: null, mailTitle: null }
+    if (!contactDraft(p)) return { snapshot: null }
     if (p.clientContactId) await requireContact(tx, p.id, p.clientContactId)
     await tx.update(projects).set({ publishedContactId: p.clientContactId, ...touched() }).where(eq(projects.id, p.id))
     await audit(tx, actor, 'portal.publish_contact', 'project', p.id)
     const [name, previous] = [await nameOf(tx, p.clientContactId), await nameOf(tx, p.publishedContactId)]
-    return { snapshot: { title: name, text: null, previous, contactId: p.clientContactId, previousContactId: p.publishedContactId }, mailTitle: name ? ca.mail.itemContact : null }
+    return { snapshot: { title: name, text: null, previous, contactId: p.clientContactId, previousContactId: p.publishedContactId } }
   },
   async discard({ tx, project: p }, id) {
     if (id !== p.id || !contactDraft(p)) return false
@@ -177,8 +185,7 @@ const update: ItemKind = {
       .where(and(eq(projectUpdates.id, id), eq(projectUpdates.projectId, project.id), eq(projectUpdates.status, 'draft'), revision === undefined ? undefined : eq(projectUpdates.version, revision))).returning()
     if (!u) return null
     await audit(tx, actor, 'update.publish', 'project_update', id, { projectId: project.id })
-    const title = u.title?.trim() || ca.mail.itemUpdate
-    return { snapshot: { title, text: u.body.slice(0, 280), previous: null }, mailTitle: title }
+    return { snapshot: { title: u.title?.trim() || ca.mail.itemUpdate, text: u.body.slice(0, 280), previous: null } }
   },
   async discard({ tx, project }, id) {
     const gone = await tx.delete(projectUpdates).where(and(eq(projectUpdates.id, id), eq(projectUpdates.projectId, project.id), eq(projectUpdates.status, 'draft'))).returning({ id: projectUpdates.id })
@@ -238,7 +245,7 @@ const version: ItemKind = {
       .where(and(eq(deliverableVersions.id, id), eq(deliverableVersions.status, 'draft'), eq(deliverableVersions.revision, v.revision))).returning({ id: deliverableVersions.id })
     if (!u) return null
     await audit(ctx.tx, ctx.actor, 'deliverable_version.publish', 'deliverable_version', id, { deliverableId: v.deliverableId })
-    return { snapshot: { title: v.title, text: v.note, previous: null, number: v.number }, mailTitle: `${v.title} (v${v.number})` }
+    return { snapshot: { title: v.title, text: v.note, previous: null, number: v.number } }
   },
   async discard(ctx, id) {
     if (!await versionOf(ctx, id, 'draft')) return false
@@ -255,12 +262,12 @@ const version: ItemKind = {
     return true
   },
   async states(db, _project, entries) {
-    const rows = await db.select({ id: deliverableVersions.id, deliverableId: deliverableVersions.deliverableId, number: deliverableVersions.number, status: deliverableVersions.status })
-      .from(deliverableVersions).where(inArray(deliverableVersions.id, entries.map(e => e.resourceId)))
+    const rows = await db.select({ id: deliverableVersions.id, deliverableId: deliverableVersions.deliverableId, number: deliverableVersions.number, status: deliverableVersions.status, archivedAt: deliverables.archivedAt })
+      .from(deliverableVersions).innerJoin(deliverables, eq(deliverables.id, deliverableVersions.deliverableId)).where(inArray(deliverableVersions.id, entries.map(e => e.resourceId)))
     const seen = await publishedVersions(db, rows.map(r => r.deliverableId))
     return entries.map((e) => {
       const v = rows.find(r => r.id === e.resourceId)
-      return v?.status !== 'published' ? 'withdrawn' : v.number < seen.get(v.deliverableId)![0]!.number ? 'replaced' : 'published'
+      return v?.status !== 'published' || v.archivedAt ? 'withdrawn' : v.number < seen.get(v.deliverableId)![0]!.number ? 'replaced' : 'published'
     })
   },
 }
@@ -282,7 +289,7 @@ const milestone: ItemKind = {
     await ctx.tx.update(milestones).set({ sharedWithClient: shared, shareDraft: null, shareDraftBy: null, updatedAt: new Date() }).where(eq(milestones.id, id))
     await audit(ctx.tx, ctx.actor, shared ? 'portal.milestone_share' : 'portal.milestone_unshare', 'project', ctx.project.id, { milestoneId: id })
     const snapshot = shared === m.sharedWithClient ? null : { title: m.title, text: null, previous: null, shared }
-    return { snapshot, mailTitle: shared ? m.title : null }
+    return { snapshot }
   },
   async discard({ tx, project }, id) {
     const rows = await tx.update(milestones).set({ shareDraft: null, shareDraftBy: null, updatedAt: new Date() })
@@ -319,7 +326,7 @@ const ask: ItemKind = {
       .where(and(eq(clientAsks.id, id), eq(clientAsks.projectId, project.id), eq(clientAsks.status, 'draft'), revision === undefined ? undefined : eq(clientAsks.version, revision))).returning()
     if (!a) return null
     await audit(tx, actor, 'client_ask.publish', 'client_ask', id, { projectId: project.id })
-    return { snapshot: { title: a.title, text: a.detail, previous: null }, mailTitle: a.title }
+    return { snapshot: { title: a.title, text: a.detail, previous: null } }
   },
   async discard({ tx, project }, id) {
     const gone = await tx.delete(clientAsks).where(and(eq(clientAsks.id, id), eq(clientAsks.projectId, project.id), eq(clientAsks.status, 'draft'))).returning({ id: clientAsks.id })
@@ -360,7 +367,7 @@ const link: ItemKind = {
         .where(and(eq(projectLinks.id, l.replacesId), eq(projectLinks.status, 'published'))).returning({ title: projectLinks.title })
       : []
     await audit(tx, actor, 'project_link.publish', 'project_link', id, { projectId: project.id })
-    return { snapshot: { title: l.title, text: l.url, previous: old?.title ?? null }, mailTitle: l.title }
+    return { snapshot: { title: l.title, text: l.url, previous: old?.title ?? null } }
   },
   async discard({ tx, project }, id) {
     const gone = await tx.delete(projectLinks).where(and(eq(projectLinks.id, id), eq(projectLinks.projectId, project.id), eq(projectLinks.status, 'draft'))).returning({ id: projectLinks.id })

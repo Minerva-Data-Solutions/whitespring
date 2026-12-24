@@ -37,6 +37,7 @@ import { copyBlock, createBlock, listBlocks, moveRemaining, planningLoad, previe
 import { portalBeginUpload, portalMarkRead, portalNotificationPreferences, portalNotifications, portalUnreadNotifications, portalSetNotificationPreference, portalComment, portalComments, portalConversations, portalReadConversation, portalCreateRequest, portalDocuments, portalStoreDocument, portalWithdrawDocument, portalDecide, portalReplyRequest, portalRequest, portalRequests, portalDeliverables, portalHome, portalNews, portalProject, portalProjects, portalUpdates } from '../server/services/portal'
 import { createProjectLink, updateProjectLink } from '../server/services/portal/links'
 import { setProjectPortal, publishProjectInfo, setMilestoneShareDraft } from '../server/services/publishing'
+import { getClientPortal } from '../server/services/portal/client'
 import { getProjectPortal } from '../server/services/portal/overview'
 import { previewProjectPortal } from '../server/services/portal/preview'
 import { discardPortalDraft, listPortalPublications, publishPortal, withdrawPortalItem } from '../server/services/portal/publications'
@@ -679,6 +680,7 @@ beforeAll(async () => {
   const { userId } = await acceptInvitation({ token: ci.token, name: 'Carla', password: 'a-long-password-1' })
   await inviteClientUser(admin, client.id, { allProjects: false, projectIds: [project.id] })
   r('listClientAccess', await listClientAccess(admin, client.id))
+  r('getClientPortal', await getClientPortal(admin, client.id))
   const link = r('createResetLink', await createResetLink(admin, userId!)) as { token: string }
   r('peekPasswordReset', await peekPasswordReset(link.token))
   r('completePasswordReset', await completePasswordReset(link.token, 'another-password-1'))

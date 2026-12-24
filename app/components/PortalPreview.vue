@@ -34,13 +34,13 @@ const VIEWS = computed(() => [
   { value: 'draft' as const, label: props.drafts ? t('portalTeam.preview.willBeN', { n: props.drafts }, props.drafts) : t('portalTeam.preview.willBe') },
   { value: 'live' as const, label: t(props.state === 'open' ? 'portalTeam.preview.now' : 'portalTeam.preview.whenOpen') },
 ])
-const option = 'btn btn-sm join-item gap-1.5 pointer-coarse:h-11'
+const option = 'btn btn-sm join-item gap-1.5 shrink min-w-0 h-auto min-h-8 whitespace-normal pointer-coarse:min-h-11'
 </script>
 
 <template>
   <section class="flex flex-col gap-3 min-w-0" :aria-label="t('portalTeam.preview.title')">
     <div class="flex flex-wrap items-center gap-2">
-      <div class="join" role="group" :aria-label="t('portalTeam.preview.mode')">
+      <div class="join max-w-full" role="group" :aria-label="t('portalTeam.preview.mode')">
         <button v-for="v in VIEWS" :key="v.value" type="button" :class="[option, { 'pick-on': view === v.value }]" :aria-pressed="view === v.value" @click="view = v.value">
           <AppIcon v-if="view === v.value" name="check" :size="14" />{{ v.label }}
         </button>

@@ -153,6 +153,11 @@ await contactOf(catalog.id)
 const printed = await createDeliverable(adm, catalog.id, { title: 'Catàleg imprès' })
 await publishVersion(adm, (await addVersion(adm, printed.id, { note: 'La versió que ha anat a impremta.', file: { data: picture(1), name: 'cataleg.png' } })).id)
 await updateProject(adm, catalog.id, (await getProject(adm, catalog.id)).version, { status: 'completed' })
+// client-portal OR-7: a portal never opened (the preparation: milestones and a link that start unticked), and an
+// invitation still waiting. A paused portal is prepared further down, for another client.
+for (const [position, title] of [[0, 'Posada a punt'], [1, 'Primera revisió']] as const) await saveMilestone(adm, support.id, { title, position, status: 'open' })
+await createProjectLink(adm, support.id, { title: 'El vostre web', url: 'https://web.acme.example' })
+await inviteClientUser(adm, acme.id, { email: 'jordi@acme.example', allProjects: false, projectIds: [web.id] })
 // client-portal OR-5: a conversation that is closed, and (below) the team's reply in a file's thread.
 const phone = await portalCreateRequest(carla, web.id, { body: 'Canviar el telèfon del peu\nEl que hi surt és l\'antic.' })
 await commentOnRequest(adm, phone.id, { audience: 'client', body: 'Canviat.' })
@@ -557,6 +562,7 @@ await setExpensesPeriod(adm, exemple.id, { closedUntil: addDays(today, -60), rea
 // v0.30.0 project health: «Llançament Beta» is at risk (an overdue milestone with open work); every project gets its
 // first team reading, so the list shows its badge.
 const launchBeta = await createProject(adm, { areaId: area.id, clientId: beta.id, name: 'Llançament Beta', status: 'active' })
+for (const enabled of [true, false]) await setProjectPortal(adm, betaWeb.id, { version: (await getProject(adm, betaWeb.id)).version, enabled })
 const launchMilestone = await saveMilestone(adm, launchBeta.id, { title: 'Disseny aprovat', dueDate: addDays(today, -4) })
 await createTask(adm, launchBeta.id, { title: 'Revisar els esbossos', milestoneId: launchMilestone.id, estimateMinutes: 120 })
 await (await import('../server/services/health/check')).runHealthCheck()
@@ -564,6 +570,6 @@ await (await import('../server/services/health/check')).runHealthCheck()
 await updateSettings(adm, { primaryColor: '#e16c50', supportEmail: 'ajuda@example.com', legalText: '## Qui som\n\nText fictici per a les proves.\n\n## Dades\n\n- Nom i correu' })
 
 await mkdir('e2e/.state', { recursive: true })
-await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, finishedProjectId: catalog.id, deliverableId: cover.id, approveId: d.id, requestId: req.id, closedRequestId: phone.id, proposalId: proposal.id, threadId: thread.id, ruleProposalId: ruleProposal.id, clientId: acme.id, fusteriaId: fusteria.id, goalId: counter.id, itemsGoalId: launch.id, sheetTaskId: t1.id, reviewTaskId: styleA11y.id, lastMonday: addDays(thisMonday, -7), prevMonth, bankProjectId: bankProject.id, healthProjectId: launchBeta.id, assistantThreadId: assistantThread.id, templateId: webTemplate.id, accountingClientId: fiscalClient.id, draftInvoiceId: draftInvoice.id, issuedInvoiceId: issuedInvoice.id, quoteId: quote.id, creditNoteId: creditNote.id, plannedQuoteId: plannedQuote.id, mainAccountId: mainAccount.id, ...expenseIds, ...assetIds }, null, 2), { mode: 0o600 })
+await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, finishedProjectId: catalog.id, unopenedProjectId: support.id, pausedProjectId: betaWeb.id, deliverableId: cover.id, approveId: d.id, requestId: req.id, closedRequestId: phone.id, proposalId: proposal.id, threadId: thread.id, ruleProposalId: ruleProposal.id, clientId: acme.id, fusteriaId: fusteria.id, goalId: counter.id, itemsGoalId: launch.id, sheetTaskId: t1.id, reviewTaskId: styleA11y.id, lastMonday: addDays(thisMonday, -7), prevMonth, bankProjectId: bankProject.id, healthProjectId: launchBeta.id, assistantThreadId: assistantThread.id, templateId: webTemplate.id, accountingClientId: fiscalClient.id, draftInvoiceId: draftInvoice.id, issuedInvoiceId: issuedInvoice.id, quoteId: quote.id, creditNoteId: creditNote.id, plannedQuoteId: plannedQuote.id, mainAccountId: mainAccount.id, ...expenseIds, ...assetIds }, null, 2), { mode: 0o600 })
 await closeDb()
 console.log(`[e2e] seeded ${dbName}`)

@@ -9,6 +9,8 @@ const route = useRoute()
 const preview = usePreviewView()
 if (preview) usePreviewFrame(preview)
 const reader = usePortalReader()
+// Framed beside the team's page, its landmarks need names of their own.
+const framed = preview ? t('portalTeam.preview.title') : undefined
 // A page that fills the window with its own header (the review of a file).
 const bare = computed(() => !!route.meta.bare)
 // The sections exist inside a project; which one is open is read from the address.
@@ -40,7 +42,7 @@ async function signOut() {
     <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:p-2 focus:bg-base-100 focus:z-50">{{ t('app.skip') }}</a>
     <!-- Always in view: no connection, or a new version (installable-app OR-3). -->
     <div v-if="!preview" class="sticky top-0 z-20"><ConnectionBanner /><NewVersionBanner /></div>
-    <header v-if="!bare" class="bg-base-100 border-b border-(--edge) flex items-center gap-2 sm:gap-5 px-4 sm:px-7 min-h-14 sm:min-h-16">
+    <header v-if="!bare" :aria-label="framed" class="bg-base-100 border-b border-(--edge) flex items-center gap-2 sm:gap-5 px-4 sm:px-7 min-h-14 sm:min-h-16">
       <!-- The brand name gives way first on a phone (it truncates); the actions keep their size. -->
       <NuxtLink to="/portal" class="flex items-center gap-2.5 font-extrabold text-lg tracking-tight mr-auto sm:mr-0 min-w-0">
         <img v-if="pub?.logoUrl" :src="pub.logoUrl" alt="" class="h-7 w-auto shrink-0">
@@ -59,7 +61,7 @@ async function signOut() {
         <AvatarDot :name="reader" size="md" /><span class="max-sm:sr-only text-sm font-bold max-w-40 truncate">{{ reader?.split(' ')[0] }}</span><span class="sr-only">, {{ t('portal.nav.account') }}</span>
       </MenuButton>
     </header>
-    <main id="main" class="flex-1 w-full" :class="bare ? 'flex flex-col' : 'px-4 py-5 sm:px-7 sm:py-8 max-w-[71rem] mx-auto'">
+    <main id="main" :aria-label="framed" class="flex-1 w-full" :class="bare ? 'flex flex-col' : 'px-4 py-5 sm:px-7 sm:py-8 max-w-[71rem] mx-auto'">
       <slot />
     </main>
     <footer v-if="pub?.hasLegal && !bare" class="p-4 text-center text-meta muted"><NuxtLink to="/legal" class="link">{{ t('legal.link') }}</NuxtLink></footer>

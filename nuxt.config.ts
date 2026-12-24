@@ -61,9 +61,10 @@ export default defineNuxtConfig({
         // union): the portfolio names its own type instead (v0.30.0).
         // Files the browser downloads through links (CSV, ICS, ZIP, PDF, uploaded files, logos) are never read with `$fetch`
         // either: untyped too, to keep room under the limit (v0.38.0). The chain views of a project name their own types
-        // too (v0.37.0), and so do the client's home, its news, its conversations and the team's preview of them (v0.48.0).
+        // too (v0.37.0), and so do the client's home, its news, its conversations, the team's preview of them and the client
+        // record's portal (v0.48.0).
         const download = (path: string) => /^\/api\/v1\/(exports\/|.*\.(csv|ics|zip)$|.*\/(pdf|file|logo)$|files\/|asset-files\/|expense-files\/|imports\/csv\/template$)/.test(path)
-        const untyped = new Set(['/api/v1/projects/health', '/api/v1/projects/timeline', '/api/v1/projects/:id/origin', '/api/v1/projects/:id/chain', '/api/v1/portal/home', '/api/v1/portal/projects/:id/news', '/api/v1/portal/projects/:id/conversations', '/api/v1/projects/:id/portal/preview'])
+        const untyped = new Set(['/api/v1/projects/health', '/api/v1/projects/timeline', '/api/v1/projects/:id/origin', '/api/v1/projects/:id/chain', '/api/v1/portal/home', '/api/v1/portal/projects/:id/news', '/api/v1/portal/projects/:id/conversations', '/api/v1/projects/:id/portal/preview', '/api/v1/clients/:id/portal'])
         const fetched = (path: string) => (path.startsWith('/api/') && !untyped.has(path) && !download(path)) || path === '/oauth/request'
         for (const [path, methods] of Object.entries(routes)) if ((!methods.get && !methods.default) || !fetched(path)) delete routes[path]
       },
