@@ -56,7 +56,7 @@
   --color-base-200: #1b1917;
   --color-base-300: #8f887d; /* outlines: quieter than the text in the dark */
   --color-base-content: #ede6d9;
-  --color-primary: #8f98bd;
+  --color-primary: #bd93f9;
   --color-primary-content: #1b1917;
   --color-secondary: #a89e92;
   --color-secondary-content: #1b1917;
@@ -204,7 +204,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    --color-primary: #8f98bd;
+    --color-primary: #bd93f9;
     --color-primary-content: #1b1917;
   }
 }
@@ -318,7 +318,7 @@ h1 {
   }
 }
 :root[data-theme="whitespring-dark"] {
-  --focus: #a9b1d3; --chart-result: #a9b1d3; --late: #f08695; --now: #e0a94f; --btn-edge: var(--color-base-300);
+  --focus: #d3bcfb; --chart-result: #a9b1d3; --late: #f08695; --now: #e0a94f; --btn-edge: var(--color-base-300);
   --tone-sky: #324a63; --tone-sage: #3c4e31; --tone-sand: #5d4d2d; --tone-rose: #673c40; --tone-lilac: #553e58; --tone-teal: #205050;
 }
 /* The other presets' tokens: the same values as shared/utils/theme-presets.ts. */
@@ -343,7 +343,7 @@ h1 {
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    --focus: #a9b1d3; --chart-result: #a9b1d3; --late: #f08695; --now: #e0a94f; --btn-edge: var(--color-base-300);
+    --focus: #d3bcfb; --chart-result: #a9b1d3; --late: #f08695; --now: #e0a94f; --btn-edge: var(--color-base-300);
     --tone-sky: #324a63; --tone-sage: #3c4e31; --tone-sand: #5d4d2d; --tone-rose: #673c40; --tone-lilac: #553e58; --tone-teal: #205050;
   }
 }

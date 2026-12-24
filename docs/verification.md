@@ -8,7 +8,7 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 |---|---|---|
 | Publicar, versions, peticions, converses, pausa, accessos i avisos | `tests/portal-*.test.ts`; detall a [la secció de sota](#v0480--el-portal-quan-les-coses-canvien-a-sota-2026-12-24) | En verd |
 | Bateria i build | `bun run test` (1.753 en verd, 2 omeses), `bun run typecheck`, `bun run build`, `bun run check:docs` | En verd |
-| e2e completa | `ed25849b`, totes les pantalles en clar i fosc, escriptori i mòbil: @@E2E@@. Després de les últimes correccions, només portal, clients, lliurables i landing: 282 en verd | En verd |
+| e2e completa | `ed25849b`, totes les pantalles en clar i fosc, escriptori i mòbil: 1.572 en verd, 51 omeses, cap error. Després de les últimes correccions i d'ajuntar-hi la v0.47.2, només portal, clients, lliurables i landing: 282 en verd | En verd |
 | Migracions 0064–0072 | Aplicades sobre dades fictícies amb el format de la v0.47.0: el que el client veia continua visible | Comprovat |
 | Seguretat i codi | Tres rondes de revisió independent ([1](../product/v0.48.0/judge/01-security-code/astra.md), [2](../product/v0.48.0/judge/02-security-code/astra.md), [3](../product/v0.48.0/judge/04-security-code/astra.md)). L'última demanava dues correccions abans de publicar: fetes, amb prova. No hi ha hagut una quarta ronda que ho confirmi | Corregit |
 | Interfície | Una ronda sobre l'app de debò ([informe](../product/v0.48.0/judge/03-ui-real-app/astra.md)): client 8,3–9,0; equip 7,6–8,4. Les 13 troballes corregides després, sense tornar a puntuar | Corregit |
@@ -17,6 +17,27 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 [backlog](../product/backlog.md).
 
 @@DEPLOY@@
+## v0.47.2 — el tema fosc en lila (publicada 2026-12-24)
+
+| Àmbit | Verificació | Resultat |
+|---|---|---|
+| Temes | `tests/theme`, `themes-presets`, `themes-custom`, `themes-preference` i `contrast` (44 proves): els colors del CSS i els del catàleg coincideixen i arriben al contrast mínim | En verd |
+| e2e en fosc | Totes les pantalles amb axe en fosc, escriptori i 375 px, i el selector de temes: 545 correctes, 40 omeses. En clar no s'ha repetit: no hi canvia cap color | En verd |
+| Aspecte | Avui, Tasques, Planificació, Projectes, Inici de comptabilitat i el focus de teclat, abans i després | Comprovat amb captures |
+| Build | `bun run typecheck`, `bun run build`, `bun run check:docs` | En verd |
+
+**Desplegament (2026-12-24):** Dokploy des de `main` 73cbe02, 1 min 34 s; cap migració, `/ready` 200, `whitespring.app`, `/en` i `/login` 200, i l'estil servit porta el lila i ja no l'indi clar. Minervaly ha respost 200 a totes les comprovacions; Whitespring ha parat uns 15 segons en reiniciar-se.
+
+## v0.47.1 — la landing en lila (publicada 2026-12-24)
+
+| Àmbit | Verificació | Resultat |
+|---|---|---|
+| Landing | `e2e/landing.spec.ts`, escriptori i mòbil, amb axe en clar i fosc: 15 proves. Ha trobat que l'etiqueta lila no arribava a 4,5:1 sobre les targetes de color; corregit | En verd |
+| Colors base | Contrast calculat del lila amb la tinta de la landing (6,3:1); landing, Avui i Tasques en clar i fosc, i el final de la landing en els dos | Comprovat amb captures |
+| Build | `bun run typecheck`, `bun run build`, `bun run check:docs` i les proves de marca, temes i adreces (21). La bateria completa no s'ha repetit des de la v0.47.0: només canvien els estils de la landing | En verd |
+
+**Desplegament (2026-12-24):** Dokploy des de `main` 1f18d93, 1 min 34 s; cap migració, `/ready` 200, `whitespring.app` i `/en` 200 i l'estil servit porta el lila. Minervaly ha respost 200 a totes les comprovacions; Whitespring ha parat uns segons (entre 10 i 30) en reiniciar-se.
+
 ## v0.47.0 — logo «Molla» (publicada 2026-12-24)
 
 | Àmbit | Verificació | Resultat |
