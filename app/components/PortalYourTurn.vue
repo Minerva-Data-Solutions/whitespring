@@ -23,8 +23,11 @@ const action = (a: PortalAsk) => {
 }
 
 // The ask being answered stays in hand after it leaves the list, so that its receipt can be read.
-const held = ref<PortalAsk>()
-const opened = computed(() => held.value && (props.items.flatMap(w => (w.type === 'ask' ? [w.ask] : [])).find(a => a.id === held.value!.id) ?? held.value))
+const held = ref<{ ask: PortalAsk, projectId: string }>()
+const opened = computed(() => held.value && {
+  ...held.value,
+  ask: props.items.flatMap(w => (w.type === 'ask' ? [w.ask] : [])).find(a => a.id === held.value!.ask.id) ?? held.value.ask,
+})
 </script>
 
 <template>
@@ -47,11 +50,11 @@ const opened = computed(() => held.value && (props.items.flatMap(w => (w.type ==
         </div>
         <div class="max-sm:col-span-2 flex items-center gap-2">
           <NuxtLink v-if="w.type === 'version'" :to="`/portal/projects/${w.projectId}/files/${w.deliverableId}`" class="btn max-sm:flex-1 max-sm:h-12 pointer-coarse:min-h-11" :class="{ 'btn-primary': i === 0 }">{{ t('portal.home.review') }}<span class="sr-only">: {{ w.title }}</span></NuxtLink>
-          <button v-else type="button" class="btn max-sm:flex-1 max-sm:h-12 pointer-coarse:min-h-11" :class="{ 'btn-primary': i === 0 }" @click="held = w.ask">{{ action(w.ask) }}<span class="sr-only">: {{ w.ask.title }}</span></button>
+          <button v-else type="button" class="btn max-sm:flex-1 max-sm:h-12 pointer-coarse:min-h-11" :class="{ 'btn-primary': i === 0 }" @click="held = { ask: w.ask, projectId: w.projectId }">{{ action(w.ask) }}<span class="sr-only">: {{ w.ask.title }}</span></button>
           <PortalMark :kind="w.type === 'ask' ? 'ask' : 'version'" :id="rows[i]!.key" :name="w.type === 'ask' ? w.ask.title : w.title" manage />
         </div>
       </li>
     </ul>
   </section>
-  <PortalAnswerDialog v-if="opened" :key="opened.id" :ask="opened" @close="held = undefined" @changed="emit('changed')" />
+  <PortalAnswerDialog v-if="opened" :key="opened.ask.id" :ask="opened.ask" :project-id="opened.projectId" @close="held = undefined" @changed="emit('changed')" />
 </template>

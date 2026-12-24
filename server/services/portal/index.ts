@@ -12,13 +12,13 @@ import { assertDiskSpace, discard, filePath, MAX_FILE_BYTES, storeStream, type S
 import { assertCanUpload } from '../client-quota'
 import type { Readable } from 'node:stream'
 import { onceByKey } from '../idempotency'
-import { getNotificationPreferences, listNotifications, markRead, notifyClientComment, notifyClientFiles, notifyRequestEvent, notifyVersionDecision, setNotificationPreference, unreadNotifications, type NotificationKind } from '../notifications'
+import { getNotificationPreferences, listNotifications, markRead, notifyClientComment, notifyClientFiles, notifyRequestEvent, notifyVersionDecision, setNotificationPreference, unreadConversations, unreadNotifications, type NotificationKind } from '../notifications'
 import { renderMarkdown } from '../markdown'
-import { grantOf, isClosed, portalVisible, requireOpenProject, visibleFileOr404, visibleProjectOr404, visibleRequestOr404, type Grant } from './access'
+import { fromMyAccount, grantOf, isClosed, lockOpenProject, portalVisible, requireOpenProject, visibleFileOr404, visibleProjectOr404, visibleRequestOr404, type Grant, type Reader } from './access'
 import { withdrawAnswerFile } from './asks'
 import { recordClientFile } from './client-files'
-import { titleFrom, writer } from './conversations'
-import { answerLooked, sentDocument } from './sent'
+import { outwardTitle, titleFrom, writer } from './conversations'
+import { answerLooked, sentDocument, takenBack } from './sent'
 import { decisionsOf, versionFiles, type DecisionState } from './versions'
 import { seenVersion, type View } from './view'
 import { viewableAs } from '../../../shared/utils/viewable'
@@ -133,16 +133,23 @@ export async function portalVersionFile(actor: Actor, versionId: string) {
 
 /** A client comment always goes to the client audience. */
 export async function portalComment(actor: Actor, deliverableId: string, input: { body: string }, key?: string) {
-  const a = await grantOf(actor)
-  await requireOpenProject(await visibleFileOr404(a, deliverableId))
+  const projectId = await visibleFileOr404(await grantOf(actor), deliverableId)
   return onceByKey(actor.userId, key, `portal.comment:${deliverableId}`, async (tx) => {
+    await visibleFileOr404(await lockOpenProject(tx, actor, projectId), deliverableId, tx)
     const [c] = await tx.insert(comments).values({ resourceType: 'deliverable', resourceId: deliverableId, audience: 'client', authorId: actor.userId, body: input.body })
       .returning({ id: comments.id, createdAt: comments.createdAt })
     const [d] = await tx.select({ projectId: deliverables.projectId, title: deliverables.title }).from(deliverables).where(eq(deliverables.id, deliverableId))
     await emitEvent(tx, actor, 'client_comment.created', d!.projectId, { resourceType: 'deliverable', resourceId: deliverableId, resourceTitle: d!.title, commentId: c!.id })
+    await notifyClientComment(tx, deliverableId, actor.userId)
     return c!
-  }).then(async (c) => { await notifyClientComment(deliverableId, actor.userId); return c })
+  })
 }
+
+/** A published version of a file still on the portal, with what deciding on it depends on. */
+const publishedVersion = (db: DbOrTx, versionId: string) =>
+  db.select({ deliverableId: deliverableVersions.deliverableId, number: deliverableVersions.number, approvalRequested: deliverableVersions.approvalRequested, projectId: deliverables.projectId, title: deliverables.title })
+    .from(deliverableVersions).innerJoin(deliverables, eq(deliverables.id, deliverableVersions.deliverableId))
+    .where(and(eq(deliverableVersions.id, versionId), eq(deliverableVersions.status, 'published'), isNull(deliverables.archivedAt)))
 
 /**
  * Approve or request changes on the latest published version of a deliverable shared with me (portal-client 01).
@@ -152,21 +159,21 @@ export async function portalComment(actor: Actor, deliverableId: string, input: 
  */
 export async function portalDecide(actor: Actor, versionId: string, input: { decision: 'approved' | 'changes_requested', comment?: string | null }, key?: string) {
   const a = await grantOf(actor)
-  const db = getDb()
-  const [v] = await db.select({ deliverableId: deliverableVersions.deliverableId, number: deliverableVersions.number, approvalRequested: deliverableVersions.approvalRequested, projectId: deliverables.projectId, title: deliverables.title })
-    .from(deliverableVersions).innerJoin(deliverables, eq(deliverables.id, deliverableVersions.deliverableId))
-    .where(and(eq(deliverableVersions.id, versionId), eq(deliverableVersions.status, 'published'), isNull(deliverables.archivedAt)))
-  if (!v) notFound()
-  await visibleProjectOr404(a, v!.projectId)
-  await requireOpenProject(v!.projectId)
-  const [latest] = await db.select({ id: deliverableVersions.id }).from(deliverableVersions)
-    .where(and(eq(deliverableVersions.deliverableId, v!.deliverableId), eq(deliverableVersions.status, 'published')))
-    .orderBy(desc(deliverableVersions.number)).limit(1)
-  if (latest?.id !== versionId) fail(409, 'not_latest_version')
-  if (!v!.approvalRequested) fail(409, 'approval_not_requested')
+  const [found] = await publishedVersion(getDb(), versionId)
+  if (!found) notFound()
+  await visibleProjectOr404(a, found!.projectId)
   const comment = input.comment?.trim() || null
   if (input.decision === 'changes_requested' && !comment) fail(400, 'comment_required')
-  const result = await onceByKey(actor.userId, key, `portal.decide:${versionId}`, async (tx) => {
+  return onceByKey(actor.userId, key, `portal.decide:${versionId}`, async (tx) => {
+    // Judged under the lock publishing takes, so the version decided is still the one the client sees.
+    await lockOpenProject(tx, actor, found!.projectId)
+    const [v] = await publishedVersion(tx, versionId)
+    if (!v) notFound()
+    const [latest] = await tx.select({ id: deliverableVersions.id }).from(deliverableVersions)
+      .where(and(eq(deliverableVersions.deliverableId, v!.deliverableId), eq(deliverableVersions.status, 'published')))
+      .orderBy(desc(deliverableVersions.number)).limit(1)
+    if (latest?.id !== versionId) fail(409, 'not_latest_version')
+    if (!v!.approvalRequested) fail(409, 'approval_not_requested')
     const [c] = comment
       ? await tx.insert(comments).values({ resourceType: 'deliverable', resourceId: v!.deliverableId, audience: 'client', authorId: actor.userId, body: comment }).returning({ id: comments.id })
       : [undefined]
@@ -175,10 +182,9 @@ export async function portalDecide(actor: Actor, versionId: string, input: { dec
     await audit(tx, actor, 'deliverable_version.decision', 'deliverable_version', versionId, { decision: input.decision, deliverableId: v!.deliverableId, withComment: !!c })
     // The comment written with a decision travels as part of the decision, not as a separate client comment event.
     await emitEvent(tx, actor, `deliverable.version.${input.decision}`, v!.projectId, { deliverableId: v!.deliverableId, deliverableTitle: v!.title, versionId, versionNumber: v!.number })
+    await notifyVersionDecision(tx, versionId, input.decision, d!.id, actor.userId)
     return { id: d!.id, versionId, decision: input.decision, decidedAt: d!.decidedAt }
   })
-  await notifyVersionDecision(versionId, input.decision, result.id, actor.userId)
-  return result
 }
 
 // ---- client requests (portal-client 02) ---------------------------------------------------------------------------
@@ -193,7 +199,7 @@ export async function portalRequests(actor: Actor, projectId: string) {
   const a = await grantOf(actor)
   await visibleProjectOr404(a, projectId)
   return getDb().select(requestProjection).from(clientRequests).innerJoin(user, eq(user.id, clientRequests.createdBy))
-    .where(eq(clientRequests.projectId, projectId))
+    .where(and(eq(clientRequests.projectId, projectId), fromMyAccount(a, clientRequests.createdBy)))
     .orderBy(sql`${clientRequests.status} in ('resolved', 'discarded')`, desc(clientRequests.updatedAt))
 }
 
@@ -201,11 +207,11 @@ export async function portalRequests(actor: Actor, projectId: string) {
 export async function portalRequest(actor: Actor, id: string) {
   const a = await grantOf(actor)
   await visibleRequestOr404(a, id)
-  return requestOf(getDb(), id, actor.userId)
+  return requestOf(getDb(), id, a)
 }
 
 /** A request already authorised, with its client thread only. */
-export async function requestOf(db: DbOrTx, id: string, userId: string) {
+export async function requestOf(db: DbOrTx, id: string, a: Reader) {
   const earlier = alias(clientRequests, 'earlier')
   const [r] = await db.select({
     ...requestProjection, body: clientRequests.body, projectId: clientRequests.projectId, follows: { id: earlier.id, title: earlier.title },
@@ -216,15 +222,15 @@ export async function requestOf(db: DbOrTx, id: string, userId: string) {
   const [proj] = await db.select({ closed: isClosed }).from(projects).where(eq(projects.id, r!.projectId))
   const thread = await db.select({ id: comments.id, body: comments.body, createdAt: comments.createdAt, authorId: comments.authorId, authorName: user.name, authorRole: user.role })
     .from(comments).innerJoin(user, eq(user.id, comments.authorId))
-    .where(and(eq(comments.resourceType, 'client_request'), eq(comments.resourceId, id), eq(comments.audience, 'client')))
+    .where(and(eq(comments.resourceType, 'client_request'), eq(comments.resourceId, id), eq(comments.audience, 'client'), fromMyAccount(a, comments.authorId)))
     .orderBy(asc(comments.createdAt), asc(comments.id))
   const { body, authorId, authorRole, ...rest } = r!
-  const { fromTeam, mine } = writer(userId, { authorId, authorName: rest.createdByName, authorRole })
-  const attachments = (await documentsOf(userId, { requestId: id })).map(({ requestId: _r, ...d }) => d)
+  const { fromTeam, mine } = writer(a.userId, { authorId, authorName: rest.createdByName, authorRole })
+  const attachments = (await documentsOf(a, { requestId: id })).map(({ requestId: _r, ...d }) => d)
   return {
     ...rest, fromTeam, mine, bodyHtml: renderMarkdown(body), canReply: (r!.status === 'new' || r!.status === 'in_progress') && !proj?.closed, attachments,
     comments: thread.map((c) => {
-      const { name: authorName, fromTeam, mine } = writer(userId, c)
+      const { name: authorName, fromTeam, mine } = writer(a.userId, c)
       return { id: c.id, authorName, fromTeam, mine, bodyHtml: renderMarkdown(c.body), createdAt: c.createdAt }
     }),
   }
@@ -240,36 +246,44 @@ export async function portalCreateRequest(actor: Actor, projectId: string, input
     if (!earlier) notFound()
   }
   const { kind = 'question', title = titleFrom(input.body), body, followsId } = input
-  const r = await onceByKey(actor.userId, key, `portal.request:${projectId}`, async (tx) => {
+  return onceByKey(actor.userId, key, `portal.request:${projectId}`, async (tx) => {
+    await lockOpenProject(tx, actor, projectId)
     const [row] = await tx.insert(clientRequests).values({ projectId, kind, title, body, followsId, createdBy: actor.userId }).returning({ id: clientRequests.id, createdAt: clientRequests.createdAt })
     await audit(tx, actor, 'client_request.create', 'client_request', row!.id, { projectId, kind })
-    await emitEvent(tx, actor, 'client_request.created', projectId, { requestId: row!.id, kind, title, status: 'new', createdByTeam: false })
+    await emitEvent(tx, actor, 'client_request.created', projectId, { requestId: row!.id, kind, title: outwardTitle({ kind, title, body }), status: 'new', createdByTeam: false })
+    await notifyRequestEvent(tx, row!.id, 'client_request', `request:${row!.id}`, actor.userId)
     return { id: row!.id, status: 'new' as const, createdAt: row!.createdAt }
   })
-  await notifyRequestEvent(r.id, 'client_request', `request:${r.id}`, actor.userId)
-  return r
+}
+
+/** A request of that project still taking messages and files; inside a transaction it stays so until the end. */
+async function requireOpenRequest(db: DbOrTx, projectId: string, id: string) {
+  const [r] = await db.select({ projectId: clientRequests.projectId, status: clientRequests.status }).from(clientRequests)
+    .where(eq(clientRequests.id, id)).for('no key update')
+  if (!r || r.projectId !== projectId) notFound()
+  if (r!.status === 'resolved' || r!.status === 'discarded') fail(409, 'request_closed')
 }
 
 /** Reply while the request is open (new or in progress) and the project is not finished. */
 export async function portalReplyRequest(actor: Actor, id: string, input: { body: string }, key?: string) {
   const a = await grantOf(actor)
-  const r = await visibleRequestOr404(a, id)
-  await requireOpenProject(r.projectId)
-  if (r.status === 'resolved' || r.status === 'discarded') fail(409, 'request_closed')
-  const c = await onceByKey(actor.userId, key, `portal.request_reply:${id}`, async (tx) => {
+  const { projectId } = await visibleRequestOr404(a, id)
+  return onceByKey(actor.userId, key, `portal.request_reply:${id}`, async (tx) => {
+    await lockOpenProject(tx, actor, projectId)
+    await requireOpenRequest(tx, projectId, id)
     const [row] = await tx.insert(comments).values({ resourceType: 'client_request', resourceId: id, audience: 'client', authorId: actor.userId, body: input.body })
       .returning({ id: comments.id, createdAt: comments.createdAt })
-    const [req] = await tx.update(clientRequests).set({ updatedAt: new Date() }).where(eq(clientRequests.id, id)).returning({ title: clientRequests.title })
-    await emitEvent(tx, actor, 'client_comment.created', r.projectId, { resourceType: 'client_request', resourceId: id, resourceTitle: req!.title, commentId: row!.id })
+    const [req] = await tx.update(clientRequests).set({ updatedAt: new Date() }).where(eq(clientRequests.id, id))
+      .returning({ kind: clientRequests.kind, title: clientRequests.title, body: clientRequests.body })
+    await emitEvent(tx, actor, 'client_comment.created', projectId, { resourceType: 'client_request', resourceId: id, resourceTitle: outwardTitle(req!), commentId: row!.id })
+    await notifyRequestEvent(tx, id, 'client_request_reply', `reply:${row!.id}`, actor.userId)
     return row!
   })
-  await notifyRequestEvent(id, 'client_request_reply', `reply:${c.id}`, actor.userId)
-  return c
 }
 
 // ---- client documents (portal-client 03) --------------------------------------------------------------------------
 
-export interface UploadContext { projectId: string, requestId: string | null, clientAccountId: string }
+export interface UploadContext { projectId: string, requestId: string | null }
 
 /**
  * Everything that can be checked before reading an upload's body: access, an open project (and an open request of
@@ -279,14 +293,10 @@ export async function portalBeginUpload(actor: Actor, projectId: string, request
   const a = await grantOf(actor)
   await visibleProjectOr404(a, projectId)
   await requireOpenProject(projectId)
-  if (requestId) {
-    const [r] = await getDb().select({ projectId: clientRequests.projectId, status: clientRequests.status }).from(clientRequests).where(eq(clientRequests.id, requestId))
-    if (!r || r.projectId !== projectId) notFound()
-    if (r!.status === 'resolved' || r!.status === 'discarded') fail(409, 'request_closed')
-  }
+  if (requestId) await requireOpenRequest(getDb(), projectId, requestId)
   await assertCanUpload(actor, a.clientAccountId, Math.min(declaredBytes, MAX_FILE_BYTES))
   await assertDiskSpace()
-  return { projectId, requestId, clientAccountId: a.clientAccountId }
+  return { projectId, requestId }
 }
 
 /** Stream the file (strict client policy, antivirus if configured), then record it within the quota, atomically. */
@@ -294,12 +304,15 @@ export async function portalStoreDocument(actor: Actor, ctx: UploadContext, stre
   const stored: StoredFile = await storeStream(stream, filename, MAX_FILE_BYTES, { policy: 'client', actor })
   try {
     const doc = await getDb().transaction(async (tx) => {
-      const d = await recordClientFile(tx, actor, ctx, stored)
+      // The file took a while to arrive: everything is asked again.
+      const { clientAccountId } = await lockOpenProject(tx, actor, ctx.projectId)
+      if (ctx.requestId) await requireOpenRequest(tx, ctx.projectId, ctx.requestId)
+      const d = await recordClientFile(tx, actor, { ...ctx, clientAccountId }, stored)
       if (ctx.requestId) await tx.update(clientRequests).set({ updatedAt: new Date() }).where(eq(clientRequests.id, ctx.requestId))
       await emitEvent(tx, actor, 'client_document.uploaded', ctx.projectId, { documentId: d.id, requestId: ctx.requestId })
+      await notifyClientFiles(tx, ctx.projectId, actor.userId)
       return d
     })
-    await notifyClientFiles(ctx.projectId, actor.userId)
     return { id: doc.id, name: stored.originalName, size: stored.sizeBytes, type: stored.mimeType, reviewStatus: 'pending' as const, createdAt: doc.createdAt }
   }
   catch (err) {
@@ -309,7 +322,7 @@ export async function portalStoreDocument(actor: Actor, ctx: UploadContext, stre
 }
 
 /** Live (not archived) documents of a project or a request, as the client sees them. */
-export async function documentsOf(userId: string, where: { projectId?: string, requestId?: string }) {
+export async function documentsOf(a: Reader, where: { projectId?: string, requestId?: string }) {
   const rows = await getDb().select({
     id: clientDocuments.id, name: files.originalName, size: files.sizeBytes, type: files.mimeType, uploadedBy: clientDocuments.uploadedBy,
     uploadedByName: user.name, createdAt: clientDocuments.createdAt, reviewStatus: clientDocuments.reviewStatus, requestId: clientDocuments.requestId,
@@ -317,21 +330,22 @@ export async function documentsOf(userId: string, where: { projectId?: string, r
     locked: sql<boolean>`${clientDocuments.askAnswerId} is not null and ${answerLooked(clientDocuments.askAnswerId)}`,
   }).from(clientDocuments).innerJoin(files, and(eq(files.ownerType, 'client_document'), eq(files.ownerId, clientDocuments.id)))
     .innerJoin(user, eq(user.id, clientDocuments.uploadedBy)).innerJoin(projects, eq(projects.id, clientDocuments.projectId))
-    .where(and(isNull(clientDocuments.archivedAt), sentDocument(), where.projectId ? eq(clientDocuments.projectId, where.projectId) : undefined, where.requestId ? eq(clientDocuments.requestId, where.requestId) : undefined))
+    .where(and(isNull(clientDocuments.archivedAt), sentDocument(), sql`not ${takenBack()}`, fromMyAccount(a, clientDocuments.uploadedBy), where.projectId ? eq(clientDocuments.projectId, where.projectId) : undefined, where.requestId ? eq(clientDocuments.requestId, where.requestId) : undefined))
     .orderBy(desc(clientDocuments.createdAt))
-  return rows.map(({ uploadedBy, closed, locked, ...d }) => ({ ...d, mine: uploadedBy === userId, canWithdraw: uploadedBy === userId && !closed && !locked }))
+  return rows.map(({ uploadedBy, closed, locked, ...d }) => ({ ...d, mine: uploadedBy === a.userId, canWithdraw: uploadedBy === a.userId && !closed && !locked }))
 }
 
 export async function portalDocuments(actor: Actor, projectId: string) {
   const a = await grantOf(actor)
   await visibleProjectOr404(a, projectId)
-  return (await documentsOf(actor.userId, { projectId })).map(({ requestId: _r, ...d }) => d)
+  return (await documentsOf(a, { projectId })).map(({ requestId: _r, ...d }) => d)
 }
 
 /** A live document of a project shared with me; a file not sent yet is its uploader's alone. */
 async function liveDocument(actor: Actor, a: Grant, id: string) {
   const [d] = await getDb().select({ projectId: clientDocuments.projectId, uploadedBy: clientDocuments.uploadedBy, askAnswerId: clientDocuments.askAnswerId }).from(clientDocuments)
-    .where(and(eq(clientDocuments.id, id), isNull(clientDocuments.archivedAt), or(sentDocument(), eq(clientDocuments.uploadedBy, actor.userId))))
+    .where(and(eq(clientDocuments.id, id), isNull(clientDocuments.archivedAt), sql`not ${takenBack()}`, fromMyAccount(a, clientDocuments.uploadedBy),
+      or(sentDocument(), eq(clientDocuments.uploadedBy, actor.userId))))
   if (!d) notFound()
   await visibleProjectOr404(a, d!.projectId)
   return d!
@@ -353,9 +367,9 @@ export async function portalWithdrawDocument(actor: Actor, id: string) {
   const a = await grantOf(actor)
   const d = await liveDocument(actor, a, id)
   if (d.uploadedBy !== actor.userId) notFound()
-  await requireOpenProject(d.projectId)
-  if (d.askAnswerId) return withdrawAnswerFile(actor, d.askAnswerId, id)
+  if (d.askAnswerId) return withdrawAnswerFile(actor, d.projectId, d.askAnswerId, id)
   await getDb().transaction(async (tx) => {
+    await lockOpenProject(tx, actor, d.projectId)
     await tx.update(clientDocuments).set({ archivedAt: new Date(), archivedBy: actor.userId, updatedAt: new Date() }).where(eq(clientDocuments.id, id))
     await audit(tx, actor, 'client_document.withdraw', 'client_document', id, { projectId: d.projectId })
   })
@@ -367,11 +381,14 @@ export async function portalWithdrawDocument(actor: Actor, id: string) {
 export async function portalNotifications(actor: Actor, f: Parameters<typeof listNotifications>[1]) {
   await grantOf(actor)
   // Who published or answered stays inside: the portal shows the company, never a person of the team.
-  return (await listNotifications(actor, f)).map(({ actor: _by, ...notice }) => notice)
+  // Nor any internal key: some are built from a person's id.
+  return (await listNotifications(actor, f)).map(n => ({
+    id: n.id, kind: n.kind, title: n.title, resourceType: n.resourceType, resourceId: n.resourceId, path: n.path, dedupeKey: null, readAt: n.readAt, createdAt: n.createdAt,
+  }))
 }
 export async function portalUnreadNotifications(actor: Actor) {
   await grantOf(actor)
-  return unreadNotifications(actor)
+  return { ...await unreadNotifications(actor), conversations: await unreadConversations(actor.userId) }
 }
 export async function portalMarkRead(actor: Actor, input: { ids?: string[], all?: boolean }) {
   await grantOf(actor)

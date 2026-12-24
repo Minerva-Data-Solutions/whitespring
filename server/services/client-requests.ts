@@ -14,6 +14,7 @@ import { requireVisibleProject } from './projects'
 import { createTask } from './tasks'
 import { notifyRequestReplyToClient } from './notifications'
 import { emitEvent } from './automations/events'
+import { outwardTitle } from './portal/conversations'
 import { recordDelivery } from './portal/deliveries'
 
 export type RequestKind = 'question' | 'change' | 'issue'
@@ -84,7 +85,7 @@ export async function createRequestForClient(actor: Actor, projectId: string, in
   return getDb().transaction(async (tx) => {
     const [r] = await tx.insert(clientRequests).values({ projectId, ...input, createdBy: actor.userId, createdByTeam: true }).returning({ id: clientRequests.id })
     await audit(tx, actor, 'client_request.create', 'client_request', r!.id, { projectId, kind: input.kind, byTeam: true })
-    await emitEvent(tx, actor, 'client_request.created', projectId, { requestId: r!.id, kind: input.kind, title: input.title, status: 'new', createdByTeam: true })
+    await emitEvent(tx, actor, 'client_request.created', projectId, { requestId: r!.id, kind: input.kind, title: outwardTitle(input), status: 'new', createdByTeam: true })
     return getRequestRow(tx, r!.id)
   })
 }
@@ -104,17 +105,19 @@ export async function setRequestStatus(actor: Actor, id: string, input: { versio
   if (input.status === 'discarded' && !reason) fail(400, 'reason_required')
   const closing = CLOSED.includes(input.status)
   return getDb().transaction(async (tx) => {
+    // Project before request, the order of the client's writes: the event below references the project, and asking for
+    // it with the request already locked can deadlock with publishing.
+    await tx.select({ id: projects.id }).from(projects).where(eq(projects.id, current.projectId)).for('key share')
     const [r] = await tx.update(clientRequests).set({
       status: input.status, closedReason: closing ? reason : null, closedAt: closing ? new Date() : null, closedBy: closing ? actor.userId : null,
       version: sql`${clientRequests.version} + 1`, updatedAt: new Date(),
     }).where(and(eq(clientRequests.id, id), eq(clientRequests.version, input.version))).returning({ id: clientRequests.id })
     if (!r) fail(409, 'stale')
     await audit(tx, actor, 'client_request.status', 'client_request', id, { from: current.status, to: input.status, withReason: !!reason })
-    if (current.status !== input.status) await emitEvent(tx, actor, 'client_request.status_changed', current.projectId, { requestId: id, kind: current.kind, title: current.title, from: current.status, to: input.status })
-    return getRequestRow(tx, id)
-  }).then(async (row) => {
+    if (current.status !== input.status) await emitEvent(tx, actor, 'client_request.status_changed', current.projectId, { requestId: id, kind: current.kind, title: outwardTitle(current), from: current.status, to: input.status })
+    const row = await getRequestRow(tx, id)
     // Closing with a message counts as an answer to the client (portal-client 05).
-    if (closing && reason) await notifyRequestReplyToClient(id, `close:${id}:${row.version}`)
+    if (closing && reason) await notifyRequestReplyToClient(tx, id, `close:${id}:${row.version}`)
     return row
   })
 }
@@ -123,15 +126,16 @@ export async function setRequestStatus(actor: Actor, id: string, input: { versio
 export async function commentOnRequest(actor: Actor, id: string, input: { audience: 'internal' | 'client', body: string }, key?: string) {
   const { projectId } = await requireRequest(actor, id)
   if (input.audience === 'client') requirePublisher(actor)
-  const c = await onceByKey(actor.userId, key, `requests.comment:${id}`, async (tx) => {
+  return onceByKey(actor.userId, key, `requests.comment:${id}`, async (tx) => {
     const [row] = await tx.insert(comments).values({ resourceType: 'client_request', resourceId: id, audience: input.audience, authorId: actor.userId, body: input.body })
       .returning({ id: comments.id, audience: comments.audience, createdAt: comments.createdAt })
     await tx.update(clientRequests).set({ updatedAt: new Date() }).where(eq(clientRequests.id, id))
-    if (input.audience === 'client') await recordDelivery(tx, row!.id, projectId)
+    if (input.audience === 'client') {
+      await recordDelivery(tx, row!.id, projectId)
+      await notifyRequestReplyToClient(tx, id, `reply:${row!.id}`)
+    }
     return row!
   })
-  if (input.audience === 'client') await notifyRequestReplyToClient(id, `reply:${c.id}`)
-  return c
 }
 
 /** Link an existing task of the same project. Linking never changes the request's state. */

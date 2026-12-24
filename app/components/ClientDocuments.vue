@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Internal view of the documents clients uploaded to a project: review, antivirus verdict, task links, archive.
-interface Doc { id: string, fileId: string, name: string, size: number, type: string, scanStatus: 'clean' | 'not_scanned', uploadedByName: string, createdAt: string, reviewStatus: 'pending' | 'reviewed', reviewedByName: string | null, archivedAt: string | null, requestId: string | null, requestTitle: string | null, tasks: { id: string, title: string }[] }
+interface Doc { id: string, fileId: string, name: string, size: number, type: string, scanStatus: 'clean' | 'not_scanned', uploadedByName: string, createdAt: string, reviewStatus: 'pending' | 'reviewed', reviewedByName: string | null, archivedAt: string | null, withdrawn: boolean, requestId: string | null, requestTitle: string | null, tasks: { id: string, title: string }[] }
 const props = defineProps<{ projectId: string, tasks: { id: string, title: string }[], only?: string[] }>()
 const { t } = useI18n()
 const toasts = useToasts()
@@ -53,7 +53,8 @@ const unlink = (d: Doc, taskId: string) => act(() => $fetch<unknown>(`/api/v1/cl
         <div class="flex flex-wrap items-center gap-2">
           <a :href="`/api/v1/files/${d.fileId}`" class="link font-semibold mr-auto break-all">{{ d.name }}</a>
           <span class="badge badge-sm" :class="d.reviewStatus === 'reviewed' ? 'badge-success' : 'badge-warning'">{{ t(`clientDocs.review.${d.reviewStatus}`) }}</span>
-          <span v-if="d.archivedAt" class="badge badge-sm">{{ t('deliverables.archived') }}</span>
+          <span v-if="d.withdrawn" class="badge badge-sm">{{ t('clientDocs.withdrawn') }}</span>
+          <span v-else-if="d.archivedAt" class="badge badge-sm">{{ t('deliverables.archived') }}</span>
         </div>
         <p class="muted flex flex-wrap items-center gap-x-1.5">
           <span>{{ kb(d.size) }} · {{ d.uploadedByName }} · {{ day(d.createdAt) }}</span>
@@ -70,14 +71,14 @@ const unlink = (d: Doc, taskId: string) => act(() => $fetch<unknown>(`/api/v1/cl
           <span v-for="x in d.tasks" :key="x.id" class="badge badge-sm gap-1 h-auto py-0.5">{{ x.title }}<button type="button" class="btn btn-ghost btn-sm btn-circle -my-1 -mr-2 pointer-coarse:size-11" :aria-label="`${t('requests.unlink')}: ${x.title}`" @click="unlink(d, x.id)"><AppIcon name="close" :size="12" /></button></span>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <button v-if="d.reviewStatus === 'pending'" type="button" class="btn btn-sm gap-1.5 pointer-coarse:h-11" @click="review(d)"><AppIcon name="check" :size="16" />{{ t('clientDocs.markReviewed') }}</button>
+          <button v-if="d.reviewStatus === 'pending' && !d.withdrawn" type="button" class="btn btn-sm gap-1.5 pointer-coarse:h-11" @click="review(d)"><AppIcon name="check" :size="16" />{{ t('clientDocs.markReviewed') }}</button>
           <select v-if="linking === d.id" :id="`link-${d.id}`" v-model="linkPick[d.id]" class="select select-sm w-full sm:w-64 pointer-coarse:h-11" :aria-label="t('projectView.linkToOf', { name: d.name })" @change="link(d)" @keydown.esc.prevent="closeLink(d)">
             <option value="">{{ t('clientDocs.linkTask') }}…</option>
             <option v-for="x in tasks.filter(x => !d.tasks.some(y => y.id === x.id))" :key="x.id" :value="x.id">{{ x.title }}</option>
           </select>
           <button v-else-if="tasks.length" :id="`link-btn-${d.id}`" type="button" class="btn btn-ghost btn-sm pointer-coarse:h-11" :aria-label="`${t('projectView.linkTo')}: ${d.name}`" @click="openLink(d)">{{ t('projectView.linkTo') }}</button>
           <button v-if="linking === d.id && linkFailed[d.id] && linkPick[d.id]" type="button" class="btn btn-sm pointer-coarse:h-11" @click="link(d)">{{ t('common.retry') }}</button>
-          <button type="button" class="btn btn-ghost btn-sm pointer-coarse:h-11" @click="archive(d)">{{ d.archivedAt ? t('settings.unarchive') : t('settings.archive') }}</button>
+          <button v-if="!d.withdrawn" type="button" class="btn btn-ghost btn-sm pointer-coarse:h-11" @click="archive(d)">{{ d.archivedAt ? t('settings.unarchive') : t('settings.archive') }}</button>
         </div>
       </li>
     </ul>

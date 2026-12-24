@@ -14,12 +14,13 @@ export interface TeamAsk {
   state: 'draft' | 'waiting' | 'answered' | 'reviewed' | 'withdrawn', lastRemindedAt: string | null
   answer: { id: string, body: string | null, sentByName: string, sentAt: string, reviewedByName: string | null, files: (SentFile & { documentId: string, fileId: string })[] } | null
 }
+export type PortalFile = SentFile & { id: string, createdAt: string }
 /** GET /portal/projects/{id}/asks (client). */
 export interface PortalAsk {
   id: string, kind: AskKind, title: string, detail: string | null, dueDate: string | null
   state: 'waiting' | 'sent' | 'reviewed', canAnswer: boolean
-  draft: { id: string, body: string | null, files: (SentFile & { id: string })[] } | null
-  answer: { id: string, body: string | null, sentByName: string, sentAt: string, mine: boolean, canWithdraw: boolean, files: (SentFile & { id: string })[] } | null
+  draft: { id: string, body: string | null, files: PortalFile[] } | null
+  answer: { id: string, body: string | null, sentByName: string, sentAt: string, mine: boolean, canWithdraw: boolean, files: PortalFile[] } | null
 }
 
 /** A picture small enough to be shown on screen (`?view=1`). */

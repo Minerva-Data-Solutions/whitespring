@@ -65,7 +65,7 @@ async function withdraw(d: { id: string, name: string }) {
     </ul>
 
     <PortalUpload v-if="sending" :project-id="projectId" :project-name="projectName" :names="names" @close="sending = false" @sent="refresh" />
-    <PortalAnswerDialog v-if="askOpen" :key="askOpen.id" :ask="askOpen" @close="openId = undefined" @changed="refresh" />
+    <PortalAnswerDialog v-if="askOpen" :key="askOpen.id" :ask="askOpen" :project-id="projectId" @close="openId = undefined" @changed="refresh" />
     <PortalDialog v-if="docOpen" :title="docOpen.name" @close="openId = undefined">
       <p class="text-sm muted">{{ rows.find(r => r.id === docOpen!.id)?.meta.join(' · ') }}</p>
       <img v-if="previewable(docOpen)" :src="`${href(docOpen.id)}?view=1`" :alt="docOpen.name" class="max-h-[50vh] w-auto mx-auto rounded-field border border-(--edge)">

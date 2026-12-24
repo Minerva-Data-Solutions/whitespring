@@ -2,8 +2,8 @@
 // How many conversations of a project have something unread, on its tab.
 const props = defineProps<{ projectId: string }>()
 const { t } = useI18n()
-const { data } = usePortalTalks(props.projectId)
-const n = computed(() => data.value.filter(c => c.unread > 0).length)
+const { data } = useUnreadCount('/api/v1/portal')
+const n = computed(() => data.value?.conversations?.[props.projectId] ?? 0)
 </script>
 
 <template>

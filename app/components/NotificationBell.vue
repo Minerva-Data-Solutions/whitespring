@@ -21,9 +21,8 @@ const order = computed<NoticeOrder>({
 })
 const [{ data: list, refresh: relist }, { data: counted, refresh: recount }] = await Promise.all([
   useRead<Notice[]>(`${props.base}/notifications`, { query: computed(() => ({ limit: 30, order: order.value })), default: () => [] }),
-  // The number is the server's total, not what is unread in this page of 30: it is the same count a push puts on the
-  // app icon. Kept when a refresh fails, so a lost connection does not clear the badge. Shared with the phone menu.
-  useRead<{ unread: number }>(`${props.base}/notifications/unread-count`),
+  // Kept when a refresh fails, so a lost connection does not clear the badge. Shared with the phone menu.
+  useUnreadCount(props.base),
 ])
 const { unread, summon } = useNotificationBell()
 if (counted.value) unread.value = counted.value.unread

@@ -17,7 +17,7 @@ import { onceByKey } from '../idempotency'
 import { readFilePart } from '../multipart'
 import { notifyAskAnswered } from '../notifications'
 import { requireVisibleProject } from '../projects'
-import { grantOf, isClosed, requireOpenProject, visibleProjectOr404, type Grant } from './access'
+import { fromMyAccount, grantOf, isClosed, lockOpenProject, requireOpenProject, visibleProjectOr404, type Grant, type Reader } from './access'
 import { recordClientFile } from './client-files'
 import { withdrawPortalItem } from './publications'
 import { answerLooked, isSent } from './sent'
@@ -32,6 +32,7 @@ const takesText = (kind: AskKind) => kind === 'text' || kind === 'answer'
 const filesOfAnswers = (db: DbOrTx, answerIds: string[]) => answerIds.length
   ? db.select({
       answerId: clientDocuments.askAnswerId, documentId: clientDocuments.id, fileId: files.id, name: files.originalName, type: files.mimeType, size: files.sizeBytes,
+      createdAt: clientDocuments.createdAt,
     }).from(clientDocuments).innerJoin(files, and(eq(files.ownerType, 'client_document'), eq(files.ownerId, clientDocuments.id)))
       .where(and(inArray(clientDocuments.askAnswerId, answerIds), isNull(clientDocuments.archivedAt)))
       .orderBy(asc(clientDocuments.createdAt), asc(clientDocuments.id))
@@ -59,7 +60,7 @@ async function teamAsks(db: DbOrTx, where: { projectId: string, id?: string }) {
       ? {
           id: found.answer.id, body: found.answer.body, sentByName: found.sentByName, sentAt: found.answer.submittedAt!,
           reviewedAt: found.answer.reviewedAt, reviewedByName: found.reviewedByName,
-          files: attached.filter(f => f.answerId === found.answer.id).map(({ answerId: _, ...f }) => f),
+          files: attached.filter(f => f.answerId === found.answer.id).map(({ answerId: _, createdAt: _at, ...f }) => f),
         }
       : null
     const state = a.status !== 'published' ? a.status : !answer ? 'waiting' as const : answer.reviewedAt ? 'reviewed' as const : 'answered' as const
@@ -157,28 +158,29 @@ export async function portalAsks(actor: Actor, projectId: string) {
   const a = await grantOf(actor)
   await visibleProjectOr404(a, projectId)
   const db = getDb()
-  return asksOf(db, projectId, actor.userId, 'live')
+  return asksOf(db, projectId, a, 'live')
 }
 
 /** The asks of a project already authorised, as one person of the client reads them. */
-export async function asksOf(db: DbOrTx, projectId: string, userId: string, view: View) {
+export async function asksOf(db: DbOrTx, projectId: string, reader: Reader, view: View) {
   const [project] = await db.select({ closed: isClosed }).from(projects).where(eq(projects.id, projectId))
   const asks = await db.select().from(clientAsks)
     .where(and(eq(clientAsks.projectId, projectId), inArray(clientAsks.status, view === 'live' ? ['published'] : ['published', 'draft'])))
     .orderBy(sql`${clientAsks.dueDate} asc nulls last`, sql`${clientAsks.publishedAt} asc nulls last`, asc(clientAsks.id))
-  return clientAskViews(db, userId, asks, project!.closed)
+  return clientAskViews(db, reader, asks, project!.closed)
 }
 
 /** What a client user sees of published asks, in the order given. `closed`: their project is finished. */
-export async function clientAskViews(db: DbOrTx, userId: string, asks: (typeof clientAsks.$inferSelect)[], closed: boolean) {
+export async function clientAskViews(db: DbOrTx, a: Reader, asks: (typeof clientAsks.$inferSelect)[], closed: boolean) {
+  const { userId } = a
   const answers = asks.length
     ? await db.select({ answer: clientAskAnswers, sentByName: user.name, looked: answerLooked(clientAskAnswers.id) }).from(clientAskAnswers)
       .innerJoin(user, eq(user.id, clientAskAnswers.createdBy))
-      .where(and(inArray(clientAskAnswers.askId, asks.map(x => x.id)),
+      .where(and(inArray(clientAskAnswers.askId, asks.map(x => x.id)), fromMyAccount(a, clientAskAnswers.createdBy),
         or(isSent, and(isNull(clientAskAnswers.submittedAt), eq(clientAskAnswers.createdBy, userId)))))
     : []
   const attached = await filesOfAnswers(db, answers.map(x => x.answer.id))
-  const filesOf = (answerId: string) => attached.filter(f => f.answerId === answerId).map(f => ({ id: f.documentId, name: f.name, type: f.type, size: f.size }))
+  const filesOf = (answerId: string) => attached.filter(f => f.answerId === answerId).map(f => ({ id: f.documentId, name: f.name, type: f.type, size: f.size, createdAt: f.createdAt }))
   return asks.map((ask) => {
     const sent = answers.find(x => x.answer.askId === ask.id && x.answer.submittedAt)
     const open = sent ? undefined : answers.find(x => x.answer.askId === ask.id && !x.answer.submittedAt)
@@ -219,7 +221,7 @@ async function lockWaiting(tx: Tx, askId: string) {
   if (ask?.status !== 'published' || sent) fail(409, 'ask_closed')
 }
 
-/** Takes turns on a response; `sent` says which side of sending it is on. */
+/** Takes turns on a response; `submittedAt` says which side of sending it is on. */
 async function lockAnswer(tx: Tx, answerId: string) {
   const [answer] = await tx.select().from(clientAskAnswers).where(eq(clientAskAnswers.id, answerId)).for('update')
   if (!answer) notFound()
@@ -227,13 +229,14 @@ async function lockAnswer(tx: Tx, answerId: string) {
 }
 
 const liveFiles = async (db: DbOrTx, answerId: string) => (await filesOfAnswers(db, [answerId])).length
+const sameItems = (a: string[], b: string[]) => a.length === b.length && b.every(x => a.includes(x))
 
 /** Opens my response (one per person and ask until it is sent); for a text it also keeps what is written. */
 export async function portalOpenAnswer(actor: Actor, askId: string, input: { body?: string }, key?: string) {
   const a = await grantOf(actor)
   const ask = await clientAsk(a, askId)
-  await requireOpenProject(ask.projectId)
   return onceByKey(actor.userId, key, `portal.ask_answer:${askId}`, async (tx) => {
+    await lockOpenProject(tx, actor, ask.projectId)
     await lockWaiting(tx, askId)
     const body = takesText(ask.kind) && input.body !== undefined ? { body: input.body.trim() || null } : {}
     const [open] = await tx.select({ id: clientAskAnswers.id }).from(clientAskAnswers)
@@ -244,7 +247,7 @@ export async function portalOpenAnswer(actor: Actor, askId: string, input: { bod
   })
 }
 
-export interface AskUpload { askId: string, answerId: string, kind: AskKind, projectId: string, clientAccountId: string }
+export interface AskUpload { askId: string, answerId: string, kind: AskKind, projectId: string }
 
 /** Everything that can be checked before reading a file's bytes. */
 export async function portalBeginAskUpload(actor: Actor, answerId: string, declaredBytes: number): Promise<AskUpload> {
@@ -257,7 +260,7 @@ export async function portalBeginAskUpload(actor: Actor, answerId: string, decla
   if (await liveFiles(getDb(), answerId) >= ANSWER_FILES_MAX) fail(409, 'group_full')
   await assertCanUpload(actor, a.clientAccountId, Math.min(declaredBytes, MAX_FILE_BYTES))
   await assertDiskSpace()
-  return { askId: ask.id, answerId, kind: ask.kind, projectId: ask.projectId, clientAccountId: a.clientAccountId }
+  return { askId: ask.id, answerId, kind: ask.kind, projectId: ask.projectId }
 }
 
 export const storeAskFile = (actor: Actor, stream: Readable, filename: string) => storeStream(stream, filename, MAX_FILE_BYTES, { policy: 'client', actor })
@@ -267,12 +270,14 @@ export async function portalAddAskFile(actor: Actor, upload: AskUpload, stored: 
   try {
     if (upload.kind === 'photos' && !PHOTO_TYPES.includes(stored.mimeType)) fail(400, 'file_type_not_allowed')
     const d = await getDb().transaction(async (tx) => {
+      // The file took a while to arrive: everything is asked again.
+      const { clientAccountId } = await lockOpenProject(tx, actor, upload.projectId)
       await lockWaiting(tx, upload.askId)
       if ((await lockAnswer(tx, upload.answerId)).submittedAt) fail(409, 'ask_closed')
       if (await liveFiles(tx, upload.answerId) >= ANSWER_FILES_MAX) fail(409, 'group_full')
       // The day before cleanup counts from the last file.
       await tx.update(clientAskAnswers).set({ updatedAt: new Date() }).where(eq(clientAskAnswers.id, upload.answerId))
-      return recordClientFile(tx, actor, { projectId: upload.projectId, clientAccountId: upload.clientAccountId, askAnswerId: upload.answerId }, stored)
+      return recordClientFile(tx, actor, { projectId: upload.projectId, clientAccountId, askAnswerId: upload.answerId }, stored)
     })
     return { id: d.id, name: stored.originalName, size: stored.sizeBytes, type: stored.mimeType }
   }
@@ -290,24 +295,29 @@ export async function portalUploadAskFile(actor: Actor, answerId: string, event:
   return portalAddAskFile(actor, upload, stored!)
 }
 
-/** Sends what has arrived: from now on the team sees it and the ask is no longer the client's turn. */
-export async function portalSubmitAnswer(actor: Actor, answerId: string, key?: string) {
+/**
+ * Sends what has arrived: from now on the team sees it and the ask is no longer the client's turn. `fileIds`: the files
+ * the person has on screen; if the response holds others, nothing is sent.
+ */
+export async function portalSubmitAnswer(actor: Actor, answerId: string, key?: string, fileIds?: string[]) {
   const a = await grantOf(actor)
   const { ask } = await myAnswer(actor, a, answerId)
-  await requireOpenProject(ask.projectId)
-  const sent = await onceByKey(actor.userId, key, `portal.ask_submit:${answerId}`, async (tx) => {
+  return onceByKey(actor.userId, key, `portal.ask_submit:${answerId}`, async (tx) => {
+    await lockOpenProject(tx, actor, ask.projectId)
     await lockWaiting(tx, ask.id)
     const answer = await lockAnswer(tx, answerId)
-    const count = await liveFiles(tx, answerId)
-    if (takesText(ask.kind) ? !answer.body : !count) fail(409, 'answer_empty')
+    // Sent and still there would have closed the ask: this one was taken back.
+    if (answer.submittedAt) fail(409, 'answer_changed')
+    const held = (await filesOfAnswers(tx, [answerId])).map(f => f.documentId)
+    if (fileIds && !sameItems(fileIds, held)) fail(409, 'answer_changed')
+    if (takesText(ask.kind) ? !answer.body : !held.length) fail(409, 'answer_empty')
     const now = new Date()
     await tx.update(clientAskAnswers).set({ submittedAt: now, updatedAt: now }).where(eq(clientAskAnswers.id, answerId))
-    await audit(tx, actor, 'client_ask.answer', 'client_ask', ask.id, { projectId: ask.projectId, answerId, files: count })
+    await audit(tx, actor, 'client_ask.answer', 'client_ask', ask.id, { projectId: ask.projectId, answerId, files: held.length })
     await emitEvent(tx, actor, 'client_ask.answered', ask.projectId, { askId: ask.id, answerId, kind: ask.kind, title: ask.title })
-    return { id: answerId, sentAt: now }
+    await notifyAskAnswered(tx, ask.id, answerId, actor.userId)
+    return { id: answerId, sentAt: now, files: held.length }
   })
-  await notifyAskAnswered(ask.id, answerId, actor.userId)
-  return sent
 }
 
 /** Deletes a response never sent, with its files. Returns the bytes to remove once that is committed. */
@@ -325,8 +335,8 @@ const archivedBy = (actor: Actor) => ({ archivedAt: new Date(), archivedBy: acto
 export async function portalWithdrawAnswer(actor: Actor, answerId: string) {
   const a = await grantOf(actor)
   const { ask } = await myAnswer(actor, a, answerId)
-  await requireOpenProject(ask.projectId)
   const keys = await getDb().transaction(async (tx) => {
+    await lockOpenProject(tx, actor, ask.projectId)
     const answer = await lockAnswer(tx, answerId)
     if (!answer.submittedAt) return deleteUnsent(tx, answerId)
     if (answer.withdrawnAt) return []
@@ -349,8 +359,9 @@ async function requireUnseen(tx: Tx, answerId: string) {
  * One file taken back, by its uploader (the caller has checked). Before sending it is simply removed; after, only while
  * the team has not looked, and with no file left the whole response counts as taken back.
  */
-export async function withdrawAnswerFile(actor: Actor, answerId: string, documentId: string) {
+export async function withdrawAnswerFile(actor: Actor, projectId: string, answerId: string, documentId: string) {
   const keys = await getDb().transaction(async (tx) => {
+    await lockOpenProject(tx, actor, projectId)
     const answer = await lockAnswer(tx, answerId)
     if (!answer.submittedAt) {
       const gone = await tx.delete(files).where(and(eq(files.ownerType, 'client_document'), eq(files.ownerId, documentId))).returning({ key: files.storageKey })

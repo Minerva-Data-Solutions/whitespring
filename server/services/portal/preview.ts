@@ -23,13 +23,13 @@ export async function previewProjectPortal(actor: Actor, projectId: string, q: {
 
   // Somebody who can come in, or nobody: the preview is read through their eyes and names only them (J2).
   const [viewer] = await portalReaders(db, projectId)
-  const userId = viewer?.id ?? ''
+  const reader = { userId: viewer?.id ?? '', clientAccountId: p.clientId }
   const scope = eq(projects.id, projectId)
-  const home = await homeOf(db, userId, scope, q.view)
-  const asks = await asksOf(db, projectId, userId, q.view)
-  const deliverables = await deliverablesOf(db, projectId, userId, q.view)
-  const conversations = await conversationsOf(db, projectId, userId, { view: q.view, unread: false })
-  const documents = (await documentsOf(userId, { projectId })).map(({ requestId: _, ...d }) => d)
+  const home = await homeOf(db, reader, scope, q.view)
+  const asks = await asksOf(db, projectId, reader, q.view)
+  const deliverables = await deliverablesOf(db, projectId, reader.userId, q.view)
+  const conversations = await conversationsOf(db, projectId, reader, { view: q.view, unread: false })
+  const documents = (await documentsOf(reader, { projectId })).map(({ requestId: _, ...d }) => d)
   // A response being written is the person's own until it is sent.
   const unsent = <T extends { draft: unknown }>(ask: T) => ({ ...ask, draft: null })
 
@@ -37,15 +37,15 @@ export async function previewProjectPortal(actor: Actor, projectId: string, q: {
     const [type, id] = ref.split(':')
     if (!conversations.some(c => c.type === type && c.id === id) && !(type === 'deliverable' && deliverables.some(d => d.id === id))) notFound()
     return type === 'deliverable'
-      ? { type, comments: await commentsOf(db, id!, userId) }
-      : { type: 'client_request' as const, request: await requestOf(db, id!, userId) }
+      ? { type, comments: await commentsOf(db, id!, reader) }
+      : { type: 'client_request' as const, request: await requestOf(db, id!, reader) }
   }
 
   return {
     view: q.view,
     viewer: viewer ? { name: viewer.name } : null,
     home: { ...home, waiting: home.waiting.map(w => w.type === 'ask' ? { ...w, ask: unsent(w.ask) } : w) },
-    project: await projectHome(db, scope, userId, q.view),
+    project: await projectHome(db, scope, reader.userId, q.view),
     news: newsOf(await updatesOf(db, projectId, q.view), deliverables),
     deliverables,
     asks: asks.map(unsent),

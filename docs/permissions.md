@@ -795,6 +795,16 @@ La pestanya Portal de l'equip (v0.48.0): `GET /projects/{id}/portal` diu què li
 
 La previsualització (`GET /projects/{id}/portal/preview?view=live|draft`) fa servir les mateixes projeccions que les rutes del portal, amb els mateixos camps: `live` és el que veu ara una persona del client i no porta mai cap esborrany; `draft` hi aplica els canvis preparats sense escriure res. La llegeix qui veu el projecte, agents inclosos (400 `portal_not_allowed` sense client o fora d'una àrea d'empresa). No marca res com a llegit, no decideix res, no diu si el client ha llegit res i no anomena ningú que no pugui entrar. A la pantalla són les pàgines del client dins d'un marc del mateix origen (`?preview=live|draft`, només per a l'equip; `X-Frame-Options: SAMEORIGIN` només en aquestes adreces), on els clics que actuen queden bloquejats i els fitxers es llegeixen per la ruta de l'equip.
 
+Quan les coses canvien sota el portal (v0.48.0):
+
+- **El client d'un projecte queda fix** des que el portal s'ha obert o hi ha res del client (sol·licituds, fitxers, respostes, comentaris, decisions o publicacions), també en pausa: canviar-lo o treure'l és `409 portal_in_use`, sense excepcions. Per a un altre client es crea un projecte nou.
+- **Cada escriptura del client es torna a comprovar en desar-se** (accés, portal, projecte acabat, compte, darrera versió, sol·licitud oberta), fent torn sobre la fila del projecte amb publicar. Això val també per a un fitxer que ha trigat a pujar.
+- **Allò retirat pel client queda retirat:** l'equip no el pot tornar a ensenyar ni marcar com a revisat (`409 file_withdrawn`). Allò que l'equip ja ha mirat continua mirat encara que s'arxivi.
+- **S'envia el que es veu:** enviar una resposta pot dir quins fitxers hi ha en pantalla (`fileIds`); si no coincideixen, o la resposta ja s'havia enviat i retirat, `409 answer_changed`.
+- **Avisos i correus** de client segueixen l'accés d'ara: qui ja no veu el projecte, o té el portal en pausa, no els veu ni els rep. Els avisos del portal no porten cap clau interna.
+- **Un missatge sense títol** surt de la conversa com «Un dubte», «Un canvi» o «Una incidència» (avisos, correus, push, events i webhooks), mai amb les primeres paraules.
+- Un fitxer rebutjat per la quota no diu quant ocupen els altres.
+
 Decisions sobre versions (v0.6.0): qualsevol usuari client que veu el projecte pot aprovar o demanar canvis de la **darrera versió publicada** d'un lliurable; queda registrat qui i quan, i no és una signatura. Demanar canvis demana un comentari, que va al fil «client». L'equip i els agents veuen l'estat i l'historial, però no poden decidir en nom del client. Els projectes acabats (`completed` o `archived`) es poden consultar però no admeten cap escriptura del client (409 `project_closed`).
 
 Sol·licituds del client (v0.6.0): cada sol·licitud pertany a un projecte; la veuen tots els usuaris client que veuen aquell projecte al portal, i a dins, qui veu el projecte. El client veu el seu fil «client», l'estat i el motiu de tancament; mai el fil intern ni les tasques enllaçades. Respondre al client, canviar l'estat i registrar una sol·licitud en nom del client demanen el permís «Publicació»; el fil intern i les tasques enllaçades, només veure el projecte. Una sol·licitud resolta o descartada no admet respostes del client (409 `request_closed`), i l'equip la pot reobrir.
