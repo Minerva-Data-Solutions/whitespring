@@ -51,11 +51,11 @@ async function reload(id: string) {
 }
 
 /** Publishes one update on its own: a publication of one, told to the client. */
-export async function publishUpdate(actor: Actor, id: string, version: number) {
+export async function publishUpdate(actor: Actor, id: string, version?: number) {
   requirePublisher(actor)
   const current = await visibleUpdate(actor, id)
   if (current.status !== 'draft') fail(409, 'not_draft')
-  await publishOne(actor, current.projectId, { kind: 'update', id, revision: version }, { notice: true, staleCode: 'stale' })
+  await publishOne(actor, current.projectId, { kind: 'update', id, revision: version }, { notice: true, staleCode: version === undefined ? 'not_draft' : 'stale' })
   return reload(id)
 }
 

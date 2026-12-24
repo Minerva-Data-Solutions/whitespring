@@ -757,7 +757,8 @@ export const Project = z.object({
   portalEnabled: z.boolean(), templateId: n(id).meta({ description: "The template it was created from (information only)" }), needsPreparation: z.boolean().meta({ description: 'Won from an offer without preparing it: phases and payments, no tasks yet (POST /projects/{id}/prepare)' }), clientObjective: n(z.string()), clientStatus: n(z.enum(CLIENT_STATUSES)),
   publishedObjective: n(z.string()), publishedStatus: n(z.enum(CLIENT_STATUSES)), publishedAt: n(dt), publishedBy: n(uid), version: z.number().int(), ...stamps,
   portalOpenedAt: n(dt).meta({ description: 'First time the portal was opened; with `portalEnabled` false it is paused' }), portalOpenedBy: n(uid),
-  clientContactId: n(uid).meta({ description: 'Draft contact person (GET /projects/{id}/portal)' }), publishedContactId: n(uid), clientInfoBy: n(uid), clientInfoRevision: z.number().int(),
+  clientContactId: n(uid).meta({ description: 'Draft contact person (GET /projects/{id}/portal)' }), publishedContactId: n(uid), clientInfoBy: n(uid), clientContactBy: n(uid), clientInfoRevision: z.number().int(),
+  publishedInfoPublicationId: n(id).meta({ description: 'The publication that put on the portal the «Com va» the client sees' }), publishedContactPublicationId: n(id).meta({ description: 'The same for the contact person' }),
 }).meta({ id: 'Project' })
 /** Budget seen by the actor: `agreedAmount` only with the finance permission. */
 const BudgetView = n(z.object({ revision: z.number().int(), budgetMinutes: n(z.number().int()), effectiveDate: date, agreedAmount: n(money).optional() }))
@@ -1329,6 +1330,10 @@ export const PortalPublication = z.object({
   version: n(z.object({ deliverableId: id, url: n(z.string()), file: n(VersionFile), approvalRequested: z.boolean(), dueDate: n(z.string()), revision: z.number().int(), withdrawal: n(VersionWithdrawal) })).meta({ description: 'A published version as it is now' }),
   link: n(z.object({ id, url: z.string(), version: z.number().int() })).meta({ description: 'A published link as it is now; its `version` is what PATCH /links/{id} takes' }),
 }).meta({ id: 'PortalPublication' })
+export const PortalHistory = z.object({
+  items: z.array(PortalPublication),
+  nextCursor: n(id).meta({ description: 'Pass it as `cursor` for the older publications; null when there are no more' }),
+}).meta({ id: 'PortalHistory' })
 export const ProjectUpdateListItem = z.object({ id, title: n(z.string()), body: z.string(), bodyHtml: z.string().meta({ description: 'The body as the portal shows it (Markdown rendered and sanitised on the server)' }), status: ContentStatus, version: z.number().int(), authorName: z.string(), createdAt: dt, publishedAt: n(dt), publishedByName: n(z.string()), withdrawnAt: n(dt) }).meta({ id: 'ProjectUpdateListItem' })
 const AskFile = z.object({ name: z.string(), type: z.string(), size: z.number().int() })
 export const ClientAsk = z.object({

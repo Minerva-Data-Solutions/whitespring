@@ -8,6 +8,7 @@ import type { Readable } from 'node:stream'
 import { getDb, type DbOrTx, type Tx } from '../../database'
 import { clientAskAnswers, clientAsks, clientDocuments, files, projects, user, type AskKind } from '../../database/schema'
 import { requireInternal, requirePublisher, type Actor } from '../access/actor'
+import { projectVisible } from '../access/scope'
 import { audit } from '../audit'
 import { emitEvent } from '../automations/events'
 import { assertCanUpload } from '../client-quota'
@@ -119,10 +120,11 @@ export async function updateClientAsk(actor: Actor, id: string, input: Partial<A
   return teamAsk(getDb(), a.projectId, id)
 }
 
-/** The client already sees this ask, so changing it changes what the client sees. */
-export async function isPublishedAsk(id: string) {
+/** The client already sees this ask, so changing it changes what the client sees. A hidden one reads as missing. */
+export async function isPublishedAsk(actor: Actor, id: string) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return false
-  const [a] = await getDb().select({ status: clientAsks.status }).from(clientAsks).where(eq(clientAsks.id, id))
+  const [a] = await getDb().select({ status: clientAsks.status }).from(clientAsks)
+    .innerJoin(projects, and(eq(projects.id, clientAsks.projectId), projectVisible(actor))).where(eq(clientAsks.id, id))
   return a?.status === 'published'
 }
 

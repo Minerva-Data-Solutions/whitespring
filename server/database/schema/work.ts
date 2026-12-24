@@ -114,9 +114,13 @@ export const projects = pgTable('projects', {
   /** Draft contact person and the published one, like «Com va» above. */
   clientContactId: text('client_contact_id').references(() => user.id),
   publishedContactId: text('published_contact_id').references(() => user.id),
-  /** Who last changed those drafts, and a counter so a publication can tell they are still the ones reviewed. */
+  /** Who last changed each of those drafts, and a counter so a publication can tell they are still the ones reviewed. */
   clientInfoBy: text('client_info_by').references(() => user.id),
+  clientContactBy: text('client_contact_by').references(() => user.id),
   clientInfoRevision: integer('client_info_revision').notNull().default(1),
+  /** The publication that put on screen what the client sees of each; null = nothing to take back. */
+  publishedInfoPublicationId: uuid('published_info_publication_id'),
+  publishedContactPublicationId: uuid('published_contact_publication_id'),
   version: integer('version').notNull().default(1),
   ...stamps(),
 }, (t) => [

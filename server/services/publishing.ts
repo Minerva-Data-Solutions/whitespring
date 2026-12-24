@@ -5,6 +5,7 @@ import { getDb } from '../database'
 import { milestones, projects, workAreas } from '../database/schema'
 import type { CLIENT_STATUSES } from '../database/schema/work'
 import { requireInternal, requirePublisher, type Actor } from './access/actor'
+import { projectVisible } from './access/scope'
 import { audit } from './audit'
 import { fail, notFound } from './errors'
 import { requireVisibleProject } from './projects'
@@ -38,10 +39,15 @@ export async function setProjectPortal(actor: Actor, projectId: string, input: P
     if (input.contactId) await requireContact(tx, projectId, input.contactId)
     const { version, enabled, contactId, ...texts } = input
     const next = { ...texts, ...(contactId === undefined ? {} : { clientContactId: contactId }) }
-    const redrafted = Object.entries(next).some(([key, value]) => value !== p[key as keyof typeof next])
+    const changed = (key: keyof typeof next) => next[key] !== undefined && next[key] !== p[key]
+    const reworded = changed('clientObjective') || changed('clientStatus')
+    const reassigned = changed('clientContactId')
     const [row] = await tx.update(projects).set({
       ...next,
-      ...(redrafted ? { clientInfoBy: actor.userId, clientInfoRevision: sql`${projects.clientInfoRevision} + 1` } : {}),
+      // «Com va» and the contact are two drafts: each remembers who last changed it.
+      ...(reworded ? { clientInfoBy: actor.userId } : {}),
+      ...(reassigned ? { clientContactBy: actor.userId } : {}),
+      ...(reworded || reassigned ? { clientInfoRevision: sql`${projects.clientInfoRevision} + 1` } : {}),
       ...(enabled === undefined ? {} : { portalEnabled: enabled }),
       ...(enabled && !p.portalOpenedAt ? { portalOpenedAt: new Date(), portalOpenedBy: actor.userId } : {}),
       version: sql`${projects.version} + 1`, updatedAt: new Date(),
@@ -55,18 +61,18 @@ export async function setProjectPortal(actor: Actor, projectId: string, input: P
 }
 
 /** Publishes «Com va» alone, without telling anyone. */
-export async function publishProjectInfo(actor: Actor, projectId: string, version: number) {
+export async function publishProjectInfo(actor: Actor, projectId: string, version?: number) {
   await publishOne(actor, projectId, { kind: 'info', id: projectId }, {
     notice: false, staleCode: 'stale',
-    async prepare({ project }) { if (project.version !== version) fail(409, 'stale') },
+    async prepare({ project }) { if (version !== undefined && project.version !== version) fail(409, 'stale') },
   })
   const [row] = await getDb().select({ version: projects.version, publishedAt: projects.publishedAt }).from(projects).where(eq(projects.id, projectId))
   return row!
 }
 
-/** Shows or hides a milestone at once, without telling anyone. */
-export async function setMilestoneSharing(actor: Actor, projectId: string, milestoneId: string, shared: boolean) {
-  await publishOne(actor, projectId, { kind: 'milestone', id: milestoneId }, {
+/** Shows or hides a milestone at once, without telling anyone. `revision`: the milestone as it was looked at. */
+export async function setMilestoneSharing(actor: Actor, projectId: string, milestoneId: string, shared: boolean, revision?: number) {
+  await publishOne(actor, projectId, { kind: 'milestone', id: milestoneId, revision }, {
     notice: false, staleCode: 'stale',
     async prepare({ tx }) {
       const [m] = await tx.update(milestones).set({ shareDraft: shared }).where(and(eq(milestones.id, milestoneId), eq(milestones.projectId, projectId))).returning({ id: milestones.id })
@@ -92,16 +98,17 @@ export async function setMilestoneShareDraft(actor: Actor, projectId: string, mi
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-/** The project is open in the client portal (its name is then visible to the client). */
-export async function portalOpen(projectId: string) {
+/** The project is open in the client portal (its name is then visible to the client). Hidden ones read as missing. */
+export async function portalOpen(actor: Actor, projectId: string) {
   if (!UUID_RE.test(projectId)) return false
-  const [p] = await getDb().select({ open: projects.portalEnabled }).from(projects).where(eq(projects.id, projectId))
+  const [p] = await getDb().select({ open: projects.portalEnabled }).from(projects).where(and(eq(projects.id, projectId), projectVisible(actor)))
   return !!p?.open
 }
 
 /** The milestone is shared with the client (shown in the portal). */
-export async function milestoneShared(milestoneId: string) {
+export async function milestoneShared(actor: Actor, milestoneId: string) {
   if (!UUID_RE.test(milestoneId)) return false
-  const [m] = await getDb().select({ shared: milestones.sharedWithClient }).from(milestones).where(eq(milestones.id, milestoneId))
+  const [m] = await getDb().select({ shared: milestones.sharedWithClient }).from(milestones)
+    .innerJoin(projects, and(eq(projects.id, milestones.projectId), projectVisible(actor))).where(eq(milestones.id, milestoneId))
   return !!m?.shared
 }

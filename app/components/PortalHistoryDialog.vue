@@ -1,14 +1,39 @@
 <script setup lang="ts">
 // «Què s'ha publicat»: what went out, who did it and what the client sees now; publishers take one thing back.
 // Versions also say what they are, and go on from here (client-portal OR-2).
-import { PORTAL_KIND_ICONS, listNames, withdrawalText, type PortalEntry, type ProjectPortalView, type TeamDeliverable } from '~/utils/portal-team'
+import { PORTAL_KIND_ICONS, listNames, withdrawalText, type PortalEntry, type PortalHistory, type ProjectPortalView, type TeamDeliverable } from '~/utils/portal-team'
 
-const props = defineProps<{ projectId: string, portal: ProjectPortalView, entries: PortalEntry[], files: TeamDeliverable[], canPublish: boolean }>()
+const props = defineProps<{ projectId: string, portal: ProjectPortalView, history: PortalHistory, files: TeamDeliverable[], canPublish: boolean }>()
 const emit = defineEmits<{ close: [], changed: [], next: [deliverableId: string], copy: [versionId: string], link: [entry: PortalEntry] }>()
 const { t } = useI18n()
 const { day } = useFormat()
 const toasts = useToasts()
 const { confirm } = useConfirm()
+
+const older = ref<PortalHistory[]>([])
+const entries = computed(() => [props.history, ...older.value].flatMap(page => page.items))
+const cursor = computed(() => (older.value.at(-1) ?? props.history).nextCursor)
+const readPage = (from: string) => $fetch<PortalHistory>(`/api/v1/projects/${props.projectId}/portal/publications` as string, { query: { cursor: from } })
+const reading = ref(false)
+async function more() {
+  reading.value = true
+  try { older.value.push(await readPage(cursor.value!)) }
+  catch (err) { toasts.error(err) }
+  reading.value = false
+}
+// After a change the older pages on screen are read again: what the client sees of them may have moved.
+watch(() => props.history, async (history) => {
+  const pages: PortalHistory[] = []
+  let from = history.nextCursor
+  try {
+    while (from && pages.length < older.value.length) {
+      pages.push(await readPage(from))
+      from = pages.at(-1)!.nextCursor
+    }
+  }
+  catch (err) { toasts.error(err) }
+  older.value = pages
+})
 
 const readers = computed(() => props.portal.readers.map(r => r.name))
 const name = (e: PortalEntry) => (e.kind === 'info' ? (e.text ? `«${e.text}»` : t('portalTeam.noSentence'))
@@ -25,7 +50,7 @@ async function withdraw(e: PortalEntry) {
   const ok = await confirm({ title: t('portalTeam.withdrawTitle', { title: name(e) }), text: withdrawText(e), confirmLabel: t('portalTeam.withdraw'), danger: true })
   if (!ok) return
   try {
-    await $fetch<unknown>(`/api/v1/projects/${props.projectId}/portal/withdraw` as string, { method: 'POST', body: { kind: e.kind, itemId: e.id } })
+    await $fetch<unknown>(`/api/v1/projects/${props.projectId}/portal/withdraw` as string, { method: 'POST', body: { kind: e.kind, itemId: e.id, publicationId: e.publicationId } })
   }
   catch (err) { toasts.error(err) }
   emit('changed')
@@ -85,5 +110,6 @@ async function saveDate(e: PortalEntry) {
         <button v-if="canPublish && e.state === 'published'" type="button" class="btn btn-ghost btn-xs pointer-coarse:h-11" @click="withdraw(e)">{{ t('portalTeam.withdraw') }}<span class="sr-only">: {{ name(e) }}</span></button>
       </li>
     </ul>
+    <button v-if="cursor" type="button" class="btn btn-sm self-center pointer-coarse:h-11" :disabled="reading" @click="more">{{ t('portalTeam.historyMore') }}</button>
   </PortalDialog>
 </template>

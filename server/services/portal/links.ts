@@ -9,7 +9,7 @@ import { audit } from '../audit'
 import { fail, notFound } from '../errors'
 import { onceByKey } from '../idempotency'
 import { requireVisibleProject } from '../projects'
-import { withdrawPortalItem } from './publications'
+import { lockProject, withdrawPortalItem } from './publications'
 
 export interface LinkInput { title: string, url: string }
 
@@ -34,7 +34,7 @@ export async function createProjectLink(actor: Actor, projectId: string, input: 
 /** A link of a project the actor works on; a hidden one is the same 404 as one that does not exist. */
 async function visibleLink(db: DbOrTx, actor: Actor, id: string) {
   requireInternal(actor)
-  const [l] = await db.select().from(projectLinks).where(eq(projectLinks.id, id)).for('update')
+  const [l] = await db.select().from(projectLinks).where(eq(projectLinks.id, id))
   if (!l) notFound()
   await requireVisibleProject(actor, l!.projectId, db).catch(() => notFound())
   return l!
@@ -43,14 +43,18 @@ async function visibleLink(db: DbOrTx, actor: Actor, id: string) {
 /** Changes a draft. On a published link, changes (or prepares) the one that will replace it. */
 export async function updateProjectLink(actor: Actor, id: string, { version, ...patch }: Partial<LinkInput> & { version: number }) {
   return getDb().transaction(async (tx) => {
+    // Publishing and discarding take turns on the project: so does changing what they act on.
+    await lockProject(tx, actor, (await visibleLink(tx, actor, id)).projectId)
     const l = await visibleLink(tx, actor, id)
     if (l.status === 'withdrawn') fail(409, 'not_published')
     if (l.version !== version) fail(409, 'stale')
     const changes = { ...patch, ...(patch.url === undefined ? {} : { url: address(patch.url) }) }
     const next = { version: sql`${projectLinks.version} + 1`, updatedAt: new Date() }
     let target = l
+    // A link and its replacement are one thing to whoever edits them: both move the published one's version.
+    const publishedId = l.status === 'published' ? id : l.replacesId
+    if (publishedId) await tx.update(projectLinks).set(next).where(eq(projectLinks.id, publishedId))
     if (l.status === 'published') {
-      await tx.update(projectLinks).set(next).where(eq(projectLinks.id, id))
       const [draft] = await tx.select().from(projectLinks).where(and(eq(projectLinks.replacesId, id), eq(projectLinks.status, 'draft')))
       if (!draft) return view(await insertLink(tx, actor, l.projectId, { title: l.title, url: l.url, ...changes, replacesId: id, position: l.position }))
       target = draft

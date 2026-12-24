@@ -2,7 +2,7 @@
 // The project's «Portal» tab (v0.48.0, client-portal): who can look in, what is ours to do and what we wait for, adding
 // to it and publishing, beside the portal as the client sees it. Writing needs only seeing the project; publishing and
 // opening, the permission.
-import { listNames, PORTAL_KIND_ICONS, type DoneItem, type LinkDraft, type PortalDraft, type PortalEntry, type PortalKind, type ProjectPortalView, type TeamDeliverable, type TeamTurn, type ThreadType, type WaitingTurn } from '~/utils/portal-team'
+import { listNames, PORTAL_KIND_ICONS, type DoneItem, type LinkDraft, type PortalDraft, type PortalEntry, type PortalHistory, type PortalKind, type ProjectPortalView, type TeamDeliverable, type TeamTurn, type ThreadType, type WaitingTurn } from '~/utils/portal-team'
 import type { PreviewMark, PreviewView } from '~/utils/portal-preview'
 import type { TeamAsk } from '~/utils/portal-asks'
 import { draftKey } from '#shared/utils/portal-drafts'
@@ -20,7 +20,7 @@ const [
   { data: assistant },
 ] = await Promise.all([
   useRead<ProjectPortalView>(() => `/api/v1/projects/${props.projectId}/portal`),
-  useRead<PortalEntry[]>(() => `/api/v1/projects/${props.projectId}/portal/publications`, { default: () => [] }),
+  useRead<PortalHistory>(() => `/api/v1/projects/${props.projectId}/portal/publications`, { default: () => ({ items: [], nextCursor: null }) }),
   useRead<TeamDeliverable[]>(() => `/api/v1/projects/${props.projectId}/deliverables`, { default: () => [] }),
   useRead<TeamAsk[]>(() => `/api/v1/projects/${props.projectId}/asks`, { default: () => [] }),
   useRead('/api/v1/assistant'),
@@ -115,7 +115,7 @@ async function copy(versionId: string, fromReview = false) {
 async function discardDraft(d: PortalDraft) {
   open.value = null
   if (await confirm({ title: t('portalTeam.discardTitle'), text: t(`portalTeam.discardText.${d.kind}`), confirmLabel: t('portalTeam.discard'), danger: true })) {
-    try { await $fetch<unknown>(`/api/v1/projects/${props.projectId}/portal/drafts/${d.kind}/${d.id}` as string, { method: 'DELETE' }) }
+    try { await $fetch<unknown>(`/api/v1/projects/${props.projectId}/portal/drafts/${d.kind}/${d.id}` as string, { method: 'DELETE', query: { revision: d.revision } }) }
     catch (e) { toasts.error(e) }
     await reload()
   }
@@ -273,7 +273,7 @@ const halfButton = 'btn btn-sm join-item flex-1 pointer-coarse:h-11'
   <!-- Dialogs that a project without a portal needs too: what it already has stays reachable. -->
   <template v-if="portal">
     <PortalHistoryDialog
-      v-if="open?.dialog === 'history'" :project-id="projectId" :portal="portal" :entries="history" :files="files" :can-publish="canPublish"
+      v-if="open?.dialog === 'history'" :project-id="projectId" :portal="portal" :history="history" :files="files" :can-publish="canPublish"
       @close="close" @changed="reload" @next="deliverableId => open = { dialog: 'version', deliverableId }" @copy="id => copy(id)" @link="editPublishedLink"
     />
     <PortalReplyDialog

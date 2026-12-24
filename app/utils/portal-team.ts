@@ -60,6 +60,9 @@ export interface PortalEntry {
   version: Pick<TeamVersion, 'url' | 'file' | 'approvalRequested' | 'dueDate' | 'revision' | 'withdrawal'> & { deliverableId: string } | null
 }
 
+/** Publications come a page at a time; `nextCursor` reads the older ones. */
+export interface PortalHistory { items: PortalEntry[], nextCursor: string | null }
+
 export const PORTAL_KIND_ICONS: Record<PortalKind, IconName> = { info: 'chat', update: 'bell', version: 'upload', milestone: 'check', contact: 'user', ask: 'inbox', link: 'link' }
 
 /** Drafts with a form of their own; the rest are changed where they live. */

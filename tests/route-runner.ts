@@ -16,6 +16,11 @@ import { createProject, getProject, listProjects, updateProject } from '../serve
 import { createProposal, getProposal } from '../server/services/proposals'
 import { addDirectCost } from '../server/services/rates'
 import { search } from '../server/services/search'
+import { publishVersion, updateVersion } from '../server/services/deliverables'
+import { publishPortal } from '../server/services/portal/publications'
+import { reviewAskAnswer } from '../server/services/portal/asks'
+import { publishProjectInfo, setMilestoneSharing } from '../server/services/publishing'
+import { editUpdate, publishUpdate } from '../server/services/updates'
 import { createTask, listTasks, updateTask } from '../server/services/tasks'
 import { deleteBlock } from '../server/services/planning'
 import type { Executor } from '../server/services/proposals'
@@ -50,6 +55,15 @@ import { listBankAccounts } from '../server/services/accounting/config'
 type Svc = (a: Actor, params: any, query: any, body: any, key?: string) => Promise<unknown>
 const SERVICES: Partial<Record<keyof typeof routes, Svc>> = {
   search: (a, _p, q) => search(a, q.q),
+  // What reaches the client (client-portal): proposals run these as the approver.
+  updateVersion: (a, p, _q, b) => updateVersion(a, p.id, b),
+  publishVersion: (a, p, q) => publishVersion(a, p.id, q?.revision),
+  editUpdate: (a, p, _q, b) => editUpdate(a, p.id, b),
+  publishUpdate: (a, p, _q, b) => publishUpdate(a, p.id, b.version),
+  publishProjectInfo: (a, p, _q, b) => publishProjectInfo(a, p.id, b.version),
+  setMilestoneSharing: (a, p, _q, b) => setMilestoneSharing(a, p.id, p.mid, b.shared, b.revision),
+  publishPortal: (a, p, _q, b, k) => publishPortal(a, p.id, b.items, k),
+  reviewAskAnswer: (a, p) => reviewAskAnswer(a, p.id),
   listClients: (a, _p, q) => listClients(a, q),
   createClient: (a, _p, _q, b) => saveClient(a, b),
   getClient: (a, p) => getClient(a, p.id),
@@ -195,8 +209,9 @@ export const serviceExecutor: Executor = async (op, _c, { actor, idempotencyKey 
     // As the route would: params and body through the contract's schemas (dates become Date, defaults apply).
     const c = routes[op.operation as keyof typeof routes] as Contract
     const params = c.params ? c.params.parse(op.params ?? {}) : op.params
+    const query = c.query ? c.query.parse(op.query ?? {}) : op.query
     const body = c.body ? c.body.parse(op.body ?? {}) : op.body
-    return { ok: true, response: JSON.parse(JSON.stringify(await svc(actor, params, op.query, body, idempotencyKey) ?? null)) }
+    return { ok: true, response: JSON.parse(JSON.stringify(await svc(actor, params, query, body, idempotencyKey) ?? null)) }
   }
   catch (err) {
     const e = err as { statusCode?: number, data?: { code?: string }, issues?: unknown }

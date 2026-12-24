@@ -185,11 +185,11 @@ describe('OR-1 publishing together', () => {
     const d = await createDeliverable(admin, web.id, { title: 'Logo' })
     const v = await addVersion(admin, d.id, { file: textFile('logo.txt') })
     await publishPortal(admin, web.id, await refs(admin, web.id))
-    const states = async () => (await listPortalPublications(admin, web.id)).map(e => [e.kind, e.text ?? e.title, e.state])
+    const states = async () => (await listPortalPublications(admin, web.id)).items.map(e => [e.kind, e.text ?? e.title, e.state])
     expect(await states()).toEqual(expect.arrayContaining([['info', 'Frase U', 'replaced'], ['info', 'Frase Dos', 'published'], ['update', 'text', 'published'], ['version', 'Logo', 'published']]))
     const sent = (await mails()).length
 
-    for (const e of (await listPortalPublications(admin, web.id)).filter(e => e.state === 'published')) await withdrawPortalItem(admin, web.id, e)
+    for (const e of (await listPortalPublications(admin, web.id)).items.filter(e => e.state === 'published')) await withdrawPortalItem(admin, web.id, e)
 
     expect((await portalProject(carla, web.id)).objective).toBe('Frase U')
     expect(await portalUpdates(carla, web.id)).toEqual([])
@@ -215,7 +215,7 @@ describe('OR-1 publishing together', () => {
     expect(await listUpdates(admin, web.id)).toEqual([])
     expect((await getProject(admin, web.id)).portal.clientObjective).toBeNull()
     expect(await getDb().select().from(auditEvents).where(eq(auditEvents.action, 'portal.draft_discard'))).toHaveLength(4)
-    await expectFail(discardPortalDraft(ana, web.id, { kind: 'update', id: m.id }), 404, 'not_found')
+    await expectFail(discardPortalDraft(ana, web.id, { kind: 'update', id: m.id, revision: 1 }), 404, 'not_found')
   })
 
   it('B27 nothing that is only prepared reaches the portal', async () => {
