@@ -21,6 +21,7 @@ import { grantOf, isClosed, requireOpenProject, visibleProjectOr404, type Grant 
 import { recordClientFile } from './client-files'
 import { withdrawPortalItem } from './publications'
 import { answerLooked, isSent } from './sent'
+import type { View } from './view'
 
 export const ANSWER_FILES_MAX = 30
 export const UNSENT_ANSWER_HOURS = 24
@@ -156,10 +157,16 @@ export async function portalAsks(actor: Actor, projectId: string) {
   const a = await grantOf(actor)
   await visibleProjectOr404(a, projectId)
   const db = getDb()
+  return asksOf(db, projectId, actor.userId, 'live')
+}
+
+/** The asks of a project already authorised, as one person of the client reads them. */
+export async function asksOf(db: DbOrTx, projectId: string, userId: string, view: View) {
   const [project] = await db.select({ closed: isClosed }).from(projects).where(eq(projects.id, projectId))
-  const asks = await db.select().from(clientAsks).where(and(eq(clientAsks.projectId, projectId), eq(clientAsks.status, 'published')))
-    .orderBy(sql`${clientAsks.dueDate} asc nulls last`, asc(clientAsks.publishedAt), asc(clientAsks.id))
-  return clientAskViews(db, actor.userId, asks, project!.closed)
+  const asks = await db.select().from(clientAsks)
+    .where(and(eq(clientAsks.projectId, projectId), inArray(clientAsks.status, view === 'live' ? ['published'] : ['published', 'draft'])))
+    .orderBy(sql`${clientAsks.dueDate} asc nulls last`, sql`${clientAsks.publishedAt} asc nulls last`, asc(clientAsks.id))
+  return clientAskViews(db, userId, asks, project!.closed)
 }
 
 /** What a client user sees of published asks, in the order given. `closed`: their project is finished. */
@@ -177,7 +184,8 @@ export async function clientAskViews(db: DbOrTx, userId: string, asks: (typeof c
     const open = sent ? undefined : answers.find(x => x.answer.askId === ask.id && !x.answer.submittedAt)
     const mine = sent?.answer.createdBy === userId
     return {
-      id: ask.id, kind: ask.kind, title: ask.title, detail: ask.detail, dueDate: ask.dueDate, publishedAt: ask.publishedAt!,
+      // Only the preview reads a draft: it dates from the publication that has not happened yet.
+      id: ask.id, kind: ask.kind, title: ask.title, detail: ask.detail, dueDate: ask.dueDate, publishedAt: ask.publishedAt ?? new Date(),
       state: !sent ? 'waiting' as const : sent.looked ? 'reviewed' as const : 'sent' as const,
       canAnswer: !sent && !closed,
       draft: open ? { id: open.answer.id, body: open.answer.body, files: filesOf(open.answer.id) } : null,

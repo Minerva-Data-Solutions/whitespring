@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { TaskChange, TaskRef } from '~/composables/useTaskKeys'
+import { projectTab, type ProjectTab } from '#shared/utils/project-tabs'
 const { t } = useI18n()
 const route = useRoute()
 const toasts = useToasts()
@@ -60,38 +61,33 @@ useHead({ title: () => project.value?.name ?? t('projects.title') })
 // Automations (v0.9.0) and health acknowledgements (v0.30.0): the project's owner or an admin, people only (the server checks it again).
 const canAutomate = computed(() => me.value?.kind === 'person' && (me.value?.role === 'admin' || project.value?.ownerId === me.value?.id))
 
-// ---- navigation: six sections, three of them with views inside (ui-review projectes ronda 1). The address names the
+// ---- navigation: up to six sections, two of them with views inside (ui-review projectes ronda 1). The address names the
 // view (`?tab=<view>`), so it can be linked to and «back»/«forward» return to it; without one, the view used last.
-type Leaf = 'tasks' | 'board' | 'milestones' | 'chain' | 'updates' | 'deliverables' | 'requests' | 'clientDocs' | 'portalCard' | 'portal' | 'tracking' | 'automations' | 'settings'
-type Group = 'work' | 'milestones' | 'client' | 'portal' | 'tracking' | 'automations' | 'settings'
-const groups = computed<{ key: Group, leaves: Leaf[] }[]>(() => [
+type Group = 'work' | 'milestones' | 'portal' | 'tracking' | 'automations' | 'settings'
+const groups = computed<{ key: Group, leaves: ProjectTab[] }[]>(() => [
   { key: 'work', leaves: ['tasks', 'board'] },
   // v0.37.0: a project from a service also has its chain (dependencies, «per programar», payments).
   { key: 'milestones', leaves: ['milestones', ...(project.value?.templateId ? ['chain' as const] : [])] },
-  { key: 'client', leaves: ['updates', 'deliverables', ...(project.value?.client ? ['requests' as const, 'clientDocs' as const] : []), ...(me.value?.canPublish ? ['portalCard' as const] : [])] },
   { key: 'portal', leaves: ['portal'] },
   { key: 'tracking', leaves: ['tracking'] },
   ...(canAutomate.value ? [{ key: 'automations' as const, leaves: ['automations' as const] }] : []),
   { key: 'settings', leaves: ['settings'] },
 ])
 const leaves = computed(() => groups.value.flatMap(g => g.leaves))
-/** Older addresses still land somewhere sensible (visual-redesign: «Resum», «Economia» and «Pressupost» are «Seguiment» now). */
-const ALIASES: Record<string, Leaf> = { details: 'settings', edit: 'settings', list: 'tasks', hours: 'tracking', summary: 'tracking', economics: 'tracking', finance: 'tracking', contract: 'tracking', budget: 'tracking' }
 const router = useRouter()
 const remembered = usePersistedRef<string>('project.tab', 'tasks')
 const lastInGroup = usePersistedRef<Record<string, string>>('project.groupTab', {})
-const named = computed<Leaf | null>(() => {
-  const q = route.query.tab
-  const k = typeof q === 'string' ? (ALIASES[q] ?? q) : null
-  return k && (leaves.value as string[]).includes(k) ? k as Leaf : null
+const named = computed<ProjectTab | null>(() => {
+  const k = typeof route.query.tab === 'string' ? projectTab(route.query.tab) : null
+  return k && leaves.value.includes(k) ? k : null
 })
 // `tab` is the confirmed view: what is rendered, and it only changes once the router accepted the navigation (so a
 // declined «Vols descartar els canvis?» keeps the same component instance, its text, selections and chosen file).
 // `navTab` is what the tabs show as selected: while a change travels through the router it is already the chosen one,
 // so focus and selection move together with the keyboard; a refused change goes back to the confirmed view.
-const pending = ref<Leaf | null>(null)
-const tab = computed<Leaf>(() => named.value ?? ((leaves.value as string[]).includes(remembered.value) ? remembered.value as Leaf : 'tasks'))
-const navTab = computed<Leaf>(() => pending.value ?? tab.value)
+const pending = ref<ProjectTab | null>(null)
+const tab = computed<ProjectTab>(() => named.value ?? ((leaves.value as string[]).includes(remembered.value) ? remembered.value as ProjectTab : 'tasks'))
+const navTab = computed<ProjectTab>(() => pending.value ?? tab.value)
 const group = computed(() => groups.value.find(g => g.leaves.includes(tab.value))!)
 const navGroup = computed(() => groups.value.find(g => g.leaves.includes(navTab.value))!)
 const settle = () => {
@@ -101,7 +97,7 @@ const settle = () => {
 onMounted(() => nextTick(settle))
 watch(named, () => { if (import.meta.client) settle() })
 watch(tab, (v) => { lastInGroup.value = { ...lastInGroup.value, [group.value.key]: v } })
-function go(leaf: Leaf) {
+function go(leaf: ProjectTab) {
   if (leaf === navTab.value) return
   pending.value = leaf
   void router.push({ query: { ...route.query, tab: leaf, sessions: undefined } }).then((failure) => {
@@ -118,13 +114,13 @@ function go(leaf: Leaf) {
 }
 const goGroup = (key: Group) => {
   const g = groups.value.find(x => x.key === key)!
-  const last = lastInGroup.value[key] as Leaf | undefined
+  const last = lastInGroup.value[key] as ProjectTab | undefined
   go(last && g.leaves.includes(last) ? last : g.leaves[0]!)
 }
 const groupKeys = computed(() => groups.value.map(g => g.key))
 /** The phone's section select (v-model, so the server-rendered page already shows the right option). */
-const tabModel = computed({ get: () => navTab.value, set: (v: Leaf) => go(v) })
-const leafLabel = (k: Leaf) => t(`projectView.leaves.${k}`)
+const tabModel = computed({ get: () => navTab.value, set: (v: ProjectTab) => go(v) })
+const leafLabel = (k: ProjectTab) => t(`projectView.leaves.${k}`)
 const groupLabel = (k: Group) => t(`projectView.groups.${k}`)
 // The selected tab is always in view, also when the row scrolls sideways.
 function reveal() {
@@ -520,12 +516,10 @@ const financeLinks = computed(() => ({
         <ProjectMilestones v-else-if="tab === 'milestones'" :project-id="id" :milestones="project.milestones" :can-publish="!!me?.canPublish" @changed="refresh()" />
         <ProjectChain v-else-if="tab === 'chain'" :project-id="id" @changed="reloadAll" />
 
-        <ProjectUpdates v-else-if="tab === 'updates'" :project-id="id" :can-publish="!!me?.canPublish" :portal-enabled="project.portalEnabled" />
-        <ProjectDeliverables v-else-if="tab === 'deliverables'" :project-id="id" :can-publish="!!me?.canPublish" :portal-enabled="project.portalEnabled" />
-        <RequestList v-else-if="tab === 'requests'" :project-id="id" :can-publish="!!me?.canPublish" />
-        <ClientDocuments v-else-if="tab === 'clientDocs'" :project-id="id" :tasks="(tasks ?? []).filter(x => x.status !== 'done' && x.status !== 'cancelled').map(x => ({ id: x.id, title: x.title }))" />
-        <ProjectPortalCard v-else-if="tab === 'portalCard'" :project-id="id" :version="project.version" :portal="project.portal" :eligible="!!project.client && project.area.kind === 'business'" @changed="reloadAll" />
-        <ProjectPortal v-else-if="tab === 'portal'" :project-id="id" :can-publish="!!me?.canPublish" @changed="reloadAll" />
+        <ProjectPortal
+          v-else-if="tab === 'portal'" :project-id="id" :can-publish="!!me?.canPublish" :client-id="project.client?.id"
+          :tasks="(tasks ?? []).filter(x => x.status !== 'done' && x.status !== 'cancelled').map(x => ({ id: x.id, title: x.title }))" @changed="reloadAll"
+        />
 
         <template v-else-if="tab === 'tracking'">
           <ProjectOrigin v-if="project.templateId" :key="`origin-${project.version}`" class="mb-4 sm:mb-5" :project-id="id" />

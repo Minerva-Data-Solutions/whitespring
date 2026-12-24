@@ -7,7 +7,8 @@ const emit = defineEmits<{ changed: [], again: [follows: { id: string, title: st
 const { t } = useI18n()
 const toasts = useToasts()
 const message = useErrorMessage()
-const { data: r, error, refresh } = await useRead(() => `/api/v1/portal/requests/${props.requestId}`)
+const fileUrl = usePortalFile()
+const { data: r, error, refresh } = await usePortalRead(() => `/api/v1/portal/requests/${props.requestId}`)
 
 const messages = computed<PortalMessage[]>(() => (r.value
   ? [{ id: r.value.id, authorName: r.value.createdByName, fromTeam: r.value.fromTeam, mine: r.value.mine, bodyHtml: r.value.bodyHtml, createdAt: r.value.createdAt }, ...r.value.comments]
@@ -51,7 +52,7 @@ useUnsavedForm(() => !!text.value.trim() || files.value.length > 0)
           <h3 class="text-sm font-bold">{{ t('portalDocs.attachments') }}</h3>
           <ul>
             <li v-for="a in r.attachments" :key="a.id" class="flex flex-wrap items-center gap-x-1 text-sm">
-              <a :href="`/api/v1/portal/client-documents/${a.id}/file`" class="link inline-flex items-center gap-2 min-h-11 break-all"><AppIcon name="clip" :size="16" class="shrink-0" />{{ a.name }}</a>
+              <a :href="fileUrl('client-documents', a.id)" class="link inline-flex items-center gap-2 min-h-11 break-all"><AppIcon name="clip" :size="16" class="shrink-0" />{{ a.name }}</a>
               <span class="text-meta muted">· {{ a.mine ? t('portal.chat.you') : a.uploadedByName }}</span>
             </li>
           </ul>

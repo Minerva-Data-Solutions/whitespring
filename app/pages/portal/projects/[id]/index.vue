@@ -8,10 +8,10 @@ const { t } = useI18n()
 const { day } = useFormat()
 const pid = String(useRoute().params.id)
 const [{ data: p, error, refresh }, { data: home, refresh: refreshHome, error: homeError }, { data: news, refresh: refreshNews, error: newsError }, { data: files, refresh: refreshFiles }] = await Promise.all([
-  useRead<ProjectHome>(`/api/v1/portal/projects/${pid}`),
-  useRead<PortalHome>('/api/v1/portal/home'),
-  useRead<NewsItem[]>(`/api/v1/portal/projects/${pid}/news`, { default: () => [] }),
-  useRead(`/api/v1/portal/projects/${pid}/deliverables`, { default: () => [] }),
+  usePortalRead<ProjectHome>(`/api/v1/portal/projects/${pid}`),
+  usePortalRead<PortalHome>('/api/v1/portal/home'),
+  usePortalRead<NewsItem[]>(`/api/v1/portal/projects/${pid}/news`, { default: () => [] }),
+  usePortalRead(`/api/v1/portal/projects/${pid}/deliverables`, { default: () => [] }),
 ])
 const waiting = computed(() => home.value?.waiting.filter(w => w.projectId === pid) ?? [])
 const preparing = computed(() => home.value?.projects.find(x => x.id === pid)?.preparing[0])
@@ -63,12 +63,14 @@ useHead({ title: () => p.value?.name ?? t('portal.title') })
           <PortalCalm v-if="!waiting.length" :preparing="preparing" />
         </template>
 
-        <section v-if="p.objective || p.milestones.length" class="card bg-base-100 flex flex-col gap-6 px-4 py-4 sm:px-6 sm:py-5" :aria-label="t('portal.path.title')">
-          <div v-if="p.objective" class="flex items-start gap-3">
+        <section v-if="p.objective || p.milestones.length" class="card bg-base-100 relative flex flex-col gap-6 px-4 py-4 sm:px-6 sm:py-5" :aria-label="t('portal.path.title')">
+          <PortalMark kind="info" section="change" :name="t('portal.path.title')" />
+          <div v-if="p.objective" class="team-host flex items-start gap-3">
             <AvatarDot v-if="p.contact" :name="p.contact.name" size="md" />
             <div class="min-w-0 [overflow-wrap:anywhere]">
               <p class="whitespace-pre-line text-[1.0625rem] leading-relaxed">{{ p.objective }}</p>
               <p v-if="p.publishedAt" class="text-meta muted">{{ day(p.publishedAt) }}</p>
+              <PortalMark kind="info" :name="t('portal.path.title')" />
             </div>
           </div>
           <PortalPath v-if="p.milestones.length" :steps="p.milestones" :current-id="p.currentMilestoneId" />
@@ -78,22 +80,26 @@ useHead({ title: () => p.value?.name ?? t('portal.title') })
           <LoadError v-if="newsError" compact @retry="refreshNews()" />
           <PortalNews v-else-if="news.length" :project-id="pid" :items="news" />
           <div class="grid gap-4.5 sm:gap-6 items-start min-w-0" :class="news.length || newsError ? '' : 'sm:grid-cols-2'">
-            <section class="card bg-base-100 flex flex-col gap-3.5 px-4 py-4 sm:px-6 sm:py-5" :aria-label="t('portal.contact.label')">
+            <section class="card bg-base-100 team-host relative flex flex-col gap-3.5 px-4 py-4 sm:px-6 sm:py-5" :aria-label="t('portal.contact.label')">
+              <PortalMark kind="contact" section="change" :name="t('portal.contact.label')" />
+              <PortalMark kind="contact" :name="t('portal.contact.label')" />
               <div v-if="p.contact" class="flex items-center gap-3">
                 <AvatarDot :name="p.contact.name" size="lg" />
                 <p class="min-w-0 [overflow-wrap:anywhere]"><b class="block">{{ p.contact.name }}</b><span class="text-meta muted">{{ t('portal.contact.leads') }}</span></p>
               </div>
               <NuxtLink :to="`/portal/projects/${pid}/conversations?new=1`" class="btn w-full pointer-coarse:h-11"><AppIcon name="chat" :size="16" />{{ t('portal.contact.write') }}</NuxtLink>
             </section>
-            <section v-if="p.links.length" class="card bg-base-100 px-4 py-4 sm:px-6 sm:py-5" aria-labelledby="h-links">
+            <section v-if="p.links.length" class="card bg-base-100 relative px-4 py-4 sm:px-6 sm:py-5" aria-labelledby="h-links">
+              <PortalMark kind="link" section="add" :name="t('portal.links.title')" />
               <h2 id="h-links" class="section-title">{{ t('portal.links.title') }}</h2>
               <ul class="divide-y divide-(--line)">
-                <li v-for="l in p.links" :key="l.id">
+                <li v-for="l in p.links" :key="l.id" class="team-host">
                   <a :href="l.url" target="_blank" rel="noopener noreferrer" class="flex items-center gap-3 py-3 min-h-11 group">
                     <AppIcon name="link" :size="18" class="shrink-0" />
                     <span class="mr-auto min-w-0 [overflow-wrap:anywhere]"><b class="block group-hover:underline underline-offset-4">{{ l.title }}</b><span class="text-meta muted">{{ address(l.url) }}</span></span>
                     <AppIcon name="external" :size="15" class="shrink-0" /><span class="sr-only">{{ t('portal.links.newTab') }}</span>
                   </a>
+                  <PortalMark kind="link" :id="l.id" :name="l.title" />
                 </li>
               </ul>
             </section>

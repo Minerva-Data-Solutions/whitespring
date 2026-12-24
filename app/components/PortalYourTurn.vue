@@ -8,6 +8,7 @@ const props = defineProps<{ items: Waiting[], projectName?: (id: string) => stri
 const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
 const due = useDueWords()
+const fileUrl = usePortalFile()
 
 const key = (w: Waiting) => (w.type === 'ask' ? w.ask.id : w.versionId)
 const rows = computed(() => props.items.map((w) => {
@@ -30,9 +31,9 @@ const opened = computed(() => held.value && (props.items.flatMap(w => (w.type ==
   <section v-if="rows.length" class="rounded-box border-[1.5px] border-(--edge) bg-[color-mix(in_oklab,var(--tone-sand)_42%,var(--color-base-100))] shadow-[4px_4px_0_var(--shadow-ink)] px-4 pt-4 pb-1 sm:px-6 sm:pt-5 sm:pb-2" aria-labelledby="h-turn">
     <h2 id="h-turn" class="text-xl font-extrabold">{{ t('portalAsks.yourTurn') }} <span class="muted font-medium">· {{ t('portalAsks.things', { n: rows.length }, rows.length) }}</span></h2>
     <ul class="divide-y divide-(--line)">
-      <li v-for="({ w, day, project }, i) in rows" :key="rows[i]!.key" class="grid grid-cols-[4.5rem_minmax(0,1fr)] sm:grid-cols-[7rem_minmax(0,1fr)_auto] items-center gap-x-3 sm:gap-x-4 gap-y-3 py-4">
+      <li v-for="({ w, day, project }, i) in rows" :key="rows[i]!.key" class="team-host grid grid-cols-[4.5rem_minmax(0,1fr)] sm:grid-cols-[7rem_minmax(0,1fr)_auto] items-center gap-x-3 sm:gap-x-4 gap-y-3 py-4">
         <span class="h-15 sm:h-20 rounded-field border border-(--edge) overflow-hidden grid place-items-center" :class="w.type === 'ask' ? ASK_TONES[w.ask.kind] : 'bg-base-100'" aria-hidden="true">
-          <img v-if="w.type === 'version' && w.view === 'image'" :src="`/api/v1/portal/deliverable-versions/${w.versionId}/file?view=1`" alt="" loading="lazy" class="size-full object-cover">
+          <img v-if="w.type === 'version' && w.view === 'image'" :src="`${fileUrl('deliverable-versions', w.versionId)}?view=1`" alt="" loading="lazy" class="size-full object-cover">
           <AppIcon v-else :name="w.type === 'ask' ? ASK_ICONS[w.ask.kind] : w.url ? 'external' : w.view === 'pdf' ? 'invoice' : 'upload'" :size="28" />
         </span>
         <div class="min-w-0 [overflow-wrap:anywhere]">
@@ -44,9 +45,10 @@ const opened = computed(() => held.value && (props.items.flatMap(w => (w.type ==
             <template v-if="day"><template v-if="w.type === 'version' || w.ask.detail"> · </template><strong class="font-semibold" :class="{ 'text-(--late)': day.late }">{{ day.text }}</strong></template>
           </p>
         </div>
-        <div class="max-sm:col-span-2 flex">
+        <div class="max-sm:col-span-2 flex items-center gap-2">
           <NuxtLink v-if="w.type === 'version'" :to="`/portal/projects/${w.projectId}/files/${w.deliverableId}`" class="btn max-sm:flex-1 max-sm:h-12 pointer-coarse:min-h-11" :class="{ 'btn-primary': i === 0 }">{{ t('portal.home.review') }}<span class="sr-only">: {{ w.title }}</span></NuxtLink>
           <button v-else type="button" class="btn max-sm:flex-1 max-sm:h-12 pointer-coarse:min-h-11" :class="{ 'btn-primary': i === 0 }" @click="held = w.ask">{{ action(w.ask) }}<span class="sr-only">: {{ w.ask.title }}</span></button>
+          <PortalMark :kind="w.type === 'ask' ? 'ask' : 'version'" :id="rows[i]!.key" :name="w.type === 'ask' ? w.ask.title : w.title" manage />
         </div>
       </li>
     </ul>

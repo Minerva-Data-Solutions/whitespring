@@ -6,6 +6,7 @@ import type { SharedFile } from '~/utils/portal-home'
 defineProps<{ projectId: string, files: SharedFile[], states?: boolean }>()
 const { t } = useI18n()
 const { day } = useFormat()
+const fileUrl = usePortalFile()
 
 function state(v: SharedFile['versions'][number]) {
   if (!v.approvalRequested) return { label: t('portal.fileState.info'), tone: '' }
@@ -17,10 +18,10 @@ function state(v: SharedFile['versions'][number]) {
 
 <template>
   <ul class="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(13.5rem,1fr))] gap-3 sm:gap-4.5">
-    <li v-for="d in files" :key="d.id" class="min-w-0">
-      <NuxtLink :to="`/portal/projects/${projectId}/files/${d.id}`" class="card bg-base-100 h-full overflow-hidden flex flex-col hover:shadow-[3px_3px_0_var(--shadow-ink)]">
+    <li v-for="d in files" :key="d.id" class="team-host min-w-0 flex flex-col gap-2">
+      <NuxtLink :to="`/portal/projects/${projectId}/files/${d.id}`" class="card bg-base-100 flex-1 overflow-hidden flex flex-col hover:shadow-[3px_3px_0_var(--shadow-ink)]">
         <span class="h-28 sm:h-33 grid place-items-center bg-base-200 border-b border-(--edge) overflow-hidden" aria-hidden="true">
-          <img v-if="d.versions[0]!.view === 'image'" :src="`/api/v1/portal/deliverable-versions/${d.versions[0]!.id}/file?view=1`" alt="" loading="lazy" class="size-full object-cover">
+          <img v-if="d.versions[0]!.view === 'image'" :src="`${fileUrl('deliverable-versions', d.versions[0]!.id)}?view=1`" alt="" loading="lazy" class="size-full object-cover">
           <AppIcon v-else :name="d.versions[0]!.url ? 'external' : d.versions[0]!.view === 'pdf' ? 'invoice' : 'proposal'" :size="28" />
         </span>
         <span class="flex flex-col items-start gap-1 px-3.5 pt-3 pb-3.5 [overflow-wrap:anywhere]">
@@ -31,6 +32,7 @@ function state(v: SharedFile['versions'][number]) {
           </span>
         </span>
       </NuxtLink>
+      <PortalMark kind="version" :id="d.versions[0]!.id" :name="d.title" />
     </li>
   </ul>
 </template>

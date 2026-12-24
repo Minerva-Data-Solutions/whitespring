@@ -1,6 +1,5 @@
 // ui-review projectes ronda 4: on the project page, cancelling «Vols descartar els canvis?» keeps the work — the same
-// component, its text and its chosen file —; a conflict keeps what was typed; reopening what is being edited does not
-// reset it; a failed link keeps the picker with a retry; a late answer never replaces the newer filter; and a session
+// component and its text —; a conflict keeps what was typed; a failed link keeps the picker with a retry; a late answer never replaces the newer filter; and a session
 // started on Monday just after midnight (local time) opens that Monday's week in Temps. Desktop and 375 px.
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
@@ -26,7 +25,7 @@ const discardDialog = (page: Page) => page.getByRole('dialog').filter({ hasText:
 const tag = (page: Page, selector: string) => page.locator(selector).evaluate((el) => { (el as unknown as { __same?: boolean }).__same = true })
 const same = (page: Page, selector: string) => page.locator(selector).evaluate(el => !!(el as unknown as { __same?: boolean }).__same)
 
-test('a dirty view survives a cancelled change of view: same field, same text, same chosen file', async ({ page }) => {
+test('a dirty view survives a cancelled change of view: same field, same text', async ({ page }) => {
   await open(page, `${P}?tab=tracking`)
   // v0.38.0: the remaining estimate left «Seguiment»; the budget editor is the form there.
   await page.getByRole('button', { name: 'Canvia el pressupost' }).click()
@@ -38,20 +37,6 @@ test('a dirty view survives a cancelled change of view: same field, same text, s
   await expect(page).toHaveURL(/tab=tracking/)
   await expect(page.locator(HOURS)).toHaveValue('47')
   expect(await same(page, HOURS), 'the same input, not a new one').toBe(true)
-  // Now discard on purpose, go to the deliverables and choose a file for a new version.
-  await askView(page, 'deliverables', 'Client')
-  await discardDialog(page).getByRole('button', { name: 'Descarta els canvis', exact: true }).click()
-  if (!mobile()) await page.getByRole('tab', { name: 'Lliurables', exact: true }).click()
-  await expect(page).toHaveURL(/tab=deliverables/)
-  await page.getByRole('button', { name: 'Puja una versió' }).first().click()
-  const file = page.locator('input[type=file][name=file]').first()
-  await file.setInputFiles({ name: 'esborrany.txt', mimeType: 'text/plain', buffer: Buffer.from('versió de prova') })
-  await tag(page, 'input[type=file][name=file]')
-  await askView(page, 'milestones', 'Fites')
-  await discardDialog(page).getByRole('button', { name: 'Cancel·la', exact: true }).click()
-  await expect(page).toHaveURL(/tab=deliverables/)
-  expect(await file.evaluate(el => (el as HTMLInputElement).files?.[0]?.name)).toBe('esborrany.txt')
-  expect(await same(page, 'input[type=file][name=file]')).toBe(true)
 })
 
 test('a conflict on «Dades generals» keeps what was typed until the server\'s version is chosen', async ({ page }) => {
@@ -73,20 +58,11 @@ test('a conflict on «Dades generals» keeps what was typed until the server\'s 
   await page.request.patch(`/api/v1${P}`, { data: { version: now.version, startDate: p.startDate } })
 })
 
-test('reopening the update being edited keeps the text', async ({ page }) => {
-  const run = test.info().project.name
-  const u = await (await page.request.post(`/api/v1${P}/updates`, { headers: { 'Idempotency-Key': `drafts-${run}-${Date.now()}` }, data: { title: `Esborrany ${run}`, body: 'Text desat' } })).json() as { id: string }
-  await open(page, `${P}?tab=updates`)
-  await page.locator(`#update-edit-${u.id}`).click()
-  const body = page.getByLabel('Text', { exact: true })
-  await body.fill('Text canviat i no desat')
-  await page.locator(`#update-edit-${u.id}`).click()
-  await expect(body).toHaveValue('Text canviat i no desat')
-  await expect(page.locator('#update-title')).toBeFocused()
-})
-
 test('a link that fails keeps the picker and its choice, with a retry', async ({ page }) => {
+  // An address from before v0.48.0: it lands on «Portal», where the client's documents are one press away.
   await open(page, `${P}?tab=clientDocs`)
+  await expect(page).toHaveURL(/tab=portal/)
+  await page.getByRole('button', { name: 'Documents del client', exact: true }).click()
   const opener = page.locator('[id^="link-btn-"]').first()
   const docId = (await opener.getAttribute('id'))!.replace('link-btn-', '')
   await opener.click()

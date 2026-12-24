@@ -38,6 +38,7 @@ import { portalBeginUpload, portalMarkRead, portalNotificationPreferences, porta
 import { createProjectLink, updateProjectLink } from '../server/services/portal/links'
 import { setProjectPortal, publishProjectInfo, setMilestoneShareDraft } from '../server/services/publishing'
 import { getProjectPortal } from '../server/services/portal/overview'
+import { previewProjectPortal } from '../server/services/portal/preview'
 import { discardPortalDraft, listPortalPublications, publishPortal, withdrawPortalItem } from '../server/services/portal/publications'
 import { addDirectCost, createRate, listDirectCosts, listRates, rateImpact, updateDirectCost, updateRate } from '../server/services/rates'
 import { capacity, capacityWeek } from '../server/services/capacity/forecast'
@@ -753,6 +754,9 @@ beforeAll(async () => {
   r('portalHome', await portalHome(clientUser))
   r('portalProject', await portalProject(clientUser, project.id))
   r('portalNews', await portalNews(clientUser, project.id))
+  // The preview returns the client's own shapes; an opened thread of each kind is checked with the rest.
+  moreResults.push(['previewProjectPortal', await previewProjectPortal(admin, project.id, { view: 'live', open: `client_request:${req.id}` })])
+  r('previewProjectPortal', await previewProjectPortal(admin, project.id, { view: 'draft', open: `deliverable:${d.id}` }))
 
   r('createOwnToken', await createOwnToken(admin, { name: 'cli', scope: 'read', expiresInDays: 30 }))
   r('listOwnTokens', await listOwnTokens(admin))

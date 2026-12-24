@@ -1041,3 +1041,7 @@ details:has(> summary.disclosure), .today-fold { interpolate-size: allow-keyword
 
 /* v0.38.0: a notice row follows the finger left (swipe to mark it read); a vertical drag still scrolls the list. */
 .notice-row { touch-action: pan-y; }
+
+/* The team's portal preview (v0.48.0): what is still a draft is outlined, and only walking and reading answer. */
+.team-host:has(.team-draft-mark) { outline: 1.5px dashed var(--ink); outline-offset: 6px; border-radius: var(--radius-field); margin-block: .625rem; }
+[data-portal-preview] :is(button, input, textarea, select, label):not([data-nav]) { cursor: default; }

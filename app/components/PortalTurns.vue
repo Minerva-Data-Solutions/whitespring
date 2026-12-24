@@ -1,141 +1,103 @@
 <script setup lang="ts">
-// Whose turn it is on the team's portal tab (client-portal OR-3): what the client has sent and nobody has looked at,
-// and what is still waiting for them, to remind, move or take back. The slot sits between the two.
-import { ASK_ICONS, type TeamAsk } from '~/utils/portal-asks'
-import { listNames, type ProjectPortalView, type TeamDeliverable } from '~/utils/portal-team'
-import { toZoned } from '#shared/utils/tz'
+// Whose turn it is on the team's Portal tab (client-portal B2): what is ours to do, with one button each; what we wait
+// for from the client; and what is done. The slot, what to add, sits between. The page around opens the dialogs.
+import type { DoneItem, ProjectPortalView, TeamTurn, WaitingTurn } from '~/utils/portal-team'
+import type { IconName } from '~/utils/icons'
 
-const props = defineProps<{ asks: TeamAsk[], files: TeamDeliverable[], portal: ProjectPortalView, canPublish: boolean }>()
-const emit = defineEmits<{ changed: [] }>()
+const props = defineProps<{ portal: ProjectPortalView }>()
+const emit = defineEmits<{ act: [turn: TeamTurn], open: [item: DoneItem], manage: [turn: WaitingTurn], file: [id: string], documents: [], requests: [] }>()
 const { t } = useI18n()
 const { day, when } = useFormat()
-const tz = useTz()
-const toasts = useToasts()
-const { confirm } = useConfirm()
-
-const answered = computed(() => props.asks.filter(a => a.state === 'answered'))
-const reviewed = computed(() => props.asks.filter(a => a.state === 'reviewed'))
-const lookingId = ref<string>()
-const looking = computed(() => props.asks.find(a => a.id === lookingId.value && a.answer))
-
-interface Waiting { id: string, title: string, note: string | null, due: string | null, lastRemindedAt: string | null, remind: string, save: (due: string | null) => Promise<unknown>, ask?: TeamAsk }
-const waiting = computed<Waiting[]>(() => [
-  ...props.files.filter(d => !d.archivedAt).flatMap((d) => {
-    const v = d.versions.find(x => x.status === 'published')
-    if (!v?.approvalRequested || (v.decision && v.decision.state !== 'pending')) return []
-    return [{
-      id: v.id, title: t('portalTeam.waiting.approve', { title: d.title }), note: t('portalTeam.waiting.version', { n: v.number }), due: v.dueDate, lastRemindedAt: v.lastRemindedAt,
-      remind: `/api/v1/deliverable-versions/${v.id}/remind`,
-      save: (dueDate: string | null) => $fetch<unknown>(`/api/v1/deliverable-versions/${v.id}` as string, { method: 'PATCH', body: { revision: v.revision, dueDate } }),
-    }]
-  }),
-  ...props.asks.filter(a => a.state === 'waiting').map(a => ({
-    id: a.id, title: a.title, note: null, due: a.dueDate, lastRemindedAt: a.lastRemindedAt, ask: a,
-    remind: `/api/v1/asks/${a.id}/remind`,
-    save: (dueDate: string | null) => $fetch<unknown>(`/api/v1/asks/${a.id}` as string, { method: 'PATCH', body: { version: a.version, dueDate } }),
-  })),
-])
 
 const readers = computed(() => props.portal.readers.map(r => r.name))
-const blocked = computed(() => (props.portal.state !== 'open' ? t('portalTeam.waiting.paused') : !readers.value.length ? t('portalTeam.waiting.nobody') : null))
-const remindedToday = (w: Waiting) => !!w.lastRemindedAt && toZoned(w.lastRemindedAt, tz.value).date === todayInTz(tz.value)
+const ANSWER: Record<string, { icon: IconName, tone: string, button: string }> = {
+  photos: { icon: 'image', tone: 'bg-(--tone-teal)', button: 'seePhotos' },
+  files: { icon: 'clip', tone: 'bg-(--tone-sand)', button: 'seeFiles' },
+  text: { icon: 'edit', tone: 'bg-(--tone-lilac)', button: 'read' },
+  answer: { icon: 'edit', tone: 'bg-(--tone-lilac)', button: 'read' },
+}
+function ours(x: TeamTurn): { icon: IconName, tone: string, title: string, meta: string, warn?: string, button: string } {
+  const who = `${x.by} · ${when(x.at)}`
+  if (x.kind === 'reply') return { icon: 'chat', tone: 'bg-(--tone-sky)', title: t('portalTeam.turn.reply', { title: x.title }), meta: who, warn: x.gone ? t('portalTeam.turn.gone', { name: x.gone }) : undefined, button: t('portalTeam.turn.answer') }
+  if (x.kind === 'undelivered') return { icon: 'mail', tone: 'bg-(--tone-rose)', title: t('portalTeam.turn.undelivered', { title: x.title }), meta: t('portalTeam.turn.saved'), warn: readers.value.length ? undefined : t('portalTeam.nobody'), button: t('portalTeam.turn.open') }
+  if (x.kind === 'changes') return { icon: 'edit', tone: 'bg-(--tone-sand)', title: t('portalTeam.turn.changes', { title: x.title }), meta: who, button: x.draft ? t('portalTeam.turn.reviewDraft') : t('portalTeam.nextVersion', { n: x.number }) }
+  if (x.kind === 'documents') return { icon: 'clip', tone: 'bg-(--tone-sand)', title: x.ids.length > 1 ? t('portalTeam.turn.files', { n: x.ids.length }) : t('portalTeam.turn.file', { title: x.title }), meta: who, button: t(x.ids.length > 1 ? 'portalTeam.turn.seeFiles' : 'portalTeam.turn.see') }
+  const a = ANSWER[x.askKind]!
+  return { icon: a.icon, tone: a.tone, title: x.title, meta: x.files ? `${t('portalTeam.turn.attached', { n: x.files }, x.files)} · ${who}` : who, button: t(`portalTeam.turn.${a.button}`) }
+}
+const turns = computed(() => props.portal.ours.map(x => ({ x, ...ours(x) })))
 
-const busy = ref<string>()
-async function remind(w: Waiting) {
-  busy.value = w.id
-  try {
-    const sent = await $fetch<{ readers: string[] }>(w.remind as string, { method: 'POST' })
-    toasts.success(t('portalTeam.waiting.reminded', { names: listNames(sent.readers) }))
-  }
-  catch (e) { toasts.error(e) }
-  finally { busy.value = undefined }
-  emit('changed')
-}
+const blocked = computed(() => (!props.portal.waiting.length ? null
+  : props.portal.state === 'paused' ? t('portalTeam.waiting.pausedNow') : !readers.value.length ? t('portalTeam.waiting.nobodyNow') : null))
+const waitingTitle = (w: WaitingTurn) => (w.kind === 'approval' ? t('portalTeam.waiting.approve', { title: w.title }) : w.title)
+const waitingMeta = (w: WaitingTurn) => [w.dueDate ? t('portalAsks.by', { date: day(w.dueDate) }) : t('portalTeam.versionForm.noDue'), w.number ? t('portalTeam.waiting.version', { n: w.number }) : ''].filter(Boolean).join(' · ')
 
-const dating = ref<string>()
-const date = ref('')
-function changeDate(w: Waiting) {
-  dating.value = w.id
-  date.value = w.due ?? ''
+const showDone = ref(false)
+const DONE_ICONS: Record<DoneItem['kind'], IconName> = { thread: 'chat', answer: 'check', document: 'clip', file: 'upload' }
+function doneMeta(d: DoneItem) {
+  const state = d.kind === 'thread' ? t(`portalTeam.done.${d.state}`)
+    : d.kind === 'answer' ? t('portalTeam.done.answer', { name: d.by })
+      : d.kind === 'document' ? `${t(d.archived ? 'portalTeam.done.archived' : 'portalTeam.done.looked')} · ${d.by}`
+        : [t(`portalTeam.done.${d.state}`), d.number ? t('portalTeam.waiting.version', { n: d.number }) : ''].filter(Boolean).join(' · ')
+  return `${state} · ${day(d.at)}`
 }
-async function saveDate(w: Waiting) {
-  try {
-    await w.save(date.value || null)
-    toasts.success(t('common.saved'))
-    dating.value = undefined
-  }
-  catch (e) { toasts.error(e) }
-  emit('changed')
-}
-
-async function withdraw(ask: TeamAsk) {
-  if (!await confirm({ title: t('portalTeam.withdrawTitle', { title: ask.title }), text: `${t('portalTeam.withdrawText.ask')} ${t('portalTeam.noMailSent')}`, confirmLabel: t('portalTeam.withdraw'), danger: true })) return
-  try { await $fetch<unknown>(`/api/v1/asks/${ask.id}/withdraw` as string, { method: 'POST' }) }
-  catch (e) { toasts.error(e) }
-  emit('changed')
-}
-function reviewedNow() {
-  lookingId.value = undefined
-  toasts.success(t('common.saved'))
-  emit('changed')
-}
+const nic = 'size-9 shrink-0 grid place-items-center rounded-field border border-(--edge)'
 </script>
 
 <template>
   <div class="flex flex-col gap-3 sm:gap-4 min-w-0">
-    <section v-if="answered.length || reviewed.length" class="card bg-base-100" aria-labelledby="portal-ours">
+    <section class="card bg-base-100" aria-labelledby="portal-ours">
       <div class="card-body gap-1">
-        <h2 id="portal-ours" class="card-title">{{ t('portalTeam.ours') }}<span v-if="answered.length" class="muted font-normal">· {{ t('portalAsks.things', { n: answered.length }, answered.length) }}</span></h2>
-        <ul v-if="answered.length" class="rows">
-          <li v-for="a in answered" :key="a.id" class="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <AppIcon :name="ASK_ICONS[a.kind]" :size="16" />
-            <div class="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">
-              <p class="text-sm font-semibold">{{ a.title }}</p>
-              <p class="text-meta muted">{{ a.answer!.sentByName }} · {{ when(a.answer!.sentAt) }}</p>
+        <h2 id="portal-ours" class="card-title">{{ t('portalTeam.ours') }}<span v-if="turns.length" class="muted font-normal">· {{ t('portalAsks.things', { n: turns.length }, turns.length) }}</span></h2>
+        <p v-if="!turns.length" class="text-sm muted">{{ t('portalTeam.nothingOurs') }}</p>
+        <ul v-else class="rows">
+          <li v-for="(o, i) in turns" :key="`${o.x.kind}-${o.x.id}`" class="flex items-start gap-3">
+            <span :class="[nic, o.tone]" aria-hidden="true"><AppIcon :name="o.icon" :size="17" /></span>
+            <div class="min-w-0 flex-1 [overflow-wrap:anywhere]">
+              <p class="text-sm font-semibold">{{ o.title }}</p>
+              <p class="text-meta muted">{{ o.meta }}</p>
+              <p v-if="o.warn" class="text-meta flex items-start gap-1.5 font-semibold"><AppIcon name="warn" :size="14" class="mt-0.5 shrink-0" />{{ o.warn }}</p>
+              <!-- One clear next action: publishing what is prepared, or else the one that has waited longest. -->
+              <button type="button" class="btn btn-sm mt-2 pointer-coarse:h-11" :class="{ 'btn-primary': i === 0 && !portal.drafts.length }" @click="emit('act', o.x)">{{ o.button }}<span class="sr-only">: {{ o.x.title }}</span></button>
+              <!-- What the file already has (versions, comments, its description) stays one press away. -->
+              <button v-if="o.x.kind === 'changes'" type="button" class="btn btn-sm btn-ghost mt-2 ml-1 pointer-coarse:h-11" @click="emit('file', o.x.id)">{{ t('portalTeam.manage.details') }}<span class="sr-only">: {{ o.x.title }}</span></button>
             </div>
-            <button type="button" class="btn btn-sm pointer-coarse:h-11 ml-auto" @click="lookingId = a.id">{{ t('portalTeam.peek') }}<span class="sr-only">: {{ a.title }}</span></button>
           </li>
         </ul>
-        <p v-else class="text-sm muted">{{ t('portalTeam.nothingOurs') }}</p>
-        <details v-if="reviewed.length">
-          <summary class="text-sm font-semibold muted cursor-pointer min-h-11 flex items-center">{{ t('portalTeam.alreadyDone', { n: reviewed.length }) }}</summary>
-          <ul class="rows">
-            <li v-for="a in reviewed" :key="a.id">
-              <button type="button" class="link text-sm text-left min-h-11 [overflow-wrap:anywhere]" @click="lookingId = a.id">{{ a.title }}</button>
-            </li>
-          </ul>
-        </details>
+        <button v-if="portal.done.length" type="button" class="btn btn-ghost btn-sm self-start gap-1 -ml-2 pointer-coarse:h-11" :aria-expanded="showDone" aria-controls="portal-done" @click="showDone = !showDone">
+          {{ t('portalTeam.alreadyDone', { n: portal.done.length }) }}<AppIcon name="right" :size="14" :class="{ 'rotate-90': showDone }" />
+        </button>
+        <ul v-if="showDone" id="portal-done" class="rows">
+          <li v-for="d in portal.done" :key="`${d.kind}-${d.id}`" class="flex items-center gap-3">
+            <span :class="[nic, 'bg-base-200']" aria-hidden="true"><AppIcon :name="DONE_ICONS[d.kind]" :size="16" /></span>
+            <span class="min-w-0 flex-1 [overflow-wrap:anywhere]"><span class="block text-sm font-semibold">{{ d.title }}</span><span class="block text-meta muted">{{ doneMeta(d) }}</span></span>
+            <button type="button" class="btn btn-sm shrink-0 pointer-coarse:h-11" @click="emit('open', d)">{{ t('portalTeam.turn.open') }}<span class="sr-only">: {{ d.title }}</span></button>
+          </li>
+        </ul>
+        <p class="flex flex-wrap gap-x-4 text-meta">
+          <button type="button" class="link inline-flex items-center min-h-11" @click="emit('documents')">{{ t('clientDocs.title') }}</button>
+          <button type="button" class="link inline-flex items-center min-h-11" @click="emit('requests')">{{ t('portalTeam.requests') }}</button>
+        </p>
       </div>
     </section>
 
     <slot />
 
-    <section v-if="waiting.length" class="card bg-base-100" aria-labelledby="portal-waiting">
+    <section class="card bg-base-100" aria-labelledby="portal-waiting">
       <div class="card-body gap-1">
-        <h2 id="portal-waiting" class="card-title">{{ t('portalTeam.waiting.title') }}<span class="muted font-normal">· {{ t('portalAsks.things', { n: waiting.length }, waiting.length) }}</span></h2>
-        <ul class="rows">
-          <li v-for="w in waiting" :key="w.id" class="flex flex-col gap-1.5">
-            <div class="[overflow-wrap:anywhere]">
-              <p class="text-sm font-semibold">{{ w.title }}</p>
-              <p class="text-meta muted">{{ w.due ? t('portalAsks.by', { date: day(w.due) }) : t('portalTeam.versionForm.noDue') }}<template v-if="w.note"> · {{ w.note }}</template></p>
+        <h2 id="portal-waiting" class="card-title">{{ t('portalTeam.waiting.title') }}<span v-if="portal.waiting.length" class="muted font-normal">· {{ t('portalAsks.things', { n: portal.waiting.length }, portal.waiting.length) }}</span></h2>
+        <p v-if="blocked" class="text-meta flex items-start gap-1.5"><AppIcon name="warn" :size="14" class="mt-0.5 shrink-0" />{{ blocked }}</p>
+        <p v-if="!portal.waiting.length" class="text-sm muted">{{ t('portalTeam.waiting.none') }}</p>
+        <ul v-else class="rows">
+          <li v-for="w in portal.waiting" :key="w.id" class="flex items-center gap-2">
+            <div class="min-w-0 flex-1 [overflow-wrap:anywhere]">
+              <p class="text-sm font-semibold">{{ waitingTitle(w) }}</p>
+              <p class="text-meta muted">{{ waitingMeta(w) }}</p>
             </div>
-            <form v-if="dating === w.id" v-submit="() => saveDate(w)" class="flex flex-wrap items-end gap-2">
-              <label class="form-control"><span class="label">{{ t('portalTeam.newDate') }}</span><input v-model="date" type="date" class="input input-sm pointer-coarse:h-11" autofocus></label>
-              <button class="btn btn-sm btn-primary pointer-coarse:h-11">{{ t('portalTeam.saveDate') }}</button>
-              <button type="button" class="btn btn-sm btn-ghost pointer-coarse:h-11" @click="dating = undefined">{{ t('common.cancel') }}</button>
-            </form>
-            <div v-else-if="canPublish" class="flex flex-wrap items-center gap-1">
-              <p v-if="remindedToday(w)" class="text-meta font-semibold flex items-center gap-1 mr-1" role="status"><AppIcon name="check" :size="14" />{{ t('portalTeam.waiting.remindedToday') }}</p>
-              <p v-else-if="blocked" class="text-meta muted mr-1">{{ blocked }}</p>
-              <button v-else type="button" class="btn btn-xs pointer-coarse:h-11" :disabled="busy === w.id" @click="remind(w)">{{ t('portalTeam.waiting.remind') }}<span class="sr-only">: {{ w.title }}</span></button>
-              <button type="button" class="btn btn-ghost btn-xs pointer-coarse:h-11" @click="changeDate(w)">{{ t('portalTeam.changeDate') }}<span class="sr-only">: {{ w.title }}</span></button>
-              <button v-if="w.ask" type="button" class="btn btn-ghost btn-xs pointer-coarse:h-11" @click="withdraw(w.ask)">{{ t('portalTeam.withdraw') }}<span class="sr-only">: {{ w.title }}</span></button>
-            </div>
+            <button type="button" class="btn btn-ghost btn-sm btn-square pointer-coarse:size-11" :aria-label="t('portalTeam.manage.of', { title: waitingTitle(w) })" @click="emit('manage', w)"><AppIcon name="dots" :size="18" /></button>
           </li>
         </ul>
       </div>
     </section>
-
-    <PortalResponseDialog v-if="looking" :ask="looking" @close="lookingId = undefined" @reviewed="reviewedNow" />
   </div>
 </template>

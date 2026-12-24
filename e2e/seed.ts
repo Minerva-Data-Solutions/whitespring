@@ -164,6 +164,9 @@ const pdf = Buffer.from('%PDF-1.4\n% briefing\n')
 await portalStoreDocument(carla, await portalBeginUpload(carla, web.id, null, pdf.length), Readable.from([pdf]), 'briefing.pdf')
 await portalStoreDocument(carla, await portalBeginUpload(carla, web.id, req.id, pdf.length), Readable.from([pdf]), 'captura.pdf')
 await createComment(adm, cover.id, { audience: 'client', body: 'Ja ho tens a la **versió 2**: els més venuts, a dalt.' })
+// client-portal OR-6: something prepared and not published (the team's preview shows it), and a question to answer.
+await createUpdate(adm, web.id, { title: 'La botiga ja es pot provar', body: 'Hi podeu fer comandes de prova des de l\'enllaç de sota.' })
+await portalCreateRequest(carla, web.id, { body: 'Podrem canviar els preus nosaltres?\nO us ho hem de demanar cada vegada?' })
 // v0.7.0 agents-actius: an agent with proposals (one for the matrix, two for the keyboard walks) and a conversation.
 const { createAgent } = await import('../server/services/agents')
 const { setAreaMember } = await import('../server/services/areas')

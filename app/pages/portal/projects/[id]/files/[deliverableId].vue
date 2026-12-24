@@ -10,8 +10,8 @@ const pid = String(route.params.id)
 const did = String(route.params.deliverableId)
 const home = `/portal/projects/${pid}`
 const [{ data: project, error, refresh }, { data: files, error: filesError, refresh: refreshFiles }] = await Promise.all([
-  useRead(`/api/v1/portal/projects/${pid}`),
-  useRead(`/api/v1/portal/projects/${pid}/deliverables`, { default: () => [] }),
+  usePortalRead(`/api/v1/portal/projects/${pid}`),
+  usePortalRead(`/api/v1/portal/projects/${pid}/deliverables`, { default: () => [] }),
 ])
 
 const file = computed(() => files.value.find(d => d.id === did))
@@ -70,7 +70,9 @@ async function decide(decision: 'approved' | 'changes_requested') {
   finally { busy.value = false }
 }
 
-const fileUrl = (versionId: string) => `/api/v1/portal/deliverable-versions/${versionId}/file`
+const portalFile = usePortalFile()
+const fileUrl = (versionId: string) => portalFile('deliverable-versions', versionId)
+const preview = usePreviewView()
 const zoomed = useTemplateRef<HTMLDialogElement>('zoomed')
 const textLink = 'inline-flex items-center gap-1.5 min-h-11 font-semibold underline underline-offset-4 cursor-pointer'
 // Its thread is on this page: opening it reads its notices.
@@ -84,8 +86,9 @@ useHead({ title: () => file.value?.title ?? t('portal.title') })
     <div v-if="error || filesError" class="p-4 sm:p-8"><PageError :error="(error ?? filesError)!" :back="{ to: '/portal', label: t('portal.back') }" @retry="refresh(); refreshFiles()" /></div>
 
     <div v-else-if="!file || !latest || !shown" class="w-full max-w-xl mx-auto p-4 sm:p-8 flex flex-col items-start gap-3">
-      <h1 class="page-title">{{ t('portal.review.gone') }}</h1>
-      <p>{{ t('portal.review.goneText') }}</p>
+      <!-- In the preview's «live» view, a file that is still a draft (B25). -->
+      <h1 class="page-title">{{ t(preview ? 'portal.review.unpublished' : 'portal.review.gone') }}</h1>
+      <p v-if="!preview">{{ t('portal.review.goneText') }}</p>
       <NuxtLink :to="home" class="btn">{{ t('portal.review.backHome') }}</NuxtLink>
     </div>
 
@@ -107,7 +110,7 @@ useHead({ title: () => file.value?.title ?? t('portal.title') })
           <div v-if="old" role="status" class="w-full max-w-3xl mx-auto flex flex-wrap items-center gap-3 rounded-box border border-(--edge) bg-(--tone-sand) px-4 py-2.5">
             <AppIcon name="time" />
             <p class="flex-1 min-w-48 font-bold">{{ t('portal.review.oldBanner', { n: shown.number }) }}</p>
-            <button type="button" class="btn btn-sm max-sm:min-h-11" @click="viewing = undefined">{{ mode === 'asking' ? t('portal.review.backToTyping') : t('portal.review.backTo', { n: latest.number }) }}</button>
+            <button type="button" class="btn btn-sm max-sm:min-h-11" data-nav @click="viewing = undefined">{{ mode === 'asking' ? t('portal.review.backToTyping') : t('portal.review.backTo', { n: latest.number }) }}</button>
           </div>
 
           <div class="w-full max-w-3xl mx-auto flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -115,8 +118,8 @@ useHead({ title: () => file.value?.title ?? t('portal.title') })
             <!-- Rendered and sanitised on the server (services/markdown.ts). -->
             <div v-if="shown.noteHtml" class="flex-1 min-w-48 muted break-words [&_a]:link" v-html="shown.noteHtml" />
             <span v-else class="flex-1" />
-            <button v-if="shown.view === 'image'" type="button" :class="textLink" @click="zoomed?.showModal()"><AppIcon name="zoom" :size="16" />{{ t('portal.review.zoom') }}</button>
-            <button v-if="older" type="button" :class="textLink" @click="viewing = older.number">{{ t(shown.view === 'image' && !old ? 'portal.review.compare' : 'portal.review.see', { n: older.number }) }}</button>
+            <button v-if="shown.view === 'image'" type="button" :class="textLink" data-nav @click="zoomed?.showModal()"><AppIcon name="zoom" :size="16" />{{ t('portal.review.zoom') }}</button>
+            <button v-if="older" type="button" :class="textLink" data-nav @click="viewing = older.number">{{ t(shown.view === 'image' && !old ? 'portal.review.compare' : 'portal.review.see', { n: older.number }) }}</button>
           </div>
 
           <div class="w-full max-w-3xl mx-auto">
@@ -147,7 +150,7 @@ useHead({ title: () => file.value?.title ?? t('portal.title') })
           <template v-if="old">
             <h2 class="section-title">{{ t('portal.review.oldTitle', { n: shown.number }) }}</h2>
             <p class="muted">{{ t('portal.review.oldText', { n: latest.number }) }}</p>
-            <button type="button" class="btn self-start" @click="viewing = undefined">{{ t('portal.review.backTo', { n: latest.number }) }}</button>
+            <button type="button" class="btn self-start" data-nav @click="viewing = undefined">{{ t('portal.review.backTo', { n: latest.number }) }}</button>
           </template>
 
           <template v-else-if="!latest.approvalRequested">
@@ -202,12 +205,12 @@ useHead({ title: () => file.value?.title ?? t('portal.title') })
         <section class="flex flex-col gap-3 bg-base-100 border-(--edge) min-[900px]:border-l min-[900px]:col-start-2 px-4 sm:px-6 py-5 max-[899px]:border-t" aria-labelledby="h-comments">
           <h2 id="h-comments" class="section-title">{{ t('portal.review.comments') }}</h2>
           <PortalComments :key="threadKey" v-model="comment" :deliverable-id="did" :writable="!old && !project.closed && mode !== 'asking'" :names="project.alsoSeenBy" />
-          <button v-if="old" type="button" class="btn self-start" @click="viewing = undefined">{{ t('portal.review.commentOn', { n: latest.number }) }}</button>
+          <button v-if="old" type="button" class="btn self-start" data-nav @click="viewing = undefined">{{ t('portal.review.commentOn', { n: latest.number }) }}</button>
         </section>
       </div>
 
       <dialog ref="zoomed" class="m-0 w-screen h-dvh max-w-none max-h-none overflow-auto bg-base-200 text-base-content p-4 pt-20" :aria-label="t('portal.review.imageAlt', { title: file.title, n: shown.number })">
-        <button type="button" class="btn gap-2 fixed top-3 right-3" autofocus @click="zoomed?.close()"><AppIcon name="close" />{{ t('portal.review.closeZoom') }}</button>
+        <button type="button" class="btn gap-2 fixed top-3 right-3" autofocus data-nav @click="zoomed?.close()"><AppIcon name="close" />{{ t('portal.review.closeZoom') }}</button>
         <!-- Wider than a phone on purpose: the image is panned, not shrunk. -->
         <img v-if="shown.view === 'image'" :src="`${fileUrl(shown.id)}?view=1`" alt="" class="mx-auto h-auto w-[max(100%,54rem)] max-w-[70rem]">
       </dialog>

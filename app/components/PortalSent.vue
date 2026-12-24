@@ -9,8 +9,8 @@ const { when } = useFormat()
 const toasts = useToasts()
 const { confirm } = useConfirm()
 const [{ data: asks, refresh: refreshAsks, error: asksError }, { data: docs, refresh: refreshDocs, error: docsError }] = await Promise.all([
-  useRead<PortalAsk[]>(() => `/api/v1/portal/projects/${props.projectId}/asks`, { default: () => [] }),
-  useRead(`/api/v1/portal/projects/${props.projectId}/documents`, { default: () => [] }),
+  usePortalRead<PortalAsk[]>(() => `/api/v1/portal/projects/${props.projectId}/asks`, { default: () => [] }),
+  usePortalRead(`/api/v1/portal/projects/${props.projectId}/documents`, { default: () => [] }),
 ])
 const refresh = () => Promise.all([refreshAsks(), refreshDocs()])
 
@@ -34,7 +34,8 @@ const sending = ref(false)
 const openId = ref<string>()
 const askOpen = computed(() => asks.value.find(a => a.id === openId.value))
 const docOpen = computed(() => docs.value.find(d => d.id === openId.value))
-const href = (id: string) => `/api/v1/portal/client-documents/${id}/file`
+const fileUrl = usePortalFile()
+const href = (id: string) => fileUrl('client-documents', id)
 
 async function withdraw(d: { id: string, name: string }) {
   if (!await confirm({ title: t('portalDocs.withdrawConfirm', { name: d.name }), confirmLabel: t('portalDocs.withdraw'), danger: true })) return

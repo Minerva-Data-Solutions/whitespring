@@ -4,8 +4,8 @@ definePageMeta({ layout: 'portal' })
 const { t } = useI18n()
 const pid = String(useRoute().params.id)
 const [{ data: p, error, refresh }, { data: files, refresh: refreshFiles, error: filesError }] = await Promise.all([
-  useRead(`/api/v1/portal/projects/${pid}`),
-  useRead(`/api/v1/portal/projects/${pid}/deliverables`, { default: () => [] }),
+  usePortalRead(`/api/v1/portal/projects/${pid}`),
+  usePortalRead(`/api/v1/portal/projects/${pid}/deliverables`, { default: () => [] }),
 ])
 useHead({ title: () => (p.value ? `${t('portal.nav.files')} · ${p.value.name}` : t('portal.title')) })
 </script>

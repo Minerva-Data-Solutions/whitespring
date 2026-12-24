@@ -1,11 +1,13 @@
 <script setup lang="ts">
-// The project's «Portal» tab (v0.48.0, client-portal): whether the client can look in and who does, what is prepared
-// and not published yet, and publishing it together. Writing needs only seeing the project; publishing, the permission.
-import { EDITABLE, PORTAL_KIND_ICONS, listNames, type LinkDraft, type PortalDraft, type PortalEntry, type PortalKind, type ProjectPortalView, type TeamDeliverable } from '~/utils/portal-team'
+// The project's «Portal» tab (v0.48.0, client-portal): who can look in, what is ours to do and what we wait for, adding
+// to it and publishing, beside the portal as the client sees it. Writing needs only seeing the project; publishing and
+// opening, the permission.
+import { listNames, PORTAL_KIND_ICONS, type DoneItem, type LinkDraft, type PortalDraft, type PortalEntry, type PortalKind, type ProjectPortalView, type TeamDeliverable, type TeamTurn, type ThreadType, type WaitingTurn } from '~/utils/portal-team'
+import type { PreviewMark, PreviewView } from '~/utils/portal-preview'
 import type { TeamAsk } from '~/utils/portal-asks'
 import { draftKey } from '#shared/utils/portal-drafts'
 
-const props = defineProps<{ projectId: string, canPublish: boolean }>()
+const props = defineProps<{ projectId: string, canPublish: boolean, clientId?: string, tasks: { id: string, title: string }[] }>()
 const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
 const toasts = useToasts()
@@ -15,28 +17,38 @@ const [
   { data: history, refresh: refreshHistory },
   { data: files, refresh: refreshFiles },
   { data: asks, refresh: refreshAsks },
+  { data: assistant },
 ] = await Promise.all([
   useRead<ProjectPortalView>(() => `/api/v1/projects/${props.projectId}/portal`),
   useRead<PortalEntry[]>(() => `/api/v1/projects/${props.projectId}/portal/publications`, { default: () => [] }),
   useRead<TeamDeliverable[]>(() => `/api/v1/projects/${props.projectId}/deliverables`, { default: () => [] }),
   useRead<TeamAsk[]>(() => `/api/v1/projects/${props.projectId}/asks`, { default: () => [] }),
+  useRead('/api/v1/assistant'),
 ])
+
+const drafts = computed(() => portal.value?.drafts ?? [])
+const readers = computed(() => portal.value?.readers.map(r => r.name) ?? [])
+const view = ref<PreviewView>(drafts.value.length ? 'draft' : 'live')
+/** On a narrow screen, which half is on screen. */
+const half = ref<'work' | 'page'>('work')
+const preview = useTemplateRef<{ refresh: () => void }>('preview')
+
 /** «N canvis publicats», until anything else changes. */
 const justPublished = ref(0)
 const reload = async () => {
   justPublished.value = 0
   await Promise.all([refresh(), refreshHistory(), refreshFiles(), refreshAsks()])
+  preview.value?.refresh()
   emit('changed')
 }
 
-const drafts = computed(() => portal.value?.drafts ?? [])
-const readers = computed(() => portal.value?.readers.map(r => r.name) ?? [])
-
 // ---- one dialog at a time; the editor opened from the review goes back to it with that draft ticked
-type Open = { dialog: 'history' } | { dialog: 'review', opened?: string | null } | { dialog: 'editor', kind: 'info' | 'update', draft?: PortalDraft, fromReview?: boolean }
+type Open = { dialog: 'history' | 'requests' } | { dialog: 'review', opened?: string | null } | { dialog: 'editor', kind: 'info' | 'update', draft?: PortalDraft, fromReview?: boolean }
   | { dialog: 'version', deliverableId?: string, versionId?: string, fromReview?: boolean } | { dialog: 'ask', askId?: string, fromReview?: boolean }
   | { dialog: 'link', link?: LinkDraft, fromReview?: boolean } | { dialog: 'milestone' | 'contact', fromReview?: boolean }
-type Editing = Exclude<Open, { dialog: 'history' | 'review' }>
+  | { dialog: 'reply', type: ThreadType, id: string, title: string, at?: string, gone?: string | null, answer?: boolean }
+  | { dialog: 'response', askId: string } | { dialog: 'documents', only?: string[] } | { dialog: 'manage', item: WaitingTurn } | { dialog: 'file', id: string }
+type Editing = Extract<Open, { fromReview?: boolean }>
 const open = ref<Open | null>(null)
 const editing = computed(() => {
   if (open.value?.dialog !== 'version') return {}
@@ -44,6 +56,8 @@ const editing = computed(() => {
   const deliverable = files.value.find(d => (deliverableId ? d.id === deliverableId : d.versions.some(v => v.id === versionId)))
   return { deliverable, draft: deliverable?.versions.find(v => v.id === versionId) }
 })
+const fileOpen = computed(() => (open.value?.dialog === 'file' ? files.value.find(d => d.id === (open.value as { id: string }).id) : undefined))
+const responding = computed(() => (open.value?.dialog === 'response' ? asks.value.find(a => a.id === (open.value as { askId: string }).askId && a.answer) : undefined))
 const close = () => { open.value = null }
 function write(kind: 'info' | 'update', draft?: PortalDraft, fromReview = false) {
   open.value = { dialog: 'editor', kind, draft: draft ?? (kind === 'info' ? drafts.value.find(d => d.kind === 'info') : undefined), fromReview }
@@ -53,6 +67,7 @@ function edit(d: PortalDraft, fromReview = false) {
   else if (d.kind === 'ask') open.value = { dialog: 'ask', askId: d.id, fromReview }
   else if (d.kind === 'link') open.value = { dialog: 'link', link: asLink(d), fromReview }
   else if (d.kind === 'info' || d.kind === 'update') write(d.kind, d, fromReview)
+  else open.value = { dialog: d.kind, fromReview }
 }
 const asLink = (d: PortalDraft): LinkDraft => ({ id: d.id, title: d.title, url: d.url!, revision: d.revision })
 /** A published link is changed through the replacement being prepared, if there is one already. */
@@ -68,7 +83,11 @@ async function saved(id: string | undefined) {
   open.value = null
   await reload()
   if (fromReview) open.value = { dialog: 'review', opened: id ? draftKey({ kind, id }) : undefined }
-  else toasts.success(t('common.saved'))
+  else {
+    // What was just prepared is what the preview shows.
+    view.value = 'draft'
+    toasts.success(t('common.saved'))
+  }
 }
 function closeEditor() {
   const { fromReview } = open.value as Editing
@@ -79,6 +98,7 @@ async function published(count: number) {
   toasts.success(t('portalTeam.published', { n: count }, count))
   await reload()
   justPublished.value = count
+  view.value = 'live'
 }
 
 /** A new draft from an earlier, withdrawn or left-behind version. */
@@ -91,14 +111,63 @@ async function copy(versionId: string, fromReview = false) {
   if (made) toasts.success(t('portalTeam.copied', { n: made.number }))
   if (fromReview) open.value = { dialog: 'review', opened: made && draftKey({ kind: 'version', id: made.id }) }
 }
-const peeked = ref<PortalDraft | null>(null)
 
 async function discardDraft(d: PortalDraft) {
-  if (!await confirm({ title: t('portalTeam.discardTitle'), text: t(`portalTeam.discardText.${d.kind}`), confirmLabel: t('portalTeam.discard'), danger: true })) return
-  try { await $fetch<unknown>(`/api/v1/projects/${props.projectId}/portal/drafts/${d.kind}/${d.id}` as string, { method: 'DELETE' }) }
+  open.value = null
+  if (await confirm({ title: t('portalTeam.discardTitle'), text: t(`portalTeam.discardText.${d.kind}`), confirmLabel: t('portalTeam.discard'), danger: true })) {
+    try { await $fetch<unknown>(`/api/v1/projects/${props.projectId}/portal/drafts/${d.kind}/${d.id}` as string, { method: 'DELETE' }) }
+    catch (e) { toasts.error(e) }
+    await reload()
+  }
+  open.value = { dialog: 'review' }
+}
+
+// ---- whose turn it is
+function act(x: TeamTurn) {
+  if (x.kind === 'reply' || x.kind === 'undelivered') {
+    if (x.kind === 'undelivered' && !readers.value.length && props.clientId) return navigateTo(`/clients/${props.clientId}?tab=data`)
+    open.value = { dialog: 'reply', type: x.type, id: x.id, title: x.title, at: x.at, gone: x.gone, answer: x.kind === 'reply' }
+  }
+  else if (x.kind === 'changes') open.value = x.draft ? { dialog: 'review' } : { dialog: 'version', deliverableId: x.id }
+  else if (x.kind === 'answer') open.value = { dialog: 'response', askId: x.askId }
+  else open.value = { dialog: 'documents', only: x.ids }
+}
+function openDone(d: DoneItem) {
+  if (d.kind === 'thread') open.value = { dialog: 'reply', type: 'client_request', id: d.id, title: d.title }
+  else if (d.kind === 'answer') open.value = { dialog: 'response', askId: d.askId }
+  else if (d.kind === 'document') open.value = { dialog: 'documents', only: d.archived ? undefined : [d.id] }
+  else open.value = { dialog: 'file', id: d.id }
+}
+/** A team mark pressed inside the preview. */
+function mark({ action, kind, id }: PreviewMark) {
+  if (kind === 'file') open.value = { dialog: 'file', id: id! }
+  else if (action === 'manage') {
+    const item = portal.value?.waiting.find(w => w.id === id)
+    if (item) open.value = { dialog: 'manage', item }
+  }
+  else {
+    const draft = drafts.value.find(d => d.kind === kind && (!id || d.id === id))
+    if (draft) edit(draft)
+    else if (kind === 'info' || kind === 'update') write(kind)
+    else if (kind === 'link' || kind === 'contact' || kind === 'milestone') open.value = { dialog: kind }
+  }
+}
+
+// ---- opening and pausing (the preparation of a first opening comes with its own screen)
+const switching = ref(false)
+async function setOpen(enabled: boolean) {
+  const to = enabled ? 'open' : 'pause'
+  if (!await confirm({ title: t(`portalTeam.${to}Title`), text: t(`portalTeam.${to}Text`), confirmLabel: t(`portalTeam.${to}`) })) return
+  switching.value = true
+  try { await $fetch<unknown>(`/api/v1/projects/${props.projectId}/portal` as string, { method: 'PATCH', body: { version: portal.value!.version, enabled } }) }
   catch (e) { toasts.error(e) }
+  finally { switching.value = false }
   await reload()
 }
+
+const { ask: askAssistant } = useAssistant()
+const canAsk = computed(() => !!assistant.value?.enabled && assistant.value.vias.some(v => v.via === 'api' || v.connected))
+
 /** The person the client should see, or is about to, who can no longer be named. */
 const lostContact = computed(() => [portal.value?.contact.draft, portal.value?.contact.published].find(c => c && !c.valid))
 const TILES: { label: string, kind: PortalKind, tone: string, start: () => void }[] = [
@@ -110,13 +179,16 @@ const TILES: { label: string, kind: PortalKind, tone: string, start: () => void 
   { label: 'linkForm.tile', kind: 'link', tone: 'bg-(--tone-teal)', start: () => { open.value = { dialog: 'link' } } },
   { label: 'kinds.contact', kind: 'contact', tone: 'bg-(--tone-rose)', start: () => { open.value = { dialog: 'contact' } } },
 ]
-const title = (d: PortalDraft) => (d.kind === 'info' ? d.text ?? t('portalTeam.noSentence') : d.kind === 'contact' ? d.title || t('portalTeam.noContact')
-  : d.kind === 'version' ? t('portalTeam.versionTitle', { title: d.title, n: d.number }) : d.title || t(`portalTeam.kinds.${d.kind}`))
+const halfButton = 'btn btn-sm join-item flex-1 pointer-coarse:h-11'
 </script>
 
 <template>
   <LoadError v-if="error" @retry="refresh()" />
-  <p v-else-if="portal && !portal.eligible" class="card bg-base-100 card-body text-sm">{{ t('portalTeam.notEligible') }}</p>
+  <div v-else-if="portal && !portal.eligible" class="flex flex-col gap-3 sm:gap-4">
+    <p class="card bg-base-100 card-body text-sm">{{ t('portalTeam.notEligible') }}</p>
+    <!-- A project that lost its client or moved to a personal area keeps what it had. -->
+    <PortalTurns v-if="portal.done.length" class="max-w-md" :portal="portal" @act="act" @open="openDone" @file="id => open = { dialog: 'file', id }" @documents="open = { dialog: 'documents' }" @requests="open = { dialog: 'requests' }" />
+  </div>
   <div v-else-if="portal" class="flex flex-col gap-3 sm:gap-4">
     <section class="card bg-base-100" :aria-label="t('projectView.leaves.portal')">
       <div class="card-body !flex-row flex-wrap items-center gap-x-4 gap-y-2 !py-3 text-sm">
@@ -127,7 +199,9 @@ const title = (d: PortalDraft) => (d.kind === 'info' ? d.text ?? t('portalTeam.n
           <span v-if="readers.length" class="flex -space-x-1.5"><AvatarDot v-for="(n, i) in readers.slice(0, 4)" :key="i" :name="n" /></span>
           <span class="[overflow-wrap:anywhere]">{{ !readers.length ? t('portalTeam.nobody') : t(portal.state === 'open' ? 'portalTeam.enters' : 'portalTeam.willEnter', { names: listNames(readers) }, readers.length) }}</span>
           <span v-if="portal.pending.length" class="muted">{{ t('portalTeam.pending', { n: portal.pending.length }, portal.pending.length) }}</span>
-          <NuxtLink v-if="portal.state !== 'open' && canPublish" :to="{ query: { ...$route.query, tab: 'portalCard' } }" class="link font-medium">{{ t('portalTeam.activate') }}</NuxtLink>
+          <button v-if="canPublish" type="button" class="btn btn-sm btn-ghost gap-1.5 pointer-coarse:h-11" :disabled="switching" @click="setOpen(portal.state !== 'open')">
+            <AppIcon :name="portal.state === 'open' ? 'pause' : 'play'" :size="14" />{{ t(portal.state === 'open' ? 'portalTeam.pause' : 'portalTeam.open') }}
+          </button>
         </div>
         <span class="muted flex items-center gap-1.5"><AppIcon name="lock" :size="14" />{{ t('portalTeam.neverShown') }}</span>
       </div>
@@ -139,22 +213,27 @@ const title = (d: PortalDraft) => (d.kind === 'info' ? d.text ?? t('portalTeam.n
       <button type="button" class="btn btn-sm pointer-coarse:h-11" @click="open = { dialog: 'contact' }">{{ t('portalTeam.contactForm.choose') }}</button>
     </div>
 
-    <div class="rounded-box bg-base-content text-base-100 px-4 py-3 flex flex-wrap items-center gap-3">
-      <p class="mr-auto basis-56 flex-1" role="status">
+    <!-- With something to publish it stays in reach on a phone, above the app's bottom bar. -->
+    <div class="rounded-box bg-base-content text-base-100 px-4 py-3 flex flex-wrap items-center gap-3" :class="{ 'max-sm:order-last max-sm:sticky max-sm:bottom-20 max-sm:z-10': drafts.length }">
+      <p class="mr-auto basis-56 flex-1 max-sm:basis-40" role="status">
         <template v-if="justPublished">
           <span class="font-semibold inline-flex items-center gap-1.5"><AppIcon name="check" :size="16" />{{ t('portalTeam.published', { n: justPublished }, justPublished) }}</span>
           <span v-if="drafts.length"> · {{ t('portalTeam.left', { n: drafts.length }) }}</span>
         </template>
         <span v-else-if="drafts.length" class="font-semibold">{{ t('portalTeam.prepared', { n: drafts.length }, drafts.length) }}</span>
         <span v-else>{{ t('portalTeam.allPublished') }}</span>
-        <span v-if="drafts.length && !canPublish" class="block text-sm opacity-80">{{ t('portalTeam.onlyPublishers') }}</span>
       </p>
-      <button type="button" class="btn btn-sm btn-ghost !text-base-100 underline underline-offset-4 pointer-coarse:h-11" @click="open = { dialog: 'history' }">{{ t('portalTeam.history') }}</button>
-      <button v-if="canPublish && drafts.length" type="button" class="btn btn-sm btn-primary pointer-coarse:h-11" @click="open = { dialog: 'review' }">{{ t('portalTeam.review') }}</button>
+      <button type="button" class="btn btn-sm btn-ghost !text-base-100 underline underline-offset-4 pointer-coarse:h-11" :class="{ 'max-sm:hidden': drafts.length }" @click="open = { dialog: 'history' }">{{ t('portalTeam.history') }}</button>
+      <button v-if="drafts.length" type="button" class="btn btn-sm pointer-coarse:h-11" :class="{ 'btn-primary': canPublish }" @click="open = { dialog: 'review' }">{{ t(canPublish ? 'portalTeam.review' : 'portalTeam.seeDrafts') }}</button>
     </div>
 
-    <div class="grid gap-3 sm:gap-4 items-start lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-      <PortalTurns :asks="asks" :files="files" :portal="portal" :can-publish="canPublish" @changed="reload">
+    <div class="join xl:hidden" role="group" :aria-label="t('portalTeam.halves')">
+      <button type="button" :class="[halfButton, { 'pick-on': half === 'work' }]" :aria-pressed="half === 'work'" @click="half = 'work'">{{ t('portalTeam.work') }}<span v-if="portal.ours.length"> ({{ portal.ours.length }})</span></button>
+      <button type="button" :class="[halfButton, { 'pick-on': half === 'page' }]" :aria-pressed="half === 'page'" @click="half = 'page'">{{ t('portalTeam.preview.title') }}</button>
+    </div>
+
+    <div class="grid gap-3 sm:gap-4 items-start xl:grid-cols-[20rem_minmax(0,1fr)]">
+      <PortalTurns :class="{ 'max-xl:hidden': half !== 'work' }" :portal="portal" @act="act" @open="openDone" @manage="item => open = { dialog: 'manage', item }" @file="id => open = { dialog: 'file', id }" @documents="open = { dialog: 'documents' }" @requests="open = { dialog: 'requests' }">
         <section class="card bg-base-100" aria-labelledby="portal-add">
           <div class="card-body gap-3">
             <h2 id="portal-add" class="card-title">{{ t('portalTeam.add') }}</h2>
@@ -166,49 +245,52 @@ const title = (d: PortalDraft) => (d.kind === 'info' ? d.text ?? t('portalTeam.n
                 </button>
               </li>
             </ul>
+            <!-- The result is a draft: the assistant saves it, a person publishes it. -->
+            <button v-if="canAsk" type="button" class="btn btn-ghost btn-sm h-auto min-h-11 whitespace-normal gap-2" @click="askAssistant(t('portalTeam.weeklyPrompt'))"><AppIcon name="robot" :size="16" />{{ t('portalTeam.weekly') }}</button>
           </div>
         </section>
       </PortalTurns>
-      <section class="card bg-base-100 min-w-0" aria-labelledby="portal-drafts">
-        <div class="card-body gap-1">
-          <h2 id="portal-drafts" class="card-title">{{ t('portalTeam.drafts') }}</h2>
-          <p v-if="!drafts.length" class="text-sm muted">{{ t('portalTeam.noDrafts') }}</p>
-          <ul v-else class="rows">
-            <li v-for="d in drafts" :key="draftKey(d)" class="flex flex-wrap items-start gap-x-3 gap-y-2">
-              <AppIcon :name="PORTAL_KIND_ICONS[d.kind]" :size="16" class="mt-0.5" />
-              <div class="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">
-                <p class="text-sm font-semibold line-clamp-2">{{ title(d) }}</p>
-                <p class="text-meta muted">{{ t(`portalTeam.kinds.${d.kind}`) }}<template v-if="d.mine"> · {{ t('portalTeam.yours') }}</template><template v-else-if="d.authorName"> · {{ t('portalTeam.of', { name: d.authorName }) }}</template></p>
-                <p v-if="d.newerPublished" class="text-meta flex items-start gap-1.5"><AppIcon name="warn" :size="14" class="mt-0.5 shrink-0" />{{ t('portalTeam.blocked', { n: d.newerPublished }) }}</p>
-              </div>
-              <div class="flex flex-wrap gap-1 ml-auto">
-                <button v-if="d.newerPublished" type="button" class="btn btn-sm pointer-coarse:h-11" @click="copy(d.id)">{{ t('portalTeam.makeVersion', { n: d.nextNumber }) }}<span class="sr-only">: {{ title(d) }}</span></button>
-                <template v-else>
-                  <button v-if="d.kind === 'version' && (d.file || d.url)" type="button" class="btn btn-ghost btn-sm pointer-coarse:h-11" @click="peeked = d">{{ t('portalTeam.peek') }}<span class="sr-only">: {{ title(d) }}</span></button>
-                  <button v-if="EDITABLE.includes(d.kind)" type="button" class="btn btn-sm pointer-coarse:h-11" @click="edit(d)">{{ t('common.edit') }}<span class="sr-only">: {{ title(d) }}</span></button>
-                </template>
-                <button type="button" class="btn btn-ghost btn-sm pointer-coarse:h-11" @click="discardDraft(d)">{{ t('portalTeam.discard') }}<span class="sr-only">: {{ title(d) }}</span></button>
-              </div>
-            </li>
-          </ul>
-        </div>
-      </section>
+      <PortalPreview
+        ref="preview" v-model:view="view" class="xl:sticky xl:top-20" :class="{ 'max-xl:hidden': half !== 'page' }"
+        :project-id="projectId" :drafts="drafts.length" :state="portal.state" @mark="mark"
+      />
     </div>
+    <!-- On a phone the bar that stays in reach is kept short; the history is here. -->
+    <button v-if="drafts.length" type="button" class="btn sm:hidden" :class="{ hidden: half !== 'work' }" @click="open = { dialog: 'history' }">{{ t('portalTeam.history') }}</button>
 
-    <PortalPeekDialog v-if="peeked" :title="title(peeked)" :url="peeked.url" :file="peeked.file" @close="peeked = null" />
     <PortalDraftEditor v-if="open?.dialog === 'editor'" :project-id="projectId" :kind="open.kind" :portal="portal" :draft="open.draft" @close="closeEditor" @saved="saved" />
     <PortalAskDialog v-else-if="open?.dialog === 'ask'" :project-id="projectId" :ask="asks.find(a => a.id === (open as { askId?: string }).askId)" :readers="readers" @close="closeEditor" @saved="saved" />
     <PortalVersionDialog v-else-if="open?.dialog === 'version'" :project-id="projectId" :deliverable="editing.deliverable" :draft="editing.draft" @close="closeEditor" @saved="saved" />
     <PortalPublishDialog
-      v-else-if="open?.dialog === 'review'" :project-id="projectId" :portal="portal" :opened="open.opened"
-      @close="close" @edit="d => edit(d, true)" @copy="id => copy(id, true)" @published="published" @stale="reload"
+      v-else-if="open?.dialog === 'review'" :project-id="projectId" :portal="portal" :can-publish="canPublish" :opened="open.opened"
+      @close="close" @edit="d => edit(d, true)" @discard="discardDraft" @copy="id => copy(id, true)" @published="published" @stale="reload"
     />
     <PortalMilestonesDialog v-else-if="open?.dialog === 'milestone'" :project-id="projectId" @close="closeEditor" @saved="saved" />
     <PortalLinkDialog v-else-if="open?.dialog === 'link'" :project-id="projectId" :link="open.link" @close="closeEditor" @saved="saved" />
     <PortalContactDialog v-else-if="open?.dialog === 'contact'" :project-id="projectId" :portal="portal" @close="closeEditor" @saved="saved" />
+  </div>
+
+  <!-- Dialogs that a project without a portal needs too: what it already has stays reachable. -->
+  <template v-if="portal">
     <PortalHistoryDialog
-      v-else-if="open?.dialog === 'history'" :project-id="projectId" :portal="portal" :entries="history" :files="files" :can-publish="canPublish"
+      v-if="open?.dialog === 'history'" :project-id="projectId" :portal="portal" :entries="history" :files="files" :can-publish="canPublish"
       @close="close" @changed="reload" @next="deliverableId => open = { dialog: 'version', deliverableId }" @copy="id => copy(id)" @link="editPublishedLink"
     />
-  </div>
+    <PortalReplyDialog
+      v-else-if="open?.dialog === 'reply'" :key="open.id" :project-id="projectId" :type="open.type" :id="open.id" :title="open.title" :at="open.at" :gone="open.gone" :answer="open.answer"
+      :readers="readers" :can-publish="canPublish" @close="close" @changed="reload"
+    />
+    <PortalResponseDialog v-else-if="responding" :ask="responding" @close="close" @reviewed="() => { close(); toasts.success(t('common.saved')); reload() }" />
+    <PortalManageDialog
+      v-else-if="open?.dialog === 'manage'" :key="open.item.id" :item="open.item" :portal="portal" :files="files" :can-publish="canPublish"
+      @close="close" @changed="() => { close(); reload() }" @next="deliverableId => open = { dialog: 'version', deliverableId }" @file="id => open = { dialog: 'file', id }"
+    />
+    <PortalFileDialog v-else-if="fileOpen" :key="fileOpen.id" :file="fileOpen" :can-publish="canPublish" @close="close" @changed="reload" @version="versionId => open = { dialog: 'version', deliverableId: fileOpen!.id, versionId }" />
+    <PortalDialog v-else-if="open?.dialog === 'documents'" :title="t('clientDocs.title')" wide @close="() => { close(); reload() }">
+      <ClientDocuments :project-id="projectId" :tasks="tasks" :only="open.only" />
+    </PortalDialog>
+    <PortalDialog v-else-if="open?.dialog === 'requests'" :title="t('portalTeam.requests')" wide @close="() => { close(); reload() }">
+      <RequestList :project-id="projectId" :can-publish="canPublish" />
+    </PortalDialog>
+  </template>
 </template>

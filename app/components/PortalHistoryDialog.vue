@@ -64,6 +64,7 @@ async function saveDate(e: PortalEntry) {
               <template v-else-if="e.state !== 'published'"> · {{ t(`portalTeam.${e.state}`) }}</template>
             </p>
           </div>
+          <p v-if="e.kind === 'update' && e.text" class="text-sm whitespace-pre-line" :class="{ muted: e.state !== 'published' }">{{ e.text }}</p>
           <template v-if="e.version">
             <PortalVersionFacts class="text-meta" :title="name(e)" :url="e.version.url" :file="e.version.file" :approval-requested="e.version.approvalRequested" :due-date="e.version.dueDate" />
             <form v-if="dating === e.id" v-submit="() => saveDate(e)" class="flex flex-wrap items-end gap-2">

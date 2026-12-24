@@ -4,8 +4,12 @@
 const { t } = useI18n()
 const me = useMe()
 const { data: pub } = await usePublicSettings()
-// A page that fills the window with its own header (the review of a file).
 const route = useRoute()
+// Inside the team's preview: the same shell, read-only.
+const preview = usePreviewView()
+if (preview) usePreviewFrame(preview)
+const reader = usePortalReader()
+// A page that fills the window with its own header (the review of a file).
 const bare = computed(() => !!route.meta.bare)
 // The sections exist inside a project; which one is open is read from the address.
 const tabs = computed(() => {
@@ -32,10 +36,10 @@ async function signOut() {
 </script>
 
 <template>
-  <div class="min-h-screen bg-base-200 flex flex-col">
+  <div class="min-h-screen bg-base-200 flex flex-col" :data-portal-preview="preview">
     <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:p-2 focus:bg-base-100 focus:z-50">{{ t('app.skip') }}</a>
     <!-- Always in view: no connection, or a new version (installable-app OR-3). -->
-    <div class="sticky top-0 z-20"><ConnectionBanner /><NewVersionBanner /></div>
+    <div v-if="!preview" class="sticky top-0 z-20"><ConnectionBanner /><NewVersionBanner /></div>
     <header v-if="!bare" class="bg-base-100 border-b border-(--edge) flex items-center gap-2 sm:gap-5 px-4 sm:px-7 min-h-14 sm:min-h-16">
       <!-- The brand name gives way first on a phone (it truncates); the actions keep their size. -->
       <NuxtLink to="/portal" class="flex items-center gap-2.5 font-extrabold text-lg tracking-tight mr-auto sm:mr-0 min-w-0">
@@ -49,9 +53,10 @@ async function signOut() {
         </NuxtLink>
       </nav>
       <span class="hidden sm:block mr-auto" />
-      <NotificationBell base="/api/v1/portal" :logo="pub?.logoUrl" />
+      <span v-if="preview" class="grid place-items-center size-11" aria-hidden="true"><AppIcon name="bell" /></span>
+      <NotificationBell v-else base="/api/v1/portal" :logo="pub?.logoUrl" />
       <MenuButton id="portal-account" from-content :label="t('portal.nav.account')" :items="account" button-class="btn btn-ghost gap-2 px-1.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11" @pick="pick">
-        <AvatarDot :name="me?.name" size="md" /><span class="max-sm:sr-only text-sm font-bold max-w-40 truncate">{{ me?.name.split(' ')[0] }}</span><span class="sr-only">, {{ t('portal.nav.account') }}</span>
+        <AvatarDot :name="reader" size="md" /><span class="max-sm:sr-only text-sm font-bold max-w-40 truncate">{{ reader?.split(' ')[0] }}</span><span class="sr-only">, {{ t('portal.nav.account') }}</span>
       </MenuButton>
     </header>
     <main id="main" class="flex-1 w-full" :class="bare ? 'flex flex-col' : 'px-4 py-5 sm:px-7 sm:py-8 max-w-[71rem] mx-auto'">

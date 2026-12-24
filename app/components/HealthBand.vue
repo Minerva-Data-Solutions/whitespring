@@ -19,7 +19,7 @@ const acknowledged = computed(() => data.value?.signals.filter(s => s.state === 
 
 function itemLink(i: HealthItem) {
   if (i.type === 'task') return sheetLink(i.id)
-  return { path: `/projects/${props.projectId}`, query: { tab: i.type === 'milestone' ? 'milestones' : 'requests' } }
+  return { path: `/projects/${props.projectId}`, query: { tab: i.type === 'milestone' ? 'milestones' : 'portal' } }
 }
 
 // ---- acknowledging: a small form (note optional, read only with finance; until tomorrow..today + 30, today + 14 proposed)

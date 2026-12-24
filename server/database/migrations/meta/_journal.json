@@ -484,6 +484,13 @@
       "when": 1798127143809,
       "tag": "0068_client_request_follows",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798129542223,
+      "tag": "0069_client_thread_handled",
+      "breakpoints": true
     }
   ]
 }

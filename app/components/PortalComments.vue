@@ -5,7 +5,7 @@ const props = defineProps<{ deliverableId: string, writable: boolean, names: str
 const body = defineModel<string>({ required: true })
 const { t } = useI18n()
 const toasts = useToasts()
-const { data: list, refresh } = await useRead(() => `/api/v1/portal/deliverables/${props.deliverableId}/comments`, { default: () => [] })
+const { data: list, refresh } = await usePortalRead(() => `/api/v1/portal/deliverables/${props.deliverableId}/comments`, { default: () => [] })
 async function send() {
   try {
     await $fetch<unknown>(`/api/v1/portal/deliverables/${props.deliverableId}/comments` as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { body: body.value } })

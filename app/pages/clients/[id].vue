@@ -209,7 +209,7 @@ async function removeContact(cid: string) {
               <p class="text-meta muted flex flex-wrap gap-x-2">
                 <span>{{ p.offer ? t('crm.rec.fromOffer', { name: p.offer.name }) : t('crm.rec.noOffer') }}</span>
                 <span v-if="p.service" class="badge badge-sm border-(--edge) bg-[var(--tone-lilac)]">{{ p.service.name }}</span>
-                <NuxtLink v-if="p.docsToReview" :to="`/projects/${p.id}?tab=clientDocs`" class="link font-semibold">{{ t('crm.rec.docs', p.docsToReview) }}</NuxtLink>
+                <NuxtLink v-if="p.docsToReview" :to="`/projects/${p.id}?tab=portal`" class="link font-semibold">{{ t('crm.rec.docs', p.docsToReview) }}</NuxtLink>
               </p>
             </div>
             <div class="flex items-center gap-2 text-meta">

@@ -340,6 +340,46 @@ const TaskListQuery = z.object({ projectId: id.optional(), assigneeId: z.string(
 const limit6 = z.string().regex(/^\d{1,8}(\.\d{1,6})?$/)
 const AssistantContextBody = z.object({ type: z.enum(['project', 'client', 'task', 'goal']), id }).meta({ description: 'The page I am on' })
 
+// What the client's pages read; the team's preview returns the very same shapes.
+const PortalHome = z.object({
+    waiting: z.array(z.discriminatedUnion('type', [
+      z.object({ type: z.literal('ask'), projectId: id, ask: R.PortalAsk }),
+      z.object({ type: z.literal('version'), projectId: id, deliverableId: id, versionId: id, title: z.string(), number: z.number().int(), dueDate: z.string().nullable(), publishedAt: z.iso.datetime(), url: z.string().nullable(), view: z.enum(['image', 'pdf']).nullable() }),
+    ])).meta({ description: 'Asks not answered and latest versions waiting for an approval' }),
+    projects: z.array(z.object({
+      id, name: z.string(), objective: z.string().nullable(), closed: z.boolean(), milestones: z.array(PortalMilestone), currentMilestoneId: id.nullable(),
+      preparing: z.array(z.object({ deliverableId: id, title: z.string(), number: z.number().int() })).meta({ description: 'Files I asked changes on: the number of the version the team is preparing' }),
+    })),
+  }).meta({ id: 'PortalHome' })
+const PortalNews = z.array(z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('update'), id, title: z.string().nullable(), bodyHtml: z.string(), publishedAt: z.iso.datetime() }),
+    z.object({ kind: z.literal('version'), id, deliverableId: id, title: z.string(), number: z.number().int(), bodyHtml: z.string().nullable(), publishedAt: z.iso.datetime(), latest: z.boolean().meta({ description: 'The version of that file I see now' }) }),
+  ]))
+const PortalProjectDetail = PortalProject.extend({
+    milestones: z.array(PortalMilestone), currentMilestoneId: id.nullable().meta({ description: 'The first shared milestone not done («now»)' }),
+    contact: z.object({ name: z.string() }).nullable().meta({ description: 'The person of the team to talk to' }),
+    contactEmail: z.string().nullable().meta({ description: 'Only on a finished project: the contact\'s address, or else the support address; null otherwise' }),
+    links: z.array(z.object({ id, title: z.string(), url: z.string() })),
+    alsoSeenBy: z.array(z.string()).meta({ description: 'Names of the other people of my account who can see this project, and so what I write and send here' }),
+  }).meta({ id: 'PortalProjectDetail' })
+const PortalDeliverables = z.array(z.object({ id, title: z.string(), versions: z.array(z.object({ id, number: z.number().int(), noteHtml: z.string().nullable(), publishedAt: z.iso.datetime(), file: z.object({ name: z.string(), size: z.number().int(), type: z.string() }).nullable(), url: z.string().nullable().meta({ description: 'The website this version is, when it is not a file' }), view: z.enum(['image', 'pdf']).nullable().meta({ description: 'How the file can be shown on screen (`?view=1`); null = download only' }), approvalRequested: z.boolean(), dueDate: z.string().nullable(), decision: R.VersionDecisionState.extend({ mine: z.boolean().meta({ description: 'I am the one who decided' }) }), canDecide: z.boolean().meta({ description: 'Only the latest published version of an open project that asks for approval' }) })) }))
+const PortalComments = z.array(z.object({
+    id, authorName: z.string(), fromTeam: z.boolean(), mine: z.boolean(), createdAt: z.iso.datetime(),
+    bodyHtml: z.string().meta({ description: 'Empty for a decision taken without a comment' }),
+    versionNumber: z.number().int().nullable().meta({ description: 'The decided version, or the latest one when the comment was written' }),
+    decision: z.object({
+      state: z.enum(['approved', 'changes_requested']),
+      replaced: z.boolean().meta({ description: 'A later decision on the same version took its place' }),
+      withdrawn: z.boolean().meta({ description: 'The team withdrew that version' }),
+    }).nullable(),
+  }))
+const PortalConversations = z.array(z.object({
+    type: z.enum(['client_request', 'deliverable']), id, title: z.string(), status: z.enum(REQUEST_STATUSES).nullable().meta({ description: 'Of a request; null for a file' }),
+    at: z.iso.datetime(), excerpt: z.string().meta({ description: 'The latest message as plain text, cut' }),
+    last: z.object({ name: z.string(), fromTeam: z.boolean(), mine: z.boolean() }).meta({ description: 'Who wrote the latest message' }),
+    unread: z.number().int().meta({ description: 'My unread notices of the team writing here' }),
+  }))
+
 export const routes = {
   // ---- real calendar (v0.8.0, calendari-real): connecting is personal and needs a browser session
   getMyCalendar: op({ method: 'get', path: '/me/calendar', tag: 'Calendar', auth: 'any', summary: 'My calendar connection (never credentials) and the providers this installation offers', response: R.MyCalendar }),
@@ -497,7 +537,7 @@ export const routes = {
   revokeClientAccess: op({ method: 'delete', path: '/clients/{id}/access/{userId}', tag: 'Client access', auth: 'session', summary: 'Revoke a client user\'s access: sessions closed, next request fails, history kept', params: z.object({ id, userId: z.string().min(1) }), response: Ok, errors: ['forbidden'] }),
 
   // ---- publishing to the portal (publish permission)
-  getProjectPortal: op({ method: 'get', path: '/projects/{id}/portal', tag: 'Publishing', auth: 'any', summary: 'A project\'s portal as the team sees it: open, paused or never opened, who enters and pending invitations (emails only with the publish permission) and every draft not published yet, with what it replaces', params: P.id, response: R.ProjectPortal }),
+  getProjectPortal: op({ method: 'get', path: '/projects/{id}/portal', tag: 'Publishing', auth: 'any', summary: 'A project\'s portal as the team sees it: open, paused or never opened, who enters and pending invitations (emails only with the publish permission), whose turn it is (`ours`: what the team has to do; `waiting`: what waits for the client; `done`) and every draft not published yet, with what it replaces', params: P.id, response: R.ProjectPortal }),
   setProjectPortal: op({ method: 'patch', path: '/projects/{id}/portal', tag: 'Publishing', auth: 'any', approval: 'publish', approvalIf: (b: { enabled?: boolean }) => b?.enabled !== undefined, summary: 'Draft «Com va» (the sentence about the project) and the contact person, private until published; `enabled` opens or pauses the portal and needs the publish permission', params: P.id, body: z.object({ version: z.number().int().positive(), enabled: z.boolean().optional(), clientObjective: optText(2000), clientStatus: z.enum(CLIENT_STATUSES).nullish(), contactId: z.string().min(1).max(100).nullish().meta({ description: 'An active person of the team who sees the project' }) }), response: z.object({ version: z.number().int(), portalEnabled: z.boolean() }), errors: ['forbidden', 'stale', 'portal_not_allowed', 'invalid_contact'] }),
   listPortalPublications: op({ method: 'get', path: '/projects/{id}/portal/publications', tag: 'Publishing', auth: 'any', summary: 'What was published on a project\'s portal, newest first, and what the client sees of each thing now', params: P.id, response: z.array(R.PortalPublication) }),
   publishPortal: op({ method: 'post', path: '/projects/{id}/portal/publications', tag: 'Publishing', auth: 'any', approval: 'publish', idempotencyKey: true, summary: 'Publish drafts together, all or nothing: each client who sees the project gets one notice and one mail with the titles. `items` come from GET /projects/{id}/portal (kind, id, revision)', params: P.id, body: z.object({ items: z.array(z.object({ kind: z.enum(PORTAL_KINDS), id, revision: z.number().int().positive() })).min(1).max(50) }), response: z.object({ id: id.nullable().meta({ description: 'null when nothing changed' }), published: z.number().int(), readers: z.number().int().meta({ description: 'Client users who can see it now; 0 = nobody was told' }) }), errors: ['forbidden', 'publication_stale', 'invalid_contact', 'newer_version_published'] }),
@@ -538,6 +578,22 @@ export const routes = {
   updateProjectLink: op({ method: 'patch', path: '/links/{id}', tag: 'Publishing', auth: 'any', summary: 'Change a draft link. On a published one it changes (or prepares) the draft that will replace it; the client sees the old one until that is published. `version` is the one read; 409 stale if it moved', params: P.id, body: LinkBody.partial().extend({ version: z.number().int().positive() }), response: R.ProjectLink, errors: ['invalid_url', 'not_published', 'stale'] }),
   withdrawProjectLink: op({ method: 'post', path: '/links/{id}/withdraw', tag: 'Publishing', auth: 'any', approval: 'publish', summary: 'Take a published link off the portal', params: P.id, response: Ok, errors: ['forbidden', 'not_published'] }),
 
+  previewProjectPortal: op({ method: 'get', path: '/projects/{id}/portal/preview', tag: 'Publishing', auth: 'any', summary: 'What the client sees of this project, with the same shapes their own pages get: `view=live` as it is now, `view=draft` as it would be with everything prepared published. Read-only: nothing is marked as read or decided. `open` adds one conversation or file thread', params: P.id, query: z.object({
+    view: z.enum(['live', 'draft']).default('live'),
+    open: z.string().regex(/^(deliverable|client_request):[0-9a-f-]{36}$/).optional().meta({ description: '`deliverable:{id}` or `client_request:{id}`' }),
+  }), response: z.object({
+    view: z.enum(['live', 'draft']),
+    viewer: z.object({ name: z.string() }).nullable().meta({ description: 'A person who can come in, through whose eyes it is read; null = nobody can, it is a sample' }),
+    home: PortalHome, project: PortalProjectDetail, news: PortalNews, deliverables: PortalDeliverables,
+    asks: z.array(R.PortalAsk), documents: z.array(R.PortalDocument), conversations: PortalConversations,
+    files: z.record(z.string(), id).meta({ description: 'By version or document id: the stored file, to read with GET /files/{fileId}' }),
+    thread: z.discriminatedUnion('type', [
+      z.object({ type: z.literal('deliverable'), comments: PortalComments }),
+      z.object({ type: z.literal('client_request'), request: R.PortalRequestDetail }),
+    ]).optional(),
+  }), errors: ['portal_not_allowed'] }),
+  markThreadHandled: op({ method: 'post', path: '/projects/{id}/portal/threads/{type}/{rid}/handled', tag: 'Publishing', auth: 'any', summary: 'The client\'s last message of a request or file thread asks for no answer: it stops being the team\'s turn until they write again. `through` is the moment of the message read, so a newer one stays pending', params: z.object({ id, type: z.enum(['client_request', 'deliverable']), rid: id }), body: z.object({ through: z.iso.datetime().optional() }), response: Ok }),
+
   // ---- asks to the client (client-portal OR-3)
   listClientAsks: op({ method: 'get', path: '/projects/{id}/asks', tag: 'Publishing', auth: 'any', summary: 'What the team has asked the client for, newest first, with each sent response (never one still being prepared)', params: P.id, response: z.array(R.ClientAsk) }),
   createClientAsk: op({ method: 'post', path: '/projects/{id}/asks', tag: 'Publishing', auth: 'any', idempotencyKey: true, summary: 'Prepare something to ask the client for. It is a draft until published (POST /projects/{id}/portal/publications, kind `ask`)', params: P.id, body: AskBody, response: R.ClientAsk }),
@@ -549,20 +605,8 @@ export const routes = {
   remindClientAsk: op({ method: 'post', path: '/asks/{id}/remind', tag: 'Publishing', auth: 'any', approval: 'publish', summary: 'Remind the client of an ask still waiting: a notice and a mail to everyone who can see the project, at most once a day', params: P.id, response: R.Reminder, errors: REMIND_ERRORS }),
   reviewAskAnswer: op({ method: 'post', path: '/ask-answers/{id}/review', tag: 'Publishing', auth: 'any', summary: 'Mark a response as looked at (its text or all its files); the client can no longer take it back', params: P.id, response: Ok }),
   remindDeliverableVersion: op({ method: 'post', path: '/deliverable-versions/{id}/remind', tag: 'Deliverables', auth: 'any', approval: 'publish', summary: 'Remind the client of an approval still pending on the latest published version: a notice and a mail, at most once a day', params: P.id, response: R.Reminder, errors: [...REMIND_ERRORS, 'not_latest_version', 'approval_not_requested'] }),
-  portalHome: op({ method: 'get', path: '/portal/home', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'What waits for me on every project shared with me (the soonest first), and those projects with their path', response: z.object({
-    waiting: z.array(z.discriminatedUnion('type', [
-      z.object({ type: z.literal('ask'), projectId: id, ask: R.PortalAsk }),
-      z.object({ type: z.literal('version'), projectId: id, deliverableId: id, versionId: id, title: z.string(), number: z.number().int(), dueDate: z.string().nullable(), publishedAt: z.iso.datetime(), url: z.string().nullable(), view: z.enum(['image', 'pdf']).nullable() }),
-    ])).meta({ description: 'Asks not answered and latest versions waiting for an approval' }),
-    projects: z.array(z.object({
-      id, name: z.string(), objective: z.string().nullable(), closed: z.boolean(), milestones: z.array(PortalMilestone), currentMilestoneId: id.nullable(),
-      preparing: z.array(z.object({ deliverableId: id, title: z.string(), number: z.number().int() })).meta({ description: 'Files I asked changes on: the number of the version the team is preparing' }),
-    })),
-  }).meta({ id: 'PortalHome' }) }),
-  portalNews: op({ method: 'get', path: '/portal/projects/{id}/news', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'What is new on a project shared with me: published updates and published versions together, newest first', params: P.id, response: z.array(z.discriminatedUnion('kind', [
-    z.object({ kind: z.literal('update'), id, title: z.string().nullable(), bodyHtml: z.string(), publishedAt: z.iso.datetime() }),
-    z.object({ kind: z.literal('version'), id, deliverableId: id, title: z.string(), number: z.number().int(), bodyHtml: z.string().nullable(), publishedAt: z.iso.datetime(), latest: z.boolean().meta({ description: 'The version of that file I see now' }) }),
-  ])) }),
+  portalHome: op({ method: 'get', path: '/portal/home', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'What waits for me on every project shared with me (the soonest first), and those projects with their path', response: PortalHome }),
+  portalNews: op({ method: 'get', path: '/portal/projects/{id}/news', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'What is new on a project shared with me: published updates and published versions together, newest first', params: P.id, response: PortalNews }),
   portalAsks: op({ method: 'get', path: '/portal/projects/{id}/asks', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'What the team asks me for on a project shared with me, the soonest first, with what my account sent', params: P.id, response: z.array(R.PortalAsk) }),
   portalOpenAnswer: op({ method: 'post', path: '/portal/asks/{id}/answers', tag: 'Portal', auth: 'any', audience: 'portal', idempotencyKey: true, summary: 'Start my response to an ask (one per person until it is sent). For a text or an answer, `body` is what is written so far', params: P.id, body: z.object({ body: z.string().max(5000).optional() }), response: z.object({ id }), errors: ['project_closed', 'ask_closed'] }),
   portalUploadAskFile: op({ method: 'post', path: '/portal/ask-answers/{id}/files', tag: 'Portal', auth: 'any', audience: 'portal', multipart: true, summary: 'Add one file to my response (≤ 50 MB, the types of a client document; `photos` takes images only; up to 30). Nobody else sees it until the response is sent', params: P.id, body: z.object({ file: z.string().meta({ format: 'binary' }) }), response: z.object({ id, name: z.string(), size: z.number().int(), type: z.string() }), errors: ['project_closed', 'ask_closed', 'group_full', 'file_too_large', 'file_type_not_allowed', 'file_infected', 'scan_unavailable', 'quota_exceeded', 'upload_rate_limited', 'disk_full', 'file_required', 'invalid_upload'] }),
@@ -571,32 +615,12 @@ export const routes = {
 
   // ---- portal (client users only)
   portalProjects: op({ method: 'get', path: '/portal/projects', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Projects shared with me (published information only)', response: z.array(PortalProject) }),
-  portalProject: op({ method: 'get', path: '/portal/projects/{id}', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'One shared project\'s home: its shared milestones, contact person and fixed links; 404 for anything not shared with me', params: P.id, response: PortalProject.extend({
-    milestones: z.array(PortalMilestone), currentMilestoneId: id.nullable().meta({ description: 'The first shared milestone not done («now»)' }),
-    contact: z.object({ name: z.string() }).nullable().meta({ description: 'The person of the team to talk to' }),
-    contactEmail: z.string().nullable().meta({ description: 'Only on a finished project: the contact\'s address, or else the support address; null otherwise' }),
-    links: z.array(z.object({ id, title: z.string(), url: z.string() })),
-    alsoSeenBy: z.array(z.string()).meta({ description: 'Names of the other people of my account who can see this project, and so what I write and send here' }),
-  }).meta({ id: 'PortalProjectDetail' }) }),
+  portalProject: op({ method: 'get', path: '/portal/projects/{id}', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'One shared project\'s home: its shared milestones, contact person and fixed links; 404 for anything not shared with me', params: P.id, response: PortalProjectDetail }),
   portalUpdates: op({ method: 'get', path: '/portal/projects/{id}/updates', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Published updates of a project shared with me, newest first (sanitised HTML)', params: P.id, response: z.array(z.object({ id, title: z.string().nullable(), bodyHtml: z.string().meta({ description: 'Rendered from Markdown on the server: no raw HTML, images or scripts' }), publishedAt: z.iso.datetime() })) }),
-  portalDeliverables: op({ method: 'get', path: '/portal/projects/{id}/deliverables', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Deliverables with their published versions (newest first)', params: P.id, response: z.array(z.object({ id, title: z.string(), versions: z.array(z.object({ id, number: z.number().int(), noteHtml: z.string().nullable(), publishedAt: z.iso.datetime(), file: z.object({ name: z.string(), size: z.number().int(), type: z.string() }).nullable(), url: z.string().nullable().meta({ description: 'The website this version is, when it is not a file' }), view: z.enum(['image', 'pdf']).nullable().meta({ description: 'How the file can be shown on screen (`?view=1`); null = download only' }), approvalRequested: z.boolean(), dueDate: z.string().nullable(), decision: R.VersionDecisionState.extend({ mine: z.boolean().meta({ description: 'I am the one who decided' }) }), canDecide: z.boolean().meta({ description: 'Only the latest published version of an open project that asks for approval' }) })) })) }),
+  portalDeliverables: op({ method: 'get', path: '/portal/projects/{id}/deliverables', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Deliverables with their published versions (newest first)', params: P.id, response: PortalDeliverables }),
   portalVersionFile: op({ method: 'get', path: '/portal/deliverable-versions/{id}/file', tag: 'Portal', auth: 'any', audience: 'portal', produces: 'application/octet-stream', summary: 'Download the file of a published version shared with me; 404 otherwise', params: P.id, query: ViewQuery, errors: ['not_viewable'] }),
-  portalComments: op({ method: 'get', path: '/portal/deliverables/{id}/comments', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'The thread of a file shared with me: comments (sanitised HTML) and decisions in the order they happened', params: P.id, response: z.array(z.object({
-    id, authorName: z.string(), fromTeam: z.boolean(), mine: z.boolean(), createdAt: z.iso.datetime(),
-    bodyHtml: z.string().meta({ description: 'Empty for a decision taken without a comment' }),
-    versionNumber: z.number().int().nullable().meta({ description: 'The decided version, or the latest one when the comment was written' }),
-    decision: z.object({
-      state: z.enum(['approved', 'changes_requested']),
-      replaced: z.boolean().meta({ description: 'A later decision on the same version took its place' }),
-      withdrawn: z.boolean().meta({ description: 'The team withdrew that version' }),
-    }).nullable(),
-  })) }),
-  portalConversations: op({ method: 'get', path: '/portal/projects/{id}/conversations', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Conversations of a project shared with me: every request, and every shared file someone has written about; latest activity first', params: P.id, response: z.array(z.object({
-    type: z.enum(['client_request', 'deliverable']), id, title: z.string(), status: z.enum(REQUEST_STATUSES).nullable().meta({ description: 'Of a request; null for a file' }),
-    at: z.iso.datetime(), excerpt: z.string().meta({ description: 'The latest message as plain text, cut' }),
-    last: z.object({ name: z.string(), fromTeam: z.boolean(), mine: z.boolean() }).meta({ description: 'Who wrote the latest message' }),
-    unread: z.number().int().meta({ description: 'My unread notices of the team writing here' }),
-  })) }),
+  portalComments: op({ method: 'get', path: '/portal/deliverables/{id}/comments', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'The thread of a file shared with me: comments (sanitised HTML) and decisions in the order they happened', params: P.id, response: PortalComments }),
+  portalConversations: op({ method: 'get', path: '/portal/projects/{id}/conversations', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Conversations of a project shared with me: every request, and every shared file someone has written about; latest activity first', params: P.id, response: PortalConversations }),
   portalReadConversation: op({ method: 'post', path: '/portal/conversations/{type}/{id}/read', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Mark my notices of one conversation as read', params: z.object({ type: z.enum(['client_request', 'deliverable']), id }), response: z.object({ updated: z.number().int() }) }),
   portalFilesZip: op({ method: 'get', path: '/portal/projects/{id}/files.zip', tag: 'Portal', auth: 'any', audience: 'portal', produces: 'application/zip', summary: 'Download the latest published version of every shared file of a project in one ZIP (not compressed; up to 2 GiB)', params: P.id, errors: ['no_files', 'zip_too_large'] }),
   portalComment: op({ method: 'post', path: '/portal/deliverables/{id}/comments', tag: 'Portal', auth: 'any', audience: 'portal', idempotencyKey: true, summary: 'Comment on a deliverable shared with me (Markdown); not on finished projects', params: P.id, body: z.object({ body: text(5000) }), response: z.object({ id, createdAt: z.iso.datetime() }), errors: ['project_closed'] }),

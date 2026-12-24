@@ -5,6 +5,7 @@ import { clientAccess, clientProjectAccess, clientRequests, deliverableVersions,
 import type { Actor } from '../access/actor'
 import { fail, notFound } from '../errors'
 import { portalIsOn } from './readers'
+import { seenVersion, type View } from './view'
 
 export type Grant = typeof clientAccess.$inferSelect
 
@@ -30,10 +31,10 @@ export async function visibleProjectOr404(a: Grant, projectId: string) {
   if (!p) notFound()
 }
 
-/** A file the client sees: not archived, with a published version. Its project still has to be shared with them. */
-export const sharedFile = () => and(
+/** A file the client sees: not archived, with a version they see. Its project still has to be shared with them. */
+export const sharedFile = (view: View = 'live') => and(
   isNull(deliverables.archivedAt),
-  sql`exists (select 1 from ${deliverableVersions} where ${deliverableVersions.deliverableId} = ${deliverables.id} and ${deliverableVersions.status} = 'published')`,
+  sql`exists (select 1 from ${deliverableVersions} where ${deliverableVersions.deliverableId} = ${deliverables.id} and ${seenVersion(view)})`,
 )!
 
 /** A shared file of a project I see, or the same 404. Returns its project. */

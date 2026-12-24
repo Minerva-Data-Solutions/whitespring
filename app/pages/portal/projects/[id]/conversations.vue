@@ -9,7 +9,7 @@ const { day } = useFormat()
 const route = useRoute()
 const pid = String(route.params.id)
 const [{ data: p, error, refresh }, { data: talks, error: talksError, refresh: refreshTalks }] = await Promise.all([
-  useRead(`/api/v1/portal/projects/${pid}`),
+  usePortalRead(`/api/v1/portal/projects/${pid}`),
   usePortalTalks(pid),
 ])
 useHead({ title: () => (p.value ? `${t('portal.nav.chat')} · ${p.value.name}` : t('portal.title')) })

@@ -318,6 +318,7 @@ una despesa («Sous i salaris») i un ajust de tresoreria no es migren: ho fa un
 | `portal_publications` / `portal_publication_items` | v0.48.0: cada acte de publicar, qui ho podia veure llavors (`reader_ids`), si se'ls va avisar (`notified_at`, nul = ningú hi podia entrar) i, per element (`info`, `update`, `version`, `milestone`, `contact`, `ask`, `link`), què deia i què substituïa (`snapshot`) | **append-only** (trigger, migració 0064): no s'esborra res i només es pot omplir `notified_at` |
 | `project_links` | v0.48.0: enllaços fixos del portal d'un projecte (títol, adreça `http(s)`, ordre) | `draft` → `published` → `withdrawn`; publicat = autor i data (check); editar-ne un de publicat en crea el substitut en esborrany (`replaces_id`, com a molt un: índex únic parcial), i publicar-lo retira l'anterior en la mateixa transacció |
 | `comment_deliveries` | v0.48.0: a qui podia arribar una resposta de l'equip i quan es va lliurar | una fila per cada resposta a un fil «client»; sense destinataris (portal en pausa, o el client no veu on s'ha escrit) queda amb `reader_ids` buit i `delivered_at` nul: desada i sense lliurar |
+| `client_thread_handled` | v0.48.0: fins a quin moment l'equip dona per tancat el que ha escrit el client en una sol·licitud o en el fil d'un fitxer, sense respondre («No cal resposta»), i qui ho ha dit | una fila per fil; un missatge posterior del client torna a ser torn de l'equip |
 
 v0.48.0 (migració 0064) afegeix a `projects` l'obertura del portal (`portal_opened_at`/`_by`; obert i després apagat = en pausa), la persona de contacte en esborrany i publicada (`client_contact_id`, `published_contact_id`) i qui ha canviat per últim cop els esborranys de «Com va» i contacte (`client_info_by`, `client_info_revision`, que fa de revisió en publicar); i a `milestones` el canvi preparat i no publicat (`share_draft`, `share_draft_by`).
 
@@ -328,6 +329,8 @@ La migració 0066 (additiva) crea `client_asks` i `client_ask_answers` i afegeix
 La migració 0067 (additiva) crea `project_links` i afegeix `instance_settings.support_email`. «De qui és el torn» no es desa: es calcula de les versions publicades que demanen aprovació, les seves decisions i les peticions publicades sense resposta enviada (`server/services/portal/turns.ts`).
 
 La migració 0068 (additiva) afegeix `client_requests.follows_id`. Els missatges sense llegir del client no tenen taula pròpia: són els seus avisos `request_reply` sense llegir de cada conversa.
+
+La migració 0069 (additiva) crea `client_thread_handled`. El torn de l'equip tampoc es desa: es calcula dels fils, les peticions de canvis, les respostes enviades i els documents sense mirar.
 
 ### Agents (`agents.ts`)
 

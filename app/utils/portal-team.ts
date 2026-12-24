@@ -32,7 +32,26 @@ export interface ProjectPortalView {
   contact: { draft: TeamContact | null, published: TeamContact | null }
   contactChoices: { id: string, name: string }[]
   drafts: PortalDraft[]
+  ours: TeamTurn[], waiting: WaitingTurn[], done: DoneItem[]
 }
+export type ThreadType = 'client_request' | 'deliverable'
+/** «Ens toca», oldest first. */
+export type TeamTurn = { id: string, title: string, by: string, at: string } & (
+  | { kind: 'reply', type: ThreadType, gone: string | null }
+  | { kind: 'undelivered', type: ThreadType, gone: string | null }
+  | { kind: 'changes', number: number, draft: boolean }
+  | { kind: 'answer', askId: string, askKind: AskKind, files: number }
+  | { kind: 'documents', ids: string[] }
+)
+/** «Esperem el client». */
+export interface WaitingTurn { kind: 'approval' | 'ask', id: string, title: string, deliverableId: string | null, number: number | null, dueDate: string | null, lastRemindedAt: string | null, revision: number }
+/** «Ja fet», latest first. */
+export type DoneItem = { id: string, title: string, at: string } & (
+  | { kind: 'thread', state: 'replied' | 'handled' | 'resolved' | 'discarded' }
+  | { kind: 'answer', askId: string, by: string }
+  | { kind: 'document', by: string, archived: boolean }
+  | { kind: 'file', number: number | null, state: 'approved' | 'shared' | 'withdrawn' | 'archived' | 'empty' }
+)
 export interface PortalEntry {
   publicationId: string, publishedAt: string, publishedByName: string, kind: PortalKind, id: string
   title: string | null, text: string | null, previous: string | null, number: number | null, shared: boolean | null

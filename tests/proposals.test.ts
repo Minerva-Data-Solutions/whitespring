@@ -72,9 +72,10 @@ describe('approval marker (agents-actius 01)', () => {
     // A new write route in these families, or with an amount or a client audience in its body, must be marked or
     // listed here as not outward (drafts, previews, internal-only state).
     // Discarding a portal draft or preparing a milestone changes nothing the client sees (client-portal OR-1).
-    // Preparing an ask or a fixed link is a draft, and looking at what the client sent is the team's own note (client-portal OR-3, OR-4).
+    // Preparing an ask or a fixed link is a draft; looking at what the client sent, or saying a message needs no answer, is the
+    // team's own note (client-portal OR-3, OR-4, OR-6).
     // payExpense: recording that an expense was paid (and what the bank charged) moves no money (accounting-expenses OR-3).
-    const NOT_OUTWARD = new Set(['createRecurringInvoice', 'previewRecurringInvoice', 'createUpdate', 'editUpdate', 'createDeliverable', 'rateImpact', 'billingImpact', 'createTaskFromRequest', 'linkRequestTask', 'unlinkRequestTask', 'setClientQuota', 'payExpense', 'createTreasuryMovement', 'discardPortalDraft', 'setMilestoneShareDraft', 'addVersion', 'copyVersion', 'createClientAsk', 'reviewAskAnswer', 'createProjectLink', 'updateProjectLink'])
+    const NOT_OUTWARD = new Set(['createRecurringInvoice', 'previewRecurringInvoice', 'createUpdate', 'editUpdate', 'createDeliverable', 'rateImpact', 'billingImpact', 'createTaskFromRequest', 'linkRequestTask', 'unlinkRequestTask', 'setClientQuota', 'payExpense', 'createTreasuryMovement', 'discardPortalDraft', 'setMilestoneShareDraft', 'addVersion', 'copyVersion', 'createClientAsk', 'reviewAskAnswer', 'markThreadHandled', 'createProjectLink', 'updateProjectLink'])
     const FAMILIES = new Set(['Publishing', 'Economics', 'Requests', 'Deliverables'])
     for (const [name, c] of Object.entries(routes) as [string, Contract][]) {
       // People-only routes never reach an agent, so they never need a proposal.

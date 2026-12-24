@@ -1,9 +1,9 @@
 // The ONLY read path of the client portal (v0.3.0). Every response is an explicit projection built here: never a
 // database row, never an internal field (tasks, hours, amounts, costs, notes, internal ids, drafts). Anything the
 // client may not see answers the same 404 as something that does not exist.
-import { and, asc, desc, eq, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
-import { getDb } from '../../database'
+import { getDb, type DbOrTx } from '../../database'
 import { clientDocuments, clientRequests, comments, deliverableVersions, deliverables, files, projectUpdates, projects, user, versionDecisions } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { audit } from '../audit'
@@ -20,6 +20,7 @@ import { recordClientFile } from './client-files'
 import { titleFrom, writer } from './conversations'
 import { answerLooked, sentDocument } from './sent'
 import { decisionsOf, versionFiles, type DecisionState } from './versions'
+import { seenVersion, type View } from './view'
 import { viewableAs } from '../../../shared/utils/viewable'
 import type { RequestKind } from '../client-requests'
 import { emitEvent } from '../automations/events'
@@ -33,27 +34,34 @@ export { portalHome, portalProject, portalProjects } from './home'
 /** Published updates of a project shared with me, newest first. Drafts and withdrawn ones do not exist here. */
 export async function portalUpdates(actor: Actor, projectId: string) {
   const a = await grantOf(actor)
-  const db = getDb()
-  const [p] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, projectId), portalVisible(a)))
-  if (!p) notFound()
+  await visibleProjectOr404(a, projectId)
+  return updatesOf(getDb(), projectId, 'live')
+}
+
+export async function updatesOf(db: DbOrTx, projectId: string, view: View) {
+  const now = new Date()
   const rows = await db.select({ id: projectUpdates.id, title: projectUpdates.title, body: projectUpdates.body, publishedAt: projectUpdates.publishedAt })
-    .from(projectUpdates).where(and(eq(projectUpdates.projectId, projectId), eq(projectUpdates.status, 'published')))
-    .orderBy(desc(projectUpdates.publishedAt))
-  return rows.map(r => ({ id: r.id, title: r.title, bodyHtml: renderMarkdown(r.body), publishedAt: r.publishedAt! }))
+    .from(projectUpdates).where(and(eq(projectUpdates.projectId, projectId), inArray(projectUpdates.status, view === 'live' ? ['published'] : ['published', 'draft'])))
+    .orderBy(sql`${projectUpdates.publishedAt} desc nulls first`, desc(projectUpdates.createdAt))
+  return rows.map(r => ({ id: r.id, title: r.title, bodyHtml: renderMarkdown(r.body), publishedAt: r.publishedAt ?? now }))
 }
 
 /** Deliverables with at least one published version; only published versions, newest first. No drafts, no authors. */
 export async function portalDeliverables(actor: Actor, projectId: string) {
   const a = await grantOf(actor)
   await visibleProjectOr404(a, projectId)
-  const db = getDb()
+  return deliverablesOf(getDb(), projectId, actor.userId, 'live')
+}
+
+export async function deliverablesOf(db: DbOrTx, projectId: string, userId: string, view: View) {
+  const now = new Date()
   const [proj] = await db.select({ closed: isClosed }).from(projects).where(eq(projects.id, projectId))
   const rows = await db.select({
     deliverableId: deliverables.id, title: deliverables.title, id: deliverableVersions.id, number: deliverableVersions.number,
     note: deliverableVersions.note, url: deliverableVersions.url, approvalRequested: deliverableVersions.approvalRequested,
     dueDate: deliverableVersions.dueDate, publishedAt: deliverableVersions.publishedAt,
   }).from(deliverableVersions).innerJoin(deliverables, eq(deliverables.id, deliverableVersions.deliverableId))
-    .where(and(eq(deliverables.projectId, projectId), isNull(deliverables.archivedAt), eq(deliverableVersions.status, 'published')))
+    .where(and(eq(deliverables.projectId, projectId), isNull(deliverables.archivedAt), seenVersion(view)))
     .orderBy(asc(deliverables.title), desc(deliverableVersions.number))
   const attached = await versionFiles(db, rows.map(r => r.id))
   const decided = await decisionsOf(db, rows.map(r => r.id))
@@ -67,10 +75,10 @@ export async function portalDeliverables(actor: Actor, projectId: string) {
     // Rows are newest first per deliverable: only the latest published version can be decided, and only while open.
     const latest = d.versions.length === 0
     d.versions.push({
-      id: r.id, number: r.number, noteHtml: r.note ? renderMarkdown(r.note) : null, publishedAt: r.publishedAt!,
+      id: r.id, number: r.number, noteHtml: r.note ? renderMarkdown(r.note) : null, publishedAt: r.publishedAt ?? now,
       file, url: r.url, view: file ? viewableAs(file) : null, approvalRequested: r.approvalRequested, dueDate: r.dueDate,
       decision: answer
-        ? { state: answer.state, decidedAt: answer.decidedAt, decidedByName: answer.decidedByName, mine: answer.decidedBy === actor.userId }
+        ? { state: answer.state, decidedAt: answer.decidedAt, decidedByName: answer.decidedByName, mine: answer.decidedBy === userId }
         : { state: 'pending', decidedAt: null, decidedByName: null, mine: false },
       canDecide: latest && !proj?.closed && r.approvalRequested,
     })
@@ -97,6 +105,10 @@ interface PortalVersion {
 /** What is new on a project: published updates and published versions together, newest first (client-portal OR-4). */
 export async function portalNews(actor: Actor, projectId: string) {
   const [updates, published] = await Promise.all([portalUpdates(actor, projectId), portalDeliverables(actor, projectId)])
+  return newsOf(updates, published)
+}
+
+export function newsOf(updates: Awaited<ReturnType<typeof updatesOf>>, published: Awaited<ReturnType<typeof deliverablesOf>>) {
   return [
     ...updates.map(u => ({ kind: 'update' as const, ...u })),
     ...published.flatMap(d => d.versions.map((v, i) => ({
@@ -188,8 +200,12 @@ export async function portalRequests(actor: Actor, projectId: string) {
 /** One request with its client thread only (sanitised HTML; team members by name). */
 export async function portalRequest(actor: Actor, id: string) {
   const a = await grantOf(actor)
-  const r0 = await visibleRequestOr404(a, id)
-  const db = getDb()
+  await visibleRequestOr404(a, id)
+  return requestOf(getDb(), id, actor.userId)
+}
+
+/** A request already authorised, with its client thread only. */
+export async function requestOf(db: DbOrTx, id: string, userId: string) {
   const earlier = alias(clientRequests, 'earlier')
   const [r] = await db.select({
     ...requestProjection, body: clientRequests.body, projectId: clientRequests.projectId, follows: { id: earlier.id, title: earlier.title },
@@ -197,18 +213,18 @@ export async function portalRequest(actor: Actor, id: string) {
   })
     .from(clientRequests).innerJoin(user, eq(user.id, clientRequests.createdBy))
     .leftJoin(earlier, eq(earlier.id, clientRequests.followsId)).where(eq(clientRequests.id, id))
-  const [proj] = await db.select({ closed: isClosed }).from(projects).where(eq(projects.id, r0.projectId))
+  const [proj] = await db.select({ closed: isClosed }).from(projects).where(eq(projects.id, r!.projectId))
   const thread = await db.select({ id: comments.id, body: comments.body, createdAt: comments.createdAt, authorId: comments.authorId, authorName: user.name, authorRole: user.role })
     .from(comments).innerJoin(user, eq(user.id, comments.authorId))
     .where(and(eq(comments.resourceType, 'client_request'), eq(comments.resourceId, id), eq(comments.audience, 'client')))
     .orderBy(asc(comments.createdAt), asc(comments.id))
   const { body, authorId, authorRole, ...rest } = r!
-  const { fromTeam, mine } = writer(actor, { authorId, authorName: rest.createdByName, authorRole })
-  const attachments = (await documentsOf(actor, { requestId: id })).map(({ requestId: _r, ...d }) => d)
+  const { fromTeam, mine } = writer(userId, { authorId, authorName: rest.createdByName, authorRole })
+  const attachments = (await documentsOf(userId, { requestId: id })).map(({ requestId: _r, ...d }) => d)
   return {
     ...rest, fromTeam, mine, bodyHtml: renderMarkdown(body), canReply: (r!.status === 'new' || r!.status === 'in_progress') && !proj?.closed, attachments,
     comments: thread.map((c) => {
-      const { name: authorName, fromTeam, mine } = writer(actor, c)
+      const { name: authorName, fromTeam, mine } = writer(userId, c)
       return { id: c.id, authorName, fromTeam, mine, bodyHtml: renderMarkdown(c.body), createdAt: c.createdAt }
     }),
   }
@@ -293,7 +309,7 @@ export async function portalStoreDocument(actor: Actor, ctx: UploadContext, stre
 }
 
 /** Live (not archived) documents of a project or a request, as the client sees them. */
-async function documentsOf(actor: Actor, where: { projectId?: string, requestId?: string }) {
+export async function documentsOf(userId: string, where: { projectId?: string, requestId?: string }) {
   const rows = await getDb().select({
     id: clientDocuments.id, name: files.originalName, size: files.sizeBytes, type: files.mimeType, uploadedBy: clientDocuments.uploadedBy,
     uploadedByName: user.name, createdAt: clientDocuments.createdAt, reviewStatus: clientDocuments.reviewStatus, requestId: clientDocuments.requestId,
@@ -303,13 +319,13 @@ async function documentsOf(actor: Actor, where: { projectId?: string, requestId?
     .innerJoin(user, eq(user.id, clientDocuments.uploadedBy)).innerJoin(projects, eq(projects.id, clientDocuments.projectId))
     .where(and(isNull(clientDocuments.archivedAt), sentDocument(), where.projectId ? eq(clientDocuments.projectId, where.projectId) : undefined, where.requestId ? eq(clientDocuments.requestId, where.requestId) : undefined))
     .orderBy(desc(clientDocuments.createdAt))
-  return rows.map(({ uploadedBy, closed, locked, ...d }) => ({ ...d, mine: uploadedBy === actor.userId, canWithdraw: uploadedBy === actor.userId && !closed && !locked }))
+  return rows.map(({ uploadedBy, closed, locked, ...d }) => ({ ...d, mine: uploadedBy === userId, canWithdraw: uploadedBy === userId && !closed && !locked }))
 }
 
 export async function portalDocuments(actor: Actor, projectId: string) {
   const a = await grantOf(actor)
   await visibleProjectOr404(a, projectId)
-  return (await documentsOf(actor, { projectId })).map(({ requestId: _r, ...d }) => d)
+  return (await documentsOf(actor.userId, { projectId })).map(({ requestId: _r, ...d }) => d)
 }
 
 /** A live document of a project shared with me; a file not sent yet is its uploader's alone. */

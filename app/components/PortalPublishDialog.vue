@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // «Revisa i publica» (client-portal R10): every draft with what it would send, the ones to publish ticked, and who
-// will see them. A colleague's draft is never ticked on its own (J10).
+// will see them. A colleague's draft is never ticked on its own (J10). It is also where drafts are edited or thrown
+// away, by whoever cannot publish too.
 import { EDITABLE, PORTAL_KIND_ICONS, listNames, type PortalDraft, type ProjectPortalView } from '~/utils/portal-team'
 import { draftKey, preselectedDrafts } from '#shared/utils/portal-drafts'
 
-const props = defineProps<{ projectId: string, portal: ProjectPortalView, opened?: string | null }>()
-const emit = defineEmits<{ close: [], edit: [draft: PortalDraft], copy: [versionId: string], published: [count: number], stale: [] }>()
+const props = defineProps<{ projectId: string, portal: ProjectPortalView, canPublish: boolean, opened?: string | null }>()
+const emit = defineEmits<{ close: [], edit: [draft: PortalDraft], discard: [draft: PortalDraft], copy: [versionId: string], published: [count: number], stale: [] }>()
 const { t } = useI18n()
 const message = useErrorMessage()
 
@@ -49,13 +50,14 @@ async function publish() {
 </script>
 
 <template>
-  <PortalDialog :title="t('portalTeam.review')" :lead="t('portalTeam.reviewLead')" @close="emit('close')">
-    <button v-if="mine.length > 1 && !onlyMine" type="button" class="btn btn-xs self-start pointer-coarse:h-11" @click="pickMine">{{ t('portalTeam.pickMine', { n: mine.length }) }}</button>
+  <PortalDialog :title="t(canPublish ? 'portalTeam.review' : 'portalTeam.drafts')" :lead="t(canPublish ? 'portalTeam.reviewLead' : 'portalTeam.onlyPublishers')" @close="emit('close')">
+    <p v-if="!drafts.length" class="text-sm muted">{{ t('portalTeam.noDrafts') }}</p>
+    <button v-if="canPublish && mine.length > 1 && !onlyMine" type="button" class="btn btn-xs self-start pointer-coarse:h-11" @click="pickMine">{{ t('portalTeam.pickMine', { n: mine.length }) }}</button>
     <ul class="flex flex-col divide-y divide-[var(--line)] border-y border-[var(--line)]">
       <li v-for="d in drafts" :key="draftKey(d)" class="py-3 flex items-start gap-3">
         <AppIcon v-if="d.newerPublished" name="warn" :size="16" class="mt-0.5" />
         <input
-          v-else :id="`pick-${draftKey(d)}`" type="checkbox" class="checkbox checkbox-sm mt-0.5 pointer-coarse:checkbox-md" :checked="picked.has(draftKey(d))"
+          v-else-if="canPublish" :id="`pick-${draftKey(d)}`" type="checkbox" class="checkbox checkbox-sm mt-0.5 pointer-coarse:checkbox-md" :checked="picked.has(draftKey(d))"
           @change="toggle(d, ($event.target as HTMLInputElement).checked)"
         >
         <div class="flex flex-col gap-1 min-w-0 flex-1">
@@ -69,11 +71,14 @@ async function publish() {
             <button type="button" class="btn btn-xs self-start pointer-coarse:h-11" @click="emit('copy', d.id)">{{ t('portalTeam.makeVersion', { n: d.nextNumber }) }}</button>
           </template>
         </div>
-        <button v-if="!d.newerPublished && EDITABLE.includes(d.kind)" type="button" class="btn btn-ghost btn-xs pointer-coarse:h-11" @click="emit('edit', d)">{{ t('common.edit') }}<span class="sr-only">: {{ d.title || t(`portalTeam.kinds.${d.kind}`) }}</span></button>
+        <div class="flex flex-col items-end gap-1">
+          <button v-if="!d.newerPublished && EDITABLE.includes(d.kind)" type="button" class="btn btn-ghost btn-xs pointer-coarse:h-11" @click="emit('edit', d)">{{ t('common.edit') }}<span class="sr-only">: {{ d.title || t(`portalTeam.kinds.${d.kind}`) }}</span></button>
+          <button type="button" class="btn btn-ghost btn-xs pointer-coarse:h-11" @click="emit('discard', d)">{{ t('portalTeam.discard') }}<span class="sr-only">: {{ d.title || t(`portalTeam.kinds.${d.kind}`) }}</span></button>
+        </div>
       </li>
     </ul>
 
-    <div class="rounded-field border border-(--edge) bg-base-200 px-3 py-2 text-sm flex items-start gap-2">
+    <div v-if="canPublish" class="rounded-field border border-(--edge) bg-base-200 px-3 py-2 text-sm flex items-start gap-2">
       <AppIcon :name="portal.state === 'open' && readers.length ? 'inbox' : portal.state === 'paused' ? 'pause' : 'warn'" :size="16" class="mt-0.5" />
       <div class="min-w-0 [overflow-wrap:anywhere]">
         <template v-if="portal.state !== 'open'">
@@ -94,7 +99,7 @@ async function publish() {
     <p v-if="error" role="alert" class="alert alert-warning text-sm">{{ error }}</p>
 
     <!-- Always in reach, however long the list is. -->
-    <div class="sticky -bottom-6 -mb-6 bg-(--surface-raised) border-t border-[var(--line)] py-3 flex flex-wrap items-center justify-end gap-2">
+    <div v-if="canPublish" class="sticky -bottom-6 -mb-6 bg-(--surface-raised) border-t border-[var(--line)] py-3 flex flex-wrap items-center justify-end gap-2">
       <span v-if="chosen.length && drafts.length > chosen.length" class="text-meta muted mr-auto">{{ t('portalTeam.stays', { n: drafts.length - chosen.length }, drafts.length - chosen.length) }}</span>
       <button type="button" class="btn btn-sm pointer-coarse:h-11" @click="emit('close')">{{ t('portalTeam.notYet') }}</button>
       <button type="button" class="btn btn-sm btn-primary pointer-coarse:h-11" :disabled="busy || !chosen.length" @click="publish">

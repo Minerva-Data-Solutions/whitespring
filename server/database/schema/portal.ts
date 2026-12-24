@@ -355,3 +355,16 @@ export const commentDeliveries = pgTable('comment_deliveries', {
   readerIds: text('reader_ids').array().notNull(),
   deliveredAt: ts('delivered_at'),
 })
+
+/** The team set a client's thread aside («gràcies» needs no answer): handled up to that message (client-portal B2). */
+export const clientThreadHandled = pgTable('client_thread_handled', {
+  resourceType: text('resource_type', { enum: ['deliverable', 'client_request'] }).notNull(),
+  resourceId: uuid('resource_id').notNull(),
+  /** A later client message makes it the team's turn again. */
+  handledThrough: ts('handled_through').notNull(),
+  by: text('by').notNull().references(() => user.id),
+  ...stamps(),
+}, t => [
+  primaryKey({ columns: [t.resourceType, t.resourceId] }),
+  check('client_thread_handled_type', sql`${t.resourceType} in ('deliverable', 'client_request')`),
+])

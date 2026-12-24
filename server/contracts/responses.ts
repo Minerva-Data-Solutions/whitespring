@@ -1282,6 +1282,26 @@ export const PortalDraft = z.object({
   needsReply: z.boolean(), authorName: n(z.string()), mine: z.boolean(), updatedAt: dt,
   replacesId: n(id).meta({ description: 'A link: the published one it will replace' }),
 }).meta({ id: 'PortalDraft' })
+const turn = { id, title: z.string(), by: z.string(), at: dt }
+const thread = { ...turn, type: z.enum(['client_request', 'deliverable']), gone: n(z.string()).meta({ description: 'Who wrote can no longer come in' }) }
+const TeamTurn = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('reply'), projectId: id, ...thread }),
+  z.object({ kind: z.literal('undelivered'), projectId: id, ...thread }),
+  z.object({ kind: z.literal('changes'), projectId: id, ...turn, number: z.number().int().meta({ description: 'The version to prepare' }), draft: z.boolean().meta({ description: 'It is already prepared' }) }),
+  z.object({ kind: z.literal('answer'), projectId: id, ...turn, askId: id, askKind: z.enum(ASK_KINDS), files: z.number().int() }),
+  z.object({ kind: z.literal('documents'), projectId: id, ...turn, ids: z.array(id) }),
+]).meta({ id: 'PortalTeamTurn' })
+const ClientTurn = z.object({
+  kind: z.enum(['approval', 'ask']), id: id.meta({ description: 'The version to approve, or the ask' }), title: z.string(), deliverableId: n(id), number: n(z.number().int()),
+  dueDate: n(z.string()), lastRemindedAt: n(dt), revision: z.number().int(),
+}).meta({ id: 'PortalClientTurn' })
+const done = { id, title: z.string(), at: dt }
+const PortalDone = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('thread'), ...done, state: z.enum(['replied', 'handled', 'resolved', 'discarded']) }),
+  z.object({ kind: z.literal('answer'), ...done, askId: id, by: z.string() }),
+  z.object({ kind: z.literal('document'), ...done, by: z.string(), archived: z.boolean() }),
+  z.object({ kind: z.literal('file'), ...done, number: n(z.number().int()), state: z.enum(['approved', 'shared', 'withdrawn', 'archived', 'empty']) }),
+]).meta({ id: 'PortalDone' })
 const ContactPerson = z.object({ id: uid, name: z.string(), valid: z.boolean().meta({ description: 'false = no longer active or no longer sees the project: the portal shows nobody' }) })
 export const ProjectLink = z.object({ id, title: z.string(), url: z.string(), status: ContentStatus, version: z.number().int(), replacesId: n(id).meta({ description: 'The published link this one will replace' }) }).meta({ id: 'ProjectLink' })
 export const ProjectPortal = z.object({
@@ -1293,6 +1313,9 @@ export const ProjectPortal = z.object({
   contact: z.object({ draft: n(ContactPerson), published: n(ContactPerson) }),
   contactChoices: z.array(z.object({ id: uid, name: z.string() })).meta({ description: 'Who can be chosen as contact: active people of the team who see the project' }),
   drafts: z.array(PortalDraft),
+  ours: z.array(TeamTurn).meta({ description: 'The team\'s turn, the oldest first' }),
+  waiting: z.array(ClientTurn).meta({ description: 'What we wait for: the same the client\'s home shows as theirs' }),
+  done: z.array(PortalDone).meta({ description: 'Nobody\'s turn, the latest first: closed or answered requests, looked-at responses and documents, files' }),
 }).meta({ id: 'ProjectPortal' })
 const VersionFile = z.object({ id, name: z.string(), type: z.string(), size: z.number().int() })
 const VersionWithdrawal = z.object({

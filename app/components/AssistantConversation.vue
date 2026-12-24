@@ -49,6 +49,12 @@ watch(() => props.threadId, (id) => {
   void loadThread(id)
 })
 watch(() => props.context, () => { contextOff.value = false })
+const { prompt } = useAssistant()
+watch(prompt, (words) => {
+  if (!words) return
+  text.value = words
+  prompt.value = ''
+}, { immediate: true })
 onMounted(async () => { await Promise.all([loadStatus(), loadThread(props.threadId)]); await nextTick(); if (props.compact) box.value?.focus() })
 /** Focus the box to write in; false when there is none (notice, off). */
 defineExpose({ focus: () => { if (!box.value) return false; box.value.focus(); return true } })
