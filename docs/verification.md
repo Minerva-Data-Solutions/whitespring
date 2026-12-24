@@ -2,7 +2,7 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.47.2 — el tema fosc en lila (en curs)
+## v0.47.2 — el tema fosc en lila (publicada 2026-12-24)
 
 | Àmbit | Verificació | Resultat |
 |---|---|---|
@@ -10,6 +10,8 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | e2e en fosc | Totes les pantalles amb axe en fosc, escriptori i 375 px, i el selector de temes: 545 correctes, 40 omeses. En clar no s'ha repetit: no hi canvia cap color | En verd |
 | Aspecte | Avui, Tasques, Planificació, Projectes, Inici de comptabilitat i el focus de teclat, abans i després | Comprovat amb captures |
 | Build | `bun run typecheck`, `bun run build`, `bun run check:docs` | En verd |
+
+**Desplegament (2026-12-24):** Dokploy des de `main` 73cbe02, 1 min 34 s; cap migració, `/ready` 200, `whitespring.app`, `/en` i `/login` 200, i l'estil servit porta el lila i ja no l'indi clar. Minervaly ha respost 200 a totes les comprovacions; Whitespring ha parat uns 15 segons en reiniciar-se.
 
 ## v0.47.1 — la landing en lila (publicada 2026-12-24)
 
