@@ -2,7 +2,7 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.48.0 — el portal de client, refet (2026-12-24)
+## v0.48.0 — el portal de client, refet (publicada 2026-12-24)
 
 | Àmbit | Verificació | Resultat |
 |---|---|---|
@@ -16,6 +16,7 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 **Queda per fer o provar:** un iPhone real amb Safari, el correu de debò (producció no té SMTP) i el punt 20 del
 [backlog](../product/backlog.md).
 
+**Desplegament (2026-12-24):** Dokploy des de `main` 75c21a9, menys de 2 min, amb còpia de la base de dades just abans; migracions 0064–0072, `/ready` i `/health` 200, les rutes noves del portal a l'OpenAPI, `401` sense sessió, `whitespring.app` i `/en` 200 amb la novetat. Minervaly ha respost 200 a totes les comprovacions; Whitespring ha parat uns 20 segons en reiniciar-se. Cap pantalla amb sessió no s'ha obert a producció.
 
 ## v0.47.2 — el tema fosc en lila (publicada 2026-12-24)
 

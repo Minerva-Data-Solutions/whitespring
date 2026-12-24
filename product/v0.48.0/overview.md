@@ -16,4 +16,4 @@ pressupostos i hores, última visita, recordatoris automàtics i push per als cl
 **Tiquets:** OR-1 publicar junt · OR-2 versions · OR-3 peticions · OR-4 inici del client · OR-5 fitxers i converses · OR-6
 pestanya de l'equip · OR-7 obrir, pausar i accessos · OR-8 tancament.
 
-**Estat:** construïda i revisada (2026-12-24); proves a [docs/verification.md](../../docs/verification.md).
+**Estat:** publicada (2026-12-24), release `v0.48.0`; proves a [docs/verification.md](../../docs/verification.md).
