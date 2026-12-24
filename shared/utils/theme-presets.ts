@@ -31,8 +31,8 @@ export const WHITESPRING_LIGHT_COLORS: ThemePresetColors = {
   toneSky: '#c9d4e6', toneSage: '#c6d9ba', toneSand: '#ecd8af', toneRose: '#f9c0c4', toneLilac: '#e1c4e5', toneTeal: '#a7d7d3',
 }
 export const WHITESPRING_DARK_COLORS: ThemePresetColors = {
-  background: '#1b1917', surface: '#24211e', text: '#ede6d9', line: '#8f887d', primary: '#8f98bd', primaryText: '#1b1917',
-  accent: '#e56343', success: '#87b08f', warning: '#e0a94f', error: '#e37a89', focus: '#a9b1d3',
+  background: '#1b1917', surface: '#24211e', text: '#ede6d9', line: '#8f887d', primary: '#bd93f9', primaryText: '#1b1917',
+  accent: '#e56343', success: '#87b08f', warning: '#e0a94f', error: '#e37a89', focus: '#d3bcfb',
   toneSky: '#324a63', toneSage: '#3c4e31', toneSand: '#5d4d2d', toneRose: '#673c40', toneLilac: '#553e58', toneTeal: '#205050',
 }
 

@@ -2,6 +2,15 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.47.2 — el tema fosc en lila (en curs)
+
+| Àmbit | Verificació | Resultat |
+|---|---|---|
+| Temes | `tests/theme`, `themes-presets`, `themes-custom`, `themes-preference` i `contrast` (44 proves): els colors del CSS i els del catàleg coincideixen i arriben al contrast mínim | En verd |
+| e2e en fosc | Totes les pantalles amb axe en fosc, escriptori i 375 px, i el selector de temes: 545 correctes, 40 omeses. En clar no s'ha repetit: no hi canvia cap color | En verd |
+| Aspecte | Avui, Tasques, Planificació, Projectes, Inici de comptabilitat i el focus de teclat, abans i després | Comprovat amb captures |
+| Build | `bun run typecheck`, `bun run build`, `bun run check:docs` | En verd |
+
 ## v0.47.1 — la landing en lila (publicada 2026-12-24)
 
 | Àmbit | Verificació | Resultat |
