@@ -132,7 +132,8 @@ export const comments = pgTable('comments', {
   audience: text('audience', { enum: ['internal', 'client'] }).notNull(),
   authorId: text('author_id').notNull().references(() => user.id),
   body: text('body').notNull(),
-  createdAt: ts('created_at').notNull().defaultNow(),
+  // The app's clock, like the publications and closings a thread is put in order with.
+  createdAt: ts('created_at').notNull().defaultNow().$defaultFn(() => new Date()),
 }, t => [
   index('comments_resource').on(t.resourceType, t.resourceId, t.createdAt),
   check('comments_audience', sql`${t.audience} in ('internal', 'client')`),
@@ -184,6 +185,7 @@ export const clientRequests = pgTable('client_requests', {
   /** The closed request this one takes up again («Torna'n a parlar»), same project. */
   followsId: uuid('follows_id').references((): AnyPgColumn => clientRequests.id),
   ...stamps(),
+  createdAt: ts('created_at').notNull().defaultNow().$defaultFn(() => new Date()),
 }, t => [
   index('client_requests_project').on(t.projectId, t.status),
   check('client_requests_kind', sql`${t.kind} in ('question', 'change', 'issue')`),
