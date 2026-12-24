@@ -2,19 +2,26 @@
 // publishing and withdrawing a version needs the publish permission, is audited and never touches other versions.
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { getDb } from '../database'
-import { clientDocuments, comments, deliverableVersions, deliverables, files, plannedProjects, user, versionDecisions } from '../database/schema'
-import { requirePublisher, type Actor } from './access/actor'
+import { clientDocuments, comments, deliverableVersions, deliverables, files, plannedProjects, projects, user, versionDecisions } from '../database/schema'
+import { proposesOutward, requirePublisher, type Actor } from './access/actor'
+import { projectVisible } from './access/scope'
 import { audit } from './audit'
 import { fail, notFound } from './errors'
-import { copyStored, discard, filePath, storeFile, type StoredFile } from './files'
+import { copyStored, discard, discardDetached, filePath, storeFile, type StoredFile } from './files'
 import { sentDocument } from './portal/sent'
 import { requireVisibleProject } from './projects'
-import { publishOne, withdrawPortalItem } from './portal/publications'
+import { lockProject, publishOne, withdrawPortalItem } from './portal/publications'
 import { afterWithdrawal, decisionsOf, deleteDraftVersion, detachFiles, lockNumbering, publishedVersions, versionFiles } from './portal/versions'
 import { webUrl } from '../../shared/utils/web-url'
 
 function requireInternal(actor: Actor) {
   if (actor.role === 'client') fail(403, 'forbidden')
+}
+
+/** Changing what the client already sees is publishing: it takes the permission, and agents propose it. */
+function requireOutward(actor: Actor) {
+  if (proposesOutward(actor)) fail(403, 'approval_required')
+  requirePublisher(actor)
 }
 
 async function visibleDeliverable(actor: Actor, id: string) {
@@ -37,11 +44,24 @@ export async function createDeliverable(actor: Actor, projectId: string, input: 
 
 export async function updateDeliverable(actor: Actor, id: string, patch: { title?: string, description?: string | null, archived?: boolean }) {
   requireInternal(actor)
-  await visibleDeliverable(actor, id)
+  const { projectId } = await visibleDeliverable(actor, id)
   const { archived, ...fields } = patch
-  const [d] = await getDb().update(deliverables).set({ ...fields, ...(archived === undefined ? {} : { archivedAt: archived ? new Date() : null }), updatedAt: new Date() })
-    .where(eq(deliverables.id, id)).returning()
-  return d!
+  return getDb().transaction(async (tx) => {
+    // The client reads the title of a published file, and whether it is there: changing either takes turns with publishing.
+    await lockProject(tx, actor, projectId)
+    const [before] = await tx.select().from(deliverables).where(eq(deliverables.id, id))
+    const renamed = fields.title !== undefined && fields.title !== before!.title
+    const shownOrHidden = archived !== undefined && archived !== !!before!.archivedAt
+    if ((renamed || shownOrHidden) && (await publishedVersions(tx, [id])).get(id)!.length) requireOutward(actor)
+    const [d] = await tx.update(deliverables).set({ ...fields, ...(archived === undefined ? {} : { archivedAt: archived ? new Date() : null }), updatedAt: new Date() })
+      .where(eq(deliverables.id, id)).returning()
+    // A draft looked at under the old title is no longer what would go out. The file's row first, as when a version is copied.
+    if (renamed) {
+      await tx.update(deliverableVersions).set({ revision: sql`${deliverableVersions.revision} + 1`, updatedAt: new Date() })
+        .where(and(eq(deliverableVersions.deliverableId, id), eq(deliverableVersions.status, 'draft')))
+    }
+    return d!
+  })
 }
 
 export interface VersionInput {
@@ -121,7 +141,7 @@ export async function updateVersion(actor: Actor, versionId: string, { revision,
       const published = v!.status === 'published'
       const onlyDate = !stored && patch.note === undefined && patch.url === undefined && patch.approvalRequested === undefined
       if (v!.status === 'withdrawn' || (published && !onlyDate)) fail(409, 'not_draft')
-      if (published) requirePublisher(actor)
+      if (published) requireOutward(actor)
       if (v!.revision !== revision) fail(409, 'stale')
 
       const approvalRequested = patch.approvalRequested ?? v!.approvalRequested
@@ -139,7 +159,7 @@ export async function updateVersion(actor: Actor, versionId: string, { revision,
         { deliverableId: v!.deliverableId, ...(published ? { dueDate } : {}) })
       return { row: row!, replaced }
     })
-    for (const key of replaced) await discard(key)
+    await discardDetached(replaced)
     return row
   }
   catch (err) {
@@ -175,7 +195,7 @@ export async function copyVersion(actor: Actor, versionId: string) {
       await audit(tx, actor, 'deliverable_version.create', 'deliverable_version', row!.id, { deliverableId: deliverable.id, number, from: source!.number })
       return { row: row!, replaced }
     })
-    for (const key of replaced) await discard(key)
+    await discardDetached(replaced)
     return row
   }
   catch (err) {
@@ -198,11 +218,13 @@ async function reloadVersion(versionId: string) {
   return v!
 }
 
-/** Publishes one version on its own: a publication of one, told to the client. */
-export async function publishVersion(actor: Actor, versionId: string) {
+/** Publishes one version on its own: a publication of one, told to the client. `revision`: the draft as it was looked at. */
+export async function publishVersion(actor: Actor, versionId: string, revision?: number) {
   const v = await versionToPublish(actor, versionId)
   if (v.status !== 'draft') fail(409, 'not_draft')
-  await publishOne(actor, v.projectId, { kind: 'version', id: versionId }, { notice: true, staleCode: 'not_draft' })
+  // A proposal with no revision was made before they recorded one: it only publishes a draft nobody has touched.
+  const reviewed = revision ?? (actor.via ? 1 : undefined)
+  await publishOne(actor, v.projectId, { kind: 'version', id: versionId, revision: reviewed }, { notice: true, staleCode: reviewed === undefined ? 'not_draft' : 'stale' })
   return reloadVersion(versionId)
 }
 
@@ -286,17 +308,24 @@ export async function internalFile(actor: Actor, fileId: string) {
   return { path: filePath(f!.storageKey), name: f!.originalName, type: f!.mimeType, size: f!.sizeBytes }
 }
 
-/** A version of this deliverable reached the portal (its title and state are then visible to the client). */
-export async function hasPublishedVersion(deliverableId: string) {
-  if (!/^[0-9a-f-]{36}$/i.test(deliverableId)) return false
+const UUID_RE = /^[0-9a-f-]{36}$/i
+
+/** A version of this deliverable reached the portal (its title and state are then visible to the client). Hidden reads as missing. */
+export async function hasPublishedVersion(actor: Actor, deliverableId: string) {
+  if (!UUID_RE.test(deliverableId)) return false
   const [v] = await getDb().select({ id: deliverableVersions.id }).from(deliverableVersions)
+    .innerJoin(deliverables, eq(deliverables.id, deliverableVersions.deliverableId))
+    .innerJoin(projects, and(eq(projects.id, deliverables.projectId), projectVisible(actor)))
     .where(and(eq(deliverableVersions.deliverableId, deliverableId), eq(deliverableVersions.status, 'published'))).limit(1)
   return !!v
 }
 
 /** The client already sees this version, so editing it changes what the client sees. */
-export async function isPublishedVersion(versionId: string) {
-  if (!/^[0-9a-f-]{36}$/i.test(versionId)) return false
-  const [v] = await getDb().select({ status: deliverableVersions.status }).from(deliverableVersions).where(eq(deliverableVersions.id, versionId))
+export async function isPublishedVersion(actor: Actor, versionId: string) {
+  if (!UUID_RE.test(versionId)) return false
+  const [v] = await getDb().select({ status: deliverableVersions.status }).from(deliverableVersions)
+    .innerJoin(deliverables, eq(deliverables.id, deliverableVersions.deliverableId))
+    .innerJoin(projects, and(eq(projects.id, deliverables.projectId), projectVisible(actor)))
+    .where(eq(deliverableVersions.id, versionId))
   return v?.status === 'published'
 }

@@ -69,7 +69,7 @@ export async function remindClient(actor: Actor, kind: Remindable, id: string) {
     const readers = await portalRecipients(tx, project!.id)
     if (!readers.length) fail(409, 'no_readers')
     await tx.update(table[kind]).set({ lastRemindedAt: now, lastRemindedBy: actor.userId }).where(eq(table[kind].id, id))
-    await notifyPortalReminder(tx, { resourceType: resourceType[kind], resourceId: id, title: element.title, path: element.path(project!.id), day, project: project!.name }, readers)
+    await notifyPortalReminder(tx, { resourceType: resourceType[kind], resourceId: id, title: element.title, path: element.path(project!.id), day, projectId: project!.id, project: project!.name }, readers)
     await audit(tx, actor, 'portal.remind', resourceType[kind], id, { projectId: project!.id, readers: readers.length })
     return { readers: readers.map(r => r.name), lastRemindedAt: now }
   })

@@ -2,12 +2,12 @@
 // the antivirus verdict, linked tasks and archive. Anyone who sees the project may review, link or archive.
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
-import { getDb } from '../database'
+import { getDb, type Tx } from '../database'
 import { clientAskAnswers, clientDocumentTasks, clientDocuments, clientRequests, files, tasks, user } from '../database/schema'
 import type { Actor } from './access/actor'
 import { audit } from './audit'
 import { fail, notFound } from './errors'
-import { sentDocument } from './portal/sent'
+import { sentDocument, takenBack } from './portal/sent'
 import { requireVisibleProject } from './projects'
 
 function requireInternal(actor: Actor) {
@@ -23,7 +23,7 @@ export async function listClientDocuments(actor: Actor, projectId: string, f: { 
   const rows = await db.select({
     id: clientDocuments.id, fileId: files.id, name: files.originalName, size: files.sizeBytes, type: files.mimeType, scanStatus: files.scanStatus,
     uploadedByName: user.name, createdAt: clientDocuments.createdAt, reviewStatus: clientDocuments.reviewStatus, reviewedByName: reviewer.name,
-    reviewedAt: clientDocuments.reviewedAt, archivedAt: clientDocuments.archivedAt, requestId: clientDocuments.requestId, requestTitle: clientRequests.title,
+    reviewedAt: clientDocuments.reviewedAt, archivedAt: clientDocuments.archivedAt, withdrawn: takenBack(), requestId: clientDocuments.requestId, requestTitle: clientRequests.title,
   }).from(clientDocuments)
     .innerJoin(files, and(eq(files.ownerType, 'client_document'), eq(files.ownerId, clientDocuments.id)))
     .innerJoin(user, eq(user.id, clientDocuments.uploadedBy)).leftJoin(reviewer, eq(reviewer.id, clientDocuments.reviewedBy))
@@ -49,8 +49,8 @@ export async function reviewClientDocument(actor: Actor, id: string) {
   const d = await requireDocument(actor, id)
   if (d.reviewStatus === 'reviewed') return { ok: true as const }
   await getDb().transaction(async (tx) => {
-    // The response first (the client taking it back locks it too); its last file looked at means it all is (B16).
-    if (d.askAnswerId) await tx.select({ id: clientAskAnswers.id }).from(clientAskAnswers).where(eq(clientAskAnswers.id, d.askAnswerId)).for('update')
+    await lockKept(tx, d)
+    // The response's last file looked at means it all is (B16).
     const mine = { reviewedBy: actor.userId, reviewedAt: new Date(), updatedAt: new Date() }
     await tx.update(clientDocuments).set({ ...mine, reviewStatus: 'reviewed' }).where(eq(clientDocuments.id, id))
     if (d.askAnswerId) await tx.update(clientAskAnswers).set(mine).where(and(eq(clientAskAnswers.id, d.askAnswerId), isNull(clientAskAnswers.reviewedAt),
@@ -60,10 +60,22 @@ export async function reviewClientDocument(actor: Actor, id: string) {
   return { ok: true as const }
 }
 
+/**
+ * Inside a transaction, before changing what the client sees of a document: the response first (the client taking it
+ * back locks it too), then the document; refused if the client has taken it back.
+ */
+async function lockKept(tx: Tx, d: { id: string, askAnswerId: string | null }) {
+  if (d.askAnswerId) await tx.select({ id: clientAskAnswers.id }).from(clientAskAnswers).where(eq(clientAskAnswers.id, d.askAnswerId)).for('update')
+  await tx.select({ id: clientDocuments.id }).from(clientDocuments).where(eq(clientDocuments.id, d.id)).for('update')
+  const [gone] = await tx.select({ id: clientDocuments.id }).from(clientDocuments).where(and(eq(clientDocuments.id, d.id), takenBack()))
+  if (gone) fail(409, 'file_withdrawn')
+}
+
 /** Archive (it leaves the portal; kept) or bring back. */
 export async function archiveClientDocument(actor: Actor, id: string, archived: boolean) {
   const d = await requireDocument(actor, id)
   await getDb().transaction(async (tx) => {
+    await lockKept(tx, d)
     await tx.update(clientDocuments).set(archived ? { archivedAt: new Date(), archivedBy: actor.userId, updatedAt: new Date() } : { archivedAt: null, archivedBy: null, updatedAt: new Date() })
       .where(eq(clientDocuments.id, id))
     await audit(tx, actor, archived ? 'client_document.archive' : 'client_document.unarchive', 'client_document', id, { projectId: d.projectId })

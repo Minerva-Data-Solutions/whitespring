@@ -8,6 +8,7 @@ import ca from '../../i18n/locales/ca.json'
 import { getDb, type DbOrTx } from '../database'
 import { emailOutbox, files } from '../database/schema'
 import { filePath } from './files'
+import { portalRecipients } from './portal/readers'
 import { getSettings } from './settings'
 
 export interface SmtpConfig { host: string, port: number, secure: boolean, user?: string, password?: string, from: string }
@@ -23,17 +24,22 @@ export function smtpConfig(env: Record<string, string | undefined> = process.env
 }
 
 type MailKey = 'invite' | 'clientInvite' | 'reset' | 'notification' | 'clientPublished' | 'clientReply' | 'clientComment' | 'clientReminder'
+/** Mails about a project to a client user (the last two are no longer queued, but may still be waiting). */
+const PORTAL_MAILS: string[] = ['clientPublished', 'clientReply', 'clientComment', 'clientReminder', 'clientUpdate', 'clientVersion']
 /** A template with its `{name}` placeholders filled (unknown ones left empty). */
 export const fill = (s: string, vars: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? '')
 
-/** Queue a templated mail if SMTP is configured. Returns whether it was queued. */
-export async function enqueueMail(db: DbOrTx, kind: MailKey, to: string, vars: Record<string, string>) {
+/**
+ * Queue a templated mail if SMTP is configured. Returns whether it was queued. A portal mail names its `reader` and
+ * project: without them, or once that reader no longer sees the project, it is never sent.
+ */
+export async function enqueueMail(db: DbOrTx, kind: MailKey, to: string, vars: Record<string, string>, reader?: { readerId: string, projectId: string }) {
   if (!smtpConfig()) return false
   const { brandName } = await getSettings(db)
   const v = { brand: brandName, ...vars }
   const m = ca.mail as Record<string, string>
   await db.insert(emailOutbox).values({
-    to, kind,
+    to, kind, ...reader,
     subject: fill(m[`${kind}Subject`]!, v),
     text: `${fill(m[`${kind}Text`]!, v)}\n\n${fill(m.footer!, v)}\n`,
   })
@@ -77,6 +83,10 @@ async function attachmentOf(db: DbOrTx, fileId: string, filename: string): Promi
   return [{ filename, path, contentType: f.mimeType }]
 }
 
+async function stillReads(db: DbOrTx, m: { readerId: string | null, projectId: string | null }) {
+  return !!m.projectId && (await portalRecipients(db, m.projectId)).some(r => r.id === m.readerId)
+}
+
 /** Send due mails (at most `limit`). Rows are locked with SKIP LOCKED so several replicas never send twice. */
 export async function processOutbox(transport: MailTransport | null = defaultTransport(), limit = 10) {
   const from = smtpConfig()?.from
@@ -87,6 +97,10 @@ export async function processOutbox(transport: MailTransport | null = defaultTra
       .where(and(eq(emailOutbox.status, 'pending'), lte(emailOutbox.nextAttemptAt, sql`now()`)))
       .orderBy(asc(emailOutbox.createdAt)).limit(limit).for('update', { skipLocked: true })
     for (const m of due) {
+      if (PORTAL_MAILS.includes(m.kind) && !await stillReads(tx, m)) {
+        await tx.update(emailOutbox).set({ status: 'dropped', updatedAt: new Date() }).where(eq(emailOutbox.id, m.id))
+        continue
+      }
       const attempts = m.attempts + 1
       try {
         const attachments = m.attachmentFileId ? await attachmentOf(tx, m.attachmentFileId, m.attachmentName!) : undefined

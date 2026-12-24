@@ -11,6 +11,7 @@ import {
 import type { Actor } from '../access/actor'
 import { audit } from '../audit'
 import { fail } from '../errors'
+import { cutText } from '../../../shared/utils/cut-text'
 import { requireContact } from './contact'
 import { deleteDraftVersion, publishedVersions, versionFiles } from './versions'
 
@@ -48,9 +49,11 @@ export interface Draft {
 }
 
 export type ItemState = 'published' | 'replaced' | 'withdrawn'
-export interface Entry { resourceId: string, snapshot: PublicationSnapshot }
+export interface Entry { publicationId: string, resourceId: string, snapshot: PublicationSnapshot }
 
 export interface Context { tx: Tx, actor: Actor, project: typeof projects.$inferSelect }
+/** `publicationId`: the one being made, which what goes out now remembers. */
+export interface PublishContext extends Context { publicationId: string }
 
 /** `snapshot` null = nothing changed. */
 export interface Outcome { snapshot: PublicationSnapshot | null }
@@ -66,9 +69,12 @@ export function mailTitleOf(kind: PortalKind, s: PublicationSnapshot): string | 
 interface ItemKind {
   drafts: (db: DbOrTx, actor: Actor, project: Context['project']) => Promise<Draft[]>
   /** null = it is no longer the draft of that revision. */
-  publish: (ctx: Context, id: string, revision?: number) => Promise<Outcome | null>
-  /** false = there is no such draft. `storageKeys` are files to remove once the discard is committed. */
-  discard: (ctx: Context, id: string) => Promise<false | { storageKeys: string[] }>
+  publish: (ctx: PublishContext, id: string, revision?: number) => Promise<Outcome | null>
+  /**
+   * false = there is no such draft; 409 stale = it changed since the revision looked at. `storageKeys` are files to
+   * remove once the discard is committed.
+   */
+  discard: (ctx: Context, id: string, revision: number) => Promise<false | { storageKeys: string[] }>
   /** false = it is not what the client sees now. */
   withdraw: (ctx: Context, id: string, revision?: number) => Promise<boolean>
   /** The state now of each published entry of this kind; `entries` come newest first. */
@@ -86,24 +92,56 @@ const touched = () => ({ version: sql`${projects.version} + 1`, updatedAt: new D
 /** `publishedAt` dates the sentence the client reads («Com va»); the contact does not move it. */
 const sentence = (actor: Actor) => ({ ...touched(), publishedAt: new Date(), publishedBy: actor.userId })
 
-/** «Com va» and the contact have one value per project: the newest entry that matches it is what the client sees,
- *  anything published after it was withdrawn (only the last one, when none matches). */
-const singleValueStates = (entries: Entry[], isCurrent: (s: PublicationSnapshot) => boolean): ItemState[] => {
-  const current = entries.findIndex(e => isCurrent(e.snapshot))
-  return entries.map((_, i) => i === current ? 'published' : i < Math.max(current, 1) ? 'withdrawn' : 'replaced')
+/** The latest publication each of these things went out in. */
+async function latestPublications(db: DbOrTx, projectId: string, kind: PortalKind, ids: string[]) {
+  const rows = await db.selectDistinctOn([portalPublicationItems.resourceId], { id: portalPublicationItems.resourceId, publicationId: portalPublications.id })
+    .from(portalPublicationItems).innerJoin(portalPublications, eq(portalPublications.id, portalPublicationItems.publicationId))
+    .where(and(eq(portalPublications.projectId, projectId), eq(portalPublicationItems.kind, kind), inArray(portalPublicationItems.resourceId, ids)))
+    .orderBy(portalPublicationItems.resourceId, desc(portalPublications.publishedAt), desc(portalPublications.id))
+  return new Map(rows.map(r => [r.id, r.publicationId]))
 }
 
-/** What the newest publication of a one-value kind put there, if the client still sees it. */
-async function currentEntry(db: DbOrTx, project: Context['project'], kind: 'info' | 'contact', isCurrent: (s: PublicationSnapshot) => boolean) {
-  const rows = await db.select({ snapshot: portalPublicationItems.snapshot }).from(portalPublicationItems)
+/** The publication that put on screen what the client sees of one thing. */
+export async function currentPublication(db: DbOrTx, project: Context['project'], { kind, id }: { kind: PortalKind, id: string }) {
+  if (kind === 'info') return project.publishedInfoPublicationId
+  if (kind === 'contact') return project.publishedContactPublicationId
+  return (await latestPublications(db, project.id, kind, [id])).get(id)
+}
+
+/** What the publication on screen put there and replaced; none = there is nothing to take back. */
+async function onScreen(db: DbOrTx, publicationId: string | null, kind: 'info' | 'contact') {
+  if (!publicationId) return undefined
+  const [item] = await db.select({ snapshot: portalPublicationItems.snapshot }).from(portalPublicationItems)
+    .where(and(eq(portalPublicationItems.publicationId, publicationId), eq(portalPublicationItems.kind, kind)))
+  return item?.snapshot
+}
+
+/** «Com va» and the contact are a chain: the publication on screen, the ones it was built on and the ones taken back. */
+async function chainStates(db: DbOrTx, projectId: string, kind: 'info' | 'contact', current: string | null, entries: Entry[]): Promise<ItemState[]> {
+  const rows = await db.select({ publicationId: portalPublicationItems.publicationId, snapshot: portalPublicationItems.snapshot }).from(portalPublicationItems)
     .innerJoin(portalPublications, eq(portalPublications.id, portalPublicationItems.publicationId))
-    .where(and(eq(portalPublications.projectId, project.id), eq(portalPublicationItems.kind, kind)))
-    .orderBy(desc(portalPublications.publishedAt))
-  return rows.find(r => isCurrent(r.snapshot))?.snapshot
+    .where(and(eq(portalPublications.projectId, projectId), eq(portalPublicationItems.kind, kind)))
+  const previous = new Map(rows.map(r => [r.publicationId, r.snapshot.previousPublicationId]))
+  const beneath = new Set<string>()
+  for (let id = current && previous.get(current); id; id = previous.get(id)) beneath.add(id)
+  return entries.map(e => e.publicationId === current ? 'published' : beneath.has(e.publicationId) ? 'replaced' : 'withdrawn')
 }
 
-const infoMatches = (p: Context['project']) => (s: PublicationSnapshot) => s.text === p.publishedObjective && (s.status ?? null) === p.publishedStatus
-const contactMatches = (p: Context['project']) => (s: PublicationSnapshot) => (s.contactId ?? null) === p.publishedContactId
+/** A draft is discarded as it was looked at, never with what someone else has written since. */
+function requireReviewed(revision: number, reviewed: number) {
+  if (revision !== reviewed) fail(409, 'stale')
+}
+
+/** A news item, an ask or a link: the row goes. */
+const discardRow = (table: typeof projectUpdates | typeof clientAsks | typeof projectLinks): ItemKind['discard'] => async ({ tx, project }, id, reviewed) => {
+  const draft = and(eq(table.id, id), eq(table.projectId, project.id), eq(table.status, 'draft'))
+  const [row] = await tx.select({ version: table.version }).from(table).where(draft).for('update')
+  if (!row) return false
+  requireReviewed(row.version, reviewed)
+  await tx.delete(table).where(draft)
+  return { storageKeys: [] }
+}
+
 const infoDraft = (p: Context['project']) => p.clientObjective !== p.publishedObjective || p.clientStatus !== p.publishedStatus
 const contactDraft = (p: Context['project']) => p.clientContactId !== p.publishedContactId
 const nextInfoRevision = { clientInfoRevision: sql`${projects.clientInfoRevision} + 1`, updatedAt: new Date() }
@@ -113,64 +151,72 @@ const info: ItemKind = {
     if (!infoDraft(p)) return []
     return [draftOf({ kind: 'info', id: p.id, revision: p.clientInfoRevision, title: '', text: p.clientObjective, previous: p.publishedObjective, authorName: await nameOf(db, p.clientInfoBy), mine: p.clientInfoBy === actor.userId, updatedAt: p.updatedAt })]
   },
-  async publish({ tx, actor, project: p }, id, revision) {
+  async publish({ tx, actor, project: p, publicationId }, id, revision) {
     if (id !== p.id || (revision !== undefined && revision !== p.clientInfoRevision)) return null
-    await tx.update(projects).set({ publishedObjective: p.clientObjective, publishedStatus: p.clientStatus, ...sentence(actor) }).where(eq(projects.id, p.id))
+    const changed = infoDraft(p)
+    await tx.update(projects).set({
+      publishedObjective: p.clientObjective, publishedStatus: p.clientStatus, ...sentence(actor), ...(changed ? { publishedInfoPublicationId: publicationId } : {}),
+    }).where(eq(projects.id, p.id))
     await audit(tx, actor, 'portal.publish_info', 'project', p.id)
-    const snapshot = infoDraft(p) ? { title: null, text: p.clientObjective, previous: p.publishedObjective, status: p.clientStatus, previousStatus: p.publishedStatus } : null
+    const snapshot = changed
+      ? { title: null, text: p.clientObjective, previous: p.publishedObjective, status: p.clientStatus, previousStatus: p.publishedStatus, previousPublicationId: p.publishedInfoPublicationId }
+      : null
     return { snapshot }
   },
-  async discard({ tx, project: p }, id) {
+  async discard({ tx, project: p }, id, revision) {
     if (id !== p.id || !infoDraft(p)) return false
+    requireReviewed(p.clientInfoRevision, revision)
     await tx.update(projects).set({ clientObjective: p.publishedObjective, clientStatus: p.publishedStatus, clientInfoBy: null, ...nextInfoRevision }).where(eq(projects.id, p.id))
     return { storageKeys: [] }
   },
   async withdraw({ tx, actor, project: p }, id) {
-    const entry = id === p.id ? await currentEntry(tx, p, 'info', infoMatches(p)) : undefined
+    const entry = id === p.id ? await onScreen(tx, p.publishedInfoPublicationId, 'info') : undefined
     if (!entry) return false
     const before = { objective: entry.previous, status: entry.previousStatus as Context['project']['publishedStatus'] ?? null }
     // A draft that only repeats what is being withdrawn goes back with it; a newer one stays.
     const sameDraft = !infoDraft(p)
     await tx.update(projects).set({
-      publishedObjective: before.objective, publishedStatus: before.status, ...sentence(actor),
+      publishedObjective: before.objective, publishedStatus: before.status, publishedInfoPublicationId: entry.previousPublicationId ?? null, ...sentence(actor),
       ...(sameDraft ? { clientObjective: before.objective, clientStatus: before.status, ...nextInfoRevision } : {}),
     }).where(eq(projects.id, p.id))
     await audit(tx, actor, 'portal.withdraw_info', 'project', p.id)
     return true
   },
-  states: async (_db, p, entries) => singleValueStates(entries, infoMatches(p)),
+  states: (db, p, entries) => chainStates(db, p.id, 'info', p.publishedInfoPublicationId, entries),
 }
 
 const contact: ItemKind = {
   async drafts(db, actor, p) {
     if (!contactDraft(p)) return []
-    return [draftOf({ kind: 'contact', id: p.id, revision: p.clientInfoRevision, title: await nameOf(db, p.clientContactId) ?? '', previous: await nameOf(db, p.publishedContactId), authorName: await nameOf(db, p.clientInfoBy), mine: p.clientInfoBy === actor.userId, updatedAt: p.updatedAt })]
+    return [draftOf({ kind: 'contact', id: p.id, revision: p.clientInfoRevision, title: await nameOf(db, p.clientContactId) ?? '', previous: await nameOf(db, p.publishedContactId), authorName: await nameOf(db, p.clientContactBy), mine: p.clientContactBy === actor.userId, updatedAt: p.updatedAt })]
   },
-  async publish({ tx, actor, project: p }, id, revision) {
+  async publish({ tx, actor, project: p, publicationId }, id, revision) {
     if (id !== p.id || (revision !== undefined && revision !== p.clientInfoRevision)) return null
     if (!contactDraft(p)) return { snapshot: null }
     if (p.clientContactId) await requireContact(tx, p.id, p.clientContactId)
-    await tx.update(projects).set({ publishedContactId: p.clientContactId, ...touched() }).where(eq(projects.id, p.id))
+    await tx.update(projects).set({ publishedContactId: p.clientContactId, publishedContactPublicationId: publicationId, ...touched() }).where(eq(projects.id, p.id))
     await audit(tx, actor, 'portal.publish_contact', 'project', p.id)
     const [name, previous] = [await nameOf(tx, p.clientContactId), await nameOf(tx, p.publishedContactId)]
-    return { snapshot: { title: name, text: null, previous, contactId: p.clientContactId, previousContactId: p.publishedContactId } }
+    return { snapshot: { title: name, text: null, previous, contactId: p.clientContactId, previousContactId: p.publishedContactId, previousPublicationId: p.publishedContactPublicationId } }
   },
-  async discard({ tx, project: p }, id) {
+  async discard({ tx, project: p }, id, revision) {
     if (id !== p.id || !contactDraft(p)) return false
-    await tx.update(projects).set({ clientContactId: p.publishedContactId, ...nextInfoRevision }).where(eq(projects.id, p.id))
+    requireReviewed(p.clientInfoRevision, revision)
+    await tx.update(projects).set({ clientContactId: p.publishedContactId, clientContactBy: null, ...nextInfoRevision }).where(eq(projects.id, p.id))
     return { storageKeys: [] }
   },
   async withdraw({ tx, actor, project: p }, id) {
-    const entry = id === p.id ? await currentEntry(tx, p, 'contact', contactMatches(p)) : undefined
+    const entry = id === p.id ? await onScreen(tx, p.publishedContactPublicationId, 'contact') : undefined
     if (!entry) return false
     const before = entry.previousContactId ?? null
     await tx.update(projects).set({
-      publishedContactId: before, ...touched(), ...(contactDraft(p) ? {} : { clientContactId: before, ...nextInfoRevision }),
+      publishedContactId: before, publishedContactPublicationId: entry.previousPublicationId ?? null, ...touched(),
+      ...(contactDraft(p) ? {} : { clientContactId: before, ...nextInfoRevision }),
     }).where(eq(projects.id, p.id))
     await audit(tx, actor, 'portal.withdraw_contact', 'project', p.id)
     return true
   },
-  states: async (_db, p, entries) => singleValueStates(entries, contactMatches(p)),
+  states: (db, p, entries) => chainStates(db, p.id, 'contact', p.publishedContactPublicationId, entries),
 }
 
 const update: ItemKind = {
@@ -185,12 +231,9 @@ const update: ItemKind = {
       .where(and(eq(projectUpdates.id, id), eq(projectUpdates.projectId, project.id), eq(projectUpdates.status, 'draft'), revision === undefined ? undefined : eq(projectUpdates.version, revision))).returning()
     if (!u) return null
     await audit(tx, actor, 'update.publish', 'project_update', id, { projectId: project.id })
-    return { snapshot: { title: u.title?.trim() || ca.mail.itemUpdate, text: u.body.slice(0, 280), previous: null } }
+    return { snapshot: { title: u.title?.trim() || ca.mail.itemUpdate, text: cutText(u.body, 280), previous: null } }
   },
-  async discard({ tx, project }, id) {
-    const gone = await tx.delete(projectUpdates).where(and(eq(projectUpdates.id, id), eq(projectUpdates.projectId, project.id), eq(projectUpdates.status, 'draft'))).returning({ id: projectUpdates.id })
-    return gone.length ? { storageKeys: [] } : false
-  },
+  discard: discardRow(projectUpdates),
   async withdraw({ tx, actor, project }, id, revision) {
     const now = new Date()
     const [u] = await tx.update(projectUpdates).set({ status: 'withdrawn', withdrawnAt: now, withdrawnBy: actor.userId, version: sql`${projectUpdates.version} + 1`, updatedAt: now })
@@ -205,11 +248,12 @@ const update: ItemKind = {
   },
 }
 
-/** A version of a file of this project, in the wanted state. */
+/** A version of a file of this project, in the wanted state. Its row is held: editing takes it, not the project. */
 async function versionOf({ tx, project }: Context, id: string, status: 'draft' | 'published') {
   const [v] = await tx.select({ deliverableId: deliverables.id, title: deliverables.title, number: deliverableVersions.number, note: deliverableVersions.note, revision: deliverableVersions.revision })
     .from(deliverableVersions).innerJoin(deliverables, eq(deliverables.id, deliverableVersions.deliverableId))
     .where(and(eq(deliverableVersions.id, id), eq(deliverables.projectId, project.id), eq(deliverableVersions.status, status)))
+    .for('update', { of: deliverableVersions })
   return v
 }
 
@@ -241,14 +285,17 @@ const version: ItemKind = {
     const latest = (await publishedVersions(ctx.tx, [v.deliverableId])).get(v.deliverableId)![0]
     if (latest && latest.number > v.number) fail(409, 'newer_version_published', { items: [{ kind: 'version', id }] })
     const now = new Date()
-    const [u] = await ctx.tx.update(deliverableVersions).set({ status: 'published', publishedAt: now, publishedBy: ctx.actor.userId, updatedAt: now })
+    // The revision moves too: what was checked against the draft does not hold for what the client now sees.
+    const [u] = await ctx.tx.update(deliverableVersions).set({ status: 'published', publishedAt: now, publishedBy: ctx.actor.userId, revision: v.revision + 1, updatedAt: now })
       .where(and(eq(deliverableVersions.id, id), eq(deliverableVersions.status, 'draft'), eq(deliverableVersions.revision, v.revision))).returning({ id: deliverableVersions.id })
     if (!u) return null
     await audit(ctx.tx, ctx.actor, 'deliverable_version.publish', 'deliverable_version', id, { deliverableId: v.deliverableId })
     return { snapshot: { title: v.title, text: v.note, previous: null, number: v.number } }
   },
-  async discard(ctx, id) {
-    if (!await versionOf(ctx, id, 'draft')) return false
+  async discard(ctx, id, revision) {
+    const v = await versionOf(ctx, id, 'draft')
+    if (!v) return false
+    requireReviewed(v.revision, revision)
     return { storageKeys: await deleteDraftVersion(ctx.tx, id) }
   },
   async withdraw(ctx, id) {
@@ -291,10 +338,12 @@ const milestone: ItemKind = {
     const snapshot = shared === m.sharedWithClient ? null : { title: m.title, text: null, previous: null, shared }
     return { snapshot }
   },
-  async discard({ tx, project }, id) {
-    const rows = await tx.update(milestones).set({ shareDraft: null, shareDraftBy: null, updatedAt: new Date() })
-      .where(and(eq(milestones.id, id), eq(milestones.projectId, project.id), sql`${milestones.shareDraft} is not null`)).returning({ id: milestones.id })
-    return rows.length ? { storageKeys: [] } : false
+  async discard(ctx, id, revision) {
+    const m = await milestoneRow(ctx, id)
+    if (!m || m.shareDraft === null) return false
+    requireReviewed(m.updatedAt.getTime(), revision)
+    await ctx.tx.update(milestones).set({ shareDraft: null, shareDraftBy: null, updatedAt: new Date() }).where(eq(milestones.id, id))
+    return { storageKeys: [] }
   },
   async withdraw(ctx, id) {
     const m = await milestoneRow(ctx, id)
@@ -304,9 +353,10 @@ const milestone: ItemKind = {
     return true
   },
   async states(db, project, entries) {
+    const latest = await latestPublications(db, project.id, 'milestone', entries.map(e => e.resourceId))
     const rows = await db.select({ id: milestones.id, shared: milestones.sharedWithClient }).from(milestones).where(eq(milestones.projectId, project.id))
-    return entries.map((e, i) => {
-      if (entries.findIndex(x => x.resourceId === e.resourceId) !== i) return 'replaced'
+    return entries.map((e) => {
+      if (latest.get(e.resourceId) !== e.publicationId) return 'replaced'
       return e.snapshot.shared && rows.find(r => r.id === e.resourceId)?.shared ? 'published' : 'withdrawn'
     })
   },
@@ -328,10 +378,7 @@ const ask: ItemKind = {
     await audit(tx, actor, 'client_ask.publish', 'client_ask', id, { projectId: project.id })
     return { snapshot: { title: a.title, text: a.detail, previous: null } }
   },
-  async discard({ tx, project }, id) {
-    const gone = await tx.delete(clientAsks).where(and(eq(clientAsks.id, id), eq(clientAsks.projectId, project.id), eq(clientAsks.status, 'draft'))).returning({ id: clientAsks.id })
-    return gone.length ? { storageKeys: [] } : false
-  },
+  discard: discardRow(clientAsks),
   async withdraw({ tx, actor, project }, id) {
     const now = new Date()
     const [a] = await tx.update(clientAsks).set({ status: 'withdrawn', withdrawnAt: now, withdrawnBy: actor.userId, version: sql`${clientAsks.version} + 1`, updatedAt: now })
@@ -369,17 +416,15 @@ const link: ItemKind = {
     await audit(tx, actor, 'project_link.publish', 'project_link', id, { projectId: project.id })
     return { snapshot: { title: l.title, text: l.url, previous: old?.title ?? null } }
   },
-  async discard({ tx, project }, id) {
-    const gone = await tx.delete(projectLinks).where(and(eq(projectLinks.id, id), eq(projectLinks.projectId, project.id), eq(projectLinks.status, 'draft'))).returning({ id: projectLinks.id })
-    return gone.length ? { storageKeys: [] } : false
-  },
+  discard: discardRow(projectLinks),
   async withdraw({ tx, actor, project }, id) {
     const now = new Date()
     const [l] = await tx.update(projectLinks).set({ status: 'withdrawn', withdrawnAt: now, withdrawnBy: actor.userId, version: sql`${projectLinks.version} + 1`, updatedAt: now })
       .where(and(eq(projectLinks.id, id), eq(projectLinks.projectId, project.id), eq(projectLinks.status, 'published'))).returning({ id: projectLinks.id })
     if (!l) return false
     // A replacement still being prepared now replaces nothing: it is simply a new link.
-    await tx.update(projectLinks).set({ replacesId: null }).where(and(eq(projectLinks.replacesId, id), eq(projectLinks.status, 'draft')))
+    await tx.update(projectLinks).set({ replacesId: null, version: sql`${projectLinks.version} + 1`, updatedAt: now })
+      .where(and(eq(projectLinks.replacesId, id), eq(projectLinks.status, 'draft')))
     await audit(tx, actor, 'project_link.withdraw', 'project_link', id, { projectId: project.id })
     return true
   },

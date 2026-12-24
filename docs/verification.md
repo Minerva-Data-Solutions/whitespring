@@ -1304,3 +1304,11 @@ Actualització: aquestes especificacions s'han executat després amb build de pr
 `bun run typecheck`: net.
 
 **No verificat:** zoom/reflow al 200 %, contrast mesurat amb la marca efectiva de la instal·lació, focus sota les barres fixes amb tacte real.
+
+## v0.48.0 — el portal quan les coses canvien a sota (2026-12-24)
+
+| Comportament | Prova |
+|---|---|
+| Client fix en un projecte amb portal; títols neutres; res retirat torna; fitxers vistos = fitxers enviats; avisos i correus segons l'accés d'ara (i files antigues amb projecte); cap fitxer perdut si falla un avís; escriptures comprovades en desar-se; sense bloqueigs creuats | `tests/portal-safety.test.ts` |
+
+Les pantalles que hi canvien (diàleg de resposta, comptador de converses, enllaç d'una sol·licitud i la nota del client fix) no tenen prova automàtica.

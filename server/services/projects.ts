@@ -14,6 +14,7 @@ import { fail, notFound, pgCode } from './errors'
 import { renderDescription, type DescriptionFormat } from './markdown'
 import { getSettings } from './settings'
 import { assertGroupChange } from './month-lock'
+import { hasClientHistory } from './portal/client-history'
 import { inheritedPrice } from './prices'
 
 type Status = typeof PROJECT_STATUSES[number]
@@ -149,13 +150,14 @@ export async function getProject(actor: Actor, id: string, opts: { health?: bool
     opts.health ? readerHealth(actor, [p]).then(m => m.get(id) ?? { level: null, signal: null }) : null,
   ])
   const b = revs.get(id)
+  const clientFixed = await hasClientHistory(db, id)
   const [publisher] = p.publishedBy ? await db.select({ name: user.name }).from(user).where(eq(user.id, p.publishedBy)) : []
   return {
     ...p, descriptionHtml: renderDescription(p.description, p.descriptionFormat), ...(await (await import('./description-suggestions')).descriptionActivity(db, 'project', id)), area: area!,
     portal: {
       enabled: p.portalEnabled, clientObjective: p.clientObjective, clientStatus: p.clientStatus,
       published: p.publishedAt ? { objective: p.publishedObjective, status: p.publishedStatus, at: p.publishedAt, byName: publisher?.name ?? null } : null,
-    }, client: client ?? null, legalEntity: entity ?? null, milestones: ms, members, externalRefs: refs,
+    }, client: client ?? null, clientFixed, legalEntity: entity ?? null, milestones: ms, members, externalRefs: refs,
     budget: { initial: budgetView(actor, b?.initial), current: budgetView(actor, b?.current) },
     // Completed and archived projects have no health (as on the list).
     ...(health ? { healthLevel: health.level, healthSignal: health.level ? health.signal : null } : {}),
@@ -259,6 +261,11 @@ export async function updateProject(actor: Actor, id: string, version: number, p
         .where(and(eq(directCosts.projectId, id), isNull(directCosts.deletedAt))).limit(1)
       const [hourly] = await tx.select({ id: projectHourlyRates.id }).from(projectHourlyRates).where(eq(projectHourlyRates.projectId, id)).limit(1)
       if (priced || costed || hourly) fail(409, 'currency_locked')
+    }
+    if (patch.clientId !== undefined && patch.clientId !== current.clientId) {
+      // Locked first: whatever is putting the client's things on the project finishes, and is counted.
+      await tx.select({ id: projects.id }).from(projects).where(eq(projects.id, id)).for('update')
+      if (await hasClientHistory(tx, id)) fail(409, 'portal_in_use')
     }
     // Another client, issuing company or currency moves the project to another month-close group (month-close 03).
     const moved = (k: 'clientId' | 'legalEntityId' | 'currency') => patch[k] !== undefined && patch[k] !== current[k]

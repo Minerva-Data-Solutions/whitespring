@@ -10,12 +10,16 @@ import { sharedFile } from './access'
 import { KINDS, mailTitleOf } from './items'
 import { portalRecipients } from './readers'
 
-/** No project (the client does not see where it was written) or a paused portal: saved, not delivered. */
+/**
+ * No project (the client does not see where it was written) or a paused portal: saved, not delivered. Returns who it
+ * was delivered to.
+ */
 export async function recordDelivery(tx: Tx, commentId: string, projectId: string | undefined) {
   // Takes turns with a reopening, so a reply cannot fall between it and its delivery.
   if (projectId) await tx.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId)).for('share')
   const readerIds = projectId ? (await portalRecipients(tx, projectId)).map(r => r.id) : []
   await tx.insert(commentDeliveries).values({ commentId, readerIds, deliveredAt: readerIds.length ? new Date() : null })
+  return readerIds
 }
 
 /** The titles of what these publications put there and the client can still see, oldest first. */

@@ -1,4 +1,4 @@
-import { actsAsAssistant, type Actor } from '../services/access/actor'
+import { actsAsAssistant, proposesOutward, type Actor } from '../services/access/actor'
 import { fail } from '../services/errors'
 import type { Contract } from './routes'
 
@@ -26,19 +26,19 @@ export function authorize(contract: Contract, actor: Actor | undefined) {
  */
 export function needsApproval(contract: Contract, actor: Actor | undefined, body: unknown) {
   // Agents, and assistants acting for a person through OAuth (agents-actius 06).
-  if (!actor || (actor.kind !== 'agent' && !actsAsAssistant(actor)) || !contract.approval) return false
+  if (!actor || !proposesOutward(actor) || !contract.approval) return false
   return !contract.approvalIf || contract.approvalIf(body)
 }
 
 /** `needsApproval`, plus the checks that read stored data (`approvalWhen`). */
 export async function needsApprovalFor(contract: Contract, actor: Actor | undefined, params: unknown, body: unknown) {
   if (!needsApproval(contract, actor, body)) return false
-  return !contract.approvalWhen || await contract.approvalWhen({ params, body })
+  return !contract.approvalWhen || await contract.approvalWhen({ actor: actor!, params, body })
 }
 
 /** Whether an operation is outward for whoever proposes it (proposals): the marker and its conditions. */
-export async function isOutward(contract: Contract | undefined, params: unknown, body: unknown) {
+export async function isOutward(contract: Contract | undefined, actor: Actor, params: unknown, body: unknown) {
   if (!contract?.approval) return false
   if (contract.approvalIf && !contract.approvalIf(body)) return false
-  return !contract.approvalWhen || await contract.approvalWhen({ params, body })
+  return !contract.approvalWhen || await contract.approvalWhen({ actor, params, body })
 }

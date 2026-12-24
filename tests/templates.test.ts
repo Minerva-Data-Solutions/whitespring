@@ -172,12 +172,12 @@ describe('OR-2 save a project as a template', () => {
   })
 
   it('agents save templates; copying amounts goes through a proposal', async () => {
-    const { p } = await webAcme()
-    const agent = { userId: 'a', role: 'member' as const, kind: 'agent' as const, canViewFinance: true, canPublish: false, canEditOthersTime: false }
+    const { p, mia } = await webAcme()
+    const agent = { ...mia, kind: 'agent' as const }
     expect(needsApproval(routes.saveProjectAsTemplate, agent, { name: 'x', include: { budget: false } })).toBe(false)
     expect(needsApproval(routes.saveProjectAsTemplate, agent, { name: 'x' })).toBe(true)
     const { projectHasAmounts } = await import('../server/services/templates/snapshot')
-    expect(await projectHasAmounts(p.id)).toBe(true)
+    expect(await projectHasAmounts(agent, p.id)).toBe(true)
   })
 })
 
@@ -298,11 +298,11 @@ describe('OR-3 create a project from a template', () => {
     await setAreaMember(admin, area.id, a.id, true)
     const agent = await loadActor(a.id)
     expect(needsApproval(routes.instantiateProjectTemplate, agent, { name: 'x', preview: true })).toBe(false)
-    expect(await isOutward(routes.instantiateProjectTemplate, { id: tpl.id }, { name: 'x' })).toBe(true)
+    expect(await isOutward(routes.instantiateProjectTemplate, agent, { id: tpl.id }, { name: 'x' })).toBe(true)
     const plain = await createTemplate(mia, { name: 'Sense imports', automations: WEB.automations })
     await setTemplateShared(mia, plain.id, true)
     expect(await templateHasAmounts(plain.id)).toBe(false)
-    expect(await isOutward(routes.instantiateProjectTemplate, { id: plain.id }, { name: 'x' })).toBe(false)
+    expect(await isOutward(routes.instantiateProjectTemplate, agent, { id: plain.id }, { name: 'x' })).toBe(false)
     const out = await instantiateTemplate(agent, plain.id, { name: 'Del bot', areaId: area.id, ownerId: mia.userId })
     expect(out.warnings).toContainEqual({ code: 'automations_need_person' })
     expect(await getDb().select().from(automationRules).where(eq(automationRules.projectId, out.project!.id))).toEqual([])
@@ -383,9 +383,9 @@ describe('OR-4 win a planned project with a template', () => {
     expect(await getDb().select().from(projects)).toHaveLength(1)
 
     const plain = await createTemplate(mia, { name: 'Sense imports' })
-    expect(await isOutward(routes.winPlannedProject, { id: other.id }, { template: { id: tpl.id } })).toBe(true)
-    expect(await isOutward(routes.winPlannedProject, { id: pp.id }, {})).toBe(true)
-    expect(await isOutward(routes.winPlannedProject, { id: other.id }, { template: { id: plain.id } })).toBe(false)
-    expect(await isOutward(routes.winPlannedProject, { id: other.id }, {})).toBe(false)
+    expect(await isOutward(routes.winPlannedProject, mia, { id: other.id }, { template: { id: tpl.id } })).toBe(true)
+    expect(await isOutward(routes.winPlannedProject, mia, { id: pp.id }, {})).toBe(true)
+    expect(await isOutward(routes.winPlannedProject, mia, { id: other.id }, { template: { id: plain.id } })).toBe(false)
+    expect(await isOutward(routes.winPlannedProject, mia, { id: other.id }, {})).toBe(false)
   })
 })

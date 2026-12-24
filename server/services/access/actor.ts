@@ -103,6 +103,9 @@ export async function actorFromBearer(authorization: string): Promise<Actor> {
  */
 export const actsAsAssistant = (actor: Actor | undefined) => !!(actor?.oauth || actor?.assistant)
 
+/** Agents and assistants never run outward actions themselves: a person approves what they propose. */
+export const proposesOutward = (actor: Actor) => actor.kind === 'agent' || actsAsAssistant(actor)
+
 export const hasBearer = (authorization: string | undefined): authorization is string => /^bearer\s/i.test(authorization ?? '')
 
 /** Session cookie or API token. A Bearer header never falls back to the cookie. */

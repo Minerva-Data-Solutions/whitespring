@@ -7,10 +7,15 @@ import type { Actor } from './actor'
 export function visibleAreaIds(actor: Actor): SQL {
   // Client users never see internal content; the portal has its own projections (services/portal).
   if (actor.role === 'client') return sql`select ${workAreas.id} from ${workAreas} where false`
+  return areasSeenBy(actor.userId)
+}
+
+/** `userId`: of someone of the team, as a value or as the column a set query goes over. */
+function areasSeenBy(userId: string | SQLWrapper): SQL {
   return sql`select ${workAreas.id} from ${workAreas} where
-    (${workAreas.kind} = 'personal' and ${workAreas.ownerUserId} = ${actor.userId})
+    (${workAreas.kind} = 'personal' and ${workAreas.ownerUserId} = ${userId})
     or (${workAreas.kind} = 'business' and (${workAreas.visibility} = 'all_internal'
-      or exists (select 1 from ${workAreaMembers} where ${workAreaMembers.areaId} = ${workAreas.id} and ${workAreaMembers.userId} = ${actor.userId})))`
+      or exists (select 1 from ${workAreaMembers} where ${workAreaMembers.areaId} = ${workAreas.id} and ${workAreaMembers.userId} = ${userId})))`
 }
 
 /**
@@ -19,8 +24,12 @@ export function visibleAreaIds(actor: Actor): SQL {
  */
 export function projectVisible(actor: Actor): SQL {
   if (actor.role === 'client') return sql`false`
-  return sql`(${projects.areaId} in (${visibleAreaIds(actor)})
-    or (exists (select 1 from ${projectMembers} where ${projectMembers.projectId} = ${projects.id} and ${projectMembers.userId} = ${actor.userId})
+  return projectSeenBy(actor.userId)
+}
+
+export function projectSeenBy(userId: string | SQLWrapper): SQL {
+  return sql`(${projects.areaId} in (${areasSeenBy(userId)})
+    or (exists (select 1 from ${projectMembers} where ${projectMembers.projectId} = ${projects.id} and ${projectMembers.userId} = ${userId})
       and exists (select 1 from ${workAreas} where ${workAreas.id} = ${projects.areaId} and ${workAreas.kind} = 'business')))`
 }
 

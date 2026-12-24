@@ -153,12 +153,12 @@ describe('moving a project (POST /projects/{id}/move)', () => {
     await startTimer(w.bo, w.boOpen.id)
     await expectFail(updateProject(w.ana, w.web.id, await version(w.web.id), { areaId: w.code.id }), 409, 'move_blocked')
     await updateProject(w.ana, w.web.id, await version(w.web.id), { name: 'Web 2' }) // other fields as before
-    const agent = { kind: 'agent' } as Actor
+    const agent: Actor = { ...w.ana, kind: 'agent' }
     expect(needsApproval(routes.moveProject, agent, { areaId: w.code.id, version: 1, preview: true })).toBe(false)
     expect(needsApproval(routes.moveProject, agent, { areaId: w.code.id, version: 1 })).toBe(true)
     expect(needsApproval(routes.updateProject, agent, { areaId: w.code.id, version: 1 })).toBe(true)
     // Renaming is outward only while the client sees the project in the portal (agent-chat, judge pass 5).
-    expect(await needsApprovalFor(routes.updateProject, agent, { id: w.web.id }, { name: 'x', version: 1 })).toBe(await portalOpen(w.web.id))
+    expect(await needsApprovalFor(routes.updateProject, agent, { id: w.web.id }, { name: 'x', version: 1 })).toBe(await portalOpen(w.ana, w.web.id))
     expect(await needsApprovalFor(routes.updateProject, agent, { id: w.web.id }, { description: 'x', version: 1 })).toBe(false)
     expect(needsApproval(routes.moveProject, { kind: 'person' } as Actor, { areaId: w.code.id, version: 1 })).toBe(false)
   })

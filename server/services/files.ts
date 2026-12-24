@@ -184,3 +184,8 @@ export async function copyStored(file: StoredFile): Promise<StoredFile> {
 }
 
 export const discard = (storageKey: string) => rm(filePath(storageKey), { force: true })
+
+/** Removes files a committed change left without owner. One that cannot go stays on the volume: the change stands. */
+export async function discardDetached(storageKeys: string[]) {
+  for (const key of storageKeys) await discard(key).catch((err: NodeJS.ErrnoException) => console.error('detached_file_not_removed', err.code))
+}

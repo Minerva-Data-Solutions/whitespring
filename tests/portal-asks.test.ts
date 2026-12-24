@@ -104,7 +104,7 @@ describe('OR-3 asks: preparing and publishing', () => {
     const mail = (await getDb().select().from(emailOutbox)).find(m => m.kind === 'clientPublished')!
     expect(mail.text).toContain('· Fotos del taller')
     expect(mail.text).not.toContain('Secret')
-    expect((await listPortalPublications(w.admin, w.web.id))[0]).toMatchObject({ kind: 'ask', id: a.id, state: 'published' })
+    expect((await listPortalPublications(w.admin, w.web.id)).items[0]).toMatchObject({ kind: 'ask', id: a.id, state: 'published' })
 
     await expectFail(withdrawClientAsk(w.ana, a.id), 403)
     await withdrawClientAsk(w.admin, a.id)
@@ -120,7 +120,7 @@ describe('OR-3 asks: preparing and publishing', () => {
     const b = await updateClientAsk(w.ana, a.id, { version: a.version, kind: 'answer', title: 'Horari d\'estiu' })
     expect(b).toMatchObject({ kind: 'answer', title: 'Horari d\'estiu', version: a.version + 1 })
     await expectFail(updateClientAsk(w.ana, a.id, { version: a.version, title: 'X' }), 409, 'stale')
-    await discardPortalDraft(w.ana, w.web.id, { kind: 'ask', id: a.id })
+    await discardPortalDraft(w.ana, w.web.id, { kind: 'ask', id: a.id, revision: b.version })
     expect(await listClientAsks(w.ana, w.web.id)).toEqual([])
 
     const p = await asked(w, 'text')
@@ -128,7 +128,7 @@ describe('OR-3 asks: preparing and publishing', () => {
     await expectFail(updateClientAsk(w.admin, p.id, { version: now.version, title: 'Canviat' }), 409, 'not_draft')
     await expectFail(updateClientAsk(w.ana, p.id, { version: now.version, dueDate: '2027-02-01' }), 403)
     expect(await updateClientAsk(w.admin, p.id, { version: now.version, dueDate: null })).toMatchObject({ dueDate: null })
-    await expectFail(discardPortalDraft(w.ana, w.web.id, { kind: 'ask', id: p.id }), 404)
+    await expectFail(discardPortalDraft(w.ana, w.web.id, { kind: 'ask', id: p.id, revision: now.version }), 404)
   })
 
   it('B30 an agent proposes publishing things: withdrawing, reminding and changing a published date need approval; preparing does not', async () => {

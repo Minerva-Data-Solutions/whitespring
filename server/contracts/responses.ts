@@ -757,7 +757,8 @@ export const Project = z.object({
   portalEnabled: z.boolean(), templateId: n(id).meta({ description: "The template it was created from (information only)" }), needsPreparation: z.boolean().meta({ description: 'Won from an offer without preparing it: phases and payments, no tasks yet (POST /projects/{id}/prepare)' }), clientObjective: n(z.string()), clientStatus: n(z.enum(CLIENT_STATUSES)),
   publishedObjective: n(z.string()), publishedStatus: n(z.enum(CLIENT_STATUSES)), publishedAt: n(dt), publishedBy: n(uid), version: z.number().int(), ...stamps,
   portalOpenedAt: n(dt).meta({ description: 'First time the portal was opened; with `portalEnabled` false it is paused' }), portalOpenedBy: n(uid),
-  clientContactId: n(uid).meta({ description: 'Draft contact person (GET /projects/{id}/portal)' }), publishedContactId: n(uid), clientInfoBy: n(uid), clientInfoRevision: z.number().int(),
+  clientContactId: n(uid).meta({ description: 'Draft contact person (GET /projects/{id}/portal)' }), publishedContactId: n(uid), clientInfoBy: n(uid), clientContactBy: n(uid), clientInfoRevision: z.number().int(),
+  publishedInfoPublicationId: n(id).meta({ description: 'The publication that put on the portal the «Com va» the client sees' }), publishedContactPublicationId: n(id).meta({ description: 'The same for the contact person' }),
 }).meta({ id: 'Project' })
 /** Budget seen by the actor: `agreedAmount` only with the finance permission. */
 const BudgetView = n(z.object({ revision: z.number().int(), budgetMinutes: n(z.number().int()), effectiveDate: date, agreedAmount: n(money).optional() }))
@@ -766,6 +767,7 @@ export const ProjectDetail = Project.extend({
   descriptionHtml: DescriptionHtml, openSuggestions: z.number().int(), openRequests: z.number().int(),
   area: z.object({ id, name: z.string(), kind: z.enum(['business', 'personal']) }),
   client: n(z.object({ id, name: z.string() })), legalEntity: n(z.object({ id, name: z.string() })),
+  clientFixed: z.boolean().meta({ description: 'The client can no longer be changed or removed: the portal has been opened, or the project holds something of theirs' }),
   milestones: z.array(Milestone), members: z.array(z.object({ userId: uid, name: z.string() })), externalRefs: z.array(ExternalRef),
   budget: z.object({ initial: BudgetView, current: BudgetView }),
   portal: z.object({
@@ -1339,6 +1341,10 @@ export const PortalPublication = z.object({
   version: n(z.object({ deliverableId: id, url: n(z.string()), file: n(VersionFile), approvalRequested: z.boolean(), dueDate: n(z.string()), revision: z.number().int(), withdrawal: n(VersionWithdrawal) })).meta({ description: 'A published version as it is now' }),
   link: n(z.object({ id, url: z.string(), version: z.number().int() })).meta({ description: 'A published link as it is now; its `version` is what PATCH /links/{id} takes' }),
 }).meta({ id: 'PortalPublication' })
+export const PortalHistory = z.object({
+  items: z.array(PortalPublication),
+  nextCursor: n(id).meta({ description: 'Pass it as `cursor` for the older publications; null when there are no more' }),
+}).meta({ id: 'PortalHistory' })
 export const ProjectUpdateListItem = z.object({ id, title: n(z.string()), body: z.string(), bodyHtml: z.string().meta({ description: 'The body as the portal shows it (Markdown rendered and sanitised on the server)' }), status: ContentStatus, version: z.number().int(), authorName: z.string(), createdAt: dt, publishedAt: n(dt), publishedByName: n(z.string()), withdrawnAt: n(dt) }).meta({ id: 'ProjectUpdateListItem' })
 const AskFile = z.object({ name: z.string(), type: z.string(), size: z.number().int() })
 export const ClientAsk = z.object({
@@ -1347,11 +1353,12 @@ export const ClientAsk = z.object({
   version: z.number().int(), authorName: z.string(), createdAt: dt, publishedAt: n(dt), withdrawnAt: n(dt), lastRemindedAt: n(dt),
   answer: n(z.object({ id, body: n(z.string()), sentByName: z.string(), sentAt: dt, reviewedAt: n(dt), reviewedByName: n(z.string()), files: z.array(AskFile.extend({ documentId: id, fileId: id.meta({ description: 'Download with GET /files/{fileId}' }) })) })),
 }).meta({ id: 'ClientAsk' })
+const PortalAskFile = AskFile.extend({ id, createdAt: dt })
 export const PortalAsk = z.object({
   id, kind: z.enum(ASK_KINDS), title: z.string(), detail: n(z.string()), dueDate: n(z.string()), publishedAt: dt,
   state: z.enum(['waiting', 'sent', 'reviewed']), canAnswer: z.boolean(),
-  draft: n(z.object({ id, body: n(z.string()), files: z.array(AskFile.extend({ id })) })).meta({ description: 'My response not sent yet; only mine' }),
-  answer: n(z.object({ id, body: n(z.string()), sentByName: z.string(), sentAt: dt, mine: z.boolean(), canWithdraw: z.boolean(), files: z.array(AskFile.extend({ id })) })),
+  draft: n(z.object({ id, body: n(z.string()), files: z.array(PortalAskFile) })).meta({ description: 'My response not sent yet; only mine' }),
+  answer: n(z.object({ id, body: n(z.string()), sentByName: z.string(), sentAt: dt, mine: z.boolean(), canWithdraw: z.boolean(), files: z.array(PortalAskFile) })),
 }).meta({ id: 'PortalAsk' })
 export const Reminder = z.object({ readers: z.array(z.string()).meta({ description: 'Names of the client users it reached' }), lastRemindedAt: dt }).meta({ id: 'Reminder' })
 export const Deliverable = z.object({ id, projectId: id, title: z.string(), description: n(z.string()), archivedAt: n(dt), createdBy: uid, ...stamps }).meta({ id: 'Deliverable' })
@@ -1394,6 +1401,7 @@ export const Notification = NotificationBase.extend({
 /** What a client user gets: no name of anyone in the team. */
 export const PortalNotification = NotificationBase.meta({ id: 'PortalNotification' })
 export const UnreadCount = z.object({ unread: z.number().int().min(0) }).meta({ id: 'UnreadCount' })
+export const PortalUnreadCount = UnreadCount.extend({ conversations: z.record(z.string(), z.number().int().min(1)).meta({ description: 'By project id; a project with nothing unread is not there' }) }).meta({ id: 'PortalUnreadCount' })
 export const NotificationPreferences = z.array(z.object({
   kind: NotificationKind, inApp: z.literal(true), email: z.boolean(),
   push: z.boolean().optional().meta({ description: 'Team only (absent for client users): pushed to my devices. Until I choose, on for the kinds that ask for action and off for the rest' }),
@@ -1467,6 +1475,7 @@ export const ClientDocument = z.object({
   id, fileId: id.meta({ description: 'Download with GET /files/{fileId}' }), name: z.string(), size: z.number().int(), type: z.string(),
   scanStatus: z.enum(['clean', 'not_scanned']), uploadedByName: z.string(), createdAt: dt, reviewStatus: z.enum(['pending', 'reviewed']),
   reviewedByName: n(z.string()), reviewedAt: n(dt), archivedAt: n(dt), requestId: n(id), requestTitle: n(z.string()),
+  withdrawn: z.boolean().meta({ description: 'The client took it back: kept, but it cannot be restored or reviewed' }),
   tasks: z.array(z.object({ id, title: z.string() })),
 }).meta({ id: 'ClientDocument' })
 

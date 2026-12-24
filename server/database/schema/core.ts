@@ -189,11 +189,15 @@ export const emailOutbox = pgTable('email_outbox', {
   /** A stored file sent as attachment (OR-7: an invoice's PDF). The worker reads it from disk when sending. */
   attachmentFileId: uuid('attachment_file_id').references(() => files.id),
   attachmentName: text('attachment_name'),
-  status: text('status', { enum: ['pending', 'sent', 'failed'] }).notNull().default('pending'),
+  /** `dropped`: a portal mail whose reader could no longer see its project when it was due; never sent. */
+  status: text('status', { enum: ['pending', 'sent', 'failed', 'dropped'] }).notNull().default('pending'),
   attempts: integer('attempts').notNull().default(0),
   nextAttemptAt: ts('next_attempt_at').notNull().defaultNow(),
   lastError: text('last_error'),
   sentAt: ts('sent_at'),
+  /** Of a portal mail: the client user it is for and the project it is about, checked again before sending. */
+  readerId: text('reader_id'),
+  projectId: uuid('project_id'),
   ...stamps(),
 }, t => [
   index('email_outbox_pending').on(t.status, t.nextAttemptAt),
@@ -226,6 +230,8 @@ export const notifications = pgTable('notifications', {
   resourceId: text('resource_id').notNull(),
   /** App path to open (relative, e.g. `/projects/<id>`). */
   path: text('path').notNull(),
+  /** Of a client's notice: the project it is about. It shows only while they can still see that project. */
+  projectId: uuid('project_id'),
   /** Makes scheduled notifications idempotent (one digest per day, one alert per session). */
   dedupeKey: text('dedupe_key'),
   /** Whoever did it (v0.45.0): a person, an agent or a client user; null = the installation itself (a schedule, a rule). */

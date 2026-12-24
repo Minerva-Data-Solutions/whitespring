@@ -730,8 +730,8 @@ beforeAll(async () => {
   r('linkDocumentTask', await linkDocumentTask(admin, doc.id, rt.id))
   r('listClientDocuments', await listClientDocuments(admin, project.id))
   r('unlinkDocumentTask', await unlinkDocumentTask(admin, doc.id, rt.id))
-  r('portalWithdrawDocument', await portalWithdrawDocument(clientUser, doc.id))
   r('archiveClientDocument', await archiveClientDocument(admin, doc.id, false))
+  r('portalWithdrawDocument', await portalWithdrawDocument(clientUser, doc.id))
 
   const ask = r('createClientAsk', await createClientAsk(admin, project.id, { kind: 'files', title: 'Logos', dueDate: '2027-01-15' })) as { id: string, version: number }
   const changedAsk = r('updateClientAsk', await updateClientAsk(admin, ask.id, { version: ask.version, detail: 'In vector format' })) as { version: number }

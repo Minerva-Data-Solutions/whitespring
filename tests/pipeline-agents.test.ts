@@ -62,7 +62,7 @@ describe('pipeline for agents and automations (clients-pipeline OR-5)', () => {
     const priced = await createPlanned(admin, acme.id, { name: 'Botiga', estimatedAmount: '1000' })
     expect(await needsApprovalFor(routes.winPlannedProject, agent, { id: priced.id }, { version: 1 })).toBe(true)
     expect(await needsApprovalFor(routes.winPlannedProject, ana, { id: priced.id }, { version: 1 })).toBe(false) // people: the service decides
-    expect(await isOutward(routes.winPlannedProject, { id: 'not-a-uuid' }, {})).toBe(false)
+    expect(await isOutward(routes.winPlannedProject, agent, { id: 'not-a-uuid' }, {})).toBe(false)
     // the agent proposes the amount; a person with the finance permission approves and it runs as them
     const p = await createProposal(agent, { title: 'Import de la web', reason: 'Del correu del client', operations: [{ operation: 'updatePlannedProject', params: { id: plain.id }, body: { version: plain.version, estimatedAmount: '2500' } }] })
     expect(p.required).toEqual(['finance'])

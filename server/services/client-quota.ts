@@ -23,6 +23,9 @@ export async function clientQuota(db: DbOrTx, clientAccountId: string, opts: { s
   return { limitBytes: c!.own ?? s!.general, usedBytes: Number(u!.used), overridden: c!.own != null }
 }
 
+/** Told to a client user, so without what is used: that would measure what others of the account have not sent yet. */
+const overQuota = (q: { limitBytes: number }) => fail(413, 'quota_exceeded', { limitBytes: q.limitBytes })
+
 /**
  * Before reading an upload: refuse when the account is already full or the declared size would overflow it, and when
  * the user has uploaded too much in the last hour. Call `reserveQuota` again inside the insert transaction.
@@ -30,7 +33,7 @@ export async function clientQuota(db: DbOrTx, clientAccountId: string, opts: { s
 export async function assertCanUpload(actor: Actor, clientAccountId: string, declaredBytes = 0) {
   const db = getDb()
   const q = await clientQuota(db, clientAccountId)
-  if (q.usedBytes + declaredBytes > q.limitBytes) fail(413, 'quota_exceeded', { limitBytes: q.limitBytes, usedBytes: q.usedBytes })
+  if (q.usedBytes + declaredBytes > q.limitBytes) overQuota(q)
   // Also counted from the audit trail: taking back a file not sent yet deletes its row, not the upload.
   const [r] = await db.select({ n: sql<number>`greatest(
       (select count(*) from ${files} where ${files.createdBy} = ${actor.userId} and ${files.clientAccountId} is not null and ${files.createdAt} > now() - interval '1 hour'),
@@ -43,7 +46,7 @@ export async function assertCanUpload(actor: Actor, clientAccountId: string, dec
 export async function reserveQuota(tx: DbOrTx, clientAccountId: string, sizeBytes: number) {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`whitespring.quota:${clientAccountId}`}))`)
   const q = await clientQuota(tx, clientAccountId)
-  if (q.usedBytes + sizeBytes > q.limitBytes) fail(413, 'quota_exceeded', { limitBytes: q.limitBytes, usedBytes: q.usedBytes })
+  if (q.usedBytes + sizeBytes > q.limitBytes) overQuota(q)
 }
 
 export async function getClientQuota(actor: Actor, clientAccountId: string) {

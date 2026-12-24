@@ -157,7 +157,7 @@ describe('OR-7 pausing and delivering', () => {
     expect((await portalNotifications(carla, {})).length).toBe(notices)
     const team = await getProjectPortal(w.admin, w.web.id)
     expect(team.ours.map(t => t.kind)).toEqual(['undelivered'])
-    expect((await listPortalPublications(w.admin, w.web.id)).map(e => [e.title, e.delivered])).toEqual([['En pausa', false], ['Logo', true]])
+    expect((await listPortalPublications(w.admin, w.web.id)).items.map(e => [e.title, e.delivered])).toEqual([['En pausa', false], ['Logo', true]])
   })
 
   it('B18 reopening tells each person once, of what they can still see and never of what they already got', async () => {
@@ -174,7 +174,7 @@ describe('OR-7 pausing and delivering', () => {
     await publish(w)
     await news(w, 'Retirada')
     await publish(w)
-    const gone = (await listPortalPublications(w.admin, w.web.id)).find(e => e.title === 'Retirada')!
+    const gone = (await listPortalPublications(w.admin, w.web.id)).items.find(e => e.title === 'Retirada')!
     await withdrawPortalItem(w.admin, w.web.id, gone)
     await commentOnRequest(w.admin, asked.id, { audience: 'client', body: 'SECRET-REPLY' })
     await commentOnRequest(w.admin, asked.id, { audience: 'client', body: 'SECRET-REPLY 2' })
@@ -189,7 +189,7 @@ describe('OR-7 pausing and delivering', () => {
     for (const absent of ['Retirada', 'Ja rebuda', 'SECRET']) expect(fresh[0]!.text).not.toContain(absent)
     expect((await portalNotifications(carla, {})).filter(n => n.kind === 'portal_published')).toHaveLength(2)
     expect((await getProjectPortal(w.admin, w.web.id)).ours).toEqual([])
-    expect((await listPortalPublications(w.admin, w.web.id)).every(e => e.delivered)).toBe(true)
+    expect((await listPortalPublications(w.admin, w.web.id)).items.every(e => e.delivered)).toBe(true)
 
     await toggle(w, false)
     await toggle(w, true)

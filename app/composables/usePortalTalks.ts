@@ -1,4 +1,4 @@
-// The conversations of a project, shared by the page that lists them and the badge of its tab.
+// The conversations of a project, as the page that lists them reads them.
 import type { PortalTalk } from '~/utils/portal-talks'
 
 const key = (projectId: string) => `portal-talks:${projectId}`
@@ -16,7 +16,7 @@ export function useReadTalk(projectId: string) {
       const { updated } = await $fetch<{ updated: number }>(`/api/v1/portal/conversations/${type}/${id}/read` as string, { method: 'POST' })
       if (!updated) return
       unread.value = Math.max(0, unread.value - updated)
-      await refreshNuxtData(key(projectId))
+      await refreshNuxtData([key(projectId), unreadCountKey('/api/v1/portal')])
     }
     catch (e) { console.error('[portal] mark conversation read failed', e) }
   }

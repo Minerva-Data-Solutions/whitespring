@@ -570,6 +570,7 @@ const financeLinks = computed(() => ({
               </label>
               <label class="form-control"><span class="label">{{ t('common.startDate') }}</span><input v-model="details.startDate" type="date" class="input input-sm w-full"></label>
               <label class="form-control"><span class="label">{{ t('common.dueDate') }}</span><input v-model="details.dueDate" type="date" class="input input-sm w-full"></label>
+              <p v-if="project.clientFixed && project.client" class="sm:col-span-2 text-sm muted [overflow-wrap:anywhere]">{{ t('projectView.clientFixed', { name: project.client.name }) }}</p>
               <div class="sm:col-span-2 flex flex-wrap items-center gap-3 pt-3 border-t border-[var(--line)]">
                 <button class="btn btn-primary btn-sm" :disabled="savingDetails || !detailsDirty">{{ t('projectView.saveGeneral') }}</button>
                 <span v-if="detailsDirty" class="text-sm font-semibold inline-flex items-center gap-1.5" role="status"><span class="inline-block w-2 h-2 rounded-full bg-[var(--late)]" aria-hidden="true" />{{ t('projectView.unsaved') }}</span>

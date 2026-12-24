@@ -308,6 +308,8 @@ export interface PublicationSnapshot {
   previousStatus?: string | null
   contactId?: string | null
   previousContactId?: string | null
+  /** «Com va» and the contact: the publication that was on screen before this one, which withdrawing brings back. */
+  previousPublicationId?: string | null
   /** File version number. */
   number?: number
   /** Milestone: shown or hidden. */

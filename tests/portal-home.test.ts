@@ -264,7 +264,7 @@ describe('OR-4 the contact person', () => {
 describe('OR-4 fixed links', () => {
   const link = { title: 'Preview', url: 'https://preview.example.com/site' }
   const seen = async (w: World) => (await portalProject(w.carla, w.web.id)).links.map(l => l.title)
-  const history = async (w: World) => (await listPortalPublications(w.admin, w.web.id)).filter(e => e.kind === 'link')
+  const history = async (w: World) => (await listPortalPublications(w.admin, w.web.id)).items.filter(e => e.kind === 'link')
 
   it('a link is a draft until published, and goes away when withdrawn', async () => {
     const w = await setup()
@@ -321,7 +321,7 @@ describe('OR-4 fixed links', () => {
     expect(edited).toMatchObject({ id: l.id, title: 'Renamed', version: l.version + 1 })
     await expectFail(updateProjectLink(w.marc, l.id, { version: l.version, title: 'Late' }), 409, 'stale')
     await expectFail(updateProjectLink(w.marc, l.id, { version: edited.version, url: 'data:text/html,x' }), 400, 'invalid_url')
-    await discardPortalDraft(w.marc, w.web.id, { kind: 'link', id: l.id })
+    await discardPortalDraft(w.marc, w.web.id, { kind: 'link', id: l.id, revision: edited.version })
     expect((await getProjectPortal(w.admin, w.web.id)).drafts).toEqual([])
   })
 

@@ -31,14 +31,13 @@ export async function listComments(actor: Actor, deliverableId: string, audience
 export async function createComment(actor: Actor, deliverableId: string, input: { audience: 'internal' | 'client', body: string }, key?: string) {
   await visibleDeliverable(actor, deliverableId)
   if (input.audience === 'client') requirePublisher(actor)
-  const c = await onceByKey(actor.userId, key, `comments.create:${deliverableId}`, async (tx) => {
+  return onceByKey(actor.userId, key, `comments.create:${deliverableId}`, async (tx) => {
     const [row] = await tx.insert(comments).values({ resourceType: 'deliverable', resourceId: deliverableId, audience: input.audience, authorId: actor.userId, body: input.body }).returning()
     if (input.audience === 'client') {
       const [shared] = await tx.select({ projectId: deliverables.projectId }).from(deliverables).where(and(eq(deliverables.id, deliverableId), sharedFile()))
-      await recordDelivery(tx, row!.id, shared?.projectId)
+      const readers = await recordDelivery(tx, row!.id, shared?.projectId)
+      await notifyFileReplyToClient(tx, deliverableId, row!.id, readers)
     }
     return row!
   })
-  if (input.audience === 'client') await notifyFileReplyToClient(deliverableId, c.id)
-  return c
 }

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // Answering an ask from the portal (client-portal B14–B16): write, or add files one by one and send the ones that have
 // arrived; then look at what was sent and take it back while the team has not looked.
-import { previewable, takesFiles, type PortalAsk } from '~/utils/portal-asks'
+import { previewable, takesFiles, type PortalAsk, type PortalFile } from '~/utils/portal-asks'
 import { MAX_UPLOAD_BYTES, UPLOAD_ACCEPT } from '~/utils/portal-talks'
 
-const props = defineProps<{ ask: PortalAsk }>()
+const props = defineProps<{ ask: PortalAsk, projectId: string }>()
 const emit = defineEmits<{ close: [], changed: [] }>()
 const { t } = useI18n()
 const { when } = useFormat()
@@ -20,13 +20,19 @@ const fileHref = (id: string) => `/api/v1/portal/client-documents/${id}/file`
 interface Item {
   key: string, name: string, size: number, type: string, status: 'queued' | 'uploading' | 'done' | 'failed'
   id?: string, file?: File, preview?: string, progress: number, error?: string, request?: XMLHttpRequest
+  /** Taken out while on its way up: no longer shown, and withdrawn once it arrives. */
+  removed?: boolean
 }
-const items = ref<Item[]>((props.ask.draft?.files ?? []).map(f => ({ ...f, key: f.id, status: 'done' as const, progress: 100, preview: previewable(f) ? `${fileHref(f.id)}?view=1` : undefined })))
+const arrived = (f: PortalFile): Item => ({ ...f, key: f.id, status: 'done', progress: 100, preview: previewable(f) ? `${fileHref(f.id)}?view=1` : undefined })
+const items = ref<Item[]>((props.ask.draft?.files ?? []).map(arrived))
+const shown = computed(() => items.value.filter(i => !i.removed))
 /** Picked and not taken: said once, never sent. */
 const refused = ref<string[]>([])
 const text = ref(props.ask.draft?.body ?? '')
-const ready = computed(() => items.value.filter(i => i.status === 'done').length)
-const uploading = computed(() => items.value.some(i => i.status === 'queued' || i.status === 'uploading'))
+const ready = computed(() => shown.value.filter(i => i.status === 'done').length)
+const uploading = computed(() => items.value.some(i => i.removed || i.status === 'queued' || i.status === 'uploading'))
+/** The text as the server last had it: what differs is being written here. */
+const saved = ref(text.value)
 
 /** The response these files or this text belong to, opened the first time it is needed. */
 let answer = props.ask.draft?.id
@@ -35,6 +41,23 @@ async function open(body?: string) {
   answer = (await $fetch<{ id: string }>(`/api/v1/portal/asks/${props.ask.id}/answers` as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: body === undefined ? {} : { body } })).id
   return answer
 }
+
+/**
+ * What the server holds for my response now (another tab, or an upload after this dialog was last open), plus what is
+ * still on its way from here.
+ */
+async function reload() {
+  const settled = new Set(items.value.filter(i => i.status === 'done').map(i => i.id))
+  const now = (await $fetch<PortalAsk[]>(`/api/v1/portal/projects/${props.projectId}/asks` as string)).find(a => a.id === props.ask.id)
+  if (!now || now.answer) return emit('changed')
+  const held = now.draft?.files ?? []
+  const here = new Map(items.value.map(i => [i.id, i]))
+  answer = now.draft?.id
+  items.value = [...held.map(f => here.get(f.id) ?? arrived(f)), ...items.value.filter(i => !settled.has(i.id) && !held.some(f => f.id === i.id))]
+  if (text.value === saved.value) text.value = now.draft?.body ?? ''
+  saved.value = now.draft?.body ?? ''
+}
+onMounted(() => { if (!props.ask.answer && props.ask.canAnswer) void reload().catch(toasts.error) })
 
 /** `XMLHttpRequest` because `fetch` cannot say how much of a file has gone. */
 function upload(item: Item, answerId: string) {
@@ -65,8 +88,12 @@ async function pump() {
   pumping = true
   for (let next; (next = items.value.find(i => i.status === 'queued'));) {
     next.status = 'uploading'
-    try { await upload(next, await open()) }
+    try {
+      const id = await open()
+      if (!next.removed) await upload(next, id)
+    }
     catch (e) { Object.assign(next, { status: 'failed', error: message(e) }) }
+    if (next.removed) await (next.id ? remove(next) : drop(next))
   }
   pumping = false
 }
@@ -92,16 +119,24 @@ function drop(item: Item) {
   items.value = items.value.filter(i => i.key !== item.key)
 }
 async function remove(item: Item) {
-  item.request?.abort()
+  // Cutting the connection would not say whether the file got in: let it arrive, then withdraw it.
+  if (item.status === 'uploading' && !item.id) {
+    item.removed = true
+    return
+  }
   if (item.id) {
     try { await $fetch<unknown>(`/api/v1/portal/client-documents/${item.id}/withdraw` as string, { method: 'POST' }) }
-    catch (e) { return toasts.error(e) }
+    catch (e) {
+      item.removed = false
+      return toasts.error(e)
+    }
     emit('changed')
   }
   drop(item)
 }
 onBeforeUnmount(() => {
-  for (const i of items.value) {
+  // One already taken out goes on, so that it is withdrawn when it arrives.
+  for (const i of items.value.filter(i => !i.removed)) {
     i.status = 'done' // nothing left for the queue
     i.request?.abort()
     if (i.preview?.startsWith('blob:')) URL.revokeObjectURL(i.preview)
@@ -115,16 +150,25 @@ const key = newKey()
 async function send() {
   sending.value = true
   try {
+    const fileIds = shown.value.filter(i => i.status === 'done').map(i => i.id!)
     const id = await open(files ? undefined : text.value)
-    await $fetch<unknown>(`/api/v1/portal/ask-answers/${id}/submit` as string, { method: 'POST', headers: { 'Idempotency-Key': key } })
-    received.value = ready.value
+    const receipt = await $fetch<{ files: number }>(`/api/v1/portal/ask-answers/${id}/submit` as string, { method: 'POST', headers: { 'Idempotency-Key': key }, body: { fileIds } })
+    received.value = receipt.files
     emit('changed')
   }
   catch (e) {
     toasts.error(e)
+    await reload().catch(toasts.error)
     emit('changed')
   }
   finally { sending.value = false }
+}
+
+/** A sent file said apart from the others of its group, also when two share name and time. */
+function label(f: PortalFile) {
+  const alike = (props.ask.answer?.files ?? []).filter(o => o.name === f.name && when(o.createdAt) === when(f.createdAt))
+  const said = `${f.name}, ${when(f.createdAt)}`
+  return alike.length > 1 ? `${said} (${alike.findIndex(o => o.id === f.id) + 1})` : said
 }
 
 async function takeBack() {
@@ -137,7 +181,9 @@ async function takeBack() {
   catch (e) { toasts.error(e) }
   emit('changed')
 }
-async function takeBackFile(id: string, name: string) {
+async function takeBackFile(f: PortalFile) {
+  const { id } = f
+  const name = label(f)
   if (!await confirm({ title: t('portalDocs.withdrawConfirm', { name }), confirmLabel: t('portalDocs.withdraw'), danger: true })) return
   try { await $fetch<unknown>(`/api/v1/portal/client-documents/${id}/withdraw` as string, { method: 'POST' }) }
   catch (e) { toasts.error(e) }
@@ -146,7 +192,7 @@ async function takeBackFile(id: string, name: string) {
 
 // Files already up stay until sent; what would be lost is a text being written or an upload half way.
 const discard = useDiscard()
-const dirty = computed(() => received.value === undefined && !props.ask.answer && (uploading.value || text.value !== (props.ask.draft?.body ?? '')))
+const dirty = computed(() => received.value === undefined && !props.ask.answer && (uploading.value || text.value !== saved.value))
 useUnsavedForm(() => dirty.value)
 async function close() { if (await discard(dirty.value)) emit('close') }
 
@@ -173,8 +219,8 @@ const title = computed(() => (received.value === undefined ? props.ask.title
           <img v-if="previewable(f)" :src="`${fileHref(f.id)}?view=1`" alt="" loading="lazy" class="size-12 shrink-0 rounded-field border border-(--edge) object-cover">
           <AppIcon v-else name="upload" :size="20" class="shrink-0" />
           <a :href="fileHref(f.id)" class="link min-w-0 flex-1 break-all min-h-11 flex items-center">{{ f.name }}</a>
-          <span class="muted text-meta shrink-0">{{ fileSize(f.size) }}</span>
-          <button v-if="ask.answer.canWithdraw && ask.answer.files.length > 1" type="button" class="btn btn-ghost btn-sm btn-square pointer-coarse:size-11" :aria-label="`${t('portalDocs.withdraw')}: ${f.name}`" @click="takeBackFile(f.id, f.name)"><AppIcon name="close" :size="16" /></button>
+          <span class="muted text-meta shrink-0 text-right">{{ fileSize(f.size) }}<br>{{ when(f.createdAt) }}</span>
+          <button v-if="ask.answer.canWithdraw && ask.answer.files.length > 1" type="button" class="btn btn-ghost btn-sm btn-square pointer-coarse:size-11" :aria-label="`${t('portalDocs.withdraw')}: ${label(f)}`" @click="takeBackFile(f)"><AppIcon name="close" :size="16" /></button>
         </li>
       </ul>
       <div class="flex flex-wrap justify-end gap-2">
@@ -190,8 +236,8 @@ const title = computed(() => (received.value === undefined ? props.ask.title
 
       <template v-if="files">
         <p class="text-meta muted">{{ t(photos ? 'portalAsks.photoRules' : 'portalAsks.fileRules') }}</p>
-        <ul v-if="items.length" :class="photos ? 'grid grid-cols-3 sm:grid-cols-4 gap-2' : 'rows'">
-          <li v-for="item in items" :key="item.key" :class="photos ? 'relative flex flex-col gap-1 min-w-0' : 'flex flex-wrap items-center gap-x-3 gap-y-1'">
+        <ul v-if="shown.length" :class="photos ? 'grid grid-cols-3 sm:grid-cols-4 gap-2' : 'rows'">
+          <li v-for="item in shown" :key="item.key" :class="photos ? 'relative flex flex-col gap-1 min-w-0' : 'flex flex-wrap items-center gap-x-3 gap-y-1'">
             <template v-if="photos">
               <span class="aspect-square rounded-field border border-(--edge) overflow-hidden grid place-items-center" :class="{ 'bg-(--tone-rose)': item.status === 'failed' }">
                 <img v-if="item.preview" :src="item.preview" :alt="item.name" class="size-full object-cover" :class="{ 'opacity-50': item.status !== 'done' }">
@@ -225,7 +271,7 @@ const title = computed(() => (received.value === undefined ? props.ask.title
 
       <div class="flex flex-wrap items-center justify-end gap-2">
         <button v-if="files" type="button" class="btn btn-sm pointer-coarse:h-11 mr-auto gap-2" @click="picker?.click()">
-          <AppIcon :name="photos ? 'image' : 'upload'" :size="16" />{{ t(items.length ? 'portalAsks.addMore' : photos ? 'portalAsks.pickPhotos' : 'portalAsks.pickFiles') }}
+          <AppIcon :name="photos ? 'image' : 'upload'" :size="16" />{{ t(shown.length ? 'portalAsks.addMore' : photos ? 'portalAsks.pickPhotos' : 'portalAsks.pickFiles') }}
         </button>
         <button class="btn btn-sm btn-primary pointer-coarse:h-11" :disabled="sending || uploading || (files ? !ready : !text.trim())">
           {{ files && ready ? t(photos ? 'portalAsks.sendPhotos' : 'portalAsks.sendFiles', { n: ready }, ready) : t('portalAsks.send') }}

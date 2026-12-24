@@ -5,8 +5,9 @@
 import { and, asc, desc, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb } from '../../database'
-import { budgetRevisions, hourBankTerms, milestones, projectHourlyRates, projectPayments, tasks, user } from '../../database/schema'
+import { budgetRevisions, hourBankTerms, milestones, projectHourlyRates, projectPayments, projects, tasks, user } from '../../database/schema'
 import { requireInternal, type Actor } from '../access/actor'
+import { projectVisible } from '../access/scope'
 import { EVENTS } from '../automations/catalog'
 import { listRules } from '../automations/rules'
 import type { ActionT, ConditionT, RuleInputT } from '../automations/schemas'
@@ -32,10 +33,12 @@ const daysBetween = (from: string | null, to: string | null) =>
 const MAX_TASKS = 200
 const MAX_MILESTONES = 50
 
-/** Whether saving this project could copy amounts (the agent-proposal marker). */
-export async function projectHasAmounts(projectId: string | undefined) {
+/** Whether saving this project could copy amounts (the agent-proposal marker). A hidden one reads as missing. */
+export async function projectHasAmounts(actor: Actor, projectId: string | undefined) {
   if (!projectId || !z.uuid().safeParse(projectId).success) return false
   const db = getDb()
+  const [seen] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, projectId), projectVisible(actor)))
+  if (!seen) return false
   const [[b], [r], [h]] = await Promise.all([
     db.select({ a: budgetRevisions.agreedAmount }).from(budgetRevisions).where(eq(budgetRevisions.projectId, projectId)).orderBy(desc(budgetRevisions.revision)).limit(1),
     db.select({ id: projectHourlyRates.id }).from(projectHourlyRates).where(eq(projectHourlyRates.projectId, projectId)).limit(1),

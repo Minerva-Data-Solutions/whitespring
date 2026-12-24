@@ -26,7 +26,8 @@ async function act(fn: () => Promise<unknown>) {
   emit('changed')
 }
 const patch = (body: Record<string, unknown>) => act(() => $fetch<unknown>(`/api/v1/deliverables/${props.file.id}` as string, { method: 'PATCH', body }))
-const post = (v: TeamVersion, what: 'publish' | 'withdraw' | 'copy') => act(() => $fetch<unknown>(`/api/v1/deliverable-versions/${v.id}/${what}` as string, { method: 'POST' }))
+// Publishing names the revision on screen: a draft someone has changed since is not the one being published.
+const post = (v: TeamVersion, what: 'publish' | 'withdraw' | 'copy') => act(() => $fetch<unknown>(`/api/v1/deliverable-versions/${v.id}/${what}` as string, { method: 'POST', query: what === 'publish' ? { revision: v.revision } : {} }))
 async function withdraw(v: TeamVersion) {
   const ok = await confirm({ title: t('portalTeam.withdrawTitle', { title: t('portalTeam.versionTitle', { title: props.file.title, n: v.number }) }), text: withdrawalText(t, v.number, v.withdrawal!), confirmLabel: t('portalTeam.withdraw'), danger: true })
   if (ok) await post(v, 'withdraw')
@@ -88,7 +89,7 @@ const button = 'btn btn-sm pointer-coarse:h-11'
 
     <div class="flex flex-wrap items-center gap-2 border-t border-(--line) pt-3">
       <button v-if="!file.archivedAt" type="button" :class="[button, 'btn-primary']" @click="emit('version')">{{ t('portalTeam.nextVersion', { n: (file.versions[0]?.number ?? 0) + 1 }) }}</button>
-      <button type="button" :class="[button, 'btn-ghost', 'ml-auto']" :disabled="busy" @click="patch({ archived: !file.archivedAt })">{{ file.archivedAt ? t('settings.unarchive') : t('settings.archive') }}</button>
+      <button v-if="canPublish || !file.versions.some(v => v.status === 'published')" type="button" :class="[button, 'btn-ghost', 'ml-auto']" :disabled="busy" @click="patch({ archived: !file.archivedAt })">{{ file.archivedAt ? t('settings.unarchive') : t('settings.archive') }}</button>
     </div>
   </PortalDialog>
 </template>
