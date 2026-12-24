@@ -89,15 +89,17 @@ register([
 
 // ---- the help
 const { query, groups: shown, count, keysOf, singleKeyOff } = useShortcutHelp()
+// Built on the first opening: the server has no registry (each page adds its keys in the browser), so its list would differ.
+const built = ref(false)
 watch(help, (v) => {
-  if (v) { query.value = ''; dialog.value?.showModal(); void nextTick(() => field.value?.focus()) }
+  if (v) { built.value = true; query.value = ''; dialog.value?.showModal(); void nextTick(() => field.value?.focus()) }
   else dialog.value?.close()
 })
 </script>
 
 <template>
   <dialog ref="dialog" class="modal" aria-labelledby="shortcuts-help-title" @close="help = false">
-    <div class="modal-box max-w-xl">
+    <div v-if="built" class="modal-box max-w-xl">
       <h2 id="shortcuts-help-title" class="section-title mb-3">{{ t('shortcuts.title') }}</h2>
       <label class="form-control">
         <span class="label">{{ t('shortcuts.search') }}</span>
