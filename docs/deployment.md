@@ -233,7 +233,7 @@ site makes are answered uncompressed, so the size of an answer tells that site n
 
 ## Upgrading to v0.48.0 (client portal)
 
-Nothing manual: `migrate` applies migrations 0064–0071 before `app` starts. They only add: new tables and nullable
+Nothing manual: `migrate` applies migrations 0064–0072 before `app` starts. They only add: new tables and nullable
 columns, and they fill in the new columns from what is already there. What clients already see stays visible, and a
 portal that is on stays on. No new environment variable, dependency or image change.
 

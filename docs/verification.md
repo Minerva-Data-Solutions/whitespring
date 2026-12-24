@@ -1320,6 +1320,8 @@ Les pantalles que hi canvien (diàleg de resposta, comptador de converses, enlla
 | Comportament | Prova |
 |---|---|
 | U1: les marques de la revisió es conserven en editar i cancel·lar; una revisió nova només marca el teu únic esborrany | `tests/portal-drafts.test.ts` |
+| H2: un esborrany canviat o substituït per algú altre perd la marca i s'anomena | `tests/portal-drafts.test.ts` |
+| H1, H3, H7, H9: decisions només del client d'ara; resposta mentre s'arxiva el fitxer; aprovació retirada a la llista; revisió buida refusada | `tests/portal-{safety,access,conversations,asks}.test.ts` |
 | U2: al mòbil (390 i 320 px), tabulant per la pestanya Portal res enfocat queda sota les barres | `e2e/client-portal.spec.ts` |
 | U3: la llista de converses diu la decisió més recent | `tests/portal-conversations.test.ts › U3` |
 | U9: fitxers amb el mateix nom i minut es diuen diferent | `tests/sent-times.test.ts` |

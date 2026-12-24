@@ -28,6 +28,7 @@ Què s'ha publicat, què ve ara i què queda per més endavant. El comportament 
 | v0.17.0 | 2026-11-23 | Tancament del mes a Economia: què s'ha de facturar per client, tancar-ho perquè no canviï, marcar-ho enviat i exportar-ho en CSV, sense emetre factures |
 | v0.18.0 | 2026-11-23 | Bosses d'hores: hores mensuals per una quota, sobrants un mes, hores de més al preu per hora, avisos al 80 i al 100 %, i tot sol al tancament del mes |
 | v0.19.0 | 2026-11-24 | Previsió de capacitat: jornada, festius i absències, i una vista «Capacitat» a Planificació amb les hores disponibles contra les compromeses per persona i setmana |
+| v0.48.0 | 2026-12-24 | [El portal de client, refet](../product/v0.48.0/changelog.md): el client veu què li toca i com va; l'equip ho prepara i ho publica des d'una sola pestanya |
 | v0.39.0 | 2026-12-13 | [Factures recurrents](../product/v0.39.0/changelog.md) per contracte, extres revisables, autorització de l’emissió i el correu, avisos a persones i agents |
 | v0.38.0 | 2026-12-12 | Redisseny visual: preus per hora heretats, risc i «Seguiment» al projecte, «Línia de temps» i «Equip», Avui en dues columnes, avisos amb ✓ i lliscant, i Clients amb Kanban, propers passos i fitxa |
 | v0.37.0 | 2026-12-12 | De l'oferta al projecte: plantilles de servei amb fases, tasques encadenades i pla de cobrament; «Prepara el projecte» en guanyar una oferta; cadena viva al projecte amb reprogramar i cobraments a punt per facturar |
@@ -148,7 +149,8 @@ No són feina de desenvolupament, però en depenen funcions ja publicades:
 
 - Provar el calendari amb comptes reals de Google i iCloud i decidir si s'activa a producció.
 - Decidir si s'activen OAuth per a MCP i l'antivirus a producció.
-- Text legal, SMTP i obertura del portal al client pilot.
+- Text legal, SMTP i obertura del portal al client pilot (amb el portal nou de la v0.48.0).
+- Provar el portal nou (v0.48.0) en un iPhone real, amb Safari: les proves són en Chromium amb mides de mòbil.
 - Provar amb VoiceOver el menú `/` de l'editor de blocs i la revisió d'un suggeriment (v0.12.0).
 - Provar a mà l'arrossegament de targetes del tauler amb un ratolí real (v0.13.0).
 - App instal·lable (v0.25.0): les proves en un iPhone i un Mac reals i la mesura dels 100 ms del service worker

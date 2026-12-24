@@ -43,7 +43,7 @@ const tiles = [
   { key: 'templates' }, { key: 'clients', tone: 'lilac', wide: true }, { key: 'portal' }, { key: 'goals' },
   { key: 'accounting', tone: 'sage', wide: true }, { key: 'automations' }, { key: 'exports' }, { key: 'agents', tone: 'teal', wide: true },
 ] as const
-const news = ['47', '44', '42', '41', '40'] as const
+const news = ['48', '47', '44', '42', '41'] as const
 const keys = [[['⌘', 'K'], 'k1'], [['T'], 'k2'], [['C'], 'k3'], [['?'], 'k4']] as const
 </script>
 

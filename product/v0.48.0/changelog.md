@@ -34,6 +34,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **planificada**.
 - Una proposta d'un agent publica exactament el que hi havia quan es va fer, o res.
 - Una resposta entregada en reobrir tampoc porta les primeres paraules d'una sol·licitud sense títol.
 - Una invitació substituïda, revocada o caducada ja no s'envia per correu.
+- En un projecte canviat de client abans d'aquesta versió, el client nou ja no veu qui havia aprovat una versió ni quan: l'aprovació torna a ser pendent.
 
 ### Fixed
 
@@ -51,4 +52,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **planificada**.
 - La pestanya «Portal» del client fa menys consultes amb molts projectes.
 - Els diàlegs de publicar i d'obrir avisen quan hi ha més de 50 canvis triats.
 - L'ajuda de dreceres (`?`) ja no fa saltar un avís intern en carregar les pàgines de l'equip.
+- Un esborrany que algú altre canvia mentre revises perd la marca i t'ho diu: no es publica sense haver-lo mirat.
+- Respondre en un fitxer mentre algú l'arxiva ja no perd l'avís: surt quan el fitxer torna.
+- La llista de converses diu si la versió aprovada s'ha retirat, i els missatges i les decisions s'ordenen amb un sol rellotge.
 - **Teclat (ja passava a la v0.46.0):** moure una cosa de la llista ràpida a un altre dia no perd el focus, i les fases de «Prepara el projecte» es poden recórrer amb el teclat al mòbil.

@@ -90,3 +90,13 @@ Proposta de Claude a partir del que ja fa Whitespring; el propietari les vol tot
 19. **Venciments al calendari:** arrossegar les tasques que vencen (els triangles de la fila «Vencen» de Planificació)
     al calendari per fer-les a una hora.
     → Planificada: [spec](specs/plan-due-tasks.md) (2026-12-15), v0.40.0.
+
+## 2026-12-24
+
+20. **Portal de client, el que va quedar de l'última revisió** ([informe](v0.48.0/judge/04-security-code/astra.md); cap
+    ensenya dades a qui no toca):
+    - Una versió publicada en pausa i arxivada abans de reobrir no s'avisa quan es recupera, tot i que el client la veu (H4).
+    - Una invitació de client que ja era a la cua de correu abans de la v0.48.0 s'envia encara que s'hagi revocat; l'enllaç no
+      funciona (H5).
+    - Si la base de dades falla just després d'enviar un correu, es pot repetir tot el lot. Passa des d'abans de la v0.48.0 (H12).
+    - Converses molt llargues sense paginar.

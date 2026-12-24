@@ -295,7 +295,7 @@ passa un cop, a l'OR-8.
   retirar dient què torna.
 - **Deps:** OR-1.
 - **Done means:** B5–B8, B11, B12, B29, J1, J3, J7 i J9 en verd.
-- **Checklist:** [ ] `sendInlineFile` només per tipus detectat pel contingut · [ ] versions d'avui: aprovació demanada
+- **Checklist:** [x] `sendInlineFile` només per tipus detectat pel contingut · [x] versions d'avui: aprovació demanada
 
 ### OR-3 — Peticions al client i recordatoris
 
@@ -304,7 +304,7 @@ passa un cop, a l'OR-8.
   `client_ask.answered`; neteja diària de grups sense enviar.
 - **Deps:** OR-1.
 - **Done means:** B14–B17 i J4 en verd.
-- **Checklist:** [ ] grups sense enviar fora de totes les llistes de l'equip · [ ] quota i antivirus
+- **Checklist:** [x] grups sense enviar fora de totes les llistes de l'equip · [x] quota i antivirus
 
 ### OR-4 — L'inici del client
 
@@ -313,7 +313,7 @@ passa un cop, a l'OR-8.
   del projecte i projecte acabat; correu de suport a Configuració; navegació d'ordinador i de mòbil; esborrany de fites, enllaços i contacte a l'equip.
 - **Deps:** OR-2, OR-3.
 - **Done means:** B1, B4, B28, B31, B36 i B37 en verd; captures comparades amb la maqueta a 390, 768 i 1440.
-- **Checklist:** [ ] cap menció de l'etiqueta d'estat · [ ] sense res pendent, també ho diu
+- **Checklist:** [x] cap menció de l'etiqueta d'estat · [x] sense res pendent, també ho diu
 
 ### OR-5 — Fitxers i converses del client
 
@@ -322,7 +322,7 @@ passa un cop, a l'OR-8.
   fitxers.
 - **Deps:** OR-4.
 - **Done means:** B32, J4 i J5 en verd; el ZIP s'obre a macOS i a l'iPhone.
-- **Checklist:** [ ] ZIP en streaming i sense fitxers no publicats
+- **Checklist:** [x] ZIP en streaming i sense fitxers no publicats
 
 ### OR-6 — La pestanya Portal de l'equip
 
@@ -331,7 +331,7 @@ passa un cop, a l'OR-8.
   la setmana» (`client-update-draft`), previsualització; redireccions i retirada de les pestanyes velles.
 - **Deps:** OR-1 a OR-5.
 - **Done means:** B2, B24–B26, J2 i J8 en verd; la taula «on va a parar» comprovada punt per punt (R17).
-- **Checklist:** [ ] enllaços d'avisos i correus antics · [ ] cap component orfe
+- **Checklist:** [x] enllaços d'avisos i correus antics · [x] cap component orfe
 
 ### OR-7 — Preparar, obrir, pausar i qui hi entra
 
@@ -340,7 +340,7 @@ passa un cop, a l'OR-8.
   «Portal» del client i `GET /clients/{id}/portal`.
 - **Deps:** OR-6.
 - **Done means:** B3, B18, B20–B23 i J6 en verd.
-- **Checklist:** [ ] entregar en acceptar una invitació, en ampliar un accés i en reobrir · [ ] mai dos correus pel mateix
+- **Checklist:** [x] entregar en acceptar una invitació, en ampliar un accés i en reobrir · [x] mai dos correus pel mateix
 
 ### OR-8 — Tancament
 
@@ -350,4 +350,4 @@ passa un cop, a l'OR-8.
 - **Deps:** OR-1 a OR-7.
 - **Done means:** `test`, `typecheck`, `check:docs` i `test:e2e` en verd; migració provada sobre una còpia amb dades de la
   v0.47.0, amb el que el client ja veia encara visible.
-- **Checklist:** [ ] AGENTS.md · [ ] `client-portal` a `docs/roadmap.md`
+- **Checklist:** [x] AGENTS.md · [x] `client-portal` a `docs/roadmap.md`
