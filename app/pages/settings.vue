@@ -228,7 +228,7 @@ const pushOn = computed(() => pushConfig.value?.enabled === true)
         </select>
       </label>
 
-      <div class="@container flex flex-col gap-5 min-w-0 max-w-4xl">
+      <div class="@container flex flex-col gap-5 min-w-0">
         <header>
           <h2 class="text-xl font-extrabold tracking-tight">{{ current.label }}</h2>
           <p class="muted mt-1">{{ current.hint }}</p>

@@ -55,7 +55,7 @@ async function save(amount: string | null) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-4 max-w-4xl">
+  <div class="flex flex-col gap-4">
     <div v-if="error" class="card bg-base-100"><LoadError @retry="refresh()" /></div>
     <template v-else-if="data">
       <section class="card bg-base-100" aria-labelledby="price-company-h">

@@ -529,7 +529,7 @@ const financeLinks = computed(() => ({
           <ProjectOrigin v-if="project.templateId" :key="`origin-${project.version}`" class="mb-4 sm:mb-5" :project-id="id" />
           <ProjectTracking :key="`tracking-${project.version}`" :project-id="id" @changed="reloadAll" />
           <ProjectSessions
-            class="max-w-4xl" :project="project" :can-finance="!!me?.canViewFinance"
+            :project="project" :can-finance="!!me?.canViewFinance"
             :sessions-filter="route.query.sessions === 'unvalued' || route.query.sessions === 'unpriced' ? route.query.sessions : route.query.sessions === 'open' ? 'all' : null"
           />
         </template>
@@ -537,7 +537,7 @@ const financeLinks = computed(() => ({
         <AutomationRules v-else-if="tab === 'automations'" :project-id="id" :can-manage="canAutomate" />
 
         <!-- Configuration: the general data (one form, one save) and then the cards that save on their own. -->
-        <div v-else-if="tab === 'settings'" class="flex flex-col gap-4 sm:gap-5 max-w-4xl">
+        <div v-else-if="tab === 'settings'" class="flex flex-col gap-4 sm:gap-5">
           <form class="card bg-base-100" aria-labelledby="general-heading" @submit.prevent="saveDetails">
             <!-- Locked while the save is in flight: nothing typed meanwhile can be overwritten by the answer. -->
             <fieldset class="card-body grid sm:grid-cols-2 gap-4 min-w-0" :disabled="savingDetails" :aria-busy="savingDetails">
