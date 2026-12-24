@@ -1,4 +1,12 @@
 {
+  "v0.48.0": {
+    "status": "unreleased",
+    "date": null,
+    "theme": "El portal de client, refet",
+    "features": [
+      "client-portal"
+    ]
+  },
   "v0.47.0": {
     "status": "released",
     "date": "2026-12-24",

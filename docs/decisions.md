@@ -91,6 +91,14 @@ Decisions d'implementació de la v0.6.0 (INICIAL, preses en construir-la; ajusta
 | Pujada del client | `requestId` com a paràmetre de consulta perquè tot es comprovi abans de llegir el cos |
 | Avisos del client | Mateixa taula `notifications`, tipus separats per públic; la resposta de l'equip avisa l'autor i els clients que hi han escrit |
 
+## Portal de client, refet (mapa [client-portal](../product/plans/client-portal/map.md), v0.48.0)
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| [Què hi ha al portal](../product/plans/client-portal/decisions/01-que-hi-ha-al-portal.md) | CONFIRMAT | peticions amb data, webs, enllaços fixos, persona de contacte i recordatoris manuals; ni factures, ni pressupostos, ni hores, ni última visita |
+| [Publicar i retirar](../product/plans/client-portal/decisions/02-publicar-i-retirar.md) | CONFIRMAT / INICIAL | en bloc i amb un sol correu; retirar torna la versió anterior només amb la seva resposta |
+| [Aspecte i recorreguts](../product/plans/client-portal/decisions/03-aspecte-i-recorreguts.md) | CONFIRMAT | maqueta r6; s'hi arriba per les pestanyes del client i del projecte |
+
 ## Agents actius (mapa [agents-actius](../product/plans/agents-actius/map.md), v0.7.0)
 
 | Decisió | Estat | Gist |

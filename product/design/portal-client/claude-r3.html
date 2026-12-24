@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="ca" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Whitespring · portal de client · ronda 3</title>
+<!--
+  Maqueta interactiva del portal de client (2026-12-24): què veu el client i com ho prepara l'equip.
+  Dades fictícies. Icones copiades d'app/utils/icons.ts; DM Sans de server/pdf/fonts (camí relatiu).
+  Paràmetres: ?s=<pantalla> · theme=light|dark · st=approved,changes,asking,revise,v1,photos,sel,receipt,published,allpub,live,phone,open,opened · dlg=<diàleg> · arg=<id> · shot=1
+-->
+<style>
+@font-face { font-family: "DM Sans"; src: url("../../../server/pdf/fonts/DMSans%5Bopsz,wght%5D.ttf") format("truetype"); font-weight: 100 1000; font-display: swap; }
+:root {
+  --base-100: #fbf8f2; --base-200: #f2ece0; --base-300: #342f2b; --ink: #342f2b;
+  --primary: #4d5575; --primary-content: #f8f5ef; --focus: #4d5575; --late: #aa2e4a;
+  --line: color-mix(in oklab, var(--ink) 14%, transparent); --field-line: color-mix(in oklab, var(--ink) 62%, transparent);
+  --muted: color-mix(in oklab, var(--ink) 76%, transparent); --hover: color-mix(in oklab, var(--ink) 6%, transparent);
+  --tone-sky: #c9d4e6; --tone-sage: #c6d9ba; --tone-sand: #ecd8af; --tone-rose: #f9c0c4; --tone-lilac: #e1c4e5; --tone-teal: #a7d7d3;
+  --edge: var(--base-300); --shadow-ink: #342f2b; --sel-bg: var(--ink); --sel-fg: var(--base-100); --veil: rgb(0 0 0 / .4);
+  --ask: color-mix(in oklab, var(--tone-sand) 42%, var(--base-100)); --raised: var(--base-100); --chrome: var(--base-100);
+  --m1: #4d5575; --m2: #342f2b; --m3: #8f98bd; color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --base-100: #24211e; --base-200: #1b1917; --base-300: #8f887d; --ink: #ede6d9;
+  --primary: #8f98bd; --primary-content: #1b1917; --focus: #a9b1d3; --late: #f08695;
+  --tone-sky: #324a63; --tone-sage: #3c4e31; --tone-sand: #5d4d2d; --tone-rose: #673c40; --tone-lilac: #553e58; --tone-teal: #205050;
+  --edge: color-mix(in oklab, var(--base-300) 45%, var(--base-100)); --shadow-ink: rgb(0 0 0 / .5); --veil: rgb(0 0 0 / .55);
+  --sel-bg: color-mix(in oklab, var(--primary) 24%, var(--base-100)); --sel-fg: var(--ink); --raised: color-mix(in oklab, var(--ink) 6%, var(--base-100));
+  --chrome: var(--base-200); --field-line: var(--base-300); --m1: #8f98bd; --m2: #4d5575; --m3: #ede6d9; color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; }
+body { font: 400 15px/1.5 "DM Sans", system-ui, sans-serif; color: var(--ink); background: var(--base-200); -webkit-font-smoothing: antialiased; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; text-align: inherit; padding: 0; }
+a { color: inherit; } ul, ol { list-style: none; padding: 0; }
+h1, h2, h3 { letter-spacing: -.015em; line-height: 1.2; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+svg.i { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.muted { color: var(--muted); } .meta { font-size: 13px; line-height: 1.4; } .row { display: flex; align-items: center; gap: 10px; } .grow { flex: 1; min-width: 0; }
+.b { font-weight: 700; } .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* controls */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border: 1.5px solid var(--edge); border-radius: 8px; background: var(--base-100); font-weight: 600; font-size: 14.5px; white-space: nowrap; transition: transform .08s, box-shadow .08s; text-decoration: none; }
+.btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-ink); } .btn:active { transform: translate(1px, 1px); box-shadow: none; }
+.btn.pri { background: var(--primary); color: var(--primary-content); box-shadow: 2px 2px 0 var(--shadow-ink); } .btn.pri:hover { box-shadow: 3px 3px 0 var(--shadow-ink); }
+.btn.big { min-height: 48px; font-size: 16px; padding: 0 20px; } .btn.sm { min-height: 34px; font-size: 13.5px; padding: 0 12px; }
+.btn.ghost { border-color: transparent; background: none; } .btn.ghost:hover { background: var(--hover); box-shadow: none; transform: none; }
+.btn.wide { width: 100%; }
+.icb { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; border: 1.5px solid transparent; position: relative; } .icb:hover { background: var(--hover); }
+.pill { display: inline-flex; align-items: center; gap: 5px; border: 1.5px solid var(--edge); border-radius: 99px; font-size: 12.5px; font-weight: 600; padding: 1px 9px; background: var(--base-100); white-space: nowrap; }
+.sage { background: var(--tone-sage); } .sand { background: var(--tone-sand); } .sky { background: var(--tone-sky); } .rose { background: var(--tone-rose); } .lilac { background: var(--tone-lilac); } .teal { background: var(--tone-teal); }
+.av { flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 99px; border: 1.5px solid var(--edge); font-size: 12.5px; font-weight: 700; } .av.s { width: 26px; height: 26px; font-size: 10.5px; } .av.l { width: 46px; height: 46px; font-size: 15px; }
+.avs { display: inline-flex; } .avs .av + .av { margin-left: -8px; }
+.card { background: var(--base-100); border: 1.5px solid var(--edge); border-radius: 14px; }
+.field { display: flex; flex-direction: column; gap: 6px; } .field > span { font-weight: 600; font-size: 14px; }
+.in { width: 100%; border: 1.5px solid var(--field-line); border-radius: 8px; background: var(--base-100); padding: 9px 12px; } textarea.in { resize: vertical; min-height: 96px; }
+.seg { display: inline-flex; border: 1.5px solid var(--edge); border-radius: 8px; overflow: hidden; background: var(--base-100); } .seg button { padding: 5px 12px; font-size: 13.5px; font-weight: 600; display: inline-flex; gap: 6px; align-items: center; } .seg button[aria-pressed="true"] { background: var(--sel-bg); color: var(--sel-fg); }
+.sw { width: 42px; height: 24px; border: 1.5px solid var(--edge); border-radius: 99px; background: var(--base-200); position: relative; flex: none; } .sw::after { content: ""; position: absolute; width: 15px; height: 15px; top: 3px; left: 4px; border-radius: 99px; background: var(--muted); transition: left .12s; } .sw[aria-checked="true"] { background: var(--tone-sage); } .sw[aria-checked="true"]::after { left: 20px; background: var(--ink); }
+
+/* ---------- client portal ---------- */
+.portal { container: portal / inline-size; background: var(--base-200); }
+.full .portal { min-height: 100vh; display: flex; flex-direction: column; } .full .p-main { width: 100%; flex: 1; } .full .rev { flex: 1; }
+.p-top { background: var(--chrome); border-bottom: 1.5px solid var(--edge); display: flex; align-items: center; gap: 20px; padding: 0 28px; height: 64px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 17px; letter-spacing: -.02em; white-space: nowrap; }
+.p-tabs { display: flex; gap: 4px; align-self: stretch; margin-left: 12px; }
+.p-tabs button { position: relative; padding: 0 14px; font-weight: 500; color: var(--muted); display: inline-flex; align-items: center; gap: 7px; } .p-tabs button:hover { color: var(--ink); }
+.p-tabs button[aria-current] { font-weight: 700; color: var(--ink); } .p-tabs button[aria-current]::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: -1.5px; height: 3px; background: var(--ink); border-radius: 3px 3px 0 0; }
+.n { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: var(--tone-rose); border: 1.5px solid var(--edge); font-size: 11.5px; font-weight: 700; }
+.p-bottom { display: none; }
+.p-main { max-width: 1080px; margin: 0 auto; padding: 34px 28px 60px; display: flex; flex-direction: column; gap: 24px; }
+.p-h1 { font-size: 32px; font-weight: 800; }
+.cols { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; } .stack { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.sec { padding: 22px 24px; } .sec > h2, .h2 { font-size: 18px; font-weight: 700; }
+/* what the client has to do */
+.ask { background: var(--ask); border: 1.5px solid var(--edge); border-radius: 14px; box-shadow: 4px 4px 0 var(--shadow-ink); padding: 20px 24px 8px; }
+.ask > h2 { font-size: 20px; font-weight: 800; }
+.ask li { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; gap: 18px; align-items: center; padding: 16px 0; border-top: 1px solid var(--line); } .ask li:first-child { border-top: 0; }
+.ask .t { font-size: 17px; font-weight: 700; line-height: 1.3; }
+.thumb { width: 112px; height: 80px; border: 1.5px solid var(--edge); border-radius: 8px; overflow: hidden; display: grid; place-items: center; } .thumb svg:not(.i) { width: 100%; height: 100%; display: block; }
+.calm { display: flex; align-items: center; gap: 16px; padding: 18px 24px; background: color-mix(in oklab, var(--tone-sage) 45%, var(--base-100)); }
+.tick { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 99px; background: var(--tone-sage); border: 1.5px solid var(--edge); }
+/* the path of the project */
+.say { display: flex; gap: 12px; align-items: flex-start; } .say p:first-child { font-size: 16.5px; line-height: 1.45; }
+.path { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: 24px; }
+.path li { position: relative; padding-top: 40px; padding-right: 12px; } .path li::before { content: ""; position: absolute; top: 13px; left: 0; right: 0; height: 4px; background: var(--line); } .path li.done::before { background: var(--ink); } .path li:last-child::before { display: none; }
+.dot { position: absolute; top: 0; left: 0; width: 30px; height: 30px; border-radius: 99px; border: 2px solid var(--field-line); background: var(--base-100); display: grid; place-items: center; }
+.done .dot { background: var(--ink); color: var(--base-100); border-color: var(--ink); } .now .dot { background: var(--tone-sky); border-color: var(--ink); box-shadow: 0 0 0 5px color-mix(in oklab, var(--tone-sky) 45%, transparent); } .now .dot::after { content: ""; width: 10px; height: 10px; border-radius: 99px; background: var(--ink); }
+.path b { display: block; font-size: 15px; line-height: 1.3; } .path .meta { color: var(--muted); }
+/* news */
+.news { display: flex; flex-direction: column; } .news > li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 14px; padding: 16px 0; border-top: 1px solid var(--line); } .news > li:first-child { border-top: 0; padding-top: 12px; } .news > li:last-child { padding-bottom: 0; }
+.nic { width: 34px; height: 34px; border-radius: 9px; border: 1.5px solid var(--edge); display: grid; place-items: center; }
+.link-row { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); font-weight: 600; text-decoration: none; width: 100%; } .link-row:first-of-type { border-top: 0; } .link-row:hover b { text-decoration: underline; text-underline-offset: 3px; }
+/* review */
+.rev { display: grid; grid-template-columns: minmax(0, 1fr) 380px; min-height: calc(100vh - 64px); }
+.rev-stage { padding: 24px 32px 48px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.rev-doc { border: 1.5px solid var(--edge); border-radius: 12px; overflow: hidden; background: #fff; max-width: 760px; width: 100%; margin: 0 auto; } .rev-doc svg { display: block; width: 100%; }
+.rev-side { background: var(--base-100); border-left: 1.5px solid var(--edge); padding: 26px 26px 40px; display: flex; flex-direction: column; gap: 22px; }
+.choice { display: flex; flex-direction: column; gap: 10px; }
+.bub { display: flex; gap: 10px; align-items: flex-end; } .bub > div { max-width: 82%; border: 1.5px solid var(--edge); border-radius: 14px 14px 14px 4px; padding: 9px 13px; background: var(--base-100); } .bub.me { flex-direction: row-reverse; } .bub.me > div { border-radius: 14px 14px 4px 14px; background: color-mix(in oklab, var(--tone-sky) 60%, var(--base-100)); } .bub.int > div { background: color-mix(in oklab, var(--tone-lilac) 55%, var(--base-100)); border-style: dashed; }
+.thread { display: flex; flex-direction: column; gap: 14px; }
+.decide { display: none; }
+/* files */
+.files { display: grid; grid-template-columns: repeat(auto-fill, minmax(216px, 1fr)); gap: 18px; } .file { overflow: hidden; display: flex; flex-direction: column; text-align: left; } .file .pic { height: 132px; border-bottom: 1.5px solid var(--edge); overflow: hidden; display: grid; place-items: center; background: var(--base-200); } .file .pic svg:not(.i) { width: 100%; height: 100%; } .file .tx { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; } button.file:hover { box-shadow: 3px 3px 0 var(--shadow-ink); }
+.drop { border: 2px dashed var(--field-line); border-radius: 14px; padding: 22px; display: flex; align-items: center; justify-content: center; gap: 16px; text-align: left; flex-wrap: wrap; }
+/* conversations */
+.conv { display: grid; grid-template-columns: 320px minmax(0, 1fr); min-height: 540px; overflow: hidden; } .conv-list { border-right: 1.5px solid var(--edge); } .conv-list button { display: flex; flex-direction: column; gap: 5px; width: 100%; padding: 14px 18px; border-bottom: 1px solid var(--line); } .conv-list .pill { align-self: flex-start; } .conv-list button:hover { background: var(--hover); } .conv-list button[aria-current] { background: var(--base-200); box-shadow: inset 4px 0 0 var(--ink); }
+.conv-th { display: flex; flex-direction: column; } .compose { display: flex; gap: 10px; align-items: flex-end; border-top: 1.5px solid var(--edge); padding: 14px 18px; } .compose textarea { min-height: 42px; height: 42px; }
+/* project cards */
+.pcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; } .pcard { padding: 20px 22px; text-align: left; display: flex; flex-direction: column; gap: 12px; } .pcard:hover { box-shadow: 4px 4px 0 var(--shadow-ink); }
+.mini { display: flex; gap: 5px; } .mini i { flex: 1; height: 8px; border-radius: 9px; border: 1.5px solid var(--edge); background: var(--base-100); } .mini i.d { background: var(--ink); } .mini i.c { background: var(--tone-sky); }
+
+@container portal (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); } .p-main { padding: 26px 24px 44px; } }
+@container portal (max-width: 620px) {
+  .p-top { height: 56px; padding: 0 16px; gap: 6px; } .p-top .p-tabs, .p-top .who { display: none; }
+  .p-main { padding: 20px 16px 104px; gap: 18px; } .p-h1 { font-size: 25px; } .stack, .cols { gap: 18px; } .sec { padding: 18px; }
+  .p-bottom { display: grid; grid-template-columns: repeat(3, 1fr); position: sticky; bottom: 0; background: var(--chrome); border-top: 1.5px solid var(--edge); padding: 6px 8px 10px; z-index: 5; } .p-bottom button { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12.5px; font-weight: 600; padding: 6px; border-radius: 9px; color: var(--muted); position: relative; border: 1.5px solid transparent; } .p-bottom button[aria-current] { color: var(--ink); background: var(--base-200); border-color: var(--edge); } .p-bottom .n { position: absolute; top: 0; left: calc(50% + 8px); }
+  .ask { padding: 16px 16px 4px; } .ask li { grid-template-columns: 72px minmax(0, 1fr); gap: 12px; } .ask .thumb { width: 72px; height: 60px; } .ask li .btn { grid-column: 1 / -1; min-height: 46px; } .ask .t { font-size: 16px; }
+  .path { grid-auto-flow: row; margin-top: 18px; } .path li { padding: 3px 0 20px 46px; min-height: 58px; } .path li::before { top: 0; bottom: 0; left: 13px; right: auto; width: 4px; height: auto; } .path li:last-child { padding-bottom: 0; min-height: 0; }
+  .rev { grid-template-columns: minmax(0, 1fr); } .rev-stage { padding: 16px; } .rev-side { border-left: 0; border-top: 1.5px solid var(--edge); padding: 20px 16px 120px; } .rev-side .choice.desk { display: none; }
+  .decide { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; position: sticky; bottom: 0; background: var(--chrome); border-top: 1.5px solid var(--edge); padding: 12px 16px 16px; z-index: 5; }
+  .conv { grid-template-columns: minmax(0, 1fr); min-height: 0; } .conv.open { min-height: 560px; } .conv-list { border-right: 0; } .conv-th { display: none; } .conv.open .conv-list { display: none; } .conv.open .conv-th { display: flex; } .files { grid-template-columns: 1fr 1fr; gap: 12px; }
+}
+
+/* ---------- team ---------- */
+.app { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
+.side { background: var(--chrome); border-right: 1.5px solid var(--edge); padding: 18px 12px; display: flex; flex-direction: column; gap: 3px; } .side .brand { padding: 0 8px 14px; } .side small { padding: 12px 12px 4px; font-size: 13px; color: var(--muted); }
+.nav { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 11px; border: 1.5px solid transparent; border-radius: 8px; font-size: 14px; font-weight: 500; width: 100%; } .nav[aria-current] { background: var(--base-200); border-color: var(--edge); box-shadow: 0 2px 0 var(--shadow-ink); font-weight: 600; } .nav .n { margin-left: auto; }
+.t-main { padding: 24px 32px 40px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.t-tabs { display: flex; gap: 24px; border-bottom: 1.5px solid var(--line); } .t-tabs button { padding: 8px 0 10px; font-weight: 500; color: var(--muted); font-size: 14.5px; } .t-tabs button { border-bottom: 3px solid transparent; margin-bottom: -1.5px; } .t-tabs button[aria-current] { color: var(--ink); font-weight: 700; border-bottom-color: var(--ink); }
+.bar { display: flex; align-items: center; gap: 14px; padding: 12px 18px; flex-wrap: wrap; }
+.work { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 22px; align-items: start; }
+.panel { padding: 18px; } .panel h2 { font-size: 16px; font-weight: 700; margin-bottom: 12px; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .flat .p-bottom, .flat .decide, .flat .pub { position: static !important; } .tile { border: 1.5px solid var(--edge); border-radius: 10px; padding: 12px 4px 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; background: var(--base-100); font-weight: 600; font-size: 13.5px; } .tile:hover { box-shadow: 3px 3px 0 var(--shadow-ink); transform: translate(-1px, -1px); } .tile .nic { width: 30px; height: 30px; }
+.todo li { display: flex; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line); align-items: flex-start; } .todo li:first-child { border-top: 0; padding-top: 0; } .todo li:last-child { padding-bottom: 0; }
+.frame { border: 1.5px solid var(--edge); border-radius: 14px; overflow: hidden; background: var(--base-200); } .frame.phone { width: 390px; margin: 0 auto; border-radius: 30px; border-width: 6px; }
+.frame-h { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.pub { position: sticky; top: 12px; z-index: 6; margin-bottom: 14px; display: flex; align-items: center; gap: 14px; background: var(--ink); color: var(--base-100); border-radius: 12px; padding: 12px 14px 12px 20px; } .pub .btn { color: var(--primary-content); }
+:root[data-theme="dark"] .pub { background: var(--raised); color: var(--ink); border: 1.5px solid var(--edge); }
+.ed { position: relative; } .ed > .pen { position: absolute; top: -13px; right: 14px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; background: var(--base-100); border: 1.5px solid var(--edge); border-radius: 99px; font-size: 12.5px; font-weight: 600; padding: 2px 11px; } .ed > .pen:hover { background: var(--tone-sky); }
+.portal .draft, .portal .ask li.draft, .portal .news > li.draft { border: 2px dashed var(--primary); border-radius: 12px; padding: 12px; margin: 8px -14px; background: color-mix(in oklab, var(--primary) 7%, var(--base-100)); } .draft + li { border-top: 0 !important; } .dp { background: var(--primary); color: var(--primary-content); border-color: var(--primary); }
+.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: start; } .lane { display: flex; flex-direction: column; gap: 12px; } .lane h2 { font-size: 16px; display: flex; gap: 8px; align-items: center; } .pc { padding: 15px 16px; display: flex; flex-direction: column; gap: 10px; text-align: left; width: 100%; } .pc:hover { box-shadow: 3px 3px 0 var(--shadow-ink); }
+.step { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 14px; padding: 20px; } .num { width: 32px; height: 32px; border-radius: 99px; border: 1.5px solid var(--edge); display: grid; place-items: center; font-weight: 800; } .opts { display: flex; flex-direction: column; } .opts > div { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); } .opts > div:first-child { border-top: 0; }
+
+/* dialogs */
+.veil { position: fixed; inset: 0; background: var(--veil); display: grid; place-items: center; padding: 20px; z-index: 50; } .dlg { background: var(--raised); border: 1.5px solid var(--edge); border-radius: 14px; box-shadow: 6px 6px 0 var(--shadow-ink); width: 100%; max-width: 560px; max-height: calc(100vh - 40px); overflow: auto; padding: 24px; display: flex; flex-direction: column; gap: 18px; } .dlg.w { max-width: 860px; } .dlg h2 { font-size: 21px; font-weight: 800; }
+.kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .kinds button { border: 1.5px solid var(--edge); border-radius: 10px; padding: 14px 10px; display: flex; flex-direction: column; align-items: center; gap: 9px; text-align: center; font-weight: 600; font-size: 14px; line-height: 1.3; background: var(--base-100); } .kinds button[aria-pressed="true"] { background: var(--sel-bg); color: var(--sel-fg); }
+.chk { display: grid; grid-template-columns: 22px 34px minmax(0, 1fr); gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); cursor: pointer; } .chk:first-child { border-top: 0; } .chk input { width: 20px; height: 20px; accent-color: var(--ink); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; } .toast { position: fixed; bottom: 26px; left: 50%; translate: -50% 0; background: var(--tone-sage); border: 1.5px solid var(--edge); border-radius: 8px; box-shadow: 4px 4px 0 var(--shadow-ink); padding: 11px 18px; font-weight: 600; z-index: 60; }
+@media (max-width: 620px) { .veil { padding: 0; place-items: end stretch; } .dlg { border-radius: 16px 16px 0 0; box-shadow: none; padding: 20px 16px 24px; } .two { grid-template-columns: 1fr; } }
+.demo { position: fixed; right: 14px; bottom: 14px; z-index: 40; background: var(--base-100); border: 1.5px solid var(--edge); border-radius: 10px; padding: 8px 10px; font-size: 12.5px; max-width: 250px; } .demo summary { cursor: pointer; font-weight: 700; } .demo button { display: block; padding: 3px 0; text-decoration: underline; } .shot .demo { display: none; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ---------- ronda 2 ---------- */
+::placeholder { color: var(--muted); opacity: 1; }
+.btn:disabled { background: var(--base-200); border-color: var(--line); color: var(--muted); box-shadow: none; transform: none; cursor: default; }
+.icb { flex: none; } .link { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; display: inline-flex; align-items: center; gap: 5px; }
+:root[data-theme="dark"] { --sel-bg: color-mix(in oklab, var(--primary) 46%, var(--base-100)); }
+:root[data-theme="dark"] :is(.seg, .kinds) button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--primary); }
+.eyebrow { font-weight: 600; font-size: 14px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; min-height: 28px; }
+button.eyebrow:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.toast { pointer-events: none; display: flex; gap: 10px; align-items: center; max-width: calc(100vw - 32px); }
+.ask li.mng { grid-template-columns: 112px minmax(0, 1fr) auto 36px; } .ask li.mng .icb { width: 36px; height: 36px; border-color: var(--edge); background: var(--base-100); }
+.proj { font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
+.rev-doc { position: relative; } .rev-doc .zoom svg { width: 18px; height: 18px; } .zoom { position: absolute; right: 12px; top: 12px; box-shadow: 2px 2px 0 var(--shadow-ink); }
+.old { background: var(--tone-sand); border: 1.5px solid var(--edge); border-radius: 10px; padding: 10px 14px; display: flex; align-items: center; gap: 12px; max-width: 760px; width: 100%; margin: 0 auto; flex-wrap: wrap; }
+.big-doc { position: fixed; inset: 0; z-index: 55; background: var(--base-200); overflow: auto; } .big-doc .in-doc { width: max(100%, 860px); max-width: 1100px; margin: 0 auto; padding: 72px 16px 16px; } .big-doc .btn { position: fixed; top: 14px; right: 14px; }
+.receipt { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; padding: 20px; } .receipt h2 { font-size: 21px; font-weight: 800; }
+.shots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; } .ph { position: relative; aspect-ratio: 1; border: 1.5px solid var(--edge); border-radius: 9px; overflow: hidden; } .ph svg:not(.i) { width: 100%; height: 100%; display: block; } .ph button { position: absolute; top: 0; right: 0; width: 44px; height: 44px; display: grid; place-items: start end; padding: 5px; } .ph button span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 99px; background: var(--base-100); border: 1.5px solid var(--edge); }
+.err { background: var(--tone-rose); border: 1.5px solid var(--edge); border-radius: 10px; padding: 10px 14px; display: flex; gap: 10px; align-items: center; }
+.file .tx { flex: 1; width: 100%; } .file .tx .pill { margin-top: auto; }
+.clip1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.readers { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); } .new { background: var(--tone-rose); }
+.scroll { overflow: auto; } .frame.phone .portal { height: 760px; overflow: auto; display: flex; flex-direction: column; } .frame.phone .p-main { flex: 1 0 auto; padding-bottom: 28px; } .frame.phone .p-top { position: sticky; top: 0; z-index: 6; flex: none; }
+.pub.ok .btn { color: var(--ink); background: var(--base-100); border-color: var(--edge); }
+.pub.ok { background: color-mix(in oklab, var(--tone-sage) 60%, var(--base-100)); color: var(--ink); border: 1.5px solid var(--edge); }
+.diff { display: flex; flex-direction: column; gap: 4px; } .diff del { color: var(--muted); }
+.chk { align-items: start; } .chk .nic, .chk input { margin-top: 2px; }
+.opt { display: flex; gap: 14px; align-items: center; width: 100%; padding: 14px 4px; border-top: 1px solid var(--line); } .opt:first-child { border-top: 0; } .opt:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.date { display: flex; align-items: center; gap: 10px; } .pc .foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .side .burger { display: none; }
+.phone-only { display: none; }
+@container portal (max-width: 900px) { .rev { grid-template-columns: minmax(0, 1fr); } .rev-side { border-left: 0; border-top: 1.5px solid var(--edge); } }
+@container portal (max-width: 620px) {
+  .p-top .who { display: flex; } .p-top .who .b { display: none; } .p-top .btn { min-height: 44px; } .icb, .who { min-width: 44px; min-height: 44px; justify-content: center; } .seg button { min-height: 44px; padding: 5px 14px; } .eyebrow, .link { min-height: 44px; } button.eyebrow { margin: -8px 0 -6px; } .btn, .btn.sm { min-height: 44px; }
+  .ask li.mng { grid-template-columns: 72px minmax(0, 1fr) 36px; } .ask li.mng .btn { order: 5; } .compose textarea { height: 44px; } .compose { padding: 12px; }
+  .decide { grid-template-columns: 1fr 1fr; } .decide .meta { grid-column: 1 / -1; } .decide form { grid-column: 1 / -1; } .rev-side .desk { display: none; } .desk-only { display: none !important; } .phone-only { display: block; } .link-row { min-height: 48px; }
+}
+@media (max-width: 1180px) { .work, .work[style] { grid-template-columns: minmax(0, 1fr) !important; } .board { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) {
+  .app { grid-template-columns: minmax(0, 1fr); } .side { flex-direction: row; align-items: center; border-right: 0; border-bottom: 1.5px solid var(--edge); padding: 8px 14px; } .side .brand { padding: 0; margin-right: auto; } .side .nav, .side small { display: none; } .side .burger { display: inline-grid; width: 44px; height: 44px; }
+  .t-main { padding: 18px 16px 120px; } .t-tabs { overflow-x: auto; gap: 20px; scrollbar-width: none; } .t-tabs button { min-height: 44px; white-space: nowrap; } .frame-h .seg.size { display: none; } .frame-h { flex-wrap: wrap; } .pub { position: fixed; left: 12px; right: 12px; bottom: 12px; top: auto; margin: 0; flex-wrap: wrap; } .t-main .btn, .t-main .btn.sm { min-height: 44px; } .bar { padding: 12px 14px; } .head-r { display: none; } .flat .pub { position: static !important; }
+}
+@media (max-width: 620px) { .toast { bottom: 92px; } .dlg .btn { min-height: 44px; } .dlg .kinds button { min-height: 84px; } .chk { grid-template-columns: 24px minmax(0, 1fr); } .chk .nic { display: none; } }
+[hidden] { display: none !important; }
+@container portal (max-width: 380px) { .decide { padding: 10px 12px; } .decide > .btn { padding: 0 8px; gap: 6px; font-size: 15px; } .decide > * { min-width: 0; } .p-top { gap: 6px; } }
+
+/* ---------- ronda 3: la carcassa de l'app ---------- */
+.app { grid-template-columns: 256px minmax(0, 1fr); } .side { position: sticky; top: 0; height: 100vh; overflow: auto; } .flat .side { position: static; height: auto; }
+.me { display: flex; align-items: center; gap: 10px; border: 1.5px solid var(--edge); border-radius: 14px; background: var(--base-200); padding: 8px 10px; font-size: 14px; line-height: 1.3; }
+.t-col { min-width: 0; display: flex; flex-direction: column; } .t-top { height: 64px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 40px; background: var(--chrome); border-bottom: 1.5px solid var(--edge); font-size: 14px; }
+.t-main { max-width: 1280px; width: 100%; margin: 0 auto; padding: 26px 40px 48px; } .t-h1 { font-size: 30px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; } .facts { flex-wrap: wrap; gap: 10px 14px; font-size: 14px; }
+.t-bottom, .t-select { display: none; } .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.t-tabs button { padding-left: 12px; padding-right: 12px; } .t-tabs { gap: 0; }
+.chead { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; gap: 18px; align-items: start; }
+.cportal { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 22px; align-items: start; } .cportal > .panel { margin-top: 40px; }
+.prow { display: grid; grid-template-columns: 38px minmax(0, 1fr) minmax(0, 1.15fr) 104px; gap: 18px; align-items: center; padding: 18px 20px; } .prow .nic { width: 38px; height: 38px; } .pname, .pstate { display: flex; flex-direction: column; gap: 5px; min-width: 0; } .pname b { font-size: 17px; } .pstate { gap: 1px; } .pname .mini { max-width: 190px; } .prow .mini i { height: 7px; }
+@media (max-width: 1180px) { .cportal { grid-template-columns: minmax(0, 1fr); } .cportal > .panel { margin-top: 0; } .no-timer { display: none; } }
+@media (max-width: 900px) {
+  .app { grid-template-columns: minmax(0, 1fr); } .app > .side { display: none; } .t-top { padding: 0 16px; } .wide-only, .t-tabs { display: none; } .t-select { display: block; } .t-select .in { min-height: 46px; font-weight: 600; } .t-top .btn { min-height: 40px; }
+  .t-bottom { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; inset: auto 0 0; z-index: 20; background: var(--chrome); border-top: 1.5px solid var(--edge); height: 64px; } .t-bottom button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 600; } .flat .t-bottom { position: static; }
+  .t-main { padding: 16px 16px 150px; } .pub { bottom: 76px; z-index: 19; } .chead { grid-template-columns: minmax(0, 1fr); }
+  .toast { bottom: 150px; }
+}
+@media (max-width: 620px) { .prow { grid-template-columns: 38px minmax(0, 1fr); gap: 12px; padding: 16px; } .prow > .pstate, .prow > .btn { grid-column: 1 / -1; } .chead .card { display: none; } .t-top .btn:first-of-type { min-width: 0; } }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const I = {
+  today: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>', tasks: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/>', week: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>', time: '<path d="M9 3h6M12 3v3"/><circle cx="12" cy="14" r="7"/><path d="M12 14v-4"/>',
+  clients: '<circle cx="9" cy="9" r="3.5"/><path d="M3 19a6 6 0 0 1 12 0M16 5.5a3.5 3.5 0 0 1 0 7M18 19a6 6 0 0 0-2-4.5"/>', projects: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>', inbox: '<path d="M4 13 6.5 5h11L20 13v6H4v-6Z"/><path d="M4 13h5l1 2h4l1-2h5"/>', proposal: '<path d="M6 3h9l4 4v14H6V3Z"/><path d="M14 3v5h5M9 13l2 2 4-4"/>', chat: '<path d="M4 5h16v11H9l-5 4V5Z"/>', spark: '<path d="M11 4c.7 4.3 2.7 6.3 7 7-4.3.7-6.3 2.7-7 7-.7-4.3-2.7-6.3-7-7 4.3-.7 6.3-2.7 7-7Z"/><path d="M18.5 3v3M17 4.5h3"/>',
+  dots: '<circle cx="5" cy="12" r="1.25"/><circle cx="12" cy="12" r="1.25"/><circle cx="19" cy="12" r="1.25"/>', logout: '<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/>', zoom: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2M11 8.5v5M8.5 11h5"/>', more: '<path d="M4 7h16M4 12h16M4 17h16"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>', play: '<path d="M8 5v14l11-7L8 5Z"/>', panel: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15"/>', swap: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>', invoice: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6M9 16h3"/>', wallet: '<path d="M17 7V4.5H6a2.5 2.5 0 0 0 0 5"/><path d="M3.5 7v10.5a2 2 0 0 0 2 2h14.5V9.5H6"/><path d="M16 14.5h.01"/>', pause: '<path d="M8 5v14M16 5v14"/>', pie: '<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12V3.5Z"/><path d="M15.5 3.5a7 7 0 0 1 5 5h-5v-5Z"/>', plan: '<path d="M20 11V7a2 2 0 0 0-2-2H5.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H12M3.5 10H20M8 3v4M16 3v4M18 15v6M15 18h6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', warn: '<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17v.5"/>', bell: '<path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20a2 2 0 0 0 4 0"/>', back: '<path d="M19 12H5M11 6l-6 6 6 6"/>', right: '<path d="m10 6 6 6-6 6"/>', download: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13 7 4 4"/>', check: '<path d="m5 12 5 5 9-10"/>', close: '<path d="M6 6l12 12M18 6 6 18"/>', help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 16.5v.5"/>',
+  upload: '<path d="M12 16V5M7 9l5-5 5 5M5 20h14"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>', home: '<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4v-9Z"/>', flag: '<path d="M6 21V4M6 5h11l-2 4 2 4H6"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>', out: '<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>', eye: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12Z"/><circle cx="12" cy="12" r="3"/>', photo: '<rect x="3.500" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.500"/><path d="m4 17 5-4 3 2.500 3.500-3.500 5 5"/>', mail: '<rect x="3.500" y="5.500" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/>', hand: '<path d="M8 12V5.500a1.500 1.500 0 0 1 3 0V11V4.500a1.500 1.500 0 0 1 3 0V11V6a1.500 1.500 0 0 1 3 0v8a6 6 0 0 1-6 6c-3 0-4.500-1.500-6-4l-1.500-2.500a1.500 1.500 0 0 1 2.500-1.500L8 14"/>', phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>', screen: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6"/>', clip: '<path d="m19 11-7.500 7.500a4 4 0 0 1-6-6L13 5a2.700 2.700 0 0 1 4 4l-7.500 7.500a1.300 1.300 0 0 1-2-2L14 8"/>',
+}
+const i = (n, s = 18) => `<svg class="i" aria-hidden="true" viewBox="0 0 24 24" width="${s}" height="${s}">${I[n]}</svg>`
+const mark = (s = 26) => `<svg aria-hidden="true" viewBox="16 16 96 96" width="${s}" height="${s}"><polygon fill="var(--m1)" points="16,39 32,39 44,69 56,39 72,39 84,69 96,39 112,39 92,89 76,89 64,59 52,89 36,89"/><polygon fill="var(--m2)" points="36,89 56,39 64,59 52,89"/><polygon fill="var(--m3)" points="56,39 74,44 84,69 76,89"/></svg>`
+const nord = (s = 28) => `<svg aria-hidden="true" viewBox="0 0 28 28" width="${s}" height="${s}"><rect x=".75" y=".75" width="26.500" height="26.500" rx="7" fill="var(--tone-teal)" stroke="var(--edge)" stroke-width="1.500"/><path d="M8 20V8l12 12V8" fill="none" stroke="var(--ink)" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round"/></svg>`
+const av = (n, tone, c = '') => `<span class="av ${tone} ${c}" aria-hidden="true">${n}</span>`
+const MARC = c => av('MV', 'teal', c), CARLA = c => av('CP', 'lilac', c), JORDI = c => av('JP', 'sand', c)
+
+/** The deliverable being reviewed: a drawn home page of a carpentry shop. */
+function site(v = 2, crop = false) {
+  const a = v === 2 ? { bg: '#f7f1e6', ink: '#3a2d22', acc: '#b5673a', wall: '#dfe5dc' } : { bg: '#ffffff', ink: '#2a2a2a', acc: '#7d7d7d', wall: '#e8e8e8' }
+  const table = (x, y, s, c) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="0" y="0" width="200" height="16" rx="4" fill="${c}"/><path d="M22 16 12 96M178 16l10 80" stroke="${c}" stroke-width="10" stroke-linecap="round"/></g>`
+  const chair = (x, y, s, c) => `<g transform="translate(${x} ${y}) scale(${s})" stroke="${c}" stroke-width="9" stroke-linecap="round" fill="none"><path d="M10 0v104M10 54h52v50M10 8h2"/><path d="M10 54h54" stroke-width="13"/></g>`
+  return `<svg viewBox="0 0 800 ${crop ? 560 : 1010}" preserveAspectRatio="xMidYMin slice" role="img" aria-label="Disseny de la portada, versió ${v}"><rect width="800" height="1010" fill="${a.bg}"/>
+  <g font-family="DM Sans, sans-serif" fill="${a.ink}"><text x="44" y="56" font-size="24" font-weight="800">Fusteria Pujol</text><g font-size="17" font-weight="500"><text x="462" y="55">Botiga</text><text x="550" y="55">A mida</text><text x="640" y="55">El taller</text></g></g>
+  <rect y="88" width="800" height="392" fill="${a.wall}"/><rect y="404" width="800" height="76" fill="${a.acc}" opacity=".28"/>${table(430, 290, 1.500, a.acc)}${chair(378, 300, 1.250, a.ink)}<g transform="translate(560 214)"><path d="M26 76h34l-5-46H31Z" fill="${a.ink}" opacity=".8"/><path d="M43 30C30 10 18 8 8 12M43 30C48 6 60 0 74 4M43 30V-6" stroke="#6f8a5f" stroke-width="7" fill="none" stroke-linecap="round"/></g>
+  <g font-family="DM Sans, sans-serif" fill="${a.ink}"><text x="44" y="190" font-size="46" font-weight="800">Mobles fets</text><text x="44" y="242" font-size="46" font-weight="800">a mà, a la Vall</text><text x="46" y="282" font-size="18">Des de 1968, amb fusta del país.</text></g><rect x="44" y="312" width="186" height="52" rx="8" fill="${a.acc}"/><text x="137" y="345" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="18" font-weight="700" fill="#fff">Mira la botiga</text>
+  <text x="44" y="548" font-family="DM Sans, sans-serif" font-size="28" font-weight="800" fill="${a.ink}">Els més buscats</text>
+  ${[['Taula Roure', '780 €'], ['Cadira Vall', '165 €'], ['Prestatge', '240 €']].map(([n, p], k) => `<g transform="translate(${44 + k * 244} 578)"><rect width="224" height="190" rx="12" fill="${a.wall}"/>${k === 0 ? table(36, 70, .76, a.acc) : k === 1 ? chair(82, 40, 1.050, a.acc) : `<g fill="${a.acc}"><rect x="42" y="50" width="140" height="10" rx="3"/><rect x="42" y="96" width="140" height="10" rx="3"/><rect x="42" y="142" width="140" height="10" rx="3"/></g><g fill="${a.ink}" opacity=".7"><rect x="60" y="66" width="12" height="30"/><rect x="76" y="70" width="12" height="26"/><rect x="130" y="112" width="26" height="30" rx="5"/></g>`}<g font-family="DM Sans, sans-serif" fill="${a.ink}"><text y="220" font-size="18" font-weight="700">${n}</text><text y="244" font-size="16">${p}</text></g></g>`).join('')}
+  <rect y="880" width="800" height="130" fill="${a.ink}"/><text x="44" y="952" font-family="DM Sans, sans-serif" font-size="20" font-weight="700" fill="${a.bg}">Vine al taller · Obert de dilluns a dissabte</text></svg>`
+}
+
+const q = new URLSearchParams(location.search)
+const st = new Set((q.get('st') ?? '').split(',').filter(Boolean))
+const OLD = 'Estem fent el disseny de la portada i de la fitxa de producte.'
+/** One state for both sides: every list, badge and count below is worked out from it. */
+const S = {
+  s: q.get('s') ?? 'c-home', dlg: q.get('dlg'), arg: q.get('arg'), toast: '', zoom: false,
+  cover: st.has('approved') ? { kind: 'approved' } : st.has('changes') ? { kind: 'changes', text: 'La foto de dalt, més clara. I el botó, amb el text «Compra».' } : null,
+  mode: st.has('asking') ? 'asking' : st.has('revise') ? 'revise' : '', ver: st.has('v1') ? 1 : 2,
+  photos: st.has('photos') ? 8 : 0, sel: st.has('sel') ? 8 : 0, bad: st.has('sel'), sent: false, answers: {}, extra: [],
+  live: st.has('live'), phone: st.has('phone'), pv: 'c-home', open: st.has('open'), th: 0, kind: 0, askKind: 0, note: false, paused: false, seen: false, replied: false,
+  show: { path: true, news: true, who: true, links: true },
+  drafts: [
+    { id: 'say', type: 'say', by: 'Marc', k: 'Com va el projecte', ic: 'chat', tone: 'sky', text: 'Estem acabant el disseny. Quan ens donis el vist-i-plau, comencem a muntar la botiga.', pick: true },
+    { id: 'pay', type: 'news', by: 'Marc', k: 'Novetat', ic: 'chat', tone: 'sage', title: 'El pagament ja funciona', text: 'A la botiga de proves ja es pot pagar amb targeta i amb Bizum.', link: 'Prova-ho a la botiga de proves', pick: true },
+    { id: 'story', type: 'ask', by: 'Anna', k: 'Petició', ic: 'hand', tone: 'lilac', kind: 1, title: 'Explica\'ns la història del taller', text: 'Quatre línies per a la pàgina «El taller»', due: 'Fins al 15 de gener', pick: false },
+  ],
+  threads: [
+    { t: 'Podem cobrar amb Bizum?', who: 'Marc', last: 'Sí, ja hi és. Prova-ho i digue\'ns què tal.', at: '9:05', pill: ['sky', 'T\'hem respost'], unread: true, msgs: [['me', 'Molts clients ens ho demanen a la botiga. Es pot posar al web?', 'Ahir, 18:20'], ['marc', 'Sí, ja hi és. Prova-ho i digue\'ns què tal.', 'Marc · avui, 9:05', 'Obre la botiga de proves']] },
+    { t: 'Disseny de la portada', who: 'Marc', last: 'I tant! Ja ho tens a la versió 2.', at: 'dimarts', pill: ['', 'Sobre un fitxer'], msgs: [['me', 'Podem posar els mobles més venuts a dalt?', '9 de des.'], ['marc', 'I tant! Ja ho tens a la versió 2.', 'Marc · dimarts']], file: true },
+    { t: 'Canviar el telèfon del peu', who: 'Anna', last: 'Canviat.', at: '11 de des.', pill: ['sage', 'Resolt'], msgs: [['me', 'El telèfon del peu és l\'antic.', '10 de des.'], ['anna', 'Canviat.', 'Anna · 11 de des.']] },
+  ],
+}
+if (st.has('open')) S.threads[0].unread = false
+if (st.has('published')) for (const d of S.drafts) if (d.pick) d.pub = true
+if (st.has('allpub')) for (const d of S.drafts) d.pub = true
+if (st.has('receipt')) { S.photos = 8; S.sent = true }
+document.documentElement.dataset.theme = q.get('theme') ?? 'light'
+for (const c of ['shot', 'flat']) if (q.get(c)) document.body.classList.add(c)
+const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+const n_ = (n, one, many) => `${n} ${n === 1 ? one : many}`
+const drafts = () => S.drafts.filter(d => !d.pub)
+/** What this side sees of the prepared changes: the client only what is published; the team also drafts, unless «Com ara». */
+const seen = (type, team) => S.drafts.filter(d => d.type === type && (d.pub || (team && !S.live)))
+const dp = d => (d.pub ? '' : `<span class="pill dp">Esborrany</span><button class="btn sm" data-dlg="editDraft" data-arg="${d.id}">Edita</button>`)
+const ASK = [['photo', 'teal', 'Tria fitxers', 'upload'], ['edit', 'lilac', 'Escriu-ho', 'answer'], ['help', 'sky', 'Respon', 'answer']]
+
+/** The open requests to the client, in one place: home, files, projects, the team's «Esperem» all read this list. */
+function openAsks(team) {
+  const l = []
+  if (!S.cover) l.push({ id: 'cover', title: 'Revisa i aprova la portada', meta: 'Versió 2', due: 'Fins al 8 de gener', btn: 'Revisa-la', go: 'c-review', pri: true, pic: site(2, true), short: 'Aprovar la portada' })
+  if (!S.photos) l.push({ id: 'photos', title: 'Envia\'ns fotos del taller', meta: 'Unes 10. Amb el mòbil ja van bé', due: 'Fins al 12 de gener', btn: 'Tria fotos', dlg: 'photos', ic: 'photo', tone: 'teal', short: 'Fotos del taller' })
+  for (const d of seen('ask', team)) if (!S.answers[d.id]) { const [ic, tone, btn, dlg] = ASK[d.kind ?? 1]; l.push({ id: d.id, title: d.title, meta: d.text, due: d.due, btn: d.approve ? 'Revisa\'l' : btn, dlg, ic: d.approve ? 'proposal' : ic, tone: d.approve ? 'sand' : tone, short: d.title, d }) }
+  return l
+}
+
+/* ---------- the client's side ---------- */
+const TABS = [['c-home', 'Inici', 'home'], ['c-files', 'Fitxers', 'projects'], ['c-chat', 'Converses', 'chat']]
+const tabBtns = (cur, pv, icons) => TABS.map(([k, l, ic]) => `<button ${pv ? `data-pv="${k}"` : `data-go="${k}"`} ${cur === k ? 'aria-current="page"' : ''}>${icons ? i(ic, 21) : ''}${l}${k === 'c-chat' && S.threads[0].unread && !setupMode() ? '<span class="n" aria-label="1 sense llegir">1</span>' : ''}</button>`).join('')
+const setupMode = () => S.s === 't-setup'
+const top_ = (cur, pv, noTabs) => `<header class="p-top"><span class="brand">${nord()}Estudi Nord</span>${noTabs ? '' : `<nav class="p-tabs" aria-label="Portal">${tabBtns(cur, pv)}</nav>`}<span class="grow"></span>
+  <button class="icb" aria-label="Avisos" ${pv ? 'tabindex="-1"' : 'data-dlg="bell"'}>${i('bell', 20)}</button><button class="row who" ${pv ? 'tabindex="-1"' : 'data-dlg="account"'} aria-label="El teu compte">${CARLA()}<span class="b" style="font-size:14px">Carla</span></button></header>`
+const bottom = (cur, pv) => `<nav class="p-bottom" aria-label="Portal">${tabBtns(cur, pv, true)}</nav>`
+const shell = (cur, body) => `<div class="full"><div class="portal">${top_(cur)}${body}${bottom(cur)}</div></div>`
+const P = () => (setupMode() ? { name: 'Manteniment del web', say: S.sayNew ?? 'Cada mes revisem el web, en fem còpia i el posem al dia.', stops: [['Posada a punt', 'Ara mateix', 'now'], ['Primera revisió', '15 de gen.', ''], ['Còpia trimestral', '31 de març', ''], ['Renovació', '1 de jul.', '']], links: ['El teu web', 'Reserva una trucada'] }
+  : { name: 'Web i botiga en línia', stops: [['Idees i estructura', 'Fet el 4 de des.', 'done'], ['Disseny', 'Ara mateix', 'now'], ['Botiga en proves', '18 de gen.', ''], ['Web publicat', '5 de febr.', '']], links: ['Botiga de proves', 'Reserva una trucada'] })
+const path = () => `<ol class="path">${P().stops.map(([t, d, c]) => `<li class="${c}"><span class="dot">${c === 'done' ? i('check', 16) : ''}</span><b>${t}</b><span class="meta">${d}</span></li>`).join('')}</ol>`
+const crumb = team => (team ? `<span class="eyebrow">${i('back', 15)}Els teus projectes</span>` : `<button class="eyebrow" data-go="c-all">${i('back', 15)}Els teus projectes</button>`)
+
+function asks(team, named) {
+  const l = setupMode() ? [] : openAsks(team)
+  if (!l.length) return `<section class="card calm"><span class="tick">${i('check', 22)}</span><div><h2 class="h2">No et cal fer res</h2><p>${S.cover?.kind === 'changes' && !setupMode() ? 'Ara ens toca a nosaltres: preparem la versió 3 de la portada.' : 'Quan et necessitem, ho veuràs aquí.'}</p></div></section>`
+  return `<section class="ask" aria-labelledby="h-ask"><h2 id="h-ask">Et toca a tu <span class="muted" style="font-weight:500">· ${n_(l.length, 'cosa', 'coses')}</span></h2><ul>${l.map((a) => {
+    const draft = a.d && !a.d.pub
+    return `<li class="${draft ? 'draft' : team ? 'mng' : ''}"><span class="thumb ${a.tone ?? ''}">${a.pic ?? i(a.ic, 34)}</span><div>${named ? '<p class="proj">Web i botiga en línia</p>' : ''}<p class="t">${esc(a.title)}</p><p class="meta muted">${esc(a.meta)} · <b>${esc(a.due)}</b></p>${draft ? `<p class="row" style="margin-top:8px;gap:8px">${dp(a.d)}</p>` : ''}</div><button class="btn ${a.pri ? 'pri' : ''}" ${team ? 'tabindex="-1" aria-disabled="true"' : a.go ? `data-go="${a.go}"` : `data-dlg="${a.dlg}" data-arg="${a.id}"`}>${a.btn}</button>${team && !draft ? `<button class="icb" data-dlg="manage" data-arg="${a.id}" aria-label="Gestiona: ${esc(a.short)}">${i('dots')}</button>` : ''}</li>`
+  }).join('')}</ul></section>`
+}
+function news(team) {
+  if (setupMode()) return `<li><span class="nic sky">${i('flag')}</span><div><p class="b">Comencem el manteniment</p><p>Aquí hi veureu cada revisió i què hem tocat.</p><p class="meta muted">Marc · avui</p></div></li>`
+  const link = (t, go) => (team ? `<span class="link">${t}</span>` : `<button class="link" ${go ? `data-go="${go}"` : ''}>${t}${go ? '' : i('out', 14)}</button>`)
+  const items = seen('news', team).map(d => `<li class="${d.pub ? '' : 'draft'}"><span class="nic sage">${i('chat')}</span><div><p class="b row" style="gap:8px;flex-wrap:wrap">${esc(d.title)} ${d.pub ? '<span class="pill new">Nou</span>' : dp(d)}</p><p>${esc(d.text)}</p>${d.link ? `<p>${link(d.link)}</p>` : ''}<p class="meta muted">${d.by} · avui</p></div></li>`)
+  if (S.photos) items.push(`<li><span class="nic teal">${i('photo')}</span><div><p class="b">Has enviat ${n_(S.photos, 'foto', 'fotos')} del taller</p><p class="meta muted">Tu · avui</p></div></li>`)
+  if (S.cover) items.push(`<li><span class="nic ${S.cover.kind === 'approved' ? 'sage' : 'sand'}">${i(S.cover.kind === 'approved' ? 'check' : 'edit')}</span><div><p class="b">${S.cover.kind === 'approved' ? 'Has aprovat la versió 2 de la portada' : 'Has demanat canvis a la versió 2 de la portada'}</p><p class="meta muted">Tu · avui</p></div></li>`)
+  items.push(`<li><span class="nic sand">${i('photo')}</span><div><p class="b">Versió 2 de la portada</p><p>Colors de fusta, i els mobles més venuts a dalt.</p><p>${link('Mira-la', 'c-review')}</p><p class="meta muted">Marc · dimarts</p></div></li>`, `<li><span class="nic sky">${i('flag')}</span><div><p class="b">Hem tancat l'estructura del web</p><p>Tindrà quatre pàgines: Inici, Botiga, A mida i El taller.</p><p class="meta muted">Marc · 4 de desembre</p></div></li>`)
+  return items.join('')
+}
+function projectHome(team) {
+  const p = P(), pen = (l, d, arg = '') => (team && !setupMode() ? `<button class="pen" data-dlg="${d}" data-arg="${arg}">${i('edit', 14)}${l}</button>` : ''), ed = team && !setupMode() ? 'ed' : ''
+  const d = setupMode() ? null : seen('say', team).at(-1), show = S.show
+  return `<main class="p-main"><div>${crumb(team)}<h1 class="p-h1">${p.name}</h1></div>${asks(team)}
+  <section class="card sec ${ed}">${pen('Canvia el text', 'editDraft', 'say')}<div class="say ${d && !d.pub ? 'draft' : ''}">${MARC()}<div class="grow"><p>${esc(setupMode() ? p.say : d?.text ?? OLD)}</p><p class="meta muted row" style="gap:8px;flex-wrap:wrap">Marc · ${d || setupMode() ? 'avui' : 'dimarts'} ${d ? dp(d) : ''}</p></div></div>${show.path ? path() : ''}</section>
+  <div class="cols"><div class="stack">${show.news ? `<section class="card sec ${ed}">${pen('Afegeix', 'news')}<h2>Novetats</h2><ul class="news">${news(team)}</ul></section>` : ''}</div>
+  <div class="stack">${show.who ? `<section class="card sec ${ed}">${pen('Canvia', 'contact')}<div class="row">${MARC('l')}<div><p class="b">Marc Vidal</p><p class="meta muted">Porta el teu projecte</p></div></div><button class="btn wide" style="margin-top:14px" ${team ? 'tabindex="-1" aria-disabled="true"' : 'data-dlg="ask"'}>${i('chat')}Escriu-nos</button></section>` : ''}
+  ${show.links ? `<section class="card sec ${ed}">${pen('Afegeix', 'link')}<h2 style="margin-bottom:6px">Enllaços</h2>${p.links.map((l, k) => `<a class="link-row">${i(k ? 'week' : 'screen')}<b class="grow">${l}</b>${i('out', 15)}</a>`).join('')}${seen('link', team).map(x => `<div class="link-row ${x.pub ? '' : 'draft'}">${i('link')}<b class="grow">${esc(x.title)}</b>${dp(x)}</div>`).join('')}</section>` : ''}</div></div></main>`
+}
+const cHome = () => shell('c-home', projectHome(false))
+function cAll() {
+  const k = openAsks().length, w = S.cover?.kind === 'changes'
+  return `<div class="full"><div class="portal">${top_('', false, true)}<main class="p-main"><h1 class="p-h1">Hola, Carla</h1>${asks(false, true)}
+  <h2 class="h2">Els teus projectes</h2><div class="pcards">
+  <button class="card pcard" data-go="c-home"><span class="row"><b class="grow" style="font-size:18px">Web i botiga en línia</b>${k ? '<span class="pill sand">Et toca a tu</span>' : '<span class="pill sage">Hi treballem</span>'}</span><span class="mini" aria-hidden="true"><i class="d"></i><i class="c"></i><i></i><i></i></span><span><b>Disseny</b> <span class="muted">· ${w ? 'preparem la versió 3 de la portada' : 'després, botiga en proves el 18 de gener'}</span></span></button>
+  <button class="card pcard"><span class="row"><b class="grow" style="font-size:18px">Catàleg imprès 2027</b><span class="pill sage">Hi treballem</span></span><span class="mini" aria-hidden="true"><i class="d"></i><i class="d"></i><i class="c"></i></span><span><b>Impremta</b> <span class="muted">· el rebràs el 15 de gener</span></span></button></div>
+  <button class="card pcard" style="flex-direction:row;align-items:center" data-go="c-done"><span class="nic sage">${i('check')}</span><span class="grow"><b>Rètol i targetes</b><br><span class="muted meta">Acabat el 14 de novembre · hi tens tots els fitxers</span></span>${i('right')}</button></main></div></div>`
+}
+const cDone = () => `<div class="full"><div class="portal">${top_('', false, true)}<main class="p-main"><div>${crumb()}<h1 class="p-h1">Rètol i targetes</h1></div>
+  <section class="card calm"><span class="tick">${i('check', 22)}</span><div><h2 class="h2">Projecte acabat</h2><p>El vam tancar el 14 de novembre. Aquí hi tens tot el que et quedes.</p></div></section>
+  <section class="stack" style="gap:14px"><div class="row"><h2 class="h2 grow">Els teus fitxers finals</h2><button class="btn">${i('download')}Baixa-ho tot</button></div><div class="files">${[['Rètol de la façana', 'PDF per al retolista', 'sand', 'photo'], ['Targetes', 'PDF per a la impremta', 'lilac', 'user'], ['Com fer servir el logotip', 'Guia de 2 pàgines', 'sky', 'help']].map(([t, m, c, ic]) => `<button class="card file"><span class="pic ${c}">${i(ic, 40)}</span><span class="tx"><b>${t}</b><span class="meta muted">${m}</span></span></button>`).join('')}</div></section>
+  <section class="card sec row" style="flex-wrap:wrap;gap:14px">${MARC('l')}<div class="grow"><p class="b">Et cal res més?</p><p class="muted">En Marc continua sent el teu contacte.</p></div><button class="btn" data-dlg="ask">${i('chat')}Escriu-nos</button></section></main></div></div>`
+
+const NOTE = 'En queda constància amb el teu nom. Ho pots canviar després i no és una signatura.'
+function review() {
+  const c = S.cover, old = S.ver === 1, choosing = !old && (!c || S.mode)
+  const changes = `<form class="choice" data-form="changes"><label class="field"><span style="font-size:19px;font-weight:800">Què canviaries de la versió 2?</span><textarea class="in" name="text" rows="4" required data-need="send-ch" placeholder="Per exemple: la foto de dalt, més clara"></textarea></label><div class="row"><button type="button" class="btn ghost" data-act="cancel">Enrere</button><span class="grow"></span><button class="btn pri" id="send-ch" disabled>Demana els canvis</button></div></form>`
+  const buttons = v => `<button class="btn pri big" data-act="approve">${i('check', 20)}Aprova la ${v}</button><button class="btn big" data-act="asking">${i('edit', 18)}Vull canvis</button>`
+  const receipt = c ? `<div class="card receipt" style="background:color-mix(in oklab, var(--tone-${c.kind === 'approved' ? 'sage' : 'sand'}) 45%, var(--base-100))"><span class="tick" ${c.kind === 'approved' ? '' : 'style="background:var(--tone-sand)"'}>${i(c.kind === 'approved' ? 'check' : 'edit', 22)}</span><div><h2>${c.kind === 'approved' ? 'Has aprovat la versió 2' : 'Has demanat canvis a la versió 2'}</h2><p class="meta muted">Carla Pujol · 24 de desembre, 10:42</p><p style="margin-top:8px">${c.kind === 'approved' ? 'Ara comencem a muntar la botiga.' : 'Ara ens toca a nosaltres. T\'avisarem quan hi hagi la versió 3.'}</p></div><button class="btn sm" data-act="revise">Canvia la resposta</button></div>` : ''
+  const next = c && !S.mode ? openAsks()[0] : null
+  const side = old ? `<div class="desk"><h2 class="h2">La versió 1 és antiga</h2><p class="muted" style="margin:6px 0 14px">Només es pot mirar. La resposta es dona a la versió 2.</p><button class="btn" data-ver="2">Torna a la versió 2</button></div>`
+    : c && !S.mode ? receipt + (next ? `<button class="card pcard" style="padding:16px" ${next.go ? `data-go="${next.go}"` : `data-dlg="${next.dlg}" data-arg="${next.id}"`}><span class="meta muted">Següent</span><span class="row"><b class="grow">${esc(next.title)}</b>${i('right')}</span></button>` : `<button class="btn" data-go="c-home">Torna a l'inici</button>`)
+      : `<div class="choice desk">${S.mode === 'asking' ? changes : `<h2 style="font-size:21px;font-weight:800">Què et sembla la versió 2?</h2>${c ? `<p>Ara consta com a <b>${c.kind === 'approved' ? 'aprovada' : 'canvis demanats'}</b>. No canvia fins que en triïs una altra.</p>` : ''}${buttons('versió 2')}${c ? '<button class="btn ghost" data-act="cancel">Deixa-la com està</button>' : ''}<p class="meta muted">${NOTE}</p>`}</div>`
+  const msgs = [...S.threads[1].msgs, ...(c?.text ? [['me', c.text, 'Canvis a la versió 2 · avui']] : [])]
+  return `<div class="full"><div class="portal"><header class="p-top"><button class="btn ghost" style="padding:0 8px" data-go="c-home">${i('back')}Inici</button><b class="grow clip1" style="font-size:16px">Portada</b><button class="btn" aria-label="Baixa el fitxer">${i('download', 17)}<span class="desk-only">Baixa'l</span></button></header>
+  <div class="rev"><div class="rev-stage">${old ? `<div class="old" role="status">${i('time')}<span class="grow"><b>Mires la versió 1, l'antiga.</b></span><button class="btn sm" data-ver="2">Torna a la versió 2</button></div>` : `<div class="row" style="flex-wrap:wrap;max-width:760px;width:100%;margin:0 auto"><span class="pill sand" style="font-size:14px;padding:3px 12px">Versió 2 · l'última</span><span class="muted grow" style="min-width:180px">Colors de fusta, i els més venuts a dalt.</span><span class="row" style="gap:18px"><button class="link" data-act="zoom">${i('zoom', 16)}Amplia</button><button class="link" data-ver="1">Compara-la amb la 1</button></span></div>`}<div class="rev-doc">${site(S.ver)}</div></div>
+  <aside class="rev-side">${side}<section><h2 class="h2" style="margin-bottom:14px">Comentaris</h2>${thread(msgs)}${S.mode === 'asking' ? '' : `<form class="field" style="margin-top:16px" data-form="comment"><span class="row"><input class="in" name="text" required placeholder="Escriu un comentari" aria-label="Escriu un comentari"><button class="btn">Envia</button></span><span class="meta muted" style="font-weight:400">Un comentari no aprova ni demana canvis.</span></form>`}</section></aside></div>
+  ${choosing ? `<div class="decide">${S.mode === 'asking' ? changes : `${buttons('v2')}<p class="meta muted">${c ? 'La resposta d\'ara no canvia fins que en triïs una altra.' : NOTE}</p>`}</div>` : ''}</div>${S.zoom ? `<div class="big-doc" role="dialog" aria-modal="true" aria-label="Portada ampliada"><div class="in-doc"><div class="rev-doc" style="max-width:none">${site(S.ver)}</div></div><button class="btn" data-act="zoom">${i('close')}Tanca</button></div>` : ''}</div>`
+}
+const FACE = { me: () => CARLA('s'), marc: () => MARC('s'), anna: () => av('AS', 'rose', 's') }
+const thread = msgs => `<div class="thread">${msgs.map(([w, t, at, l]) => `<div class="bub ${w === 'me' ? 'me' : ''}">${FACE[w]()}<div><p>${esc(t)}</p>${l ? `<p><a class="link">${l}${i('out', 14)}</a></p>` : ''}<p class="meta muted">${at}</p></div></div>`).join('')}</div>`
+const photo = k => `<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="${['#dfe5dc', '#e9d9c3', '#d5dbe3', '#eadfce'][k % 4]}"/><rect y="70" width="100" height="30" fill="#b5673a" opacity="${.25 + (k % 3) * .15}"/>${k % 3 === 0 ? '<rect x="18" y="42" width="64" height="7" rx="2" fill="#b5673a"/><path d="M26 49l-4 34M74 49l4 34" stroke="#b5673a" stroke-width="5"/>' : k % 3 === 1 ? '<g fill="#7d4a2b"><rect x="22" y="30" width="56" height="6"/><rect x="22" y="48" width="56" height="6"/><rect x="22" y="66" width="56" height="6"/></g>' : '<g stroke="#3a2d22" stroke-width="5" fill="none"><path d="M36 22v60M36 54h28v28"/></g>'}</svg>`
+function filesBody(team) {
+  const c = S.cover
+  const pill = !c ? '<span class="pill sand">Et toca a tu</span>' : c.kind === 'approved' ? `<span class="pill sage">${i('check', 13)}Aprovada</span>` : '<span class="pill sky">Canvis demanats</span>'
+  const mine = [...S.extra, ...(S.photos ? [[`${n_(S.photos, 'foto', 'fotos')} del taller`, 'Tu · avui', 'photo', 'teal', 0]] : []), ...Object.keys(S.answers).map(k => [S.drafts.find(d => d.id === k)?.title ?? 'Resposta', 'Tu · avui', 'edit', 'lilac', 0]), ['Logo.pdf', 'Jordi · 2,1 MB · ahir', 'proposal', 'sand', S.seen ? 1 : 0], ['Llista de preus.xlsx', 'Tu · 48 KB · 3 de des.', 'tasks', 'sage', 1]]
+  return `<main class="p-main"><div>${crumbName()}<h1 class="p-h1">Fitxers</h1></div><section class="stack" style="gap:14px"><h2 class="h2">D'Estudi Nord per a tu</h2><div class="files">
+  <button class="card file" ${team ? '' : 'data-go="c-review"'}><span class="pic">${site(2, true)}</span><span class="tx"><b>Portada</b><span class="meta muted">Versió 2 · dimarts</span>${pill}</span></button>
+  <button class="card file"><span class="pic sky"><svg viewBox="0 0 216 132"><g fill="none" stroke="var(--ink)" stroke-width="2"><rect x="83" y="22" width="50" height="24" rx="5"/><path d="M108 46v18M36 82V64h144v18M84 82V64M132 82V64"/><rect x="14" y="82" width="44" height="24" rx="5"/><rect x="62" y="82" width="44" height="24" rx="5"/><rect x="110" y="82" width="44" height="24" rx="5"/><rect x="158" y="82" width="44" height="24" rx="5"/></g></svg></span><span class="tx"><b>Estructura</b><span class="meta muted">Versió 1 · 4 de des.</span><span class="pill sage">${i('check', 13)}Aprovada</span></span></button></div></section>
+  <section class="stack" style="gap:14px"><div class="row" style="flex-wrap:wrap"><h2 class="h2 grow">Els que ens heu enviat</h2><button class="btn" ${team ? 'tabindex="-1"' : 'data-dlg="upload"'}>${i('upload')}Envia fitxers</button></div><div class="card" style="padding:4px 20px">${mine.map(([n, m, ic, t, ok]) => `<div class="link-row"><span class="nic ${t}">${i(ic)}</span><span class="grow"><b>${esc(n)}</b><br><span class="meta muted" style="font-weight:400">${m} · ${ok ? 'ja l\'hem mirat' : 'encara no l\'hem mirat'}</span></span>${m.startsWith('Tu') && !ok && !team ? `<button class="btn sm ghost" data-act="withdraw" data-arg="${esc(n)}">Retira</button>` : ''}</div>`).join('')}</div></section></main>`
+}
+const crumbName = () => `<span class="eyebrow">${P().name}</span>`
+const READ = () => `<p class="readers"><span class="avs">${CARLA('s')}${JORDI('s')}${MARC('s')}</span>Ho veieu tu, en Jordi i l'equip d'Estudi Nord</p>`
+function chatBody(team) {
+  const t = S.threads[S.th]
+  return `<main class="p-main"><div class="row"><div class="grow">${crumbName()}<h1 class="p-h1">Converses</h1></div><button class="btn pri ${S.open ? 'desk-only' : ''}" ${team ? 'tabindex="-1" aria-disabled="true"' : 'data-dlg="ask"'}>${i('plus')}Escriu-nos</button></div><div class="card conv ${S.open ? 'open' : ''}"><div class="conv-list">${S.threads.map((x, k) => `<button ${S.th === k ? 'aria-current="true"' : ''} data-th="${k}"><span class="row" style="width:100%"><b class="grow clip1">${esc(x.t)}</b><span class="meta muted">${x.at}</span>${x.unread ? '<span class="n">1</span>' : ''}</span><span class="muted meta clip1">${x.who}: ${esc(x.last)}</span><span class="pill ${x.pill[0]}">${x.pill[1]}</span></button>`).join('')}</div>
+  <div class="conv-th"><div class="row" style="padding:12px 16px;border-bottom:1px solid var(--line)">${S.open ? `<button class="icb" data-act="close" aria-label="Torna a les converses">${i('back')}</button>` : ''}<h2 class="h2 grow">${esc(t.t)}</h2>${t.file ? '<button class="btn sm" data-go="c-review">Obre\'l</button>' : ''}</div><div style="padding:20px;flex:1">${thread(t.msgs)}</div><div style="padding:0 18px 10px">${READ()}</div><form class="compose" data-form="msg"><button type="button" class="icb" aria-label="Adjunta un fitxer">${i('clip')}</button><textarea class="in" name="text" required placeholder="Respon" aria-label="Respon"></textarea><button class="btn pri" ${team ? 'type="button" aria-disabled="true"' : ''}>Envia</button></form></div></div></main>`
+}
+
+/* ---------- the team's side ---------- */
+/* The app's own frame, as it is today: same menu, same top bar, same project header and tabs. */
+const NAV = [['Dia a dia'], ['today', 'Avui'], ['check', 'Objectius'], ['tasks', 'Tasques'], ['week', 'Planificació'], ['time', 'Temps'], ['Projectes i clients'], ['clients', 'Clients', 0, 't-client'], ['projects', 'Projectes', 0, 't-portal'], ['inbox', 'Sol·licituds', 2], ['proposal', 'Propostes'], ['chat', 'Converses'], ['Comptabilitat'], ['pie', 'Inici'], ['invoice', 'Vendes'], ['wallet', 'Despeses']]
+const app = (cur, body) => `<div class="app"><aside class="side"><span class="brand">${mark()}Whitespring</span>${NAV.map(([ic, l, n, go]) => (l ? `<button class="nav" ${go ? `data-go="${go}"` : ''} ${cur === l ? 'aria-current="page"' : ''}>${i(ic)}${l}${n ? `<span class="n">${n}</span>` : ''}</button>` : `<small>${ic}</small>`)).join('')}<span class="grow"></span><span class="me">${MARC()}<span><b>Marc Vidal</b><br><span class="meta muted">marc@estudinord.test</span></span></span></aside>
+  <div class="t-col"><header class="t-top"><b class="no-timer">Cap temporitzador en marxa</b><button class="btn sm">${i('play', 16)}<span>Reprèn: Portada</span></button><span class="grow"></span><button class="btn sm" aria-label="Cerca">${i('search', 16)}<span class="wide-only">Cerca</span></button><button class="btn sm" aria-label="Assistent">${i('spark', 16)}<span class="wide-only">Assistent</span></button><button class="btn sm" aria-label="Avisos">${i('bell', 16)}</button></header><main class="t-main">${body}</main>
+  <nav class="t-bottom" aria-label="Menú">${[['today', 'Avui'], ['tasks', 'Tasques'], ['week', 'Planificació'], ['time', 'Temps']].map(([ic, l]) => `<button>${i(ic)}${l}</button>`).join('')}<button data-dlg="menu">${i('more')}Més</button></nav></div></div>`
+const tabs = (list, cur, label) => `<nav class="t-tabs" aria-label="${label}">${list.map(([x, n = '']) => `<button ${x === cur ? 'aria-current="page"' : ''}>${x}${n ? ` <span class="${n.includes('ens') ? 'pill rose' : 'muted'}" style="font-weight:500">${n}</span>` : ''}</button>`).join('')}</nav><label class="t-select"><span class="sr">${label}</span><select class="in">${list.map(([x]) => `<option ${x === cur ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`
+const head = (t, live) => `<div class="stack" style="gap:4px"><button class="eyebrow" style="align-self:flex-start">${i('back', 15)}Projectes</button><h1 class="t-h1">${t}</h1><div class="row facts"><span class="pill sage">Actiu</span><span class="pill sage">${i('check', 13)}Va bé</span><button class="link" data-go="t-client" style="text-decoration:none">Fusteria Pujol</button><span class="muted">${live ? 'Venciment: dv., 5 de febr. 2027' : 'Sense venciment'}</span></div></div>
+  ${tabs([['Tasques'], ['Fites'], ['Portal'], ['Seguiment'], ['Automatitzacions'], ['Configuració']], 'Portal', 'Seccions del projecte')}`
+const ADD = [['chat', 'Novetat', 'sage', 'news'], ['photo', 'Lliurament', 'sand', 'deliver'], ['hand', 'Petició', 'lilac', 'request'], ['flag', 'Fita', 'sky', 'mile'], ['link', 'Enllaç', 'teal', 'link'], ['spark', 'Assistent', '', 'agent']]
+const preview = () => `<div class="frame ${S.phone ? 'phone' : ''}"><div class="portal">${top_(S.pv, true)}${S.pv === 'c-files' ? filesBody(true) : S.pv === 'c-chat' ? chatBody(true) : projectHome(true)}${bottom(S.pv, true)}</div></div>`
+function queue() {
+  const l = []
+  if (S.cover?.kind === 'changes') l.push(['edit', 'sand', 'Canvis demanats a la portada', `«${esc(S.cover.text)}» · avui`, 'Puja la versió 3', 'version'])
+  if (!S.replied) l.push(['chat', 'sky', 'Pregunta de la Carla', '«Es pot canviar l\'ordre del menú?» · fa 2 h', 'Respon', 'reply'])
+  if (S.photos) l.push(['photo', 'teal', `${n_(S.photos, 'foto nova', 'fotos noves')} del taller`, 'Carla · avui', 'Mira-les', 'look'])
+  if (!S.seen) l.push(['projects', 'sand', 'Fitxer nou: Logo.pdf', 'Jordi · ahir', 'Mira\'l', 'look'])
+  return l
+}
+function portal() {
+  const Q = queue(), W = openAsks(false), D = drafts(), k = D.length
+  const list = Q.length ? `<ul class="todo">${Q.map(([ic, t, a, b, c, d]) => `<li><span class="nic ${t}">${i(ic, 17)}</span><div class="grow"><p class="b">${a}</p><p class="meta muted">${b}</p><button class="btn sm" style="margin-top:8px" data-dlg="${d}">${c}</button></div></li>`).join('')}</ul>` : '<p class="muted">Res pendent.</p>'
+  return app('Projectes', `${head('Web i botiga en línia', 1)}
+  <div class="card bar">${S.paused ? `<span class="pill rose">${i('lock', 14)}En pausa</span>` : `<span class="pill sage">${i('eye', 14)}Obert</span>`}<button class="row" style="gap:8px" data-dlg="access"><span class="avs">${CARLA('s')}${JORDI('s')}</span><span class="link" style="font-weight:500">Hi entren Carla i Jordi</span></button><span class="grow"></span><span class="meta muted row" style="gap:6px">${i('lock', 15)}Mai hi surten tasques, hores ni imports</span></div>
+  <div class="work"><div class="stack" style="gap:18px"><section class="card panel"><h2>Ens toca <span class="muted" style="font-weight:500">· ${n_(Q.length, 'cosa', 'coses')}</span></h2>${list}</section>
+  <section class="card panel"><h2>Què hi vols posar?</h2><div class="tiles">${ADD.map(([ic, l, t, d]) => `<button class="tile" data-dlg="${d}"><span class="nic ${t}">${i(ic, 17)}</span>${l}</button>`).join('')}</div></section>
+  <section class="card panel"><h2>Esperem el client <span class="muted" style="font-weight:500">· ${n_(W.length, 'cosa', 'coses')}</span></h2>${W.length ? `<ul class="todo">${W.map(a => `<li><div class="grow"><p class="b">${esc(a.short)}</p><p class="meta muted">${esc(a.due)}</p></div><button class="icb" style="width:34px;height:34px" data-dlg="manage" data-arg="${a.id}" aria-label="Gestiona: ${esc(a.short)}">${i('dots')}</button></li>`).join('')}</ul>` : '<p class="muted">Res pendent.</p>'}</section></div>
+  <div><div class="frame-h"><div class="seg grow" role="group" aria-label="Què mires" style="flex:none"><button aria-pressed="${S.live || !k}" data-act="live">${S.live || !k ? i('check', 15) : ''}Com ho veu ara</button>${k ? `<button aria-pressed="${!S.live}" data-act="next">${S.live ? '' : i('check', 15)}Amb els canvis (${k})</button>` : ''}</div><span class="grow"></span><div class="seg size" role="group" aria-label="Mida"><button aria-pressed="${!S.phone}" data-act="desk">${i('screen', 16)}Ordinador</button><button aria-pressed="${S.phone}" data-act="phone">${i('phone', 16)}Mòbil</button></div></div>
+  ${k ? `<div class="pub"><span class="grow"><b>${n_(k, 'canvi preparat', 'canvis preparats')}.</b> El client encara no ${k === 1 ? 'el' : 'els'} veu.</span><button class="btn pri" data-dlg="publish">Revisa i publica</button></div>` : `<div class="pub ok">${i('check')}<span class="grow"><b>Tot publicat.</b> Últim canvi: avui, Marc.</span><button class="btn sm" data-dlg="history">Què s'ha publicat</button></div>`}${preview()}</div></div>`)
+}
+const OPTS = [['path', 'flag', 'sky', 'El camí del projecte', '4 fites del projecte'], ['news', 'chat', 'sage', 'Novetats', 'Comença amb la d\'avui'], ['who', 'user', 'lilac', 'Persona de contacte', 'Marc Vidal'], ['links', 'link', 'teal', 'Enllaços', '2 enllaços del projecte']]
+const setup = () => app('Projectes', `${head('Manteniment del web', 0)}<div><h2 style="font-size:22px;font-weight:800">Prepara el portal d'aquest projecte</h2><p class="muted">El client no hi veu res fins que l'obres.</p></div><div class="work" style="grid-template-columns:400px minmax(0,1fr)"><div class="stack" style="gap:16px">
+  <section class="card step"><span class="num sage">1</span><div class="stack" style="gap:10px"><h3 style="font-size:17px">Què feu, en una frase</h3><textarea class="in" data-live="sayNew" aria-label="Què feu">${esc(P().say)}</textarea></div></section>
+  <section class="card step"><span class="num sky">2</span><div><h3 style="font-size:17px;margin-bottom:6px">Què hi surt</h3><div class="opts">${OPTS.map(([k, ic, t, l, m]) => `<div><span class="nic ${t}">${i(ic, 17)}</span><span class="grow"><b>${l}</b><br><span class="meta muted">${m}</span></span><button class="sw" role="switch" aria-checked="${S.show[k]}" aria-label="${l}" data-sw="${k}"></button></div>`).join('')}</div><p class="meta muted" style="margin-top:8px">«Et toca a tu», Fitxers i Converses hi són sempre.</p></div></section>
+  <section class="card step"><span class="num sand">3</span><div><h3 style="font-size:17px;margin-bottom:6px">Qui ho veurà</h3><div class="opts"><div>${CARLA()}<span class="grow"><b>Carla Pujol</b><br><span class="meta muted">Ja entra a tots els projectes</span></span><span class="pill sage">${i('check', 13)}Sí</span></div><div>${JORDI()}<span class="grow"><b>Jordi Pujol</b><br><span class="meta muted">Només entra a Web i botiga</span></span><button class="sw" role="switch" aria-checked="${!!S.jordi}" aria-label="Afegeix-hi en Jordi" data-sw="jordi"></button></div></div><button class="btn sm" style="margin-top:12px" data-dlg="invite">${i('plus', 16)}Convida algú més</button></div></section>
+  <button class="btn pri big wide" data-act="openPortal">Obre'l per a la Carla${S.jordi ? ' i en Jordi' : ''}</button><p class="meta muted" style="text-align:center">${S.jordi ? 'Rebran' : 'Rebrà'} un correu. El pots posar en pausa quan vulguis.</p></div><div><h2 style="font-size:16px;margin:0 0 12px">Així ho veurà la Carla</h2><div class="frame"><div class="portal">${top_('c-home', true)}${projectHome(true)}${bottom('c-home', true)}</div></div></div></div>`)
+
+/** The client's «Portal» tab: every project's portal in one list, and the people who can enter. */
+function client() {
+  const Q = queue(), W = openAsks(false), D = drafts().length, web = Q.length ? ['rose', 'inbox', 'Ens toca', Q[0][2], Q[0][3]] : W.length ? ['sand', 'time', 'Esperem el client', W[0].short, W[0].due] : ['sage', 'check', 'Tot al dia', 'Cap cosa pendent', 'Última novetat, avui']
+  const rest = (Q.length || W.length) - 1
+  const bar = l => `<span class="mini" aria-hidden="true">${l.map(c => `<i class="${c}"></i>`).join('')}</span>`
+  const row = ([tone, ic, state, what, when], name, steps, stage, more, btn, go) => `<li class="card prow"><span class="nic ${tone}">${i(ic, 18)}</span><div class="pname"><b>${name}</b>${steps ? `${bar(steps)}<span class="meta muted">${stage}</span>` : `<span class="meta muted">${stage}</span>`}</div><div class="pstate"><span class="meta" style="font-weight:700">${state}</span><span>${what}</span><span class="meta muted">${when}</span>${more ? `<span class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap">${more}</span>` : ''}</div>${btn ? `<button class="btn ${go === 't-setup' ? '' : 'pri'}" ${go ? `data-go="${go}"` : ''} aria-label="${btn}: ${name}">${btn}</button>` : `<button class="btn" aria-label="Obre: ${name}">Obre</button>`}</li>`
+  return app('Clients', `<div class="chead"><div class="stack" style="gap:4px"><button class="eyebrow" style="align-self:flex-start">${i('back', 15)}Clients</button><h1 class="t-h1">Fusteria Pujol</h1><div class="row facts" style="gap:28px"><span class="row" style="gap:8px">${MARC('s')}Marc Vidal</span><span><b>Carla Pujol</b> <span class="muted">· propietària · 611 00 00 00</span></span></div><div class="row facts" style="margin-top:6px"><span class="pill sky">Client actiu · 74 dies</span><button class="btn sm">${i('swap', 16)}Canvia l'etapa</button></div></div>
+  <section class="card" style="padding:14px 16px"><p class="meta muted" style="font-weight:600">Proper pas · dt., 12 de gen.</p><b>Trucar per la campanya de primavera</b><div class="row" style="margin-top:10px"><button class="btn sm">${i('check', 16)}Completa</button></div></section></div>
+  ${tabs([['Comercial', '1 oberta'], ['Projectes', '4'], ['Portal', Q.length ? `${n_(Q.length, 'ens toca', 'ens toquen')}` : ''], ['Facturació'], ['Dades']], 'Portal', 'Seccions del client')}
+  <div class="cportal"><section class="stack" style="gap:12px"><div class="row"><h2 class="grow" style="font-size:19px;font-weight:700">Els seus projectes</h2></div><ul class="stack" style="gap:12px">
+  ${row(web, 'Web i botiga en línia', ['d', 'c', '', ''], 'Disseny', `${rest > 0 ? `<span class="pill">+${rest} més</span>` : ''}${D ? `<span class="pill dp">${n_(D, 'esborrany', 'esborranys')}</span>` : ''}`, 'Obre', 't-portal')}
+  ${row(['sand', 'time', 'Esperem el client', 'Aprovar la coberta', 'Havia de ser dilluns · fa 3 dies'], 'Catàleg imprès 2027', ['d', 'd', 'c'], 'Impremta', '', '')}
+  ${S.opened ? row(['sage', 'check', 'Tot al dia', 'Portal obert', 'Avui, per Marc'], 'Manteniment del web', ['c', '', '', ''], 'Posada a punt', '', '') : row(['', 'eye', 'Encara no el veu', 'Li falta el portal', 'Tres passos, un parell de minuts'], 'Manteniment del web', null, 'Actiu des de dilluns', '', 'Prepara\'l', 't-setup')}
+  ${row(['sage', 'check', 'Acabat', 'Hi té els 3 fitxers finals', 'Des del 14 de novembre'], 'Rètol i targetes', ['d', 'd', 'd'], 'Tancat', '', '')}</ul></section>
+  <section class="card panel"><h2>Qui hi entra</h2>${[['Carla Pujol', 'Tots els projectes', CARLA()], ['Jordi Pujol', S.jordi ? 'Web i botiga, Manteniment' : 'Només Web i botiga', JORDI()]].map(([n, m, a]) => `<div class="link-row">${a}<span class="grow"><b>${n}</b><br><span class="meta muted" style="font-weight:400">${m}</span></span><button class="icb" data-dlg="person" data-arg="${n}" aria-label="Gestiona l'accés: ${n}">${i('dots')}</button></div>`).join('')}<button class="btn wide" style="margin-top:12px" data-dlg="invite">${i('plus', 17)}Convida algú</button><p class="meta muted row" style="gap:6px;margin-top:14px;align-items:flex-start">${i('lock', 15)}<span>Mai hi veuen tasques, hores ni imports.</span></p></section></div>`)
+}
+
+/* ---------- dialogs ---------- */
+const dlg = (title, body, w = '') => `<div class="veil" data-veil><div class="dlg ${w}" role="dialog" aria-modal="true" aria-labelledby="dlg-t"><div class="row"><h2 class="grow" id="dlg-t" tabindex="-1" style="outline:0">${title}</h2><button class="icb" data-act="x" aria-label="Tanca">${i('close')}</button></div>${body}</div></div>`
+const kinds = (list, cur, key) => `<div class="kinds" role="group">${list.map(([ic, l], k) => `<button type="button" aria-pressed="${cur === k}" data-kind="${key}:${k}">${i(cur === k ? 'check' : ic, 24)}${l}</button>`).join('')}</div>`
+const foot = (ok, x = 'Cancel·la') => `<div class="row"><span class="grow"></span><button type="button" class="btn ghost" data-act="x">${x}</button><button class="btn pri">${ok}</button></div>`
+const due = (v, l = 'Resposta fins al') => `<label class="field"><span>${l}</span><select class="in" name="due">${['8 de gener', '12 de gener', '15 de gener', '22 de gener'].map(d => `<option ${d === v ? 'selected' : ''}>${d}</option>`).join('')}</select></label>`
+const readTeam = '<p class="readers"><span class="avs">' + av('CP', 'lilac', 's') + av('JP', 'sand', 's') + '</span>Ho veuran la Carla i en Jordi</p>'
+const REQ = [['Envia\'ns fotos dels mobles', 'Una per moble. Amb el mòbil ja van bé'], ['Explica\'ns com feu els encàrrecs', 'Quatre línies per a la pàgina «A mida»'], ['Quins dies obriu per Nadal?', 'Ho posarem al peu del web']]
+const picker = (kind) => {
+  const ph = kind === 'photos', done = S.sent
+  if (done) return `<div class="receipt" style="padding:0"><span class="tick">${i('check', 22)}</span><div><p class="b" style="font-size:18px">Hem rebut ${ph ? n_(S.photos, 'foto', 'fotos') : '2 fitxers'}</p><p>Ho mirarem aviat. Fins llavors, ${ph ? 'les' : 'els'} pots retirar des de Fitxers.</p></div></div><div class="row"><button class="btn ghost" data-act="toFiles">Mira'ls a Fitxers</button><span class="grow"></span><button class="btn pri" data-act="x">Fet</button></div>`
+  const names = ['Tarifes 2027.pdf', 'Textos de la web.docx']
+  return `${ph ? '<p>Unes 10. Fetes amb el mòbil ja van bé.</p>' : '<p>Fotos, PDF, Word o Excel, fins a 50 MB cada un.</p>'}
+  ${S.sel ? (ph ? `<div class="shots">${Array.from({ length: S.sel }, (_, k) => `<div class="ph">${photo(k)}<button data-act="less" aria-label="Treu la foto ${k + 1}"><span>${i('close', 13)}</span></button></div>`).join('')}</div>${S.bad ? `<div class="err" role="alert">${i('warn')}<span class="grow"><b>Taller.mov</b> és un vídeo i no el podem rebre aquí. No s'enviarà.</span></div>` : ''}` : `<div>${names.map(n => `<div class="link-row"><span class="nic sand">${i('proposal')}</span><b class="grow">${n}</b></div>`).join('')}</div>`) : ''}
+  <div class="row" style="flex-wrap:wrap"><button class="btn ${S.sel ? '' : 'pri big'}" ${S.sel ? '' : 'style="flex:1"'} data-act="pick">${i(ph ? 'photo' : 'upload')}${S.sel ? 'Afegeix-ne' : ph ? 'Tria fotos' : 'Tria fitxers'}</button>${S.sel ? `<span class="grow"></span><button class="btn pri big" data-act="${ph ? 'sendPhotos' : 'sendFiles'}">Envia ${ph ? n_(S.sel, 'foto', 'fotos') : '2 fitxers'}</button>` : ''}</div>
+  <p class="readers">${i('eye', 16)}Ho veureu tu, en Jordi i l'equip d'Estudi Nord</p>`
+}
+const byId = id => S.drafts.find(d => d.id === id)
+const D = {
+  ask: () => dlg('Escriu-nos', `<form class="stack" style="gap:18px" data-form="ask"><span class="eyebrow" style="margin-top:-14px">${P().name}</span>${kinds([['help', 'Tinc un dubte'], ['edit', 'Vull canviar una cosa'], ['warn', 'Alguna cosa no va']], S.kind, 'kind')}<label class="field"><span>Explica'ns-ho</span><textarea class="in" name="text" rows="4" required data-need="send-ask" placeholder="${['Què vols saber?', 'Què canviaries, i on?', 'Què passa, i on?'][S.kind]}"></textarea></label>${READ()}<div class="row"><button type="button" class="btn ghost" style="padding:0 8px">${i('clip')}Adjunta</button><span class="grow"></span><button class="btn pri big" id="send-ask" disabled>Envia</button></div></form>`),
+  photos: () => dlg('Fotos del taller', picker('photos')),
+  upload: () => dlg(S.arg && byId(S.arg) ? esc(byId(S.arg).title) : 'Envia fitxers', picker('files')),
+  answer: () => { const d = byId(S.arg) ?? byId('story'); return dlg(esc(d.title), `<form class="stack" style="gap:18px" data-form="answer"><p>${esc(d.text)}. ${esc(d.due)}.</p><textarea class="in" name="text" rows="6" required data-need="send-an" aria-label="La teva resposta" placeholder="Escriu-ho com t'ho explicaria a la botiga"></textarea>${READ()}<div class="row"><span class="grow"></span><button class="btn pri big" id="send-an" disabled>Envia</button></div></form>`) },
+  account: () => dlg('Carla Pujol', `<p class="muted" style="margin-top:-12px">carla@fusteriapujol.test · Fusteria Pujol</p><div><button class="opt">${i('mail')}<b class="grow">Quins correus vols rebre</b>${i('right', 16)}</button><button class="opt">${i('phone')}<b class="grow">Posa el portal al mòbil</b>${i('right', 16)}</button><button class="opt">${i('logout')}<b class="grow">Tanca la sessió</b></button></div>`),
+  bell: () => dlg('Avisos', `<div><button class="opt" data-go="c-chat"><span class="nic sky">${i('chat')}</span><span class="grow"><b>En Marc t'ha respost</b><br><span class="muted meta">Podem cobrar amb Bizum? · avui, 9:05</span></span></button><button class="opt" data-go="c-review"><span class="nic sand">${i('photo')}</span><span class="grow"><b>Tens la versió 2 de la portada</b><br><span class="muted meta">Dimarts</span></span></button></div>`),
+  menu: () => dlg('Whitespring', `<div>${NAV.filter(x => x[1]).map(([ic, l, , go]) => `<button class="opt" ${go ? `data-go="${go}"` : ''}>${i(ic)}<b class="grow">${l}</b></button>`).join('')}</div>`),
+  publish: () => { const l = drafts(), k = l.filter(d => d.pick).length, r = l.length - k; return dlg('Revisa i publica', `<div>${l.map(d => `<label class="chk ${d.pick ? '' : 'off'}"><input type="checkbox" data-pick="${d.id}" ${d.pick ? 'checked' : ''}><span class="nic ${d.tone}">${i(d.ic, 17)}</span><span><span class="meta muted">${d.k} · ${d.by === 'Marc' ? 'teu' : `de l'${d.by}, mira-t'ho abans`}</span><br>${d.type === 'say' ? `<span class="diff"><b style="font-weight:600">${esc(d.text)}</b><del class="meta">${OLD}</del></span>` : `<b>${esc(d.title)}</b><br><span>${esc(d.text)}</span>${d.due ? `<br><span class="meta muted">${esc(d.due)}</span>` : ''}${d.link ? `<br><span class="meta muted">Enllaç: proves.fusteriapujol.test</span>` : ''}`}</span></label>`).join('')}</div><div class="card" style="background:var(--base-200);padding:14px 16px;display:flex;gap:12px">${i('mail', 20)}<span><b>Ho veuran la Carla i en Jordi</b><br><span class="muted">Rebran un sol correu amb tot.</span></span></div><div class="row"><span class="grow meta muted">${k && r ? `${n_(r, 'quedarà', 'quedaran')} en esborrany` : ''}</span><button class="btn ghost" data-act="x">Encara no</button><button class="btn pri big" data-act="publish" ${k ? '' : 'disabled'}>${k ? `Publica ${n_(k, 'canvi', 'canvis')}` : 'Tria què publiques'}</button></div>`) },
+  request: () => { const [t, m] = REQ[S.askKind], [ic, tone, btn] = ASK[S.askKind]; return dlg('Demana una cosa al client', `<form class="stack" style="gap:18px" data-form="request"><div class="two"><div class="stack" style="gap:16px">${kinds([['photo', 'Fitxers'], ['edit', 'Un text'], ['help', 'Una resposta']], S.askKind, 'askKind')}<label class="field"><span>Què necessites?</span><input class="in" name="title" required value="${esc(t)}" data-mirror="m-t"></label><label class="field"><span>Un detall que l'ajudi</span><input class="in" name="text" value="${esc(m)}" data-mirror="m-m"></label>${due('12 de gener')}</div><div><p class="b" style="font-size:14px;margin-bottom:8px">Així ho veurà</p><div class="portal" style="border-radius:12px"><section class="ask" style="padding:14px 16px"><h2 style="font-size:16px">Et toca a tu</h2><div style="display:flex;flex-direction:column;gap:10px;padding-top:12px"><span class="thumb ${tone}">${i(ic, 32)}</span><b style="font-size:16px" id="m-t">${esc(t)}</b><span class="meta muted"><span id="m-m">${esc(m)}</span></span><span class="btn">${btn}</span></div></section></div><p class="meta muted" style="margin-top:12px">La poden respondre la Carla o en Jordi.</p></div></div>${foot('Desa l\'esborrany')}</form>`, 'w') },
+  deliver: () => dlg('Comparteix un fitxer o enllaç', `<form class="stack" style="gap:18px" data-form="deliver"><div class="link-row" style="border:1.5px solid var(--edge);border-radius:10px;padding:12px 14px"><span class="nic sand">${i('proposal')}</span><span class="grow"><b>Fitxa-de-producte.pdf</b><br><span class="meta muted" style="font-weight:400">1,8 MB</span></span><button type="button" class="btn sm">Canvia'l</button></div><label class="field"><span>O un enllaç</span><input class="in" type="url" placeholder="https:// Figma, vídeo, web de proves"></label><label class="field"><span>Com es diu</span><input class="in" name="title" required value="Fitxa de producte"></label><label class="field"><span>En què s'ha de fixar?</span><input class="in" name="text" value="Mira si el preu es veu prou"></label><div class="row"><button type="button" class="sw" role="switch" aria-checked="true" aria-label="Demana-li que l'aprovi" data-ask></button><input type="hidden" name="approve" value="1"><span class="grow"><b>Demana-li que l'aprovi</b><br><span class="meta muted">Li sortirà a «Et toca a tu»</span></span></div>${due('15 de gener')}<p class="meta muted">Una versió nova d'una cosa que ja hi és? Fes-ho des del seu menú ${i('dots', 14)}.</p>${foot('Desa l\'esborrany')}</form>`),
+  version: () => dlg('Portada · versió 3', `<form class="stack" style="gap:18px" data-form="version"><div class="drop"><span class="nic sand" style="width:44px;height:44px">${i('upload', 22)}</span><span><b>Arrossega el fitxer nou</b><br><span class="meta muted">La versió 2 i els comentaris es conserven</span></span><button type="button" class="btn">Tria'l</button></div><label class="field"><span>Què ha canviat?</span><textarea class="in" name="text" rows="2">La foto de dalt és més clara i el botó diu «Compra».</textarea></label>${due('15 de gener')}${foot('Desa l\'esborrany')}</form>`),
+  manage: () => { const a = openAsks(false).find(x => x.id === S.arg) ?? openAsks(false)[0]; if (!a) return ''; const opt = (ic, l, m, at) => `<button class="opt" ${at}>${i(ic)}<span class="grow"><b>${l}</b>${m ? `<br><span class="meta muted">${m}</span>` : ''}</span></button>`; return dlg(esc(a.title), `<p class="muted" style="margin-top:-12px">Publicat dimarts per Marc · ${esc(a.due)}</p><div>${a.id === 'cover' ? opt('upload', 'Puja la versió 3', 'Conserva les versions i els comentaris', 'data-dlg="version"') : opt('edit', 'Canvia el text', '', 'data-act="x"')}${opt('week', 'Canvia la data', '', 'data-act="x"')}${opt('mail', 'Recorda-li-ho', 'Un correu a la Carla i en Jordi, ara', 'data-act="remind"')}${opt('eye', 'Retira-ho del portal', 'El client deixa de veure-ho. Ho conserveu vosaltres', 'data-act="retire"')}</div>`) },
+  access: () => dlg('Qui veu aquest portal', `<div>${[['Carla Pujol', 'Tots els projectes', CARLA()], ['Jordi Pujol', 'Només Web i botiga', JORDI()]].map(([n, m, a]) => `<div class="link-row">${a}<span class="grow"><b>${n}</b><br><span class="meta muted" style="font-weight:400">${m}</span></span><button class="icb" data-dlg="person" data-arg="${n}" aria-label="Gestiona l'accés: ${n}">${i('dots')}</button></div>`).join('')}</div><button class="btn" data-dlg="invite">${i('plus', 17)}Convida algú</button><div class="row" style="border-top:1px solid var(--line);padding-top:16px"><span class="grow"><b>${S.paused ? 'El portal està en pausa' : 'Posa el portal en pausa'}</b><br><span class="meta muted">El client no veu aquest projecte. No s'esborra res.</span></span><button class="btn" data-act="pause">${S.paused ? 'Torna\'l a obrir' : 'Pausa'}</button></div>`),
+  person: () => dlg(esc(S.arg ?? 'Carla Pujol'), `<p class="muted" style="margin-top:-12px">Quins projectes veu</p><div>${['Web i botiga en línia', 'Catàleg imprès 2027', 'Rètol i targetes'].map((p, k) => `<label class="chk" style="grid-template-columns:22px 1fr"><input type="checkbox" ${k === 0 || S.arg !== 'Jordi Pujol' ? 'checked' : ''}><b>${p}</b></label>`).join('')}</div><div class="row"><button class="btn ghost" data-act="x">Treu-li l'accés</button><span class="grow"></span><button class="btn pri" data-act="x">Desa</button></div>`),
+  invite: () => dlg('Convida algú', `<form class="stack" style="gap:18px" data-form="invite"><label class="field"><span>Correu</span><input class="in" type="email" name="email" required placeholder="nom@fusteriapujol.test"></label><fieldset class="field" style="border:0;padding:0;margin:0"><legend style="font-weight:600;font-size:14px;margin-bottom:6px">Què veurà</legend><label class="chk" style="grid-template-columns:22px 1fr"><input type="radio" name="scope" checked><span><b>Tots els projectes</b><br><span class="meta muted">També els que obriu més endavant</span></span></label><label class="chk" style="grid-template-columns:22px 1fr"><input type="radio" name="scope"><b>Només els que triï</b></label></fieldset>${foot('Envia la invitació')}</form>`),
+  reply: () => dlg('Es pot canviar l\'ordre del menú?', `<div class="thread"><div class="bub">${CARLA('s')}<div><p>Voldríem que «A mida» sortís abans que «Botiga».</p><p class="meta muted">Carla · fa 2 h</p></div></div><div class="bub me int">${av('AS', 'rose', 's')}<div><p>És un canvi de cinc minuts, el faig jo.</p><p class="meta muted row" style="gap:5px">${i('lock', 13)}Anna · només l'equip</p></div></div></div><form class="stack" style="gap:14px" data-form="reply"><div class="card" style="overflow:hidden"><div class="seg" style="border:0;border-bottom:1.5px solid var(--edge);border-radius:0;display:flex"><button type="button" aria-pressed="${!S.note}" data-act="toClient">${i(S.note ? 'mail' : 'check', 16)}Resposta al client</button><button type="button" aria-pressed="${S.note}" data-act="toTeam">${i(S.note ? 'check' : 'lock', 16)}Nota de l'equip</button></div><textarea class="in" name="text" required style="border:0;border-radius:0;display:block;${S.note ? 'background:color-mix(in oklab, var(--tone-lilac) 40%, var(--base-100))' : ''}" aria-label="Text"></textarea></div>${S.note ? `<p class="readers">${i('lock', 16)}Només ho veu l'equip. El client, mai.</p>` : `<p class="readers"><span class="avs">${CARLA('s')}${JORDI('s')}</span>Ho veuran la Carla i en Jordi, de seguida</p>`}<div class="row" style="flex-wrap:wrap"><button type="button" class="btn">${i('tasks')}Fes-ne una tasca</button><span class="grow"></span><button class="btn pri">${S.note ? 'Desa la nota' : 'Envia al client'}</button></div></form>`),
+  look: () => dlg('Logo.pdf', `<div class="card" style="height:180px;display:grid;place-items:center;background:var(--base-200)"><b style="font-size:30px;letter-spacing:-.03em">Fusteria Pujol</b></div><p class="muted">Jordi Pujol · 2,1 MB · ahir</p><div class="row"><button class="btn">${i('download')}Baixa'l</button><span class="grow"></span><button class="btn pri" data-act="seen">${i('check')}Marca'l com a mirat</button></div>`),
+  history: () => dlg('Què s\'ha publicat', `<div>${S.drafts.filter(d => d.pub).map(d => `<div class="link-row"><span class="nic ${d.tone}">${i(d.ic, 17)}</span><span class="grow"><b>${esc(d.title ?? d.k)}</b><br><span class="meta muted" style="font-weight:400">Avui · Marc · ho veuen la Carla i en Jordi</span></span><button class="btn sm ghost" data-act="unpub" data-arg="${d.id}">Retira</button></div>`).join('')}<div class="link-row"><span class="nic sand">${i('photo', 17)}</span><span class="grow"><b>Portada, versió 2</b><br><span class="meta muted" style="font-weight:400">Dimarts · Marc</span></span><button class="btn sm ghost">Retira</button></div></div>`),
+  editDraft: () => { const d = byId(S.arg) ?? { type: 'say', text: OLD }, say = d.type === 'say'; return dlg(say ? 'Com va el projecte' : esc(d.k), `<form class="stack" style="gap:18px" data-form="edit">${say ? '<p class="muted" style="margin-top:-10px">Substitueix la frase que hi ha ara a dalt de tot.</p>' : `<label class="field"><span>Títol</span><input class="in" name="title" value="${esc(d.title)}"></label>`}${d.type === 'link' ? '' : `<label class="field"><span>${say ? 'En una o dues frases' : 'Text'}</span><textarea class="in" name="text" rows="3" required>${esc(d.text)}</textarea></label>`}<div class="row">${byId(S.arg) && !d.pub ? '<button type="button" class="btn ghost" data-act="drop">Descarta\'l</button>' : ''}<span class="grow"></span><button class="btn pri">Desa l'esborrany</button></div></form>`) },
+  news: () => dlg('Explica una novetat', `<form class="stack" style="gap:18px" data-form="news"><p class="muted" style="margin-top:-10px">S'afegeix a la llista de novetats, amb la data.</p><label class="field"><span>Títol</span><input class="in" name="title" required placeholder="La fitxa de producte ja és a punt"></label><label class="field"><span>Què ha passat?</span><textarea class="in" name="text" rows="3" required></textarea></label>${foot('Desa l\'esborrany')}</form>`),
+  mile: () => dlg('Fites del camí', `<p class="muted" style="margin-top:-10px">Són les del projecte. Tria quines veu el client.</p><div>${P().stops.map(([t, d]) => `<label class="chk" style="grid-template-columns:22px minmax(0,1fr) auto"><input type="checkbox" checked><b>${t}</b><span class="muted meta">${d}</span></label>`).join('')}<label class="chk" style="grid-template-columns:22px minmax(0,1fr) auto"><input type="checkbox"><b>Formació a la botiga</b><span class="muted meta">9 de febr.</span></label></div><div class="row"><span class="grow"></span><button class="btn pri" data-act="x">Desa l'esborrany</button></div>`),
+  link: () => dlg('Afegeix un enllaç', `<form class="stack" style="gap:18px" data-form="link"><label class="field"><span>Adreça</span><input class="in" type="url" required value="https://proves.fusteriapujol.test/amida"></label><label class="field"><span>Com es dirà</span><input class="in" name="title" required value="Pàgina «A mida»"></label>${foot('Desa l\'esborrany')}</form>`),
+  contact: () => dlg('Persona de contacte', `<div>${[['Marc Vidal', 'marc', 1], ['Anna Serra', 'anna', 0]].map(([n, f, on]) => `<label class="chk" style="grid-template-columns:22px 34px 1fr"><input type="radio" name="c" ${on ? 'checked' : ''}>${FACE[f]()}<b>${n}</b></label>`).join('')}</div><div class="row"><span class="grow"></span><button class="btn pri" data-act="x">Desa</button></div>`),
+  agent: () => dlg('Esborrany de novetat', `<form class="stack" style="gap:18px" data-form="news"><p class="muted" style="margin-top:-10px">Escrit per l'assistent amb les tasques acabades i les fites d'aquesta setmana. Llegeix-lo abans de desar-lo.</p><label class="field"><span>Títol</span><input class="in" name="title" required value="Setmana de portada i pagament"></label><label class="field"><span>Text</span><textarea class="in" name="text" rows="4" required>Hem acabat la versió 2 de la portada i el pagament de la botiga de proves. La setmana vinent farem la fitxa de producte.</textarea></label>${foot('Desa l\'esborrany', 'Descarta\'l')}</form>`),
+}
+const SCREENS = { 'c-all': ['Client · tots els projectes', cAll], 'c-home': ['Client · inici del projecte', cHome], 'c-review': ['Client · revisar', review], 'c-files': ['Client · fitxers', () => shell('c-files', filesBody())], 'c-chat': ['Client · converses', () => shell('c-chat', chatBody())], 'c-done': ['Client · projecte acabat', cDone], 't-client': ['Equip · el client, pestanya Portal', client], 't-setup': ['Equip · preparar', setup], 't-portal': ['Equip · portal del projecte', portal] }
+const demo = () => `<details class="demo"><summary>Maqueta: pantalles</summary>${Object.entries(SCREENS).map(([k, [l]]) => `<button data-go="${k}">${l}</button>`).join('')}<button data-act="theme">Clar / fosc</button></details>`
+
+/* ---------- drawing: the focus survives a redraw, enters a dialog and returns to what opened it ---------- */
+const root = document.getElementById('root')
+const keyOf = el => el && el !== document.body && Object.keys(el.dataset ?? {}).length ? JSON.stringify(el.dataset) : null
+const find = (key, scope) => key && [...scope.querySelectorAll('button,input,a')].find(e => JSON.stringify(e.dataset) === key)
+let shown = null, opener = null
+function render() {
+  const key = keyOf(document.activeElement), was = shown, y = document.querySelector('.dlg')?.scrollTop ?? 0
+  if (S.dlg && !was) opener = key
+  shown = S.dlg && D[S.dlg] ? S.dlg : null
+  root.innerHTML = SCREENS[S.s][1]() + (shown ? D[shown]() : '') + (S.toast ? `<div class="toast" role="status">${i('check')}${S.toast}</div>` : '') + demo()
+  const box = document.querySelector('.dlg')
+  if (box) { if (was === shown) { box.scrollTop = y; (find(key, box) ?? box.querySelector('#dlg-t')).focus({ preventScroll: true }) } else box.querySelector('#dlg-t').focus() }
+  else if (was) { find(opener, root)?.focus({ preventScroll: true }); opener = null }
+  else find(key, root)?.focus({ preventScroll: true })
+}
+let timer
+const say = (m) => { S.toast = m; clearTimeout(timer); timer = setTimeout(() => { S.toast = ''; document.querySelector('.toast')?.remove() }, 3500) }
+const add = (d) => { S.drafts.push({ id: `d${S.drafts.length}`, by: 'Marc', pick: true, ...d }); S.dlg = null; S.live = false; say('Desat com a esborrany. El client no ho veu.') }
+const focusText = () => setTimeout(() => [...document.querySelectorAll('[data-form="changes"] textarea')].find(e => e.offsetParent)?.focus(), 0)
+const ACT = {
+  approve() { S.cover = { kind: 'approved' }; S.mode = ''; scrollTo(0, innerWidth < 900 ? 1e5 : 0) }, asking() { S.mode = 'asking'; focusText() }, revise() { S.mode = 'revise' }, cancel() { S.mode = S.cover && S.mode === 'asking' ? 'revise' : '' }, zoom() { S.zoom = !S.zoom },
+  pick() { S.sel = S.sel ? S.sel + 1 : 8; S.bad = S.sel === 8 }, less() { S.sel-- }, sendPhotos() { S.photos = S.sel; S.sel = 0; S.sent = true }, sendFiles() { S.sel = 0; S.sent = true; if (S.arg && byId(S.arg)) S.answers[S.arg] = true; S.extra.unshift(['Tarifes 2027.pdf', 'Tu · 320 KB · avui', 'proposal', 'sand', 0], ['Textos de la web.docx', 'Tu · 96 KB · avui', 'edit', 'sky', 0]) }, toFiles() { S.dlg = null; S.s = 'c-files' },
+  withdraw(a) { if (a.includes('foto')) S.photos = 0; else S.extra = S.extra.filter(x => x[0] !== a); say('Retirat.') },
+  publish() { const k = S.drafts.filter(d => !d.pub && d.pick); k.forEach((d) => { d.pub = true }); S.dlg = null; const r = drafts().length; say(`${n_(k.length, 'canvi publicat', 'canvis publicats')}${r ? ` · ${r} en esborrany` : ''}`) },
+  unpub(a) { byId(a).pub = false; byId(a).pick = false; say('Retirat. Torna a ser un esborrany.') }, drop() { S.drafts = S.drafts.filter(d => d.id !== S.arg); S.dlg = null; say('Esborrany descartat.') }, remind() { S.dlg = null; say('Recordatori enviat.') },
+  retire() { S.dlg = null; const d = byId(S.arg); if (d) { d.pub = false; d.pick = false } say('Retirat del portal.') }, seen() { S.seen = true; S.dlg = null }, pause() { S.paused = !S.paused }, openPortal() { S.opened = true; S.s = 't-client'; scrollTo(0, 0); say(S.jordi ? 'Portal obert. Ja el veuen la Carla i en Jordi.' : 'Portal obert. Ja el veu la Carla.') },
+  x() { S.dlg = null }, phone() { S.phone = true }, desk() { S.phone = false }, live() { S.live = true }, next() { S.live = false }, close() { S.open = false }, toClient() { S.note = false }, toTeam() { S.note = true }, theme() { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark' },
+}
+const FORM = {
+  changes(f) { S.cover = { kind: 'changes', text: f.text }; S.mode = ''; scrollTo(0, innerWidth < 900 ? 1e5 : 0) }, comment(f) { S.threads[1].msgs.push(['me', f.text, 'Ara']) }, msg(f) { S.threads[S.th].msgs.push(['me', f.text, 'Ara']) },
+  ask(f) { S.threads.unshift({ t: f.text.split(/[.?!\n]/)[0].slice(0, 60), who: 'Tu', last: f.text, at: 'ara', pill: ['', 'Enviat'], msgs: [['me', f.text, 'Ara']] }); S.dlg = null; S.s = 'c-chat'; S.th = 0; S.open = true; scrollTo(0, 0); say('Enviat a Estudi Nord.') },
+  answer(f) { S.answers[S.arg ?? 'story'] = f.text; S.dlg = null; say('Rebut. Gràcies!') }, reply() { if (!S.note) { S.replied = true; say('Enviat al client.') } S.dlg = null }, news(f) { add({ type: 'news', k: 'Novetat', ic: 'chat', tone: 'sage', ...f }) },
+  request(f) { add({ type: 'ask', k: 'Petició', ic: 'hand', tone: 'lilac', kind: S.askKind, title: f.title, text: f.text, due: `Fins al ${f.due}` }) }, deliver(f) { if (!f.approve) return add({ type: 'news', k: 'Fitxer', ic: 'photo', tone: 'sand', title: f.title, text: f.text, link: 'Mira-ho' }); add({ type: 'ask', k: 'Lliurament', ic: 'photo', tone: 'sand', approve: true, title: `Revisa i aprova: ${f.title}`, text: f.text, due: `Fins al ${f.due}` }) },
+  version(f) { add({ type: 'ask', k: 'Versió nova', ic: 'photo', tone: 'sand', approve: true, title: 'Revisa i aprova la portada, versió 3', text: f.text, due: `Fins al ${f.due}` }) }, link(f) { add({ type: 'link', k: 'Enllaç', ic: 'link', tone: 'teal', title: f.title, text: 'proves.fusteriapujol.test/amida' }) },
+  edit(f) { const d = byId(S.arg); if (d && !d.pub) { Object.assign(d, f); S.dlg = null; say('Esborrany desat.') } else add({ type: 'say', k: 'Com va el projecte', ic: 'chat', tone: 'sky', text: f.text }) },
+}
+document.addEventListener('click', (e) => {
+  const ask = e.target.closest('[data-ask]')
+  if (ask) { const on = ask.getAttribute('aria-checked') !== 'true'; ask.setAttribute('aria-checked', on); ask.nextElementSibling.value = on ? '1' : ''; document.querySelector('[name=due]').closest('label').hidden = !on; return }
+  if (e.target.matches('[data-veil]')) { S.dlg = null; return render() }
+  const b = e.target.closest('[data-go],[data-act],[data-dlg],[data-sw],[data-ver],[data-kind],[data-pv],[data-th]'); if (!b) return
+  const d = b.dataset
+  if (d.go) { S.s = d.go; S.dlg = null; S.mode = ''; S.ver = 2; S.open = false; scrollTo(0, 0) }
+  else if (d.act) ACT[d.act]?.(d.arg); else if (d.dlg) { S.dlg = d.dlg; S.arg = d.arg ?? null; S.sent = false; S.sel = 0; S.bad = false; S.note = false }
+  else if (d.sw) { if (d.sw === 'jordi') S.jordi = !S.jordi; else S.show[d.sw] = !S.show[d.sw] } else if (d.ver) { S.ver = +d.ver; S.mode = '' } else if (d.pv) S.pv = d.pv; else if (d.th) { S.th = +d.th; S.open = true; S.threads[S.th].unread = false }
+  else if (d.kind) { const [k, v] = d.kind.split(':'), t = document.querySelector('.dlg textarea')?.value; S[k] = +v; render(); const a = document.querySelector('.dlg textarea'); if (a && t) { a.value = t; a.dispatchEvent(new Event('input', { bubbles: true })) } return }
+  render()
+})
+document.addEventListener('input', (e) => {
+  const { need, mirror, live } = e.target.dataset
+  if (need) for (const b of document.querySelectorAll(`[id="${need}"]`)) b.disabled = !e.target.value.trim()
+  if (mirror) document.getElementById(mirror).textContent = e.target.value
+  if (live) { S[live] = e.target.value; document.querySelector('.frame .say p').textContent = e.target.value }
+})
+document.addEventListener('change', (e) => { const p = e.target.dataset.pick; if (p) { byId(p).pick = e.target.checked; render() } })
+document.addEventListener('submit', (e) => { e.preventDefault(); const f = e.target.dataset.form; if (FORM[f]) { FORM[f](Object.fromEntries(new FormData(e.target))); render() } })
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && (S.dlg || S.zoom)) { S.dlg = null; S.zoom = false; return render() }
+  const box = document.querySelector('.dlg, .big-doc'); if (e.key !== 'Tab' || !box) return
+  const f = [...box.querySelectorAll('button:not(:disabled),input,textarea,select,a[href]')].filter(x => x.offsetParent), a = document.activeElement
+  if (e.shiftKey ? a === f[0] || !f.includes(a) : a === f.at(-1)) { e.preventDefault(); (e.shiftKey ? f.at(-1) : f[0]).focus() }
+})
+render()
+</script>
+</body>
+</html>
