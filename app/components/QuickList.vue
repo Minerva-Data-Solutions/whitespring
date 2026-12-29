@@ -27,14 +27,19 @@ async function after(id: string, message: string) {
   announce.value = message
   await nextTick()
   const el = document.getElementById(`qi-${id}`)
+  if (!el) return
   // Moved into a folded day: unfold it so focus can stay on the item.
-  const folded = el?.closest('details')
-  if (folded && !folded.open) {
-    folded.open = true
-    // It opens over a moment, and what it holds takes no focus until a first frame of it has been drawn.
-    await new Promise(drawn => requestAnimationFrame(() => requestAnimationFrame(drawn)))
+  const folded = el.closest('details')
+  if (folded && !folded.open) folded.open = true
+  // It opens over a moment, and what it holds takes no focus until the browser has drawn it, which is not always the same
+  // number of frames: tried again on each one until it does, unless the person has gone somewhere else meanwhile.
+  const from = document.activeElement
+  const waiting = () => document.activeElement !== el && [from, document.body].includes(document.activeElement)
+  el.focus()
+  for (let frame = 0; frame < 30 && waiting(); frame++) {
+    await new Promise(requestAnimationFrame)
+    if (waiting()) el.focus()
   }
-  el?.focus()
 }
 // One add at a time: while a request is out the text is read-only and the options locked (what is typed then cannot
 // be lost when the form resets), Enter and the button do nothing; on an error everything stays.
