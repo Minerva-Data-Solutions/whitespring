@@ -21,3 +21,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **pendent de pub
 - **Si no es pot tancar la sessió**, l'app ho diu; abans semblava que s'havia sortit.
 - **Restablir la contrasenya** avisa que les notes privades demanaran el codi de recuperació.
 - **API:** `POST /password-resets/peek` diu també si el compte és de l'equip (`isTeam`).
+
+### Fixed
+
+- **Llista ràpida:** en moure un element a un dia plegat amb el teclat, el focus de vegades es perdia. Ja passava abans.
