@@ -47,15 +47,20 @@ function open(options: { audience?: Audience, card?: WellDoneCard, note?: Privat
   dialog.value?.showModal()
 }
 defineExpose({ open })
-/** What was typed does not stay in the page once the dialog is closed. */
+/** What was typed does not stay in the page once the dialog is closed, nor a private key half made (`PrivateNotesGate`). */
 function clear() {
   Object.assign(drafts, { private: '', shared: '' })
   editing.value = {}
+  audience.value = audiences.value[0]!
 }
 // Signed out in another tab.
-watch(privateNotes.visit, () => {
-  drafts.private = ''
-  if (editing.value.note) dialog.value?.close()
+watch(privateNotes.visit, () => { drafts.private = '' })
+/** Deleted in another tab, or closed: its text goes from here too. */
+watch(privateNotes.notes, (now) => {
+  const { note } = editing.value
+  if (!note || now.some(({ id }) => id === note.id)) return
+  dialog.value?.close()
+  if (privateNotes.state.value === 'open') toasts.warning(t('wellDone.note.gone'))
 })
 
 const title = computed(() => t(`wellDone.form.${editing.value.note ? 'editNoteTitle' : editing.value.card ? 'editTitle' : 'title'}`))

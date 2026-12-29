@@ -1097,6 +1097,7 @@ export const WellDoneCard = z.object({
   recipient: n(CardPerson).meta({ description: 'Who it is for; null = about the project in general' }),
   project: n(z.object({ id, name: z.string() })).meta({ description: 'Null when it has none, or when I do not see that project any more' }),
   place: n(z.enum(['pending', ...CARD_PLACES])).meta({ description: 'What I did with it. pending: for me, not decided · tree: hung for others to see · mine: kept only for me · none: not taken, or discarded · null: it is for someone else' }),
+  placedAt: n(dt).meta({ description: 'When I put it there; null = I do not have it' }),
   delivery: n(z.enum(['delivered', 'hung'])).meta({ description: 'Only for its author, when it is for someone: whether that person hung it' }),
   canEdit: z.boolean(), canWithdraw: z.boolean(),
 }).meta({ id: 'WellDoneCard', description: 'A «cosa ben feta»: a short recognition for a person, about a project, or both' })
@@ -1105,7 +1106,7 @@ const base64 = (max: number) => z.base64().min(16).max(max)
 export const LockedKey = z.object({
   salt: base64(64), iterations: z.number().int().min(KEY_ITERATIONS).max(10_000_000), key: base64(128),
 }).meta({ id: 'LockedKey', description: 'A key encrypted in the browser with one derived from a secret (PBKDF2-SHA-256, AES-256-GCM)' })
-export const PrivateVault = z.object({ id, byPassword: LockedKey, byRecovery: LockedKey, version: z.number().int() }).meta({ id: 'PrivateVault' })
+export const PrivateVault = z.object({ id, byPassword: LockedKey, byRecovery: LockedKey, version: z.number().int(), changedAt: dt.meta({ description: 'The last change of it or of any of its notes' }) }).meta({ id: 'PrivateVault' })
 export const Ciphertext = base64(2000).meta({ description: 'Encrypted in the browser (AES-256-GCM), in base64: the server cannot read it' })
 export const PrivateNote = z.object({ id, ciphertext: Ciphertext, version: z.number().int(), createdAt: dt }).meta({ id: 'PrivateNote' })
 

@@ -8,9 +8,10 @@ import { toScreen, type Camera, type Framing } from '~/utils/work-tree/gl'
 import { hangPlaces, MAX_HANGS, swing, type Hang, type Sway } from '~/utils/work-tree/hangs'
 import { STRIP_ICONS, type HungStrip } from '~/utils/well-done'
 
-const props = defineProps<{ species: TreeSpecies, seed: number, growth: number, todayMinutes: number, strips: HungStrip[], label: string, describedby?: string }>()
+const props = defineProps<{ species: TreeSpecies, seed: number, growth: number, todayMinutes: number, strips: HungStrip[], label: string, /** How to turn it with the keyboard. */ help: string }>()
 const emit = defineEmits<{ tap: [], open: [id: string] }>()
 const { t } = useI18n()
+const helpId = useId()
 
 /** On a low drawing six strips would hide the tree. */
 const LOW = 260
@@ -21,20 +22,20 @@ const canvas = ref<HTMLCanvasElement>()
 const items: (HTMLElement | null)[] = []
 const hangs = shallowRef<Hang[]>([])
 let sways: Sway[] = []
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const stripOf = (element: Element) => element.closest<HTMLElement>('.hung')?.dataset.strip
 
 function draw(camera: Camera, framing: Framing, spin: number) {
   const { clientWidth, clientHeight } = canvas.value!
   room.value = clientHeight < LOW ? FEW : MAX_HANGS
+  const isStill = reducedMotion()
   let isMoving = false
   shown.value.forEach((_, i) => {
     const item = items[i]
     if (!item) return // not on the page yet: it asks for another picture once it is
     const { at } = hangs.value[i]!, { x, y, distance } = toScreen(camera, at, clientWidth, clientHeight)
     const facing = (at[0] * camera.eye[0] + at[2] * camera.eye[2]) / (Math.hypot(at[0], at[2]) * Math.hypot(camera.eye[0], camera.eye[2]) || 1)
-    const { tilt } = sways[i] = reduce ? { tilt: 0, speed: 0 } : swing(sways[i] ?? { tilt: 0, speed: 0 }, -spin * 0.12 * facing)
+    const { tilt } = sways[i] = isStill ? { tilt: 0, speed: 0 } : swing(sways[i] ?? { tilt: 0, speed: 0 }, -spin * 0.12 * facing)
     if (tilt) isMoving = true
     const size = Math.min(1.12, Math.max(0.78, framing.distance / distance))
     item.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${tilt.toFixed(4)}rad) scale(${size.toFixed(3)})`
@@ -56,7 +57,7 @@ const { down, move, up, face, key, request, isClearAt, supported } = useTreeView
 watch([shown, hangs], () => nextTick(request))
 
 function touch(i: number) {
-  if (reduce || sways[i]?.tilt) return
+  if (reducedMotion() || sways[i]?.tilt) return
   sways[i] = { tilt: 0.01, speed: 0.06 }
   request()
 }
@@ -73,7 +74,8 @@ function show(event: FocusEvent, i: number) {
     </ul>
   </div>
   <div v-else class="hung-tree" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up">
-    <canvas ref="canvas" tabindex="0" role="img" :aria-label="label" :aria-describedby="describedby" @keydown="key" />
+    <canvas ref="canvas" tabindex="0" role="img" :aria-label="label" :aria-describedby="helpId" @keydown="key" />
+    <p :id="helpId" class="sr-only">{{ help }}</p>
     <ul v-if="hangs.length && shown.length" :aria-label="t('wellDone.title')">
       <li v-for="(strip, i) in shown" :key="strip.id">
         <button :ref="el => { items[i] = el as HTMLElement | null }" type="button" class="hung" :class="{ 'on-stick': hangs[i]?.onStick }" :data-strip="strip.id" :aria-label="strip.label" @click="emit('open', strip.id)" @pointerenter="touch(i)" @focus="show($event, i)">

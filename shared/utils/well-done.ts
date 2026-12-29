@@ -14,4 +14,4 @@ export type CardBox = typeof CARD_BOXES[number]
 export type LockedKey = { salt: string, iterations: number, key: string }
 /** PBKDF2-SHA-256 rounds: what OWASP asks for since 2023. The server refuses fewer. */
 export const KEY_ITERATIONS = 600_000
-export type PrivateVault = { id: string, byPassword: LockedKey, byRecovery: LockedKey, version: number }
+export type PrivateVault = { id: string, byPassword: LockedKey, byRecovery: LockedKey, version: number, changedAt: string }

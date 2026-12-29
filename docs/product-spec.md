@@ -451,8 +451,9 @@ ratxes, recomptes ni correus.
   un codi de recuperació que s'ensenya un sol cop. El navegador recorda la clau fins que es tanca la sessió, i entrar amb
   la contrasenya les obre sense preguntar res més. Amb una contrasenya nova, cal el codi o la contrasenya antiga; sense
   cap de les dues, «Comença de nou» les esborra, amb la contrasenya d'ara. La clau no es crea fins que es confirma que
-  s'ha desat el codi. Tancar la sessió, o entrar, torna a carregar les altres
-  pestanyes: no hi queda res de qui hi havia (val per a tota l'app). Sense `https` no se'n poden escriure. Què protegeix i què no:
+  s'ha desat el codi. Tancar la sessió, entrar o restablir la contrasenya torna a carregar les altres
+  pestanyes: no hi queda res de qui hi havia (val per a tota l'app). Si el servidor no pot tancar la sessió, l'app ho diu i
+  no fa veure que s'ha sortit. Sense `https` no se'n poden escriure. Què protegeix i què no:
   [permisos](permissions.md#coses-ben-fetes-v0490).
 - **A l'arbre:** fins a sis tires (quatre si el dibuix és baix), que giren amb ell i s'obren amb un toc o amb el teclat.
   Mentre l'arbre no té prou copa, van en bastonets clavats a l'herba; en un navegador que no el pot dibuixar, en una llista. L'arbre d'un company s'obre des de Tasques › Equip

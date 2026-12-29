@@ -13,7 +13,7 @@ import { TREE_LEVEL_HOURS, treeLevel, type WorkTree } from '#shared/utils/work-t
 const props = defineProps<{ tree: WorkTree, /** The card of the day; of a private note, only which one. */ daily?: DailyKeepsake | null, nowMs: number, serverNow: string, hours: TodayDay['hours'], registered: number }>()
 const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
-const stripOf = useStripLabel()
+const stripsOf = useStripLabels()
 const wholeHours = (m: number) => new Intl.NumberFormat('ca').format(Math.floor(m / 60))
 const mins = (m: number) => shortDuration(Math.max(0, Math.round(m)))
 
@@ -68,10 +68,9 @@ const openStrip = (id: string) => opened.value?.open(keepsakes.value.find(keepsa
   <div class="today-tree flex flex-col" role="group" :aria-label="t('today.tree.title')">
     <div class="relative min-h-[220px] sm:min-h-[260px] flex-1">
       <HungTree
-        class="absolute! inset-0" :species="tree.species" :seed="tree.seed" :growth="lv.growth" :today-minutes="today" :strips="keepsakes.map(stripOf)"
-        :label="label" describedby="tree-help" @tap="openDetail" @open="openStrip"
+        class="absolute! inset-0" :species="tree.species" :seed="tree.seed" :growth="lv.growth" :today-minutes="today" :strips="stripsOf(keepsakes)"
+        :label="label" :help="t('today.tree.keys')" @tap="openDetail" @open="openStrip"
       />
-      <p id="tree-help" class="sr-only">{{ t('today.tree.keys') }}</p>
       <button type="button" class="tree-more btn btn-ghost btn-sm absolute bottom-0 right-0" aria-haspopup="dialog" :aria-label="t('today.tree.detailLabel')" @click="openDetail">
         {{ t('today.tree.detail') }}
       </button>

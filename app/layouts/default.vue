@@ -139,7 +139,6 @@ async function showNotices() {
 // Opening the app found that this device is no longer in the person's list (removed from another browser, or its
 // session ended): it stopped receiving, said once; the settings card offers to turn push on again.
 const push = usePush()
-const privateNotes = usePrivateNotes()
 const toasts = useToasts()
 watch(push.stopped, (stopped) => {
   if (!stopped) return
@@ -147,17 +146,7 @@ watch(push.stopped, (stopped) => {
   push.stopped.value = false
 })
 
-async function signOut() {
-  await privateNotes.forget()
-  // This browser stops receiving push for the person who leaves (the server's device goes with the session).
-  await push.forget()
-  try { await $fetch<unknown>('/api/auth/sign-out' as string, { method: 'POST', body: {} }) }
-  catch (e) { console.error('[auth] sign-out failed', e) }
-  tellSessionChanged()
-  me.value = null
-  await navigateTo('/login')
-  forgetAllReads()
-}
+const signOut = useSignOut()
 </script>
 
 <template>

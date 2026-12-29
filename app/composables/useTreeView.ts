@@ -24,7 +24,6 @@ const clampPitch = (pitch: number) => Math.min(0.75, Math.max(0.12, pitch))
 const EASE = 0.12
 
 export function useTreeView(canvas: Ref<HTMLCanvasElement | undefined>, state: () => TreeViewState, options: TreeViewOptions = {}) {
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
   const view = { ...START_VIEW, spin: 0 }
   let renderer: Renderer | null = null
   let scheme: Scheme = 'light'
@@ -64,10 +63,13 @@ export function useTreeView(canvas: Ref<HTMLCanvasElement | undefined>, state: (
     if (!el || !renderer || !sizeToScreen(el)) return
     if (isStale || !frame) frame = build(el, renderer)
     const aspect = el.width / el.height, wanted = frameTree(frame, aspect)
+    // Asked every time: it can be turned on while the tree is on screen.
+    const isStill = reducedMotion()
+    if (isStill) view.spin = 0
     let moving = false
     if (!dragging && Math.abs(view.spin) > 1e-4) { view.yaw += view.spin; view.spin *= 0.92; moving = true }
     const from = framing ?? wanted, y = wanted.y - from.y, distance = wanted.distance - from.distance
-    if (reduce || Math.hypot(y, distance) < 1e-3) framing = wanted
+    if (isStill || Math.hypot(y, distance) < 1e-3) framing = wanted
     else { framing = { y: from.y + y * EASE, distance: from.distance + distance * EASE }; moving = true }
     camera = orbitCamera(framing, view.yaw, view.pitch, aspect)
     renderer.draw(camera, scheme)
@@ -102,7 +104,7 @@ export function useTreeView(canvas: Ref<HTMLCanvasElement | undefined>, state: (
     const dx = e.clientX - lastX, dy = e.clientY - lastY
     lastX = e.clientX; lastY = e.clientY
     view.yaw -= dx * 0.012
-    view.spin = reduce ? 0 : -dx * 0.012
+    view.spin = reducedMotion() ? 0 : -dx * 0.012
     if (e.pointerType === 'mouse') view.pitch = clampPitch(view.pitch + dy * 0.006)
     request()
   }

@@ -103,10 +103,22 @@ describe('a card for someone', () => {
   it('is not moved by a screen that did not see where it is now', async () => {
     const { ana, bru, carla } = await team()
     const card = await createCard(ana, { body: 'Bona feina', recipientId: bru.userId })
-    await placeCard(bru, card.id, { from: 'pending', place: 'mine', version: 1 })
-    await expectFail(placeCard(bru, card.id, { from: 'pending', place: 'tree', version: 1 }), 409, 'stale')
+    await placeCard(bru, card.id, { place: 'mine', placedAt: null, version: 1 })
+    await expectFail(placeCard(bru, card.id, { place: 'tree', placedAt: null, version: 1 }), 409, 'stale')
     await expectFail(getCard(carla, card.id), 404)
-    expect(await placeCard(bru, card.id, { from: 'pending', place: 'mine', version: 1 }), 'sent again').toMatchObject({ place: 'mine' })
+    expect(await placeCard(bru, card.id, { place: 'mine', placedAt: null, version: 1 }), 'sent again').toMatchObject({ place: 'mine' })
+  })
+
+  it('is not discarded by a confirmation from before it was hung and put away again', async () => {
+    const { ana, bru } = await team()
+    const card = await createCard(ana, { body: 'Bona feina', recipientId: bru.userId })
+    const { placedAt } = await decideCard(bru, card.id, 'mine')
+    await decideCard(bru, card.id, 'tree')
+    const again = await decideCard(bru, card.id, 'mine')
+    await expectFail(placeCard(bru, card.id, { place: 'none', placedAt, version: 1 }), 409, 'stale')
+    expect(await getCard(bru, card.id)).toMatchObject({ place: 'mine' })
+    expect(await getCard(ana, card.id), 'its author learns nothing').toMatchObject({ place: null, placedAt: null })
+    expect(await placeCard(bru, card.id, { place: 'none', placedAt: again.placedAt, version: 1 })).toMatchObject({ place: 'none' })
   })
 
   it('is gone for good once discarded, and so is its notice', async () => {
@@ -114,7 +126,7 @@ describe('a card for someone', () => {
     const card = await createCard(ana, { body: 'Bona feina', recipientId: bru.userId })
     expect(await decideCard(bru, card.id, 'none')).toMatchObject({ place: 'none' })
     await expectFail(getCard(bru, card.id), 404)
-    await expectFail(placeCard(bru, card.id, { from: 'none', place: 'tree', version: 1 }), 404)
+    await expectFail(placeCard(bru, card.id, { place: 'tree', placedAt: null, version: 1 }), 404)
     expect(await getDb().select().from(notifications).where(eq(notifications.resourceId, card.id))).toEqual([])
   })
 

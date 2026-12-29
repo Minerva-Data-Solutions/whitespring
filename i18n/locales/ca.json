@@ -267,6 +267,7 @@
     "withdrawTitle": "Vols retirar aquesta carta?",
     "withdrawText": "Ningú la podrà tornar a llegir.",
     "withdrawn": "Carta retirada",
+    "listChanged": "La llista ha canviat: l'hem tornada a llegir des del principi.",
     "gone": "Aquesta carta ja no hi és: qui la va escriure l'ha retirada, o ja no la pots veure.",
     "form": {
       "title": "Una cosa ben feta",
@@ -303,7 +304,8 @@
       "unreadable": "No es pot obrir: es va escriure amb una altra clau.",
       "deleteTitle": "Vols esborrar aquesta nota?",
       "deleteText": "S'esborra per sempre: ningú més en té cap còpia que es pugui llegir.",
-      "deleted": "Nota esborrada"
+      "deleted": "Nota esborrada",
+      "gone": "Aquesta nota s'ha esborrat en un altre lloc."
     },
     "vault": {
       "locked": "Les teves notes privades estan tancades",
@@ -466,6 +468,7 @@
     "password": "Contrasenya",
     "signIn": "Entra",
     "invalid": "El correu o la contrasenya no són correctes.",
+    "signOutFailed": "No s'ha pogut tancar la sessió: encara hi ets. Torna-ho a provar.",
     "noSignup": "L'accés és per invitació. Si no tens compte, demana-la a l'administració.",
     "inviteTitle": "Activa el teu accés",
     "inviteInvalid": "Aquest enllaç d'invitació no és vàlid o ja ha caducat. Demana'n un de nou.",

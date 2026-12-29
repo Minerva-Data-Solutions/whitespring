@@ -4,19 +4,21 @@ import type { WellDoneCard } from '~/utils/well-done'
 
 export const CARDS_PER_PAGE = 50
 
-export function useOlderCards(first: Ref<WellDoneCard[]>, readAfter: (id: string) => Promise<WellDoneCard[]>) {
+export function useOlderCards(first: Ref<WellDoneCard[]>, refreshFirst: () => Promise<unknown>, readAfter: (id: string) => Promise<WellDoneCard[]>) {
+  const { t } = useI18n()
   const toasts = useToasts()
   const older = ref<WellDoneCard[]>([])
   const hasMore = ref(false)
   const isLoading = ref(false)
   /** Changes with the first page: older cards on their way then belong to a list that is no longer on screen. */
   let list = 0
-  watch(first, (page) => {
+  function startOver() {
     list++
     older.value = []
     isLoading.value = false
-    hasMore.value = page.length === CARDS_PER_PAGE
-  }, { immediate: true })
+    hasMore.value = first.value.length === CARDS_PER_PAGE
+  }
+  watch(first, startOver, { immediate: true })
   const cards = computed(() => [...first.value, ...older.value])
   async function loadMore() {
     const last = cards.value.at(-1), asked = list
@@ -28,7 +30,14 @@ export function useOlderCards(first: Ref<WellDoneCard[]>, readAfter: (id: string
       older.value = [...older.value, ...page]
       hasMore.value = page.length === CARDS_PER_PAGE
     }
-    catch (error) { if (asked === list) toasts.error(error) }
+    catch (error) {
+      if (asked !== list) return
+      if (errorCode(error) !== 'invalid_cursor') { toasts.error(error); return }
+      // The last card on screen is gone, and with it the place to go on from.
+      startOver()
+      await refreshFirst()
+      toasts.warning(t('wellDone.listChanged'))
+    }
     finally { if (asked === list) isLoading.value = false }
   }
   return { cards, hasMore, isLoading, loadMore }

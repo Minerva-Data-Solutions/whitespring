@@ -18,8 +18,8 @@ const [{ data: waiting, refresh: refreshWaiting, error: waitingError }, { data: 
   useRead<WellDoneCard[]>('/api/v1/well-done', { query: computed(() => ({ box: box.value, limit: CARDS_PER_PAGE })), default: () => [] }),
 ])
 const readAfter = (box: string, after: string) => $fetch<WellDoneCard[]>('/api/v1/well-done' as string, { query: { box, limit: CARDS_PER_PAGE, after } })
-const { cards: pending, hasMore: hasMoreWaiting, isLoading: isLoadingWaiting, loadMore: loadMoreWaiting } = useOlderCards(waiting, after => readAfter('pending', after))
-const { cards: loaded, hasMore, isLoading, loadMore } = useOlderCards(cards, after => readAfter(box.value, after))
+const { cards: pending, hasMore: hasMoreWaiting, isLoading: isLoadingWaiting, loadMore: loadMoreWaiting } = useOlderCards(waiting, refreshWaiting, after => readAfter('pending', after))
+const { cards: loaded, hasMore, isLoading, loadMore } = useOlderCards(cards, refresh, after => readAfter(box.value, after))
 
 onMounted(loadNotes)
 /** In «Totes», only when they are there and closed: preparing them can wait until the first one. */
@@ -99,7 +99,7 @@ onMounted(() => watch(() => route.query.card, (id) => { if (typeof id === 'strin
       </section>
     </template>
     <WellDoneForm ref="form" @saved="reload" />
-    <OpenedKeepsake ref="opened" @changed="decided" />
+    <OpenedKeepsake ref="opened" @changed="decided" @edit="card => form?.open({ card })" />
     <NewRecoveryCode ref="newCode" />
   </div>
 </template>

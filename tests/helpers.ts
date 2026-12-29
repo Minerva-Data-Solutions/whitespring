@@ -46,5 +46,5 @@ export async function priceVersion(clientId: string | null = null) {
 /** Decides about a card from where it is now, as a screen just read does (`placeCard` alone tests an old one). */
 export async function decideCard(actor: Actor, id: string, place: CardPlace, version = 1) {
   const seen = await getCard(actor, id).catch(() => null)
-  return placeCard(actor, id, { from: seen?.place ?? 'pending', place, version })
+  return placeCard(actor, id, { place, placedAt: seen?.placedAt ?? null, version })
 }

@@ -1,9 +1,9 @@
 // v0.49.0 OR-3 (well-done 01): the server's half of private notes. It keeps what it cannot read, for one person only.
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { LockedKey } from '../shared/utils/well-done'
 import { getDb } from '../server/database'
-import { auditEvents, privateNotes, privateVaults } from '../server/database/schema'
+import { account, auditEvents, privateNotes, privateVaults } from '../server/database/schema'
 import { loadActor, type Actor } from '../server/services/access/actor'
 import { createAgent } from '../server/services/agents'
 import { dataExport } from '../server/services/export-data'
@@ -17,6 +17,8 @@ const locked = (name: string): LockedKey => ({ salt: 'c2FsdHNhbHRzYWx0c2FsdA==',
 const vault = { password: PASSWORD, byPassword: locked('the password'), byRecovery: locked('the code') }
 /** From that person's own page. */
 const save = (actor: Actor, input: Omit<Parameters<typeof saveVault>[1], 'userId'>) => saveVault(actor, { ...input, userId: actor.userId })
+/** Until someone waits for a row another transaction holds. */
+const waitForLock = () => expect.poll(async () => (await getDb().execute(sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`)).rows.length).toBeGreaterThan(0)
 const cipher = (text: string) => Buffer.from(`sealed ${text}`).toString('base64')
 
 async function person(name: string, role: 'admin' | 'member' = 'member') {
@@ -43,7 +45,7 @@ describe('the vault', () => {
     await createNote(ana, { id: crypto.randomUUID(), vaultId: old.id, ciphertext: cipher('a') })
     await expectFail(restartVault(ana, { password: 'una altra', known: old }), 403, 'wrong_password')
     expect(await getVault(ana)).toMatchObject({ id: old.id })
-    await restartVault(ana, { password: PASSWORD, known: old })
+    await restartVault(ana, { password: PASSWORD, known: (await getVault(ana))! })
     expect(await getVault(ana)).toBeNull()
     expect(await getDb().select().from(privateNotes)).toEqual([])
     const current = await save(ana, vault)
@@ -65,27 +67,68 @@ describe('a page from before', () => {
     await expectFail(saveVault(biel, { ...vault, userId: ana.userId }), 403, 'forbidden')
     expect(await getVault(biel)).toBeNull()
   })
+
+  it('cannot start again over a note written, changed or deleted since', async () => {
+    const ana = await person('Ana'), { id: vaultId } = await save(ana, vault), id = crypto.randomUUID()
+    const changes = [
+      () => createNote(ana, { id, vaultId, ciphertext: cipher('a') }),
+      () => updateNote(ana, id, { ciphertext: cipher('b'), version: 1 }),
+      () => deleteNote(ana, id, { version: 2 }),
+    ]
+    for (const change of changes) {
+      const seen = (await getVault(ana))!
+      await change()
+      await expectFail(restartVault(ana, { password: PASSWORD, known: seen }), 409, 'stale')
+    }
+    await restartVault(ana, { password: PASSWORD, known: (await getVault(ana))! })
+    expect(await getVault(ana)).toBeNull()
+  })
+
+  it('is not given the notes of another vault than the one it has the key of', async () => {
+    const ana = await person('Ana'), old = await save(ana, vault)
+    expect(await listNotes(ana, old.id)).toEqual([])
+    await restartVault(ana, { password: PASSWORD, known: old })
+    await expectFail(listNotes(ana, old.id), 409, 'vault_changed')
+    const current = await save(ana, vault)
+    await createNote(ana, { id: crypto.randomUUID(), vaultId: current.id, ciphertext: cipher('new') })
+    await expectFail(listNotes(ana, old.id), 409, 'vault_changed')
+    expect(await listNotes(ana, current.id)).toHaveLength(1)
+  })
+
+  it('does nothing with a password changed while it was being checked', async () => {
+    const ana = await person('Ana'), old = await save(ana, vault)
+    // The new password is being saved: the check reads the one from before, and its turn comes once the new one is there.
+    const restarting = await getDb().transaction(async (tx) => {
+      await tx.update(account).set({ password: 'the hash of another one' }).where(eq(account.userId, ana.userId))
+      const running = expectFail(restartVault(ana, { password: PASSWORD, known: old }), 403, 'wrong_password')
+      await waitForLock()
+      return { running }
+    })
+    await restarting.running
+    expect(await getVault(ana)).toEqual(old)
+  })
 })
 
 describe('the notes', () => {
   it('are saved, changed and deleted by their person alone', async () => {
     const ana = await person('Ana'), admin = await person('Admin', 'admin')
     const { id: vaultId } = await save(ana, vault)
-    await save(admin, vault)
+    const theirs = await save(admin, vault)
     const id = crypto.randomUUID(), sent = { id, vaultId, ciphertext: cipher('a') }
     const note = await createNote(ana, sent)
     expect(await createNote(ana, sent), 'sent again').toEqual(note)
     await expectFail(createNote(admin, { ...sent, id: crypto.randomUUID() }), 409, 'vault_changed')
-    expect(await listNotes(admin)).toEqual([])
+    expect(await listNotes(admin, theirs.id)).toEqual([])
+    await expectFail(listNotes(admin, vaultId), 409, 'vault_changed')
     await expectFail(updateNote(admin, id, { ciphertext: cipher('x'), version: 1 }), 404)
     await expectFail(deleteNote(admin, id, { version: 1 }), 404)
 
     expect(await updateNote(ana, id, { ciphertext: cipher('b'), version: 1 })).toMatchObject({ ciphertext: cipher('b'), version: 2 })
     await expectFail(updateNote(ana, id, { ciphertext: cipher('c'), version: 1 }), 409, 'stale')
-    expect(await listNotes(ana)).toMatchObject([{ id, ciphertext: cipher('b') }])
+    expect(await listNotes(ana, vaultId)).toMatchObject([{ id, ciphertext: cipher('b') }])
     await expectFail(deleteNote(ana, id, { version: 1 }), 409, 'stale')
     await deleteNote(ana, id, { version: 2 })
-    expect(await listNotes(ana)).toEqual([])
+    expect(await listNotes(ana, vaultId)).toEqual([])
     await expectFail(deleteNote(ana, id, { version: 2 }), 404)
   })
 
@@ -99,7 +142,7 @@ describe('the notes', () => {
     const { agent } = await createAgent(admin, { name: 'Bot', tokenName: 't', scope: 'write', expiresInDays: 30 })
     const bot = await loadActor(agent.id)
     await expectFail(getVault(bot), 403)
-    await expectFail(listNotes(bot), 403)
+    await expectFail(listNotes(bot, vaultId), 403)
     expect(await getDb().select({ id: privateVaults.id }).from(privateVaults).where(eq(privateVaults.userId, bot.userId))).toEqual([])
   })
 })

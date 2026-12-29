@@ -37,6 +37,7 @@ export function useToasts() {
       // Session expired or access revoked (e.g. a client whose access was withdrawn): back to sign-in.
       if (typeof e !== 'string' && errorCode(e) === 'unauthenticated') {
         useMe().value = null
+        void usePrivateNotes().forget()
         void navigateTo('/login')
       }
     },

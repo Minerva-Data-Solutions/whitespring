@@ -306,8 +306,8 @@ una despesa («Sous i salaris») i un ajust de tresoreria no es migren: ho fa un
 | Taula | Què guarda | Regles |
 |---|---|---|
 | `well_done_cards` | v0.49.0: una carta, per a una persona, sobre un projecte o totes dues coses | destinatari o projecte (check), i autor diferent del destinatari (check); `taken_at` = la primera vegada que algú se la va quedar: des de llavors el text ja no canvia; es retira (`withdrawn_at`) o es descarta (`discarded_at`), mai s'esborra |
-| `well_done_hangs` | Qui té una carta: amb `shared`, penjada a la vista; sense, guardada | una fila per carta i persona; sense fila i amb destinatari, és pendent; `shown_on` = l'últim dia que va ser la carta del dia |
-| `private_vaults` | La clau de les notes d'una persona, tancada amb la contrasenya (`by_password`) i amb el codi (`by_recovery`) | una per persona; `version` contra canvis alhora; esborrar-la s'endú les notes |
+| `well_done_hangs` | Qui té una carta: amb `shared`, penjada a la vista; sense, guardada | una fila per carta i persona; sense fila i amb destinatari, és pendent; `shown_on` = l'últim dia que va ser la carta del dia; `updated_at` (`placedAt` a l'API) = quan s'ha posat on és |
+| `private_vaults` | La clau de les notes d'una persona, tancada amb la contrasenya (`by_password`) i amb el codi (`by_recovery`) | una per persona; `version` contra canvis alhora; `updated_at` canvia també amb cada nota, i esborrar-la (que s'endú les notes) demana el que hi havia a la pantalla |
 | `private_notes` | El text xifrat (AES-256-GCM) d'una nota | l'`id` el tria el navegador i va dins les dades autenticades: un text copiat a una altra fila no s'obre. `vault_id` impedeix desar-hi res amb una clau vella |
 
 Les migracions 0073, 0074 i 0075 només hi afegeixen coses.

@@ -93,25 +93,29 @@ de dir: «Guardada per a mi» no és el mateix que «Privada».
 - `app/utils/private-notes/`: `crypto.ts` (pur) i `key-store.ts` (IndexedDB). El text desxifrat mai va a `useRead` ni a cap
   memòria compartida, i es pinta com a text, mai com a HTML.
 - `app/utils/work-tree/hangs.ts`: punts de la copa, pur. `WishStrip.vue` i `HungStrips.vue`, compartits per «Ara» i Equip.
-- `login.vue` obre la clau després d'entrar; `signOut` (també el del portal) l'esborra; `reset/[token].vue` avisa.
+- `login.vue` obre la clau després d'entrar; `useSignOut` (el mateix al portal) l'esborra; `reset/[token].vue` avisa,
+  l'esborra i ho diu a les altres pestanyes.
 
 ## API
 
 Etiqueta «Well done»; `auth: 'any'`, `personOnly` no (els assistents hi arriben); agents 403 al servei.
 
 - `GET /api/v1/well-done?box=pending|collection|written` (`after` = l'última llegida) · `GET /api/v1/well-done/{id}` · `POST /api/v1/well-done` (`Idempotency-Key`; `{ body, recipientId?, projectId? }`)
-- `PATCH /api/v1/well-done/{id}` (`version`) · `PUT /api/v1/well-done/{id}/place` (`{ place: 'tree' | 'mine' | 'none', from, version }`: ningú penja un
-  text que ha canviat després de llegir-lo, ni mou una carta que ja és en un altre lloc; `none` porta `confirm: 'destructive'`)
+- `PATCH /api/v1/well-done/{id}` (`version`) · `PUT /api/v1/well-done/{id}/place` (`{ place: 'tree' | 'mine' | 'none', placedAt, version }`, tots dos com
+  els deia la carta: ningú penja un text que ha canviat després de llegir-lo, ni mou o descarta una carta que mentrestant
+  s'ha mogut, encara que hagi tornat al mateix lloc; `none` porta `confirm: 'destructive'`)
 - `POST /api/v1/well-done/{id}/withdraw` (`version`, `confirm: 'destructive'`)
 - `GET /api/v1/projects/{id}/well-done` · `GET /api/v1/users/{id}/well-done` (només les que qui pregunta pot veure)
 - `GET /api/v1/today` hi afegeix `wellDone`: carta del dia i, el divendres, el repàs. D'una nota privada, només l'id.
 
 Notes privades, `auth: 'session'` i `personOnly`, perquè només el navegador les pot obrir (excepció a «tot operable per API»):
 
-- `GET|POST /api/v1/me/private-notes` · `PUT|DELETE /api/v1/me/private-notes/{id}` (text xifrat i `version`)
+- `GET /api/v1/me/private-notes?vaultId=` (només les de la caixa de qui es té la clau; si no, `409 vault_changed`) ·
+  `POST /api/v1/me/private-notes` · `PUT|DELETE /api/v1/me/private-notes/{id}` (text xifrat i `version`)
 - `GET|PUT /api/v1/me/private-vault` (claus embolcallades) i `POST …/restart` («Comença de nou»). Crear-lo, canviar-lo o
-  esborrar-lo demana la contrasenya; canviar-lo o esborrar-lo diu també quina caixa hi havia
-  a la pantalla (`known`: `id` i `version`). Desar-lo diu de qui és (`userId`), perquè una pàgina d'abans no en creï un per
+  esborrar-lo demana la contrasenya, que ha de ser encara la d'ara quan es fa. Canviar-lo diu quina caixa hi havia a la
+  pantalla (`known`: `id` i `version`); esborrar-lo, també de quan és (`changedAt`, que canvia amb cada nota): una nota
+  escrita en un altre navegador mentre es confirmava ho atura. Desar-lo diu de qui és (`userId`), perquè una pàgina d'abans no en creï un per
   a qui hagi entrat després.
 
 Errors nous: `invalid_recipient`, `card_closed`, `vault_changed`, `vault_exists`, `wrong_password`; `stale` ja hi és. Un projecte

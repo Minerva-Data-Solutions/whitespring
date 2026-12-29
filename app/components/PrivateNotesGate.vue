@@ -8,6 +8,8 @@ const { confirm } = useConfirm()
 const privateNotes = usePrivateNotes()
 const { state, unsavedCode, vault, visit } = privateNotes
 onMounted(privateNotes.load)
+// Whoever leaves before saying they saved the code has none: neither it nor the password stay in the page.
+onBeforeUnmount(privateNotes.withdrawCode)
 
 const password = ref('')
 const recoveryOrOld = ref('')

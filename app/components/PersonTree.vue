@@ -5,9 +5,9 @@ import { levelGrowth, type TreeOwner } from '#shared/utils/work-tree'
 import { MAX_HANGS } from '~/utils/work-tree/hangs'
 import { cardKeepsake, type Keepsake, type WellDoneCard } from '~/utils/well-done'
 const { t } = useI18n()
-const stripOf = useStripLabel()
+const stripsOf = useStripLabels()
 const dialog = ref<HTMLDialogElement>()
-const titleId = useId(), helpId = useId()
+const titleId = useId()
 const shared = shallowRef<TreeOwner | null>(null)
 const cards = ref<WellDoneCard[]>([])
 const state = ref<'loading' | 'ready' | 'failed'>('loading')
@@ -52,10 +52,9 @@ defineExpose({ open })
         <form method="dialog"><button class="btn btn-ghost btn-sm btn-square" :aria-label="t('common.close')"><AppIcon name="close" :size="18" /></button></form>
       </div>
       <LazyHungTree
-        class="h-80" :species="shared.tree.species" :seed="shared.tree.seed" :growth="levelGrowth(shared.tree.level)" :today-minutes="0" :strips="keepsakes.map(stripOf)"
-        :label="t(`today.tree.levels.${shared.tree.level}`)" :describedby="helpId" @open="openStrip"
+        class="h-80" :species="shared.tree.species" :seed="shared.tree.seed" :growth="levelGrowth(shared.tree.level)" :today-minutes="0" :strips="stripsOf(keepsakes)"
+        :label="t(`today.tree.levels.${shared.tree.level}`)" :help="t('wellDone.treeKeys')" @open="openStrip"
       />
-      <p :id="helpId" class="sr-only">{{ t('wellDone.treeKeys') }}</p>
       <LoadError v-if="state === 'failed'" compact @retry="read()" />
       <p v-else-if="state === 'ready' && !cards.length" class="text-sm muted">{{ t('wellDone.treeEmpty') }}</p>
     </div>

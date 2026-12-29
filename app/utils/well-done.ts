@@ -10,6 +10,7 @@ export interface WellDoneCard {
   recipient: { id: string, name: string } | null
   project: { id: string, name: string } | null
   place: CardPlace | 'pending' | null
+  placedAt: string | null
   delivery: 'delivered' | 'hung' | null
   canEdit: boolean, canWithdraw: boolean
 }

@@ -5,7 +5,7 @@ import type { WellDoneCard } from '~/utils/well-done'
 const props = defineProps<{ project: { id: string, name: string } }>()
 const { t } = useI18n()
 const { data: cards, refresh, error, status } = useRead<WellDoneCard[]>(() => `/api/v1/projects/${props.project.id}/well-done`, { query: { limit: CARDS_PER_PAGE }, default: () => [] })
-const { cards: loaded, hasMore, isLoading, loadMore } = useOlderCards(cards, after => $fetch<WellDoneCard[]>(`/api/v1/projects/${props.project.id}/well-done` as string, { query: { limit: CARDS_PER_PAGE, after } }))
+const { cards: loaded, hasMore, isLoading, loadMore } = useOlderCards(cards, refresh, after => $fetch<WellDoneCard[]>(`/api/v1/projects/${props.project.id}/well-done` as string, { query: { limit: CARDS_PER_PAGE, after } }))
 const form = ref<{ open: (options?: { card?: WellDoneCard }) => void } | null>(null)
 </script>
 

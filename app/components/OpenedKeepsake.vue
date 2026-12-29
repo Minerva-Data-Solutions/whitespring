@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A strip taken from the tree: its card or note opened in a dialog, with what can be done with it.
-import type { Keepsake } from '~/utils/well-done'
-const emit = defineEmits<{ changed: [] }>()
+import type { Keepsake, WellDoneCard } from '~/utils/well-done'
+const emit = defineEmits<{ changed: [], edit: [card: WellDoneCard] }>()
 const { t } = useI18n()
 const dialog = ref<HTMLDialogElement>()
 const keepsake = shallowRef<Keepsake | null>(null)
@@ -22,6 +22,10 @@ function done() {
   dialog.value?.close()
   emit('changed')
 }
+function edit(card: WellDoneCard) {
+  dialog.value?.close()
+  emit('edit', card)
+}
 </script>
 
 <template>
@@ -31,7 +35,7 @@ function done() {
         <h2 :id="titleId" class="font-bold">{{ t('wellDone.title') }}</h2>
         <form method="dialog"><button class="btn btn-ghost btn-sm btn-square" :aria-label="t('common.close')"><AppIcon name="close" :size="18" /></button></form>
       </div>
-      <WellDoneCardItem v-if="keepsake.card" class="wish-unroll" :card="keepsake.card" @changed="done" @left="done" />
+      <WellDoneCardItem v-if="keepsake.card" class="wish-unroll" :card="keepsake.card" @changed="done" @left="done" @edit="edit" />
       <PrivateNoteItem v-else-if="note" class="wish-unroll" :note="note" untied />
       <NuxtLink to="/well-done" class="link text-sm w-fit min-h-6" @click="dialog?.close()">{{ t('wellDone.seeAll') }}</NuxtLink>
     </div>

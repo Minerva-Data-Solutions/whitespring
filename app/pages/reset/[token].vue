@@ -9,6 +9,7 @@ const password = ref('')
 const repeat = ref('')
 const busy = ref(false)
 const message = useErrorMessage()
+const privateNotes = usePrivateNotes()
 const error = ref('')
 async function submit() {
   if (password.value !== repeat.value) { error.value = t('reset.mismatch'); return }
@@ -16,6 +17,9 @@ async function submit() {
   error.value = ''
   try {
     const res = await $fetch<{ email: string }>('/api/v1/password-resets/complete', { method: 'POST', body: { token, password: password.value } })
+    // Every session of that person ended: their notes close in this browser, and its other tabs load again.
+    await privateNotes.forget()
+    tellSessionChanged()
     await navigateTo({ path: '/login', query: { email: res.email } })
   }
   catch (e) { error.value = message(e) }

@@ -580,7 +580,7 @@ await (await import('../server/services/health/check')).runHealthCheck()
     { body: 'La migració va acabar sense que ningú se n\'adonés.', projectId: support.id },
   ]) {
     const { id } = await createCard(mia, card)
-    await placeCard(adm, id, { from: 'recipientId' in card ? 'pending' : 'none', place: 'tree', version: 1 })
+    await placeCard(adm, id, { place: 'tree', placedAt: null, version: 1 })
     await getDb().update(wellDoneCards).set({ createdAt: aMonthAgo }).where(eq(wellDoneCards.id, id))
     await getDb().update(wellDoneHangs).set({ createdAt: aMonthAgo }).where(eq(wellDoneHangs.cardId, id))
   }

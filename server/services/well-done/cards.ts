@@ -25,8 +25,11 @@ const recipient = alias(user, 'card_recipient')
 /** What the reader did with the card. */
 const own = alias(hangs, 'own_hang')
 
-/** On the tree of someone who shares it: hiding a tree hides what hangs from it everywhere, also on a project's page. */
-const isHung = sql`exists (select 1 from ${hangs} join ${user} on ${user.id} = ${hangs.userId} where ${hangs.cardId} = ${cards.id} and ${hangs.shared} and ${user.shareWorkTree})`
+/**
+ * On the tree of someone who shares it: hiding a tree hides what hangs from it everywhere, also on a project's page.
+ * `offset 0`: PostgreSQL looks up each card, instead of reading what the whole company has hung every time.
+ */
+const isHung = sql`exists (select 1 from ${hangs} join ${user} on ${user.id} = ${hangs.userId} where ${hangs.cardId} = ${cards.id} and ${hangs.shared} and ${user.shareWorkTree} offset 0)`
 
 /** What anyone else may see of it: what was hung, or was never for anyone in particular, of a project they see now. */
 const isOpenTo = (actor: Actor) => and(
@@ -46,7 +49,7 @@ const selectCards = (db: DbOrTx, actor: Actor) => db.select({
   // The project's name only while the reader sees it: who received a card keeps it when they leave the project.
   projectId: sql<string | null>`case when ${projectVisible(actor)} then ${projects.id} end`,
   projectName: sql<string | null>`case when ${projectVisible(actor)} then ${projects.name} end`,
-  isHung: sql<boolean>`${isHung}`, ownShared: own.shared, ownSince: own.createdAt, ownShownOn: own.shownOn,
+  isHung: sql<boolean>`${isHung}`, ownShared: own.shared, ownSince: own.createdAt, ownPlacedAt: own.updatedAt, ownShownOn: own.shownOn,
 }).from(cards)
   .innerJoin(author, eq(author.id, cards.authorId))
   .leftJoin(recipient, eq(recipient.id, cards.recipientId))
@@ -70,6 +73,7 @@ function viewCard(actor: Actor, row: Row) {
     recipient: row.recipientId ? { id: row.recipientId, name: row.recipientName! } : null,
     project: row.projectId ? { id: row.projectId, name: row.projectName! } : null,
     place: row.recipientId && !isRecipient ? null : placeOf(row.ownShared, isRecipient),
+    placedAt: row.ownPlacedAt,
     // The author learns that it was hung, never that it was put away or discarded.
     delivery: isAuthor && row.recipientId ? (row.isHung ? 'hung' as const : 'delivered' as const) : null,
     canEdit: isAuthor && !row.takenAt,
@@ -188,8 +192,11 @@ export async function updateCard(actor: Actor, id: string, input: { body: string
 
 const dropNotice = (tx: Tx, id: string) => tx.delete(notifications).where(and(eq(notifications.kind, 'well_done_received'), eq(notifications.resourceId, id)))
 
-/** Only the recipient decides about a card for someone; one about a project, anyone who sees it takes for themselves. */
-export async function placeCard(actor: Actor, id: string, input: { from: CardPlace | 'pending', place: CardPlace, version: number }) {
+/**
+ * Only the recipient decides about a card for someone; one about a project, anyone who sees it takes for themselves.
+ * `placedAt`: as the card said when they decided. It changes every time, also when it comes back to the same place.
+ */
+export async function placeCard(actor: Actor, id: string, input: { place: CardPlace, placedAt: Date | string | null, version: number }) {
   const discarded = await getDb().transaction(async (tx) => {
     const card = await lockCard(tx, actor, id)
     if (card.recipientId && card.recipientId !== actor.userId) fail(403, 'forbidden')
@@ -198,11 +205,11 @@ export async function placeCard(actor: Actor, id: string, input: { from: CardPla
     const mine = and(eq(hangs.cardId, id), eq(hangs.userId, actor.userId))
     const current = card.seen.place
     if (current === input.place) return null
-    // Decided somewhere else meanwhile: an old screen does not show the team what was just put away.
-    if (current !== input.from) fail(409, 'stale')
+    // Decided somewhere else meanwhile: an old screen neither shows the team what was just put away nor discards it.
+    if (card.seen.placedAt?.getTime() !== (input.placedAt ? new Date(input.placedAt).getTime() : undefined)) fail(409, 'stale')
     const shared = input.place === 'tree', isLetGo = input.place === 'none', now = new Date()
     if (isLetGo) await tx.delete(hangs).where(mine)
-    else await tx.insert(hangs).values({ cardId: id, userId: actor.userId, shared }).onConflictDoUpdate({ target: [hangs.cardId, hangs.userId], set: { shared, updatedAt: now } })
+    else await tx.insert(hangs).values({ cardId: id, userId: actor.userId, shared, updatedAt: now }).onConflictDoUpdate({ target: [hangs.cardId, hangs.userId], set: { shared, updatedAt: now } })
     await tx.update(cards).set({ takenAt: card.takenAt ?? (isLetGo ? null : now), discardedAt: card.recipientId && isLetGo ? now : null }).where(eq(cards.id, id))
     // Only what the team sees is traced: putting a card away or discarding it stays between the person and the app.
     if (shared !== (current === 'tree')) await audit(tx, actor, shared ? 'well_done.hang' : 'well_done.take_down', 'well_done_card', id)
@@ -213,7 +220,6 @@ export async function placeCard(actor: Actor, id: string, input: { from: CardPla
   })
   return discarded ?? getCard(actor, id)
 }
-
 
 /** Only the text its author was looking at. */
 export async function withdrawCard(actor: Actor, id: string, input: { version: number }) {
