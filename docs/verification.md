@@ -2,7 +2,7 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.49.0 — coses ben fetes (pendent de publicar)
+## v0.49.0 — coses ben fetes (publicada 2026-12-29)
 
 | Àmbit | Verificació | Resultat |
 |---|---|---|
@@ -15,7 +15,11 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | Seguretat, codi i interfície | Quatre rondes de revisió independent ([1](../product/v0.49.0/judge/01-security-code-ui/astra.md), [2](../product/v0.49.0/judge/02-security-code-ui/astra.md), [3](../product/v0.49.0/judge/03-security-code-ui/astra.md), [4](../product/v0.49.0/judge/04-security-performance-code-ui/astra.md)). Corregit tot el de la tercera i la quarta menys una cosa de cada una, amb el perquè a les respostes ([3](../product/v0.49.0/judge/03-security-code-ui/response.md), [4](../product/v0.49.0/judge/04-security-performance-code-ui/response.md)). Cap ronda ha tornat a mirar les correccions de la quarta | Corregit |
 | Velocitat | Amb 26.000 cartes (1.916 d'una persona) i 1.000 notes, mediana: `GET /today` 34 ms, 22 amb l'apartat amagat; l'arbre d'un company 13 ms; 1.000 notes privades, 366 KB i 18 ms. L'arbre no es dibuixa quan no passa res | Mesurat en local |
 
-**Queda per provar:** un iPhone real amb Safari i les migracions 0073–0075 sobre una còpia de les dades de producció.
+**Queda per provar:** un iPhone real amb Safari.
+
+**Migracions 0073–0075:** abans de publicar, assajades sobre una base de dades de la v0.48.0 amb dades fictícies: les 138 taules i 942 files que hi havia tenen el mateix recompte, i tornar-les a passar no fa res. No s'han assajat amb una còpia de producció.
+
+**Desplegament (2026-12-29):** Dokploy des de `main` 87658ae, 1 min 33 s, amb còpia de la base de dades just abans; migracions 0073–0075, `/ready` i `/health` 200, les rutes noves a l'OpenAPI, `401` sense sessió, `whitespring.app` i `/en` 200. Minervaly ha respost 200 a totes les comprovacions; Whitespring ha parat uns 10 segons en reiniciar-se. Cap pantalla amb sessió no s'ha obert a producció.
 
 ## v0.48.0 — el portal de client, refet (publicada 2026-12-24)
 

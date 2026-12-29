@@ -14,4 +14,4 @@ el repàs del divendres. **Fora:** punts, ratxes i rànquings; fotos; respostes;
 **Tiquets:** OR-1 cartes i permisos · OR-2 apartat i projecte · OR-3 notes privades · OR-4 tires a l'arbre · OR-5 Avui ·
 OR-6 tancament.
 
-**Estat:** pendent de publicar; proves a [docs/verification.md](../../docs/verification.md).
+**Estat:** publicada (2026-12-29), release `v0.49.0`; proves a [docs/verification.md](../../docs/verification.md).
