@@ -1,6 +1,6 @@
 // Better Auth tables (core + admin plugin + database rate limit). Field keys must match Better Auth model fields.
 import { sql } from 'drizzle-orm'
-import { bigint, boolean, check, integer, pgTable, text, type AnyPgColumn } from 'drizzle-orm/pg-core'
+import { bigint, boolean, check, date, integer, pgTable, text, type AnyPgColumn } from 'drizzle-orm/pg-core'
 import { TREE_SPECIES } from '../../../shared/utils/work-tree'
 import { ts } from './columns'
 
@@ -34,6 +34,10 @@ export const user = pgTable('user', {
   // Whitespring (work-tree, v0.44.0): the species I chose, and whether the team sees my tree and its level (never my hours).
   treeSpecies: text('tree_species', { enum: TREE_SPECIES }).notNull().default('oak'),
   shareWorkTree: boolean('share_work_tree').notNull().default(true),
+  // Whitespring (well-done, v0.49.0): the card of the day and Friday's recap show on my Today, and the last week whose
+  // recap I closed (its Monday).
+  showWellDone: boolean('show_well_done').notNull().default(true),
+  wellDoneWeekClosed: date('well_done_week_closed'),
 }, t => [
   check('user_agent_is_member', sql`kind <> 'agent' OR role = 'member'`),
   check('user_tree_species', sql`${t.treeSpecies} in ('oak', 'bonsai', 'fir', 'pine', 'cherry')`),

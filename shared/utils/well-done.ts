@@ -8,3 +8,10 @@ export type CardPlace = typeof CARD_PLACES[number]
 
 export const CARD_BOXES = ['pending', 'collection', 'written'] as const
 export type CardBox = typeof CARD_BOXES[number]
+
+// Private notes. The server keeps what the browser encrypted and never sees the text nor the key.
+/** The notes' key, encrypted with one derived from a secret (the password or the recovery code). Base64. */
+export type LockedKey = { salt: string, iterations: number, key: string }
+/** PBKDF2-SHA-256 rounds: what OWASP asks for since 2023. The server refuses fewer. */
+export const KEY_ITERATIONS = 600_000
+export type PrivateVault = { id: string, byPassword: LockedKey, byRecovery: LockedKey, version: number }

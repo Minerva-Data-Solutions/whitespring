@@ -5,7 +5,7 @@ import { alias } from 'drizzle-orm/pg-core'
 import type { CardBox, CardPlace } from '../../../shared/utils/well-done'
 import { getDb, type DbOrTx, type Tx } from '../../database'
 import { notifications, projects, user, wellDoneCards as cards, wellDoneHangs as hangs } from '../../database/schema'
-import { activePeople, requireInternal, requirePerson, type Actor } from '../access/actor'
+import { activePeople, requireTeamPerson, type Actor } from '../access/actor'
 import { projectSeenBy, projectVisible } from '../access/scope'
 import { audit } from '../audit'
 import { fail, notFound } from '../errors'
@@ -21,12 +21,6 @@ const author = alias(user, 'card_author')
 const recipient = alias(user, 'card_recipient')
 /** What the reader did with the card. */
 const own = alias(hangs, 'own_hang')
-
-/** A company agent neither writes nor reads them: the recognition is between people. */
-export function requireTeamPerson(actor: Actor) {
-  requireInternal(actor)
-  requirePerson(actor)
-}
 
 const isHung = sql`exists (select 1 from ${hangs} where ${hangs.cardId} = ${cards.id} and ${hangs.shared})`
 /** Someone has taken it, so its author can no longer change it. */

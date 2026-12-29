@@ -15,7 +15,7 @@ import { HealthThresholdsSchema as HealthThresholds } from '../services/health/t
 import { Action as AutomationActionSchema, Condition as AutomationConditionSchema, DueParams, LevelParams, ScheduleParams, ThresholdParams, Trigger as AutomationTriggerSchema } from '../services/automations/schemas'
 
 import { PAYMENT_MOMENTS, PHASE_TONES, UNSCHEDULED_REASONS } from '../../shared/utils/offer'
-import { CARD_PLACES } from '../../shared/utils/well-done'
+import { CARD_PLACES, KEY_ITERATIONS } from '../../shared/utils/well-done'
 const dt = z.iso.datetime()
 const date = z.iso.date()
 const money = z.string().regex(/^-?\d+\.\d{2}$/)
@@ -1100,6 +1100,14 @@ export const WellDoneCard = z.object({
   delivery: n(z.enum(['delivered', 'hung'])).meta({ description: 'Only for its author, when it is for someone: whether that person hung it' }),
   canEdit: z.boolean(), canWithdraw: z.boolean(),
 }).meta({ id: 'WellDoneCard', description: 'A «cosa ben feta»: a short recognition for a person, about a project, or both' })
+
+const base64 = (max: number) => z.base64().min(16).max(max)
+export const LockedKey = z.object({
+  salt: base64(64), iterations: z.number().int().min(KEY_ITERATIONS).max(10_000_000), key: base64(128),
+}).meta({ id: 'LockedKey', description: 'A key encrypted in the browser with one derived from a secret (PBKDF2-SHA-256, AES-256-GCM)' })
+export const PrivateVault = z.object({ id, byPassword: LockedKey, byRecovery: LockedKey, version: z.number().int() }).meta({ id: 'PrivateVault' })
+export const Ciphertext = base64(2000).meta({ description: 'Encrypted in the browser (AES-256-GCM), in base64: the server cannot read it' })
+export const PrivateNote = z.object({ id, ciphertext: Ciphertext, version: z.number().int(), createdAt: dt }).meta({ id: 'PrivateNote' })
 
 export const Today = z.object({
   ...dayFields,

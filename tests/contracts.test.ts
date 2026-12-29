@@ -70,6 +70,7 @@ import { completePasswordReset, createResetLink, peekPasswordReset } from '../se
 import { approveProposal, createProposal, editProposal, getProposal, listProposals, rejectProposal } from '../server/services/proposals'
 import { attention } from '../server/services/attention'
 import { createCard, listMyCards, listProjectCards, listTreeCards, placeCard, updateCard } from '../server/services/well-done/cards'
+import { createNote, getVault, listNotes, saveVault, updateNote } from '../server/services/well-done/private-notes'
 import { getWorkTree, listTeamTrees } from '../server/services/work-tree'
 import { addParticipant, archiveThread, createThread, getThread, inbox, listMessages, listThreads, markThreadRead, postMessage } from '../server/services/agent-threads'
 import { taskBoard } from '../server/services/task-board'
@@ -155,7 +156,7 @@ import { suggestQuoteLines } from '../server/services/accounting/suggest'
 import { storeFile } from '../server/services/files'
 import { files as filesTable } from '../server/database/schema'
 import { archiveTheme, createTheme, exportTheme, getTheme, importTheme, listThemes, restoreTheme, updateTheme } from '../server/services/themes/themes'
-import { makeUser, priceVersion, resetDb } from './helpers'
+import { givePassword, makeUser, priceVersion, resetDb } from './helpers'
 
 type Op = keyof Routes
 const PDF = Buffer.from('%PDF-1.7\n%%EOF\n')
@@ -832,6 +833,13 @@ beforeAll(async () => {
   r('listWellDone', await listMyCards(admin, { box: 'written' }))
   r('listProjectWellDone', await listProjectCards(admin, project.id))
   r('listUserWellDone', await listTreeCards(admin, ona.userId))
+  const sealed = { salt: 'c2FsdHNhbHRzYWx0c2FsdA==', iterations: 600_000, key: 'bG9ja2VkIGluIHRoZSBicm93c2Vy' }
+  await givePassword(admin, 'contrasenya-llarga-1')
+  const vault = r('savePrivateVault', await saveVault(admin, { password: 'contrasenya-llarga-1', byPassword: sealed, byRecovery: sealed })) as { id: string }
+  r('myPrivateVault', await getVault(admin))
+  const secret = r('createPrivateNote', await createNote(admin, { id: crypto.randomUUID(), vaultId: vault.id, ciphertext: sealed.key })) as { id: string }
+  r('updatePrivateNote', await updateNote(admin, secret.id, { ciphertext: sealed.key, version: 1 }))
+  r('listPrivateNotes', await listNotes(admin))
   // Descriptions with an agent (block-editor 04)
   r('requestDescription', await requestDescription(admin, { resource: { type: 'task', id: task.id }, agentId: bot.userId, instruction: 'Ordena-ho', quote: 'Build' }))
   const sug = r('suggestDescription', await suggestDescription(bot, { resource: { type: 'task', id: task.id }, body: '- [ ] Pas', baseVersion: (await getTask(admin, task.id)).version, note: 'Nota' })) as { id: string }

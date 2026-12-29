@@ -28,7 +28,7 @@ de dir: «Guardada per a mi» no és el mateix que «Privada».
 
 - **Claus:** el navegador crea una clau de notes a l'atzar (AES-256-GCM). La desa al servidor embolcallada dues vegades:
   amb una clau treta de la contrasenya (PBKDF2-SHA-256, sal pròpia, 600.000 iteracions) i amb una treta del codi de
-  recuperació (26 caràcters a l'atzar, 130 bits). Tot amb Web Crypto, sense cap biblioteca.
+  recuperació (28 caràcters a l'atzar, 140 bits). Tot amb Web Crypto, sense cap biblioteca.
 - **Cada nota:** IV nou per a cada desada, i l'id de la nota i el de la persona com a dades autenticades, perquè un text xifrat no es
   pugui canviar per un altre. El servidor sap que hi ha una nota, la data i la mida aproximada.
 - **Primera nota:** demana la contrasenya un cop (el servidor la comprova amb `verifyPassword` de Better Auth), ensenya el

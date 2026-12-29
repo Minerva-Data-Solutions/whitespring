@@ -3063,6 +3063,9 @@
   },
   "errors": {
     "invalid_recipient": "Aquesta persona no la pot rebre. Tria algú de l'equip que vegi el projecte.",
+    "vault_changed": "Has començat de nou amb les notes privades en un altre lloc. Recarrega la pàgina.",
+    "vault_exists": "Les notes privades ja estan preparades en un altre lloc. Recarrega la pàgina.",
+    "wrong_password": "Aquesta no és la teva contrasenya d'entrar.",
     "card_closed": "Ja no es pot canviar ni retirar: la persona que l'ha rebuda ja se l'ha quedada.",
     "recurring_state": "El contracte ja no admet aquesta acció. Recarrega’l per veure’n l’estat.",
     "recurring_not_due": "Encara no toca generar la quota següent.",

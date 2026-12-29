@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { expect } from 'vitest'
 import { getDb } from '../server/database'
-import { user } from '../server/database/schema'
-import { ensureInternalProfile, loadActor, type Role } from '../server/services/access/actor'
+import { account, user } from '../server/database/schema'
+import { ensureInternalProfile, loadActor, type Actor, type Role } from '../server/services/access/actor'
+import { getAuth } from '../server/services/auth'
 
 export async function resetDb() {
   const db = getDb()
@@ -19,6 +20,12 @@ export async function makeUser(role: Role = 'member', name = 'User') {
   await db.insert(user).values({ id, name, email: `${id}@example.test`, role })
   await ensureInternalProfile(db, id, role)
   return loadActor(id)
+}
+
+/** What that person signs in with. */
+export async function givePassword({ userId }: Actor, password: string) {
+  const { password: passwords } = await getAuth().$context
+  await getDb().insert(account).values({ id: randomUUID(), accountId: userId, providerId: 'credential', userId, password: await passwords.hash(password) })
 }
 
 export async function expectFail(p: Promise<unknown>, statusCode: number, code?: string) {
