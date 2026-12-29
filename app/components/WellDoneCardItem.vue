@@ -38,7 +38,11 @@ async function run(work: () => Promise<void>) {
   if (busy.value) return
   busy.value = true
   try { await work() }
-  catch (error) { toasts.error(error) }
+  catch (error) {
+    toasts.error(error)
+    // Decided or rewritten somewhere else: what is on screen is read again.
+    if (['stale', 'card_closed'].includes(errorCode(error))) emit('changed', props.card)
+  }
   finally { busy.value = false }
 }
 async function put(place: CardPlace) {
@@ -47,7 +51,7 @@ async function put(place: CardPlace) {
     if (!await confirm({ title: t(`wellDone.${word}Title`), text: t(`wellDone.${word}Text`), confirmLabel: t(`wellDone.actions.${props.card.place === 'pending' ? 'none' : 'letGo'}`) })) return
   }
   await run(async () => {
-    const saved = await $fetch<WellDoneCard>(`/api/v1/well-done/${props.card.id}/place` as string, { method: 'PUT', body: { place, version: props.card.version } })
+    const saved = await $fetch<WellDoneCard>(`/api/v1/well-done/${props.card.id}/place` as string, { method: 'PUT', body: { place, from: props.card.place, version: props.card.version } })
     toasts.success(t(`wellDone.done.${place}`))
     if (place === 'none') emit('left', saved.id)
     else emit('changed', saved)

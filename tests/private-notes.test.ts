@@ -7,7 +7,7 @@ import { auditEvents, privateNotes, privateVaults } from '../server/database/sch
 import { loadActor } from '../server/services/access/actor'
 import { createAgent } from '../server/services/agents'
 import { dataExport } from '../server/services/export-data'
-import { createNote, deleteNote, deleteVault, getVault, listNotes, saveVault, updateNote } from '../server/services/well-done/private-notes'
+import { createNote, deleteNote, getVault, listNotes, restartVault, saveVault, updateNote } from '../server/services/well-done/private-notes'
 import { expectFail, givePassword, makeUser, resetDb } from './helpers'
 
 beforeEach(resetDb)
@@ -31,19 +31,26 @@ describe('the vault', () => {
     const created = await saveVault(ana, vault)
     expect(created).toMatchObject({ byPassword: vault.byPassword, byRecovery: vault.byRecovery, version: 1 })
     await expectFail(saveVault(ana, vault), 409, 'vault_exists')
-    await expectFail(saveVault(ana, { ...vault, password: 'una altra', version: 1 }), 403, 'wrong_password')
-    expect(await saveVault(ana, { ...vault, byRecovery: locked('a new code'), version: 1 })).toMatchObject({ id: created.id, version: 2, byRecovery: locked('a new code') })
-    await expectFail(saveVault(ana, { ...vault, version: 1 }), 409, 'stale')
+    await expectFail(saveVault(ana, { ...vault, password: 'una altra', known: created }), 403, 'wrong_password')
+    expect(await saveVault(ana, { ...vault, byRecovery: locked('a new code'), known: created })).toMatchObject({ id: created.id, version: 2, byRecovery: locked('a new code') })
+    await expectFail(saveVault(ana, { ...vault, known: created }), 409, 'stale')
   })
 
   it('goes away with every note when starting again, and a tab with the old key can save nothing', async () => {
     const ana = await person('Ana'), old = await saveVault(ana, vault)
     await createNote(ana, { id: crypto.randomUUID(), vaultId: old.id, ciphertext: cipher('a') })
-    await deleteVault(ana)
+    await expectFail(restartVault(ana, { password: 'una altra', vaultId: old.id }), 403, 'wrong_password')
+    expect(await getVault(ana)).toMatchObject({ id: old.id })
+    await restartVault(ana, { password: PASSWORD, vaultId: old.id })
     expect(await getVault(ana)).toBeNull()
     expect(await getDb().select().from(privateNotes)).toEqual([])
-    await saveVault(ana, vault)
+    const current = await saveVault(ana, vault)
     await expectFail(createNote(ana, { id: crypto.randomUUID(), vaultId: old.id, ciphertext: cipher('b') }), 409, 'vault_changed')
+    // Both count from 1: only their ids tell them apart.
+    expect(current.version).toBe(old.version)
+    await expectFail(saveVault(ana, { ...vault, byPassword: locked('the old one'), known: old }), 409, 'vault_changed')
+    await expectFail(restartVault(ana, { password: PASSWORD, vaultId: old.id }), 409, 'vault_changed')
+    expect(await getVault(ana)).toEqual(current)
   })
 })
 
@@ -58,14 +65,15 @@ describe('the notes', () => {
     await expectFail(createNote(admin, { ...sent, id: crypto.randomUUID() }), 409, 'vault_changed')
     expect(await listNotes(admin)).toEqual([])
     await expectFail(updateNote(admin, id, { ciphertext: cipher('x'), version: 1 }), 404)
-    await expectFail(deleteNote(admin, id), 404)
+    await expectFail(deleteNote(admin, id, { version: 1 }), 404)
 
     expect(await updateNote(ana, id, { ciphertext: cipher('b'), version: 1 })).toMatchObject({ ciphertext: cipher('b'), version: 2 })
     await expectFail(updateNote(ana, id, { ciphertext: cipher('c'), version: 1 }), 409, 'stale')
     expect(await listNotes(ana)).toMatchObject([{ id, ciphertext: cipher('b') }])
-    await deleteNote(ana, id)
+    await expectFail(deleteNote(ana, id, { version: 1 }), 409, 'stale')
+    await deleteNote(ana, id, { version: 2 })
     expect(await listNotes(ana)).toEqual([])
-    await expectFail(deleteNote(ana, id), 404)
+    await expectFail(deleteNote(ana, id, { version: 2 }), 404)
   })
 
   it('leave no trace in the audit nor in the export, and agents have none', async () => {

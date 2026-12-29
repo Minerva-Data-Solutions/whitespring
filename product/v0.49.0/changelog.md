@@ -13,7 +13,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **pendent de pub
   S'obren en entrar i es recuperen amb un codi si canvies la contrasenya.
 - **Tires a l'arbre**, a Avui i a l'arbre de cada company, que ara s'obre des de «Equip» i des del bosc.
 - **Una carta al dia a Avui** i el repàs del divendres. Es poden amagar a Configuració › Temps.
-- **API:** `/well-done`, `/projects/{id}/well-done`, `/users/{id}/well-done` i `wellDone` a `GET /today`.
+- **API:** `/well-done`, `/well-done/{id}`, `/projects/{id}/well-done`, `/users/{id}/well-done` i `wellDone` a `GET /today`.
 
 ### Changed
 

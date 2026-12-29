@@ -1,22 +1,25 @@
 <script setup lang="ts">
 // «Coses ben fetes» (well-done, v0.49.0): the cards waiting for me, then everything I have — what I was sent, what I
-// took from projects and my private notes — newest first. `?card=<id>` (a notice) opens on that card.
-import { cardKeepsake, newestFirst, noteKeepsake, type WellDoneCard } from '~/utils/well-done'
+// took from projects and my private notes — newest first. `?card=<id>` (a notice) opens on that card, wherever it is.
+import { cardKeepsake, newestFirst, noteKeepsake, type Keepsake, type WellDoneCard } from '~/utils/well-done'
 import type { PrivateNote } from '~/composables/usePrivateNotes'
 const FILTERS = ['all', 'received', 'project', 'private', 'written'] as const
 type Filter = typeof FILTERS[number]
 const { t } = useI18n()
 useHead({ title: t('wellDone.title') })
 const route = useRoute()
+const toasts = useToasts()
 const { notes, state: notesState, unsavedCode, load: loadNotes } = usePrivateNotes()
 const filter = usePersistedRef<Filter>('well-done.filter', 'all')
 const box = computed(() => (filter.value === 'written' ? 'written' : 'collection'))
 
-const [{ data: pending, refresh: refreshPending }, { data: cards, refresh, error }] = await Promise.all([
-  useRead<WellDoneCard[]>('/api/v1/well-done', { query: { box: 'pending' }, default: () => [] }),
+const [{ data: waiting, refresh: refreshWaiting }, { data: cards, refresh, error }] = await Promise.all([
+  useRead<WellDoneCard[]>('/api/v1/well-done', { query: { box: 'pending', limit: CARDS_PER_PAGE }, default: () => [] }),
   useRead<WellDoneCard[]>('/api/v1/well-done', { query: computed(() => ({ box: box.value, limit: CARDS_PER_PAGE })), default: () => [] }),
 ])
-const { cards: loaded, hasMore, loadMore } = useOlderCards(cards, before => $fetch<WellDoneCard[]>('/api/v1/well-done' as string, { query: { box: box.value, limit: CARDS_PER_PAGE, before } }))
+const readAfter = (box: string, after: string) => $fetch<WellDoneCard[]>('/api/v1/well-done' as string, { query: { box, limit: CARDS_PER_PAGE, after } })
+const { cards: pending, hasMore: hasMoreWaiting, isLoading: isLoadingWaiting, loadMore: loadMoreWaiting } = useOlderCards(waiting, after => readAfter('pending', after))
+const { cards: loaded, hasMore, isLoading, loadMore } = useOlderCards(cards, after => readAfter(box.value, after))
 
 onMounted(loadNotes)
 /** In «Totes», only when they are there and closed: preparing them can wait until the first one. */
@@ -31,7 +34,7 @@ const entries = computed(() => {
 
 const form = ref<{ open: (options?: { card?: WellDoneCard, note?: PrivateNote }) => void } | null>(null)
 const newCode = ref<{ open: () => void } | null>(null)
-const reload = () => Promise.all([refreshPending(), refresh()])
+const reload = () => Promise.all([refreshWaiting(), refresh()])
 
 const pendingTitle = ref<HTMLElement>()
 const collectionTitle = ref<HTMLElement>()
@@ -41,12 +44,20 @@ async function decided() {
   await nextTick()
   if (document.activeElement === document.body) (pending.value.length ? pendingTitle : collectionTitle).value?.focus()
 }
-onMounted(async () => {
+const opened = ref<{ open: (keepsake: Keepsake) => void } | null>(null)
+/** Where it is on the page, or apart when it is further down than what was read. */
+async function showCard(id: string) {
   await nextTick()
-  const asked = typeof route.query.card === 'string' ? [...document.querySelectorAll<HTMLElement>('[data-card]')].find(el => el.dataset.card === route.query.card) : null
-  asked?.scrollIntoView({ block: 'center' })
-  asked?.focus({ preventScroll: true })
-})
+  const onPage = [...document.querySelectorAll<HTMLElement>('[data-card]')].find(el => el.dataset.card === id)
+  if (onPage) {
+    onPage.scrollIntoView({ block: 'center' })
+    onPage.focus({ preventScroll: true })
+    return
+  }
+  try { opened.value?.open(cardKeepsake(await $fetch<WellDoneCard>(`/api/v1/well-done/${id}` as string))) }
+  catch (error) { toasts.error(errorCode(error) === 'not_found' ? t('wellDone.gone') : error) }
+}
+onMounted(() => watch(() => route.query.card, (id) => { if (typeof id === 'string') void showCard(id) }, { immediate: true }))
 </script>
 
 <template>
@@ -62,6 +73,7 @@ onMounted(async () => {
           <p class="text-sm muted">{{ t('wellDone.pendingHelp') }}</p>
         </div>
         <ul class="wish-strips"><li v-for="card in pending" :key="card.id"><WellDoneCardItem :card="card" @changed="decided" @left="decided" /></li></ul>
+        <button v-if="hasMoreWaiting" type="button" class="btn btn-sm w-fit self-center" :disabled="isLoadingWaiting" @click="loadMoreWaiting">{{ t('wellDone.more') }}</button>
       </section>
 
       <section class="flex flex-col gap-4" aria-labelledby="well-done-collection">
@@ -82,10 +94,11 @@ onMounted(async () => {
         <EmptyState v-else-if="filter !== 'private' || notesState === 'open'" icon="heart" :title="t(filter === 'written' ? 'wellDone.emptyWritten' : 'wellDone.empty')" :text="t(filter === 'written' ? 'wellDone.emptyWrittenText' : 'wellDone.emptyText')">
           <button type="button" class="btn btn-sm" @click="form?.open()">{{ t('wellDone.write') }}</button>
         </EmptyState>
-        <button v-if="hasMore && filter !== 'private'" type="button" class="btn btn-sm w-fit self-center" @click="loadMore">{{ t('wellDone.more') }}</button>
+        <button v-if="hasMore && filter !== 'private'" type="button" class="btn btn-sm w-fit self-center" :disabled="isLoading" @click="loadMore">{{ t('wellDone.more') }}</button>
       </section>
     </template>
     <WellDoneForm ref="form" @saved="reload" />
+    <OpenedKeepsake ref="opened" @changed="decided" />
     <NewRecoveryCode ref="newCode" />
   </div>
 </template>

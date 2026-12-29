@@ -14,6 +14,12 @@ const note = computed(() => notes.value.find(({ id }) => id === props.daily?.not
 const kind = computed(() => (props.daily?.card ? kindOfCard(props.daily.card) : 'private'))
 /** A private one stays tied until I ask, today's and tomorrow's. */
 const untied = ref<string | null>(null)
+const noteText = ref<HTMLElement>()
+async function untie(id: string) {
+  untied.value = id
+  await nextTick()
+  noteText.value?.focus()
+}
 
 const form = ref<{ open: (options?: { audience?: 'private' | 'person' }) => void } | null>(null)
 const closing = ref(false)
@@ -39,8 +45,8 @@ async function closeWeek() {
         <p class="text-sm">{{ t('wellDone.from', { name: daily.card.author.name }) }}<template v-if="daily.card.project"> · <NuxtLink :to="`/projects/${daily.card.project.id}`">{{ daily.card.project.name }}</NuxtLink></template> · <time :datetime="daily.card.createdAt">{{ day(daily.card.createdAt) }}</time></p>
       </template>
       <template v-else-if="note">
-        <p v-if="untied === note.id" class="daily-text">{{ note.text ?? t('wellDone.note.unreadable') }}</p>
-        <button v-else type="button" class="w-fit min-h-6" @click="untied = note.id">{{ t('wellDone.today.untie') }}</button>
+        <p v-if="untied === note.id" ref="noteText" tabindex="-1" class="daily-text">{{ note.text ?? t('wellDone.note.unreadable') }}</p>
+        <button v-else type="button" class="w-fit min-h-6" @click="untie(note.id)">{{ t('wellDone.today.untie') }}</button>
         <p class="text-sm"><time :datetime="note.createdAt">{{ day(note.createdAt) }}</time></p>
       </template>
       <p v-else-if="state !== 'loading'" class="text-sm">{{ t('wellDone.today.locked') }}</p>

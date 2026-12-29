@@ -445,21 +445,22 @@ ratxes, recomptes ni correus.
     se la guarda o la descarta; qui l'ha escrita només sap si és «Lliurada» o «Penjada al seu arbre», mai si s'ha
     descartat. Es pot editar o retirar fins que l'agafen.
   - **De projecte:** surt a la pestanya «Coses ben fetes» del projecte. La llegeix qui de l'equip veu el projecte, i
-    qualsevol se la pot penjar al seu arbre. El client, mai.
+    qualsevol se la pot penjar al seu arbre. Si l'autor deixa de veure el projecte, també la perd. El client, mai.
   - **Privada:** una nota per a un mateix, xifrada al navegador. Es veu lligada amb un nus fins que es toca.
 - **Notes privades:** es xifren amb una clau que només existeix al navegador, tancada amb la contrasenya d'entrar i amb
   un codi de recuperació que s'ensenya un sol cop. El navegador recorda la clau fins que es tanca la sessió, i entrar amb
   la contrasenya les obre sense preguntar res més. Amb una contrasenya nova, cal el codi o la contrasenya antiga; sense
-  cap de les dues, «Comença de nou» les esborra. Sense `https` no se'n poden escriure. Què protegeix i què no:
+  cap de les dues, «Comença de nou» les esborra, amb la contrasenya d'ara. La clau no es crea fins que es confirma que
+  s'ha desat el codi. Tancar la sessió en una pestanya les tanca a totes. Sense `https` no se'n poden escriure. Què protegeix i què no:
   [permisos](permissions.md#coses-ben-fetes-v0490).
 - **A l'arbre:** fins a sis tires (quatre si el dibuix és baix), que giren amb ell i s'obren amb un toc o amb el teclat.
-  Mentre l'arbre no té prou copa, van en bastonets clavats a l'herba. L'arbre d'un company s'obre des de Tasques › Equip
+  Mentre l'arbre no té prou copa, van en bastonets clavats a l'herba; en un navegador que no el pot dibuixar, en una llista. L'arbre d'un company s'obre des de Tasques › Equip
   o des del bosc, amb les que hi té penjades i es poden veure.
 - **A Avui:** la mateixa carta tot el dia, i abans de repetir-ne una passen totes. D'una nota privada, el servidor només
   diu quina toca. El repàs del divendres es tanca fins al següent. Un interruptor a Configuració › Temps amaga totes
   dues coses.
 - **Avís:** «{nom} t'ha enviat una cosa ben feta», a l'app i sense el text. Per correu i per push, només si es demana.
-- **API:** `/well-done`, `/projects/{id}/well-done`, `/users/{id}/well-done` i `wellDone` a `GET /today`. Les notes
+- **API:** `/well-done`, `/well-done/{id}`, `/projects/{id}/well-done`, `/users/{id}/well-done` i `wellDone` a `GET /today`. Les notes
   privades (`/me/private-notes`, `/me/private-vault`) només amb sessió de navegador. Spec:
   [well-done](../product/specs/well-done.md).
 

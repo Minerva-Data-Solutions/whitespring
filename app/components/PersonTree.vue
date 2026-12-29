@@ -7,6 +7,7 @@ import { cardKeepsake, type Keepsake, type WellDoneCard } from '~/utils/well-don
 const { t } = useI18n()
 const stripOf = useStripLabel()
 const dialog = ref<HTMLDialogElement>()
+const titleId = useId()
 const shared = shallowRef<TreeOwner | null>(null)
 const cards = ref<WellDoneCard[]>([])
 const state = ref<'loading' | 'ready' | 'failed'>('loading')
@@ -29,9 +30,11 @@ async function read() {
     state.value = 'failed'
   }
 }
-function open(asked: TreeOwner) {
+/** With its content already there: opening looks for the title and for where the focus goes. */
+async function open(asked: TreeOwner) {
   shared.value = asked
   cards.value = []
+  await nextTick()
   dialog.value?.showModal()
   void read()
 }
@@ -39,11 +42,11 @@ defineExpose({ open })
 </script>
 
 <template>
-  <dialog ref="dialog" class="modal modal-bottom sm:modal-middle" aria-labelledby="person-tree-title" @close="shared = null">
+  <dialog ref="dialog" class="modal modal-bottom sm:modal-middle" :aria-labelledby="titleId" @close="shared = null">
     <div v-if="shared" class="modal-box max-w-xl flex flex-col gap-3">
       <div class="flex items-start justify-between gap-3">
         <div>
-          <h2 id="person-tree-title" class="text-lg font-bold">{{ t('wellDone.treeOf', { name: shared.person.name }) }}</h2>
+          <h2 :id="titleId" class="text-lg font-bold">{{ t('wellDone.treeOf', { name: shared.person.name }) }}</h2>
           <p class="text-sm muted">{{ t('today.tree.level', { n: shared.tree.level, name: t(`today.tree.levels.${shared.tree.level}`) }) }}</p>
         </div>
         <form method="dialog"><button class="btn btn-ghost btn-sm btn-square" :aria-label="t('common.close')"><AppIcon name="close" :size="18" /></button></form>

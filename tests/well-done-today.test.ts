@@ -6,9 +6,9 @@ import { privateNotes, privateVaults, wellDoneCards, wellDoneHangs } from '../se
 import { loadActor, type Actor } from '../server/services/access/actor'
 import { createAgent } from '../server/services/agents'
 import { updateMyPreferences } from '../server/services/users'
-import { createCard, placeCard, withdrawCard } from '../server/services/well-done/cards'
+import { createCard, withdrawCard } from '../server/services/well-done/cards'
 import { closeWeek, getTodayWellDone } from '../server/services/well-done/today'
-import { expectFail, makeUser, resetDb } from './helpers'
+import { decideCard, expectFail, makeUser, resetDb } from './helpers'
 
 beforeEach(resetDb)
 
@@ -25,7 +25,7 @@ const dailyOf = async (actor: Actor, date: string) => {
 /** A card Bru has had since that day. */
 async function kept(from: Actor, to: Actor, body: string, date: string, place: 'tree' | 'mine' = 'tree') {
   const card = await createCard(from, { body, recipientId: to.userId })
-  await placeCard(to, card.id, { place, version: 1 })
+  await decideCard(to, card.id, place)
   await getDb().update(wellDoneCards).set({ createdAt: at(date) }).where(eq(wellDoneCards.id, card.id))
   await getDb().update(wellDoneHangs).set({ createdAt: at(date) }).where(eq(wellDoneHangs.cardId, card.id))
   return card
@@ -58,6 +58,19 @@ describe('the card of the day', () => {
     expect(await dailyOf(bru, '2026-12-01')).toBe('primera')
   })
 
+  it('is one alone however many pages ask at once, and a look from before midnight that arrives late takes nothing back', async () => {
+    const { ana, bru } = await pair()
+    for (const day of ['02', '03', '04']) await kept(ana, bru, day, `2026-11-${day}`)
+    const seen = await Promise.all(Array.from({ length: 6 }, () => dailyOf(bru, '2026-12-01')))
+    expect(new Set(seen).size).toBe(1)
+    const shownOn = async () => (await getDb().select({ day: wellDoneHangs.shownOn }).from(wellDoneHangs)).map(({ day }) => day).filter(Boolean).sort()
+    expect(await shownOn()).toEqual(['2026-12-01'])
+    for (const date of ['2026-12-02', '2026-12-03']) await dailyOf(bru, date)
+    await getDb().update(wellDoneHangs).set({ shownOn: '2026-12-05' })
+    await dailyOf(bru, '2026-12-04')
+    expect(await shownOn()).toEqual(['2026-12-05', '2026-12-05', '2026-12-05'])
+  })
+
   it('needs a week of age, and is never one that is waiting, taken back or let go', async () => {
     const { ana, bru } = await pair()
     expect(await todayOf(bru, '2026-12-01')).toEqual({ daily: null, week: null })
@@ -65,7 +78,7 @@ describe('the card of the day', () => {
     const waiting = await createCard(ana, { body: 'per llegir', recipientId: bru.userId })
     await getDb().update(wellDoneCards).set({ createdAt: at('2026-11-01') }).where(eq(wellDoneCards.id, waiting.id))
     const letGo = await kept(ana, bru, 'deixada', '2026-11-01')
-    await placeCard(bru, letGo.id, { place: 'none', version: 1 })
+    await decideCard(bru, letGo.id, 'none')
     expect(await dailyOf(bru, '2026-12-01')).toBeNull()
     expect(await dailyOf(bru, '2026-12-03')).toBe('massa nova')
     expect(await dailyOf(ana, '2026-12-03')).toBeNull()
@@ -92,6 +105,12 @@ describe('the recap of the week', () => {
     expect((await todayOf(bru, '2026-12-04'))!.week).toBeNull()
     expect((await todayOf(ana, '2026-12-04'))!.week).not.toBeNull()
     expect((await todayOf(bru, '2026-12-11'))!.week).not.toBeNull()
+  })
+
+  it('has every card of the week, not just a page of them', async () => {
+    const { ana, bru } = await pair()
+    await getDb().insert(wellDoneCards).values(Array.from({ length: 60 }, (_, i) => ({ authorId: ana.userId, recipientId: bru.userId, body: `carta ${i}`, createdAt: at('2026-12-02') })))
+    expect((await todayOf(bru, '2026-12-04'))!.week!.cards).toHaveLength(60)
   })
 
   it('nothing at all comes out for whoever hid it, and an agent has none to close', async () => {

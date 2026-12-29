@@ -69,7 +69,7 @@ import { generateVapidKeys, publicPushConfig } from '../server/services/push/vap
 import { completePasswordReset, createResetLink, peekPasswordReset } from '../server/services/password-reset'
 import { approveProposal, createProposal, editProposal, getProposal, listProposals, rejectProposal } from '../server/services/proposals'
 import { attention } from '../server/services/attention'
-import { createCard, listMyCards, listProjectCards, listTreeCards, placeCard, updateCard } from '../server/services/well-done/cards'
+import { createCard, listMyCards, listProjectCards, listTreeCards, getCard, updateCard } from '../server/services/well-done/cards'
 import { createNote, getVault, listNotes, saveVault, updateNote } from '../server/services/well-done/private-notes'
 import { closeWeek } from '../server/services/well-done/today'
 import { getWorkTree, listTeamTrees } from '../server/services/work-tree'
@@ -157,7 +157,7 @@ import { suggestQuoteLines } from '../server/services/accounting/suggest'
 import { storeFile } from '../server/services/files'
 import { files as filesTable } from '../server/database/schema'
 import { archiveTheme, createTheme, exportTheme, getTheme, importTheme, listThemes, restoreTheme, updateTheme } from '../server/services/themes/themes'
-import { givePassword, makeUser, priceVersion, resetDb } from './helpers'
+import { decideCard, givePassword, makeUser, priceVersion, resetDb } from './helpers'
 
 type Op = keyof Routes
 const PDF = Buffer.from('%PDF-1.7\n%%EOF\n')
@@ -830,7 +830,8 @@ beforeAll(async () => {
   r('listTeamTrees', await listTeamTrees(admin))
   const wd = r('createWellDone', await createCard(admin, { body: 'Entrega rodona', recipientId: ona.userId, projectId: project.id })) as { id: string }
   r('updateWellDone', await updateCard(admin, wd.id, { body: 'Una entrega rodona', version: 1 }))
-  r('placeWellDone', await placeCard(ona, wd.id, { place: 'tree', version: 2 }))
+  r('placeWellDone', await decideCard(ona, wd.id, 'tree', 2))
+  r('getWellDone', await getCard(ona, wd.id))
   r('closeWellDoneWeek', await closeWeek(admin))
   r('listWellDone', await listMyCards(admin, { box: 'written' }))
   r('listProjectWellDone', await listProjectCards(admin, project.id))

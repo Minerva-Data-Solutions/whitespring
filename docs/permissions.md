@@ -843,12 +843,13 @@ Spec: [well-done](../product/specs/well-done.md).
 
 | Qui | Què en llegeix |
 |---|---|
-| Qui l'escriu | Les seves, sempre. Sap si ja l'han agafada (ja no la pot editar), i mai si després l'han descartada |
+| Qui l'escriu | Les que envia a algú, sempre; les de projecte sense destinatari, mentre vegi el projecte. Sap si ja l'han agafada (ja no la pot editar), i mai si després l'han descartada |
 | Qui la rep | La seva, encara que deixi de veure el projecte (llavors, sense el nom del projecte) |
-| La resta de l'equip, admin inclòs | Les de projecte, si ara mateix veu el projecte. Les enviades a algú, només penjades, si aquella persona comparteix l'arbre i, si porten projecte, si el veu |
+| La resta de l'equip, admin inclòs | Les de projecte, si ara mateix veu el projecte. Les enviades a algú, només penjades, si aquella persona comparteix l'arbre i, si porten projecte, si el veu. Amagar l'arbre també les treu de la fitxa del projecte |
 | Agents d'empresa i clients | Cap (`403`) |
 
 - Una carta que no es pot llegir respon `404`, també a l'admin. Pendents i guardades no surten en cap llista ni recompte.
+- L'avís només diu qui l'envia: ni el text ni el projecte, perquè l'avís es queda si es deixa de veure el projecte.
 - Els assistents connectats per la persona llegeixen i escriuen cartes com ella. Les notes privades, mai.
 - L'auditoria diu qui crea, penja, despenja o retira una carta, sense el text. No diu qui en guarda o en descarta cap.
 

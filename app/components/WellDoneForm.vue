@@ -25,7 +25,12 @@ const editing = shallowRef<{ card?: WellDoneCard, note?: PrivateNote }>({})
 const isEditing = computed(() => !!(editing.value.card || editing.value.note))
 const recipientId = ref('')
 const projectId = ref('')
-const text = ref('')
+/** What is written for oneself never turns into something to send: each has its own text. */
+const drafts = reactive({ private: '', shared: '' })
+const draft = computed(() => (audience.value === 'private' ? 'private' : 'shared'))
+const text = computed({ get: () => drafts[draft.value], set: (written) => { drafts[draft.value] = written } })
+// The other way round it can come along: it only becomes more private.
+watch(draft, (now) => { if (now === 'private') drafts.private ||= drafts.shared })
 const errors = reactive({ recipient: false, project: false, text: false })
 const saving = ref(false)
 let key = ''
@@ -34,7 +39,7 @@ function open(options: { audience?: Audience, card?: WellDoneCard, note?: Privat
   const { card, note } = options
   editing.value = { card, note }
   audience.value = note ? 'private' : options.audience ?? audiences.value[0]!
-  text.value = card?.body ?? note?.text ?? ''
+  Object.assign(drafts, { private: note?.text ?? '', shared: card?.body ?? '' })
   recipientId.value = ''
   projectId.value = props.project?.id ?? ''
   Object.assign(errors, { recipient: false, project: false, text: false })
@@ -43,7 +48,15 @@ function open(options: { audience?: Audience, card?: WellDoneCard, note?: Privat
 }
 defineExpose({ open })
 /** What was typed does not stay in the page once the dialog is closed. */
-function clear() { text.value = ''; editing.value = {} }
+function clear() {
+  Object.assign(drafts, { private: '', shared: '' })
+  editing.value = {}
+}
+// Signed out in another tab.
+watch(privateNotes.visit, () => {
+  drafts.private = ''
+  if (editing.value.note) dialog.value?.close()
+})
 
 const title = computed(() => t(`wellDone.form.${editing.value.note ? 'editNoteTitle' : editing.value.card ? 'editTitle' : 'title'}`))
 const sendLabel = computed(() => (isEditing.value ? t('common.save') : t(`wellDone.form.${SEND[audience.value]}`)))

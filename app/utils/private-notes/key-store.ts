@@ -10,15 +10,37 @@ const settled = <T>(request: IDBRequest<T>) => new Promise<T>((resolve, reject) 
   request.onsuccess = () => resolve(request.result)
   request.onerror = () => reject(request.error)
 })
-async function inStore<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T>) {
+/** Answers once it is really on the disk: a request may succeed and its transaction still fail. */
+async function inStore<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => { readonly result: T }) {
   const opening = indexedDB.open(DATABASE, 1)
   opening.onupgradeneeded = () => opening.result.createObjectStore(STORE)
   const database = await settled(opening)
-  try { return await settled(work(database.transaction(STORE, mode).objectStore(STORE))) }
+  try {
+    const transaction = database.transaction(STORE, mode), request = work(transaction.objectStore(STORE))
+    await new Promise<void>((resolve, reject) => {
+      transaction.oncomplete = () => resolve()
+      transaction.onabort = () => reject(transaction.error)
+    })
+    return request.result
+  }
   finally { database.close() }
 }
 
 // A browser may refuse the storage (some private windows): then the key lasts as long as the page.
 export const rememberKey = (remembered: RememberedKey) => inStore('readwrite', store => store.put(remembered, SLOT)).catch(() => undefined)
 export const recallKey = () => inStore<RememberedKey | undefined>('readonly', store => store.get(SLOT)).catch(() => undefined)
-export const forgetKey = () => inStore('readwrite', store => store.clear()).catch(() => console.error('[private-notes] the key could not be removed from this browser'))
+
+/** `vaultId`: only the key of that vault, when somebody else's may be there by now. */
+export async function forgetKey(vaultId?: string) {
+  try {
+    await inStore<unknown>('readwrite', (store) => {
+      if (!vaultId) return store.clear()
+      const found: IDBRequest<RememberedKey | undefined> = store.get(SLOT)
+      found.onsuccess = () => { if (found.result?.vaultId === vaultId) store.delete(SLOT) }
+      return found
+    })
+  }
+  catch {
+    await settled(indexedDB.deleteDatabase(DATABASE)).catch(() => console.error('[private-notes] the key could not be removed from this browser'))
+  }
+}

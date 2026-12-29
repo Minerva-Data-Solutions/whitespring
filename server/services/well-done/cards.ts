@@ -15,7 +15,9 @@ import { requireVisibleProject } from '../projects'
 import { inTurn } from './turn'
 
 export type CardInput = { body: string, recipientId?: string | null, projectId?: string | null }
-export type CardFilter = { box: CardBox, before?: Date, limit?: number }
+/** `after`: the last card already read; the page starts with the next one. */
+type CardPage = { after?: string, limit?: number }
+export type CardFilter = CardPage & { box: CardBox }
 
 const PAGE = 50
 const author = alias(user, 'card_author')
@@ -23,14 +25,20 @@ const recipient = alias(user, 'card_recipient')
 /** What the reader did with the card. */
 const own = alias(hangs, 'own_hang')
 
-const isHung = sql`exists (select 1 from ${hangs} where ${hangs.cardId} = ${cards.id} and ${hangs.shared})`
+/** On the tree of someone who shares it: hiding a tree hides what hangs from it everywhere, also on a project's page. */
+const isHung = sql`exists (select 1 from ${hangs} join ${user} on ${user.id} = ${hangs.userId} where ${hangs.cardId} = ${cards.id} and ${hangs.shared} and ${user.shareWorkTree})`
 
 /** What anyone else may see of it: what was hung, or was never for anyone in particular, of a project they see now. */
 const isOpenTo = (actor: Actor) => and(
   or(isNull(cards.recipientId), isHung),
   or(isNull(cards.projectId), projectVisible(actor)),
 )!
-const isVisibleTo = (actor: Actor) => and(isNull(cards.withdrawnAt), or(eq(cards.authorId, actor.userId), eq(cards.recipientId, actor.userId), isOpenTo(actor)))!
+/** One about a project alone belongs to the project: its author stops reading it too when they stop seeing the project. */
+const isVisibleTo = (actor: Actor) => and(isNull(cards.withdrawnAt), or(
+  and(eq(cards.authorId, actor.userId), isNotNull(cards.recipientId)),
+  eq(cards.recipientId, actor.userId),
+  isOpenTo(actor),
+))!
 
 const selectCards = (db: DbOrTx, actor: Actor) => db.select({
   id: cards.id, body: cards.body, version: cards.version, createdAt: cards.createdAt, takenAt: cards.takenAt, discardedAt: cards.discardedAt,
@@ -48,9 +56,10 @@ const selectCards = (db: DbOrTx, actor: Actor) => db.select({
 
 type Row = Awaited<ReturnType<ReturnType<typeof selectCards>['execute']>>[number]
 
-function placeOf(row: Row, isRecipient: boolean): CardPlace | 'pending' {
-  if (row.ownShared !== null) return row.ownShared ? 'tree' : 'mine'
-  return isRecipient && !row.discardedAt ? 'pending' : 'none'
+/** `isShared`: null when this person has not taken it. */
+function placeOf(isShared: boolean | null, isWaiting: boolean): CardPlace | 'pending' {
+  if (isShared !== null) return isShared ? 'tree' : 'mine'
+  return isWaiting ? 'pending' : 'none'
 }
 
 function viewCard(actor: Actor, row: Row) {
@@ -60,7 +69,7 @@ function viewCard(actor: Actor, row: Row) {
     author: { id: row.authorId, name: row.authorName },
     recipient: row.recipientId ? { id: row.recipientId, name: row.recipientName! } : null,
     project: row.projectId ? { id: row.projectId, name: row.projectName! } : null,
-    place: row.recipientId && !isRecipient ? null : placeOf(row, isRecipient),
+    place: row.recipientId && !isRecipient ? null : placeOf(row.ownShared, isRecipient && !row.discardedAt),
     // The author learns that it was hung, never that it was put away or discarded.
     delivery: isAuthor && row.recipientId ? (row.isHung ? 'hung' as const : 'delivered' as const) : null,
     canEdit: isAuthor && !row.takenAt,
@@ -69,10 +78,11 @@ function viewCard(actor: Actor, row: Row) {
 }
 export type Card = ReturnType<typeof viewCard>
 
-async function listCards(actor: Actor, where: SQL | undefined, { before, limit = PAGE }: Pick<CardFilter, 'before' | 'limit'> = {}) {
-  const rows = await selectCards(getDb(), actor)
-    .where(and(isVisibleTo(actor), where, before ? lt(cards.createdAt, before) : undefined))
-    .orderBy(desc(cards.createdAt), desc(cards.id)).limit(limit)
+const newest = [desc(cards.createdAt), desc(cards.id)]
+async function listCards(actor: Actor, where: SQL | undefined, { after, limit = PAGE }: CardPage = {}) {
+  const last = alias(cards, 'last_read')
+  const isNext = after && sql`(${cards.createdAt}, ${cards.id}) < (select ${last.createdAt}, ${last.id} from ${cards} ${sql.identifier('last_read')} where ${last.id} = ${after})`
+  const rows = await selectCards(getDb(), actor).where(and(isVisibleTo(actor), where, isNext || undefined)).orderBy(...newest).limit(limit)
   return rows.map(row => viewCard(actor, row))
 }
 
@@ -87,32 +97,37 @@ export async function listMyCards(actor: Actor, { box, ...page }: CardFilter) {
   return listCards(actor, boxes[box], page)
 }
 
-/** Sent to me since then, whatever I did with them but discarding them. */
-export const listReceivedSince = (actor: Actor, since: Date) => listCards(actor, and(eq(cards.recipientId, actor.userId), isNull(cards.discardedAt), gte(cards.createdAt, since)))
+/** Sent to me since then, all of them, whatever I did with them but discarding them. */
+export async function listReceivedSince(actor: Actor, since: Date) {
+  const rows = await selectCards(getDb(), actor)
+    .where(and(isVisibleTo(actor), eq(cards.recipientId, actor.userId), isNull(cards.discardedAt), gte(cards.createdAt, since))).orderBy(...newest)
+  return rows.map(row => viewCard(actor, row))
+}
 
 /** Of the cards I have had since before `keptBefore`, the one whose turn it is. */
-export async function nextCardToShow(actor: Actor, today: string, keptBefore: Date) {
-  const [row] = await selectCards(getDb(), actor).where(and(isVisibleTo(actor), lt(own.createdAt, keptBefore)))
+export async function nextCardToShow(db: DbOrTx, actor: Actor, today: string, keptBefore: Date) {
+  const [row] = await selectCards(db, actor).where(and(isVisibleTo(actor), lt(own.createdAt, keptBefore)))
     .orderBy(...inTurn(own, today), own.cardId).limit(1)
   return row ? { card: viewCard(actor, row), shownOn: row.ownShownOn, since: row.ownSince! } : null
 }
-export const markCardShown = (actor: Actor, id: string, today: string) => getDb().update(hangs).set({ shownOn: today }).where(and(eq(hangs.cardId, id), eq(hangs.userId, actor.userId)))
+export const markCardShown = (tx: Tx, actor: Actor, id: string, today: string) => tx.update(hangs).set({ shownOn: today }).where(and(eq(hangs.cardId, id), eq(hangs.userId, actor.userId)))
 
 /** What a project's page shows: the cards about it that are open to whoever sees it. */
-export async function listProjectCards(actor: Actor, projectId: string, page: Pick<CardFilter, 'before' | 'limit'> = {}) {
+export async function listProjectCards(actor: Actor, projectId: string, page: CardPage = {}) {
   requireTeamPerson(actor)
   await requireVisibleProject(actor, projectId)
   return listCards(actor, and(eq(cards.projectId, projectId), isOpenTo(actor)), page)
 }
 
 /** What hangs from someone's tree for this reader; nothing when they do not share their tree with the team. */
-export async function listTreeCards(actor: Actor, userId: string, page: Pick<CardFilter, 'before' | 'limit'> = {}) {
+export async function listTreeCards(actor: Actor, userId: string, page: CardPage = {}) {
   requireTeamPerson(actor)
   const [owner] = await getDb().select({ shares: user.shareWorkTree }).from(user).where(and(eq(user.id, userId), activePeople()))
   if (!owner) return notFound()
-  if (!owner.shares && userId !== actor.userId) return []
+  const isMine = userId === actor.userId
+  if (!owner.shares && !isMine) return []
   const hungByOwner = getDb().select({ id: hangs.cardId }).from(hangs).where(and(eq(hangs.userId, userId), eq(hangs.shared, true)))
-  return listCards(actor, and(inArray(cards.id, hungByOwner), isOpenTo(actor)), page)
+  return listCards(actor, and(inArray(cards.id, hungByOwner), isMine ? undefined : isOpenTo(actor)), page)
 }
 
 export async function getCard(actor: Actor, id: string, db: DbOrTx = getDb()) {
@@ -134,13 +149,14 @@ export async function createCard(actor: Actor, input: CardInput, key?: string) {
   requireTeamPerson(actor)
   const { recipientId = null, projectId = null } = input
   const id = await onceByKey(actor.userId, key, 'well-done.create', async (tx) => {
-    const project = projectId ? await requireVisibleProject(actor, projectId, tx) : null
+    if (projectId) await requireVisibleProject(actor, projectId, tx)
     if (recipientId) await requireRecipient(tx, actor, recipientId, projectId)
     const [card] = await tx.insert(cards).values({ authorId: actor.userId, recipientId, projectId, body: input.body.trim() }).returning({ id: cards.id })
     await audit(tx, actor, 'well_done.create', 'well_done_card', card!.id, { projectId })
     if (recipientId) {
+      // Without the project's name: the notice stays when who receives it stops seeing the project.
       await notify(tx, {
-        userId: recipientId, kind: 'well_done_received', title: project?.name ?? '', resourceType: 'well_done_card', resourceId: card!.id,
+        userId: recipientId, kind: 'well_done_received', title: '', resourceType: 'well_done_card', resourceId: card!.id,
         path: `/well-done?card=${card!.id}`, actorId: doneBy(actor),
       })
     }
@@ -168,7 +184,7 @@ export async function updateCard(actor: Actor, id: string, input: { body: string
 }
 
 /** Only the recipient decides about a card for someone; one about a project, anyone who sees it takes for themselves. */
-export async function placeCard(actor: Actor, id: string, input: { place: CardPlace, version: number }) {
+export async function placeCard(actor: Actor, id: string, input: { from: CardPlace | 'pending', place: CardPlace, version: number }) {
   await getDb().transaction(async (tx) => {
     const card = await lockCard(tx, actor, id)
     if (card.recipientId && card.recipientId !== actor.userId) fail(403, 'forbidden')
@@ -176,6 +192,10 @@ export async function placeCard(actor: Actor, id: string, input: { place: CardPl
     if (card.version !== input.version) fail(409, 'stale')
     const mine = and(eq(hangs.cardId, id), eq(hangs.userId, actor.userId))
     const [before] = await tx.select({ shared: hangs.shared }).from(hangs).where(mine)
+    const current = placeOf(before?.shared ?? null, card.recipientId === actor.userId && !card.discardedAt)
+    if (current === input.place) return
+    // Decided somewhere else meanwhile: an old screen does not show the team what was just put away.
+    if (current !== input.from) fail(409, 'stale')
     const shared = input.place === 'tree', isLetGo = input.place === 'none', now = new Date()
     if (isLetGo) await tx.delete(hangs).where(mine)
     else await tx.insert(hangs).values({ cardId: id, userId: actor.userId, shared }).onConflictDoUpdate({ target: [hangs.cardId, hangs.userId], set: { shared, updatedAt: now } })

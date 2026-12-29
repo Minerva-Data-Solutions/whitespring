@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // What stands between a person and their private notes (well-done 01): preparing them the first time, opening them in a
-// browser that does not have the key, or after a new password. Its slot shows once they are open.
+// browser that does not have the key, or after a new password. Its slot shows once they are open. Nothing is created
+// until the person says they saved the recovery code, so a page loaded again in the middle starts over.
 const { t } = useI18n()
 const toasts = useToasts()
 const { confirm } = useConfirm()
@@ -17,6 +18,7 @@ const hasSavedCode = ref(false)
 const codeTitle = ref<HTMLElement>()
 watch(unsavedCode, (code) => {
   hasSavedCode.value = false
+  wrong.value = password.value = ''
   if (code) void nextTick(() => codeTitle.value?.focus())
 })
 
@@ -36,11 +38,14 @@ async function attempt(work: () => Promise<boolean>, wrongText: string) {
   finally { busy.value = false }
 }
 const setUp = () => attempt(async () => { await privateNotes.create(password.value); return true }, '')
+/** The server checks the password only now: with a wrong one, the code stays and it is asked again. */
+const saveCode = () => attempt(async () => { await privateNotes.saveCode(password.value); return true }, '')
 const unlock = () => attempt(() => privateNotes.unlock(password.value), t('wellDone.vault.wrong'))
 const recover = () => attempt(() => privateNotes.recover(recoveryOrOld.value, password.value), t('wellDone.vault.wrongCode'))
 async function startAgain() {
+  if (!password.value) { wrong.value = t('wellDone.vault.startAgainNeeds'); return }
   if (!await confirm({ title: t('wellDone.vault.startAgainTitle'), text: t('wellDone.vault.startAgainText'), confirmLabel: t('wellDone.vault.startAgainConfirm'), danger: true })) return
-  await attempt(async () => { await privateNotes.startAgain(); isRecovering.value = false; return true }, '')
+  await attempt(async () => { await privateNotes.startAgain(password.value); isRecovering.value = false; return true }, '')
 }
 async function copyCode() {
   try { await navigator.clipboard.writeText(unsavedCode.value); toasts.success(t('common.copied')) }
@@ -53,7 +58,7 @@ function switchTo(recovering: boolean) {
 </script>
 
 <template>
-  <div v-if="unsavedCode" class="gate">
+  <form v-if="unsavedCode" class="gate" @submit.prevent="saveCode">
     <h3 ref="codeTitle" tabindex="-1" class="font-bold">{{ t('wellDone.vault.codeTitle') }}</h3>
     <p class="text-sm">{{ t('wellDone.vault.codeHelp') }}</p>
     <div class="flex flex-wrap items-center gap-2">
@@ -61,8 +66,12 @@ function switchTo(recovering: boolean) {
       <button type="button" class="btn btn-sm" @click="copyCode">{{ t('common.copy') }}</button>
     </div>
     <label class="label cursor-pointer justify-start gap-3 min-h-6 w-fit"><input v-model="hasSavedCode" type="checkbox" class="checkbox checkbox-sm"><span>{{ t('wellDone.vault.codeSaved') }}</span></label>
-    <button type="button" class="btn btn-primary btn-sm w-fit" :disabled="!hasSavedCode" @click="unsavedCode = ''">{{ t('wellDone.vault.continue') }}</button>
-  </div>
+    <PasswordField v-if="wrong || password" v-model="password" :label="t('wellDone.vault.password')" :error="wrong" />
+    <div class="flex flex-wrap gap-2">
+      <button class="btn btn-primary btn-sm" :disabled="busy || !hasSavedCode">{{ t('wellDone.vault.continue') }}</button>
+      <button type="button" class="btn btn-ghost btn-sm" :disabled="busy" @click="privateNotes.withdrawCode()">{{ t('common.cancel') }}</button>
+    </div>
+  </form>
   <slot v-else-if="state === 'open'" />
   <div v-else-if="state === 'loading'" class="skeleton h-24 w-full" />
   <LoadError v-else-if="state === 'failed'" compact :text="t('wellDone.vault.failed')" @retry="privateNotes.load()" />

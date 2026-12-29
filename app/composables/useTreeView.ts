@@ -31,6 +31,7 @@ export function useTreeView(canvas: Ref<HTMLCanvasElement | undefined>, state: (
   let frame: Frame | null = null
   /** Where the camera is now, on its way to fit `frame`. */
   let framing: Framing | null = null
+  let camera: Camera | null = null
   let isStale = true
   let queued = false
   let dragging = false
@@ -68,10 +69,18 @@ export function useTreeView(canvas: Ref<HTMLCanvasElement | undefined>, state: (
     const from = framing ?? wanted, y = wanted.y - from.y, distance = wanted.distance - from.distance
     if (reduce || Math.hypot(y, distance) < 1e-3) framing = wanted
     else { framing = { y: from.y + y * EASE, distance: from.distance + distance * EASE }; moving = true }
-    const camera = orbitCamera(framing, view.yaw, view.pitch, aspect)
+    camera = orbitCamera(framing, view.yaw, view.pitch, aspect)
     renderer.draw(camera, scheme)
     const wantsMore = options.onDraw?.(camera, framing, view.spin) ?? false
     if (moving || wantsMore) request()
+  }
+
+  /** Whether one sees through the drawing at that point of the window. */
+  function isClearAt(x: number, y: number) {
+    const box = canvas.value?.getBoundingClientRect()
+    if (!renderer || !camera || !box) return true
+    renderer.draw(camera, scheme)
+    return renderer.isClear((x - box.left) / box.width, (y - box.top) / box.height)
   }
 
   // Drag to turn it (a little inertia); a vertical swipe on a phone still scrolls the page (`touch-action: pan-y`). It
@@ -136,5 +145,5 @@ export function useTreeView(canvas: Ref<HTMLCanvasElement | undefined>, state: (
   })
   onBeforeUnmount(() => { resize?.disconnect(); renderer?.dispose(); renderer = null })
 
-  return { down, move, up, recentre, face, key, request, supported }
+  return { down, move, up, recentre, face, key, request, isClearAt, supported }
 }

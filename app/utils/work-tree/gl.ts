@@ -118,6 +118,12 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.uniform3fv(at.eye, eye); gl.uniform3fv(at.sky, light.sky); gl.uniform3fv(at.ground, light.ground); gl.uniform3fv(at.sun, light.sun)
       gl.drawElements(gl.TRIANGLES, indexCount, gl.UNSIGNED_SHORT, 0)
     },
+    /** Right after `draw`, before the browser shows it: whether nothing was drawn at that point (0…1, from the top left). */
+    isClear(x: number, y: number) {
+      const pixel = new Uint8Array(4)
+      gl.readPixels(Math.floor(x * canvas.width), Math.floor((1 - y) * canvas.height), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+      return !pixel[3]
+    },
     dispose() { gl.getExtension('WEBGL_lose_context')?.loseContext() },
   }
 }

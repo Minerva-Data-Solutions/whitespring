@@ -240,7 +240,7 @@
     "emptyWrittenText": "Unes paraules concretes sobre una feina ben feta es recorden molt de temps.",
     "place": {
       "tree": "Penjada a l'arbre",
-      "mine": "Guardada, fora de l'arbre"
+      "mine": "Guardada: a l'arbre només la veus tu"
     },
     "delivery": {
       "delivered": "Lliurada",
@@ -256,7 +256,7 @@
     },
     "done": {
       "tree": "Ja penja de l'arbre",
-      "mine": "Guardada, fora de l'arbre",
+      "mine": "Guardada: a l'arbre només la veus tu",
       "none": "Ja no la tens"
     },
     "discardTitle": "Vols descartar aquesta carta?",
@@ -266,6 +266,7 @@
     "withdrawTitle": "Vols retirar aquesta carta?",
     "withdrawText": "Ningú la podrà tornar a llegir.",
     "withdrawn": "Carta retirada",
+    "gone": "Aquesta carta ja no hi és: qui la va escriure l'ha retirada, o ja no la pots veure.",
     "form": {
       "title": "Una cosa ben feta",
       "editTitle": "Edita la carta",
@@ -318,6 +319,7 @@
       "wrongCode": "No s'obren amb això. Revisa el codi: té 28 lletres i números. No s'ha canviat res.",
       "back": "Torna",
       "startAgain": "No tinc cap de les dues coses",
+      "startAgainNeeds": "Per esborrar-les, escriu aquí la contrasenya d'ara.",
       "startAgainTitle": "Vols començar de nou?",
       "startAgainText": "S'esborraran totes les teves notes privades. Ningú les pot recuperar, ni l'administració: sense el codi ni la contrasenya antiga no es poden llegir. Les cartes no es toquen.",
       "startAgainConfirm": "Esborra-les i comença de nou",
@@ -326,11 +328,11 @@
       "limit": "Què protegeix: ni l'administració ni una còpia de la base de dades no les poden llegir. Qui controlés del tot el servidor podria canviar l'aplicació per capturar la contrasenya quan entres.",
       "setup": "Crea la clau",
       "codeTitle": "Desa el codi de recuperació",
-      "codeHelp": "És l'única manera d'obrir les notes si canvies la contrasenya. No es torna a ensenyar: desa'l al gestor de contrasenyes o en un paper.",
+      "codeHelp": "Si canvies la contrasenya, les notes només s'obren amb aquest codi o amb la contrasenya d'abans. No es torna a ensenyar: desa'l al gestor de contrasenyes o en un paper.",
       "codeSaved": "L'he desat en un lloc segur",
       "continue": "Continua",
       "newCode": "Codi de recuperació nou",
-      "newCodeHelp": "El codi d'abans deixarà de funcionar.",
+      "newCodeHelp": "Quan confirmis que has desat el nou, el d'abans deixarà de funcionar.",
       "newCodeCreate": "Crea un codi nou",
       "notPassword": "Aquesta no és la contrasenya que obre les notes.",
       "insecure": "En aquesta adreça no es poden xifrar notes",
@@ -3219,8 +3221,8 @@
   },
   "errors": {
     "invalid_recipient": "Aquesta persona no la pot rebre. Tria algú de l'equip que vegi el projecte.",
-    "vault_changed": "Has començat de nou amb les notes privades en un altre lloc. Recarrega la pàgina.",
-    "vault_exists": "Les notes privades ja estan preparades en un altre lloc. Recarrega la pàgina.",
+    "vault_changed": "Has començat de nou amb les notes privades en un altre lloc: aquí ja les hem tornat a llegir.",
+    "vault_exists": "Les notes privades ja estan preparades en un altre lloc: obre-les amb la contrasenya.",
     "wrong_password": "Aquesta no és la teva contrasenya d'entrar.",
     "card_closed": "Ja no es pot canviar ni retirar: la persona que l'ha rebuda ja se l'ha quedada.",
     "recurring_state": "El contracte ja no admet aquesta acció. Recarrega’l per veure’n l’estat.",

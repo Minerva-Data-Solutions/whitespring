@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // A work tree one can turn, with its strips hanging from it (well-done, v0.49.0): «Ara» on Today and anyone's tree. The
 // canvas is transparent, so the strips behind the crown go under it and the rest over it. They are buttons in a list:
-// with the keyboard, the tree turns to show the one that has the focus. Client only, as the drawing is.
+// with the keyboard, the tree turns to show the one that has the focus. Where it cannot be drawn (no WebGL), the list is
+// all there is. Client only, as the drawing is.
 import type { TreeSpecies } from '#shared/utils/work-tree'
 import { toScreen, type Camera, type Framing } from '~/utils/work-tree/gl'
 import { hangPlaces, MAX_HANGS, swing, type Hang, type Sway } from '~/utils/work-tree/hangs'
-import type { HungStrip } from '~/utils/well-done'
+import { STRIP_ICONS, type HungStrip } from '~/utils/well-done'
 
 const props = defineProps<{ species: TreeSpecies, seed: number, growth: number, todayMinutes: number, strips: HungStrip[], label: string, describedby?: string }>()
 const emit = defineEmits<{ tap: [], open: [id: string] }>()
@@ -21,6 +22,8 @@ const items: (HTMLElement | null)[] = []
 const hangs = shallowRef<Hang[]>([])
 let sways: Sway[] = []
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+
+const stripOf = (element: Element) => element.closest<HTMLElement>('.hung')?.dataset.strip
 
 function draw(camera: Camera, framing: Framing, spin: number) {
   const { clientWidth, clientHeight } = canvas.value!
@@ -39,9 +42,14 @@ function draw(camera: Camera, framing: Framing, spin: number) {
   })
   return isMoving
 }
-const { down, move, up, face, key, request } = useTreeView(canvas, () => ({ species: props.species, seed: props.seed, growth: props.growth, todayMinutes: props.todayMinutes }), {
-  // A press on a strip is the strip's own click.
-  onTap: (event) => { if (!(event.target as HTMLElement).closest('.hung')) emit('tap') },
+const { down, move, up, face, key, request, isClearAt, supported } = useTreeView(canvas, () => ({ species: props.species, seed: props.seed, growth: props.growth, todayMinutes: props.todayMinutes }), {
+  onTap: (event) => {
+    if (stripOf(event.target as Element)) return // the strip's own click
+    // One behind the tree that shows beside the crown: it can be seen, so it can be taken.
+    const behind = document.elementsFromPoint(event.clientX, event.clientY).map(stripOf).find(id => !!id)
+    if (behind && isClearAt(event.clientX, event.clientY)) emit('open', behind)
+    else emit('tap')
+  },
   onBuild: (tree) => { hangs.value = hangPlaces(tree) },
   onDraw: draw,
 })
@@ -58,7 +66,13 @@ function show(event: FocusEvent, i: number) {
 </script>
 
 <template>
-  <div class="hung-tree" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up">
+  <div v-if="!supported" class="overflow-y-auto">
+    <p class="text-sm">{{ label }}</p>
+    <ul v-if="strips.length" :aria-label="t('wellDone.title')">
+      <li v-for="strip in strips" :key="strip.id"><button type="button" class="btn btn-ghost btn-sm" @click="emit('open', strip.id)"><AppIcon :name="STRIP_ICONS[strip.kind]" :size="16" />{{ strip.label }}</button></li>
+    </ul>
+  </div>
+  <div v-else class="hung-tree" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up">
     <canvas ref="canvas" tabindex="0" role="img" :aria-label="label" :aria-describedby="describedby" @keydown="key" />
     <ul v-if="hangs.length && shown.length" :aria-label="t('wellDone.title')">
       <li v-for="(strip, i) in shown" :key="strip.id">

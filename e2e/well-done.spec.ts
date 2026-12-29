@@ -1,6 +1,6 @@
 // «Coses ben fetes» (well-done, v0.49.0): written, received, hung and read; private notes that never leave the browser
 // in clear, their key and the recovery code; the card of the day and Friday's recap. At 1280 px and at 360 px.
-import { randomUUID } from 'node:crypto'
+import { randomInt, randomUUID } from 'node:crypto'
 import { expect, test, type Browser, type Page } from '@playwright/test'
 
 const PASSWORD = 'una-contrasenya-llarga'
@@ -25,13 +25,51 @@ async function newcomer(admin: Page, browser: Browser, name: string) {
   const email = `${randomUUID().slice(0, 8)}@e2e.test`
   const { token } = await (await admin.request.post('/api/v1/invitations', { data: { email, role: 'member' } })).json()
   const { baseURL, viewport, extraHTTPHeaders, locale, timezoneId } = test.info().project.use
-  const context = await browser.newContext({ baseURL, viewport, extraHTTPHeaders, locale, timezoneId, storageState: { cookies: [], origins: [] } })
+  // From an address of their own: signing in is limited per address.
+  const address = `10.${[1, 2, 3].map(() => randomInt(1, 255)).join('.')}`
+  const context = await browser.newContext({ baseURL, viewport, extraHTTPHeaders: { ...extraHTTPHeaders, 'x-forwarded-for': address }, locale, timezoneId, storageState: { cookies: [], origins: [] } })
   const page = await context.newPage()
   expect((await page.request.post('/api/v1/invitations/accept', { data: { token, name, password: PASSWORD } })).ok()).toBe(true)
   await signIn(page, email, PASSWORD)
   const { id } = await (await page.request.get('/api/v1/me')).json() as { id: string }
   return { page, email, id }
 }
+/** The first private note of someone, from the section: answers with its recovery code. */
+async function firstNote(page: Page, text: string) {
+  await open(page, '/well-done')
+  await page.getByRole('button', { name: 'Escriu-ne una' }).first().click()
+  const form = page.getByRole('dialog', { name: 'Una cosa ben feta' })
+  await form.getByRole('radio', { name: 'Per a mi' }).check()
+  await form.getByLabel('La teva contrasenya').fill(PASSWORD)
+  await form.getByRole('button', { name: 'Crea la clau' }).click()
+  const code = (await form.locator('[data-recovery-code]').textContent())!.trim()
+  await form.getByLabel('L\'he desat en un lloc segur').check()
+  await form.getByRole('button', { name: 'Continua' }).click()
+  await form.getByLabel('Què ha anat bé?').fill(text)
+  await form.getByRole('button', { name: 'Desa la nota' }).click()
+  await expect(page.getByText('Nota desada, xifrada')).toBeVisible()
+  return code
+}
+async function signOut(page: Page) {
+  const leave = page.getByRole('button', { name: 'Tanca la sessió' }).filter({ visible: true })
+  if (!await leave.count()) await page.getByRole('button', { name: /^Més/ }).click()
+  await leave.first().click()
+  await expect(page).toHaveURL(/\/login/)
+}
+/** Whether this browser still has a key in its storage. */
+const isKeyKept = (page: Page) => page.evaluate(async () => {
+  const names = (await indexedDB.databases()).map(({ name }) => name!)
+  const counts = await Promise.all(names.map(name => new Promise<number>((resolve) => {
+    const request = indexedDB.open(name)
+    request.onsuccess = () => {
+      const db = request.result, stores = [...db.objectStoreNames]
+      if (!stores.length) { db.close(); resolve(0); return }
+      const count = db.transaction(stores[0]!).objectStore(stores[0]!).count()
+      count.onsuccess = () => { db.close(); resolve(count.result) }
+    }
+  })))
+  return counts.some(Boolean)
+})
 const noSideScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
 
 test('a card goes from one person to another, who reads it, hangs it with the keyboard, and the team finds it on their tree', async ({ page, browser }) => {
@@ -104,11 +142,14 @@ test('a private note never travels in clear, opens by itself with the password a
   await form.getByRole('radio', { name: 'Per a mi' }).check()
   await form.getByLabel('La teva contrasenya').fill('no-és-aquesta')
   await form.getByRole('button', { name: 'Crea la clau' }).click()
-  await expect(form.getByRole('alert')).toBeVisible()
-  await form.getByLabel('La teva contrasenya').fill(PASSWORD)
-  await form.getByRole('button', { name: 'Crea la clau' }).click()
+  // Nothing exists until the code is saved; a wrong password is asked again there, with the same code.
+  expect(await (await ana.request.get('/api/v1/me/private-vault')).text()).toMatch(/^(null)?$/)
   const code = (await form.locator('[data-recovery-code]').textContent())!.trim()
   await form.getByLabel('L\'he desat en un lloc segur').check()
+  await form.getByRole('button', { name: 'Continua' }).click()
+  await expect(form.getByRole('alert')).toBeVisible()
+  await expect(form.locator('[data-recovery-code]')).toHaveText(code)
+  await form.getByLabel('La teva contrasenya').fill(PASSWORD)
   await form.getByRole('button', { name: 'Continua' }).click()
   await form.getByLabel('Què ha anat bé?').fill(text)
   await form.getByRole('button', { name: 'Desa la nota' }).click()
@@ -121,7 +162,9 @@ test('a private note never travels in clear, opens by itself with the password a
   await open(ana, '/well-done')
   await expect(ana.getByText(text)).toHaveCount(0)
   await ana.getByRole('button', { name: 'Deslliga-la' }).click()
-  await expect(ana.getByText(text)).toBeVisible()
+  await expect(ana.getByText(text)).toBeFocused()
+  await ana.getByRole('button', { name: 'Torna-la a lligar' }).click()
+  await expect(ana.getByRole('button', { name: 'Deslliga-la' })).toBeFocused()
   expect(await ana.content()).not.toContain(code)
 
   // On my own tree too, but the team never hears of it.
@@ -130,25 +173,9 @@ test('a private note never travels in clear, opens by itself with the password a
   expect(await (await page.request.get(`/api/v1/users/${id}/well-done`)).json()).toEqual([])
 
   // Signing out takes the key away; a browser without it asks for the password.
-  const isKeyKept = () => ana.evaluate(async () => {
-    const names = (await indexedDB.databases()).map(({ name }) => name!)
-    const counts = await Promise.all(names.map(name => new Promise<number>((resolve) => {
-      const request = indexedDB.open(name)
-      request.onsuccess = () => {
-        const db = request.result, stores = [...db.objectStoreNames]
-        if (!stores.length) { db.close(); resolve(0); return }
-        const count = db.transaction(stores[0]!).objectStore(stores[0]!).count()
-        count.onsuccess = () => { db.close(); resolve(count.result) }
-      }
-    })))
-    return counts.some(Boolean)
-  })
-  expect(await isKeyKept()).toBe(true)
-  const leave = ana.getByRole('button', { name: 'Tanca la sessió' }).filter({ visible: true })
-  if (!await leave.count()) await ana.getByRole('button', { name: /^Més/ }).click()
-  await leave.first().click()
-  await expect(ana).toHaveURL(/\/login/)
-  expect(await isKeyKept()).toBe(false)
+  expect(await isKeyKept(ana)).toBe(true)
+  await signOut(ana)
+  expect(await isKeyKept(ana)).toBe(false)
 
   // A new password: the notes stay closed until the code opens them, and a wrong code changes nothing.
   const { token } = await (await page.request.post(`/api/v1/users/${id}/password-reset-link`)).json() as { token: string }
@@ -172,6 +199,102 @@ test('a private note never travels in clear, opens by itself with the password a
   await ana.getByRole('button', { name: 'Deslliga-la' }).click()
   await expect(ana.getByText(text)).toBeVisible()
   await ana.context().close()
+})
+
+test('signing out in one tab closes the notes in the others, and who signs in next finds nothing of them', async ({ page, browser }) => {
+  const text = `Només meva ${randomUUID().slice(0, 4)}`
+  const { page: ana } = await newcomer(page, browser, 'Aina E2E')
+  await firstNote(ana, text)
+  const other = await ana.context().newPage()
+  await open(other, '/well-done')
+  await other.getByRole('button', { name: 'Deslliga-la' }).click()
+  await expect(other.getByText(text)).toBeVisible()
+  await signOut(ana)
+  await expect(other.getByText(text)).toHaveCount(0)
+  await expect(other.getByText(/^(Les teves notes privades estan tancades|No s'han pogut llegir les notes privades)$/)).toBeVisible()
+  expect(await isKeyKept(ana)).toBe(false)
+
+  const guest = await newcomer(page, browser, 'Biel E2E')
+  await guest.page.context().close()
+  await signIn(ana, guest.email, PASSWORD)
+  await open(ana, '/well-done')
+  await ana.getByRole('button', { name: 'Privades' }).click()
+  await expect(ana.getByText('Prepara les notes privades')).toBeVisible()
+  await expect(ana.getByText(text)).toHaveCount(0)
+  await ana.context().close()
+})
+
+test('starting again in one tab leaves the other one unable to touch the new notes', async ({ page, browser }) => {
+  const { page: ana, email, id } = await newcomer(page, browser, 'Carme E2E')
+  await firstNote(ana, 'La primera')
+  const { token } = await (await page.request.post(`/api/v1/users/${id}/password-reset-link`)).json() as { token: string }
+  const NEW = 'una-altra-contrasenya'
+  await open(ana, `/reset/${token}`)
+  await ana.getByLabel('Contrasenya nova').fill(NEW)
+  await ana.getByLabel('Repeteix-la').fill(NEW)
+  await ana.getByRole('button', { name: 'Desa i entra' }).click()
+  await expect(ana).toHaveURL(/\/login/)
+  await signIn(ana, email, NEW)
+  const before = await (await ana.request.get('/api/v1/me/private-vault')).json() as { id: string }
+
+  await open(ana, '/well-done')
+  await ana.getByRole('button', { name: 'He canviat la contrasenya' }).click()
+  await ana.getByRole('button', { name: 'No tinc cap de les dues coses' }).click()
+  await expect(ana.getByText('Per esborrar-les, escriu aquí la contrasenya d\'ara.')).toBeVisible()
+  await ana.getByLabel('Contrasenya d\'ara').fill(NEW)
+  await ana.getByRole('button', { name: 'No tinc cap de les dues coses' }).click()
+  await ana.getByRole('dialog', { name: 'Vols començar de nou?' }).getByRole('button', { name: 'Esborra-les i comença de nou' }).click()
+  await ana.getByRole('button', { name: 'Privades' }).click()
+  await expect(ana.getByText('Prepara les notes privades')).toBeVisible()
+  expect(await (await ana.request.get('/api/v1/me/private-notes')).json()).toEqual([])
+  // What a screen from before would send.
+  const late = await ana.request.post('/api/v1/me/private-vault/restart', { data: { password: NEW, vaultId: before.id } })
+  expect(late.status()).toBe(409)
+  await ana.context().close()
+})
+
+test('what is written for oneself does not come along when the card becomes one to send', async ({ page, browser }) => {
+  const { page: ana } = await newcomer(page, browser, 'Dolors E2E')
+  await firstNote(ana, 'Una altra cosa')
+  await ana.getByRole('button', { name: 'Escriu-ne una' }).first().click()
+  const form = ana.getByRole('dialog', { name: 'Una cosa ben feta' }), text = form.getByLabel('Què ha anat bé?')
+  await text.fill('Per a l\'equip')
+  await form.getByRole('radio', { name: 'Per a mi' }).check()
+  await expect(text).toHaveValue('Per a l\'equip')
+  await text.fill('Això només m\'ho dic a mi')
+  await form.getByRole('radio', { name: 'Per a un projecte' }).check()
+  await expect(text).toHaveValue('Per a l\'equip')
+  await form.getByRole('radio', { name: 'Per a mi' }).check()
+  await expect(text).toHaveValue('Això només m\'ho dic a mi')
+  await ana.context().close()
+})
+
+test('a notice opens its card wherever it is, and says so when it is gone', async ({ page, browser }) => {
+  const bru = await newcomer(page, browser, 'Edu E2E')
+  const send = async (body: string) => (await (await page.request.post('/api/v1/well-done', { data: { body, recipientId: bru.id } })).json()) as { id: string }
+  const oldest = await send('La més antiga')
+  for (let i = 0; i < 50; i++) await send(`Carta ${i}`)
+  await open(bru.page, `/well-done?card=${oldest.id}`)
+  const opened = bru.page.getByRole('dialog', { name: 'Coses ben fetes' })
+  await expect(opened).toContainText('La més antiga')
+  await expect(opened.getByRole('button', { name: 'Tanca' }).first()).toBeFocused()
+  await bru.page.keyboard.press('Escape')
+  await bru.page.getByRole('button', { name: 'Mostra\'n més' }).click()
+  await expect(bru.page.getByRole('article').filter({ hasText: 'La més antiga' })).toBeVisible()
+  await page.request.post(`/api/v1/well-done/${oldest.id}/withdraw`, { data: {} })
+  await open(bru.page, `/well-done?card=${oldest.id}`)
+  await expect(bru.page.getByText('Aquesta carta ja no hi és')).toBeVisible()
+  await bru.page.context().close()
+})
+
+test('a browser that cannot draw the tree lists what hangs from it', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext as (...args: unknown[]) => unknown
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) { return kind === 'webgl' ? null : original.call(this, kind, ...rest) } as typeof HTMLCanvasElement.prototype.getContext
+  })
+  await open(page, '/today')
+  await page.getByRole('button', { name: /^Rebuda, De Mia/ }).first().click()
+  await expect(page.getByRole('dialog', { name: 'Coses ben fetes' })).toContainText('Vas explicar al client')
 })
 
 test('Today shows one from a while ago, and on Fridays the week, until it is closed', async ({ page }) => {

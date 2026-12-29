@@ -2,7 +2,7 @@
 // week. Quiet on purpose: nothing is counted and nothing is sent.
 import { eq } from 'drizzle-orm'
 import { addDays, fromZoned, mondayOf, toZoned } from '../../../shared/utils/tz'
-import { getDb } from '../../database'
+import { getDb, type DbOrTx } from '../../database'
 import { user } from '../../database/schema'
 import { requireTeamPerson, type Actor } from '../access/actor'
 import { getSettings } from '../settings'
@@ -15,16 +15,24 @@ const OLD_ENOUGH_DAYS = 7
 const FRIDAY = 4
 
 /** The same one all day; all of them have their turn before one comes back. */
-async function chooseDaily(actor: Actor, today: string, now: Date) {
+async function findDaily(db: DbOrTx, actor: Actor, today: string, now: Date) {
   const keptBefore = new Date(now.getTime() - OLD_ENOUGH_DAYS * 86_400_000)
-  const [nextCard, nextNote] = await Promise.all([nextCardToShow(actor, today, keptBefore), nextNoteToShow(actor, today, keptBefore)])
-  if (nextCard && (!nextNote || comesFirst(nextCard, nextNote, today))) {
-    if (nextCard.shownOn !== today) await markCardShown(actor, nextCard.card.id, today)
-    return { card: nextCard.card, noteId: null }
-  }
-  if (!nextNote) return null
-  if (nextNote.shownOn !== today) await markNoteShown(actor, nextNote.id, today)
-  return { card: null, noteId: nextNote.id }
+  const card = await nextCardToShow(db, actor, today, keptBefore), note = await nextNoteToShow(db, actor, today, keptBefore)
+  if (card && (!note || comesFirst(card, note, today))) return { shownOn: card.shownOn, daily: { card: card.card, noteId: null } }
+  return note && { shownOn: note.shownOn, daily: { card: null, noteId: note.id } }
+}
+async function chooseDaily(actor: Actor, today: string, now: Date) {
+  const chosen = await findDaily(getDb(), actor, today, now)
+  if (!chosen || chosen.shownOn === today) return chosen?.daily ?? null
+  // The first look of the day chooses it, one at a time: two tabs opened together must see the same one.
+  return getDb().transaction(async (tx) => {
+    await tx.select({ id: user.id }).from(user).where(eq(user.id, actor.userId)).for('no key update')
+    const next = await findDaily(tx, actor, today, now)
+    if (!next) return null
+    // Already out on a later day: a look from before midnight that arrives late does not take it back.
+    if (!next.shownOn || next.shownOn < today) await (next.daily.card ? markCardShown(tx, actor, next.daily.card.id, today) : markNoteShown(tx, actor, next.daily.noteId, today))
+    return next.daily
+  })
 }
 
 /** Null when I hid it in Settings. */

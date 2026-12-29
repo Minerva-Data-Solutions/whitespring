@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { expect } from 'vitest'
+import type { CardPlace } from '../shared/utils/well-done'
 import { getDb } from '../server/database'
 import { account, user } from '../server/database/schema'
 import { ensureInternalProfile, loadActor, type Actor, type Role } from '../server/services/access/actor'
 import { getAuth } from '../server/services/auth'
+import { getCard, placeCard } from '../server/services/well-done/cards'
 
 export async function resetDb() {
   const db = getDb()
@@ -39,4 +41,10 @@ export async function expectFail(p: Promise<unknown>, statusCode: number, code?:
 export async function priceVersion(clientId: string | null = null) {
   const r = await getDb().execute<{ v: number }>(sql`select coalesce(sum(version), 0)::int as v from hourly_prices where client_id is not distinct from ${clientId}`)
   return r.rows[0]!.v
+}
+
+/** Decides about a card from where it is now, as a screen just read does (`placeCard` alone tests an old one). */
+export async function decideCard(actor: Actor, id: string, place: CardPlace, version = 1) {
+  const seen = await getCard(actor, id).catch(() => null)
+  return placeCard(actor, id, { from: seen?.place ?? 'pending', place, version })
 }

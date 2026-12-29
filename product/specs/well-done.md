@@ -32,10 +32,10 @@ de dir: «Guardada per a mi» no és el mateix que «Privada».
 - **Cada nota:** IV nou per a cada desada, i l'id de la nota i el de la persona com a dades autenticades, perquè un text xifrat no es
   pugui canviar per un altre. El servidor sap que hi ha una nota, la data i la mida aproximada.
 - **Primera nota:** demana la contrasenya un cop (el servidor la comprova amb `verifyPassword` de Better Auth), ensenya el
-  codi de recuperació i no continua fins que la persona confirma que l'ha desat. El codi no es torna a ensenyar; se'n pot
-  crear un de nou, que anul·la l'anterior.
+  codi de recuperació i no crea res fins que la persona confirma que l'ha desat (si recarrega la pàgina, torna a començar). El codi no es torna a ensenyar; se'n pot
+  crear un de nou, que anul·la l'anterior quan es confirma.
 - **Clau recordada:** es desa a IndexedDB com a `CryptoKey` no exportable, lligada a l'id de la persona. En entrar, el
-  formulari ja té la contrasenya i la torna a obrir sola. S'esborra en tancar la sessió i si entra una altra persona.
+  formulari ja té la contrasenya i la torna a obrir sola. S'esborra en tancar la sessió i si entra una altra persona, i les altres pestanyes també tanquen les notes.
   Si no hi és, l'apartat demana la contrasenya.
 - **Contrasenya nova:** avui només es canvia amb un enllaç de restabliment, on l'antiga no hi és. Les notes queden
   tancades i s'obren amb el codi de recuperació, que torna a embolcallar la clau amb la contrasenya nova. Sense el codi,
@@ -55,12 +55,13 @@ de dir: «Guardada per a mi» no és el mateix que «Privada».
 - **De projecte sense destinatari:** surt de seguida a la fitxa del projecte; qui la vulgui se la penja a l'arbre.
 - **Editar:** qui l'escriu, mentre ningú l'ha penjada ni guardada. **Retirar:** qui l'escriu, si és pendent o de projecte sense
   destinatari; una carta acceptada ja és de qui la té.
-- **Si es perd l'accés al projecte:** qui la va rebre conserva el text, sense el nom del projecte; la resta deixa de veure-la.
+- **Si es perd l'accés al projecte:** qui la va rebre, i qui l'hi va enviar, conserven el text, sense el nom del projecte; la resta
+  deixa de veure-la. Una de projecte sense destinatari la perd també qui la va escriure.
 - **Què veu l'equip:** en obrir l'arbre d'algú (Equip i bosc), les seves cartes penjades que qui mira pot veure. Si
-  la persona amaga l'arbre a l'equip, tampoc surten. Mai un recompte.
+  la persona amaga l'arbre a l'equip, tampoc surten, ni a la fitxa del projecte. Mai un recompte.
 - **Agents d'empresa:** 403. Un reconeixement ve d'una persona. Els assistents que actuen per ella sí que en poden escriure.
 
-**Avís:** `well_done_received`, a l'app i amb l'autor, sense el text de la carta. Correu i push apagats per defecte
+**Avís:** `well_done_received`, a l'app i amb l'autor, sense el text de la carta ni el nom del projecte. Correu i push apagats per defecte
 (es poden activar). `notify` avui envia correu per defecte a tots els tipus: cal una llista de tipus sense correu per defecte.
 
 **A l'arbre**
@@ -98,9 +99,9 @@ de dir: «Guardada per a mi» no és el mateix que «Privada».
 
 Etiqueta «Well done»; `auth: 'any'`, `personOnly` no (els assistents hi arriben); agents 403 al servei.
 
-- `GET /api/v1/well-done?box=pending|collection|written` · `POST /api/v1/well-done` (`Idempotency-Key`; `{ body, recipientId?, projectId? }`)
-- `PATCH /api/v1/well-done/{id}` (`version`) · `PUT /api/v1/well-done/{id}/place` (`{ place: 'tree' | 'mine' | 'none', version }`: ningú penja un
-  text que ha canviat després de llegir-lo)
+- `GET /api/v1/well-done?box=pending|collection|written` (`after` = l'última llegida) · `GET /api/v1/well-done/{id}` · `POST /api/v1/well-done` (`Idempotency-Key`; `{ body, recipientId?, projectId? }`)
+- `PATCH /api/v1/well-done/{id}` (`version`) · `PUT /api/v1/well-done/{id}/place` (`{ place: 'tree' | 'mine' | 'none', from, version }`: ningú penja un
+  text que ha canviat després de llegir-lo, ni mou una carta que ja és en un altre lloc; `none` porta `confirm: 'destructive'`)
 - `POST /api/v1/well-done/{id}/withdraw` (`confirm: 'destructive'`)
 - `GET /api/v1/projects/{id}/well-done` · `GET /api/v1/users/{id}/well-done` (només les que qui pregunta pot veure)
 - `GET /api/v1/today` hi afegeix `wellDone`: carta del dia i, el divendres, el repàs. D'una nota privada, només l'id.
@@ -108,7 +109,9 @@ Etiqueta «Well done»; `auth: 'any'`, `personOnly` no (els assistents hi arribe
 Notes privades, `auth: 'session'` i `personOnly`, perquè només el navegador les pot obrir (excepció a «tot operable per API»):
 
 - `GET|POST /api/v1/me/private-notes` · `PUT|DELETE /api/v1/me/private-notes/{id}` (text xifrat i `version`)
-- `GET|PUT|DELETE /api/v1/me/private-vault` (claus embolcallades). Crear-lo o canviar-lo demana la contrasenya; `DELETE` és «Comença de nou».
+- `GET|PUT /api/v1/me/private-vault` (claus embolcallades) i `POST …/restart` («Comença de nou»). Crear-lo, canviar-lo o
+  esborrar-lo demana la contrasenya; canviar-lo o esborrar-lo diu també quina caixa (`id`): dues caixes seguides comencen
+  per la versió 1, i una pestanya vella no ha de tocar la nova.
 
 Errors nous: `invalid_recipient`, `card_closed`, `vault_changed`, `vault_exists`, `wrong_password`; `stale` ja hi és. Un projecte
 que no es veu respon 404, com arreu.
