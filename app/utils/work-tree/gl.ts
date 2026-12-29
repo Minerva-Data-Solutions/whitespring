@@ -41,6 +41,16 @@ export function orbitCamera({ y, distance }: Framing, yaw: number, pitch: number
   return { eye, viewProjection: multiply(perspective(aspect, 0.1, 60), lookAt(eye, [0, y, 0])) }
 }
 
+/** Where a point of the tree falls on a canvas of that size, and how far it is from the camera. */
+export function toScreen({ viewProjection: m }: Camera, [x, y, z]: Vec, width: number, height: number) {
+  const distance = m[3]! * x + m[7]! * y + m[11]! * z + m[15]!
+  return {
+    x: ((m[0]! * x + m[4]! * y + m[8]! * z + m[12]!) / distance * 0.5 + 0.5) * width,
+    y: (0.5 - (m[1]! * x + m[5]! * y + m[9]! * z + m[13]!) / distance * 0.5) * height,
+    distance,
+  }
+}
+
 const VERTEX = `attribute vec3 aAt, aNormal, aColour, aLight; uniform mat4 uView; varying vec3 vAt, vNormal, vColour, vLight;
 void main(){ vAt = aAt; vNormal = aNormal; vColour = aColour; vLight = aLight; gl_Position = uView * vec4(aAt, 1.); }`
 // vLight: how open the sky is, how much sun arrives, and softness (light through a leaf). The last line is a faint rim.
@@ -107,6 +117,12 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.uniformMatrix4fv(at.view, false, viewProjection)
       gl.uniform3fv(at.eye, eye); gl.uniform3fv(at.sky, light.sky); gl.uniform3fv(at.ground, light.ground); gl.uniform3fv(at.sun, light.sun)
       gl.drawElements(gl.TRIANGLES, indexCount, gl.UNSIGNED_SHORT, 0)
+    },
+    /** Right after `draw`, before the browser shows it: whether nothing was drawn at that point (0…1, from the top left). */
+    isClear(x: number, y: number) {
+      const pixel = new Uint8Array(4)
+      gl.readPixels(Math.floor(x * canvas.width), Math.floor((1 - y) * canvas.height), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+      return !pixel[3]
     },
     dispose() { gl.getExtension('WEBGL_lose_context')?.loseContext() },
   }

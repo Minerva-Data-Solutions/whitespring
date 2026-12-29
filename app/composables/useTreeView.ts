@@ -3,11 +3,19 @@
 // back, and a tap is the caller's (`onTap`); a little inertia, none with reduced motion. Drawn only when something changes, never in a loop.
 // Call it from a component's setup: it creates the renderer once the canvas is there and lets it go on unmount.
 import type { TreeSpecies } from '#shared/utils/work-tree'
-import { createRenderer, frameTree, orbitCamera, sizeToScreen, START_VIEW, type Framing, type Renderer } from '~/utils/work-tree/gl'
+import { createRenderer, frameTree, orbitCamera, sizeToScreen, START_VIEW, type Camera, type Framing, type Renderer } from '~/utils/work-tree/gl'
 import { paletteFor, schemeBehind, type Scheme } from '~/utils/work-tree/palette'
-import { buildTree, type Frame } from '~/utils/work-tree/scene'
+import { buildTree, type Frame, type Tree } from '~/utils/work-tree/scene'
 import { planTree } from '~/utils/work-tree/species'
+import type { Vec } from '~/utils/work-tree/vector'
 
+type TreeViewOptions = {
+  onTap?: (e: PointerEvent) => void
+  /** The tree was built again: what hangs from it finds its places. */
+  onBuild?: (tree: Tree) => void
+  /** Right after each picture, with how much it has turned since the one before (`spin`); answers whether it wants another one. */
+  onDraw?: (camera: Camera, framing: Framing, spin: number) => boolean
+}
 export type TreeViewState = { species: TreeSpecies, seed: number, growth: number, todayMinutes: number }
 
 /** How far one can look from above or from the ground. */
@@ -15,17 +23,19 @@ const clampPitch = (pitch: number) => Math.min(0.75, Math.max(0.12, pitch))
 /** The part of the way left that the camera covers in one picture. */
 const EASE = 0.12
 
-export function useTreeView(canvas: Ref<HTMLCanvasElement | undefined>, state: () => TreeViewState, options: { onTap?: () => void } = {}) {
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+export function useTreeView(canvas: Ref<HTMLCanvasElement | undefined>, state: () => TreeViewState, options: TreeViewOptions = {}) {
   const view = { ...START_VIEW, spin: 0 }
   let renderer: Renderer | null = null
   let scheme: Scheme = 'light'
   let frame: Frame | null = null
   /** Where the camera is now, on its way to fit `frame`. */
   let framing: Framing | null = null
+  let camera: Camera | null = null
   let isStale = true
   let queued = false
   let dragging = false
+  /** How much the pointer has turned it since the last picture. */
+  let dragged = 0
   const plan = computed(() => planTree(state().species, state().seed))
   /** Whether this browser can draw it (WebGL); false lets the caller show something else. */
   const supported = ref(true)
@@ -40,6 +50,7 @@ export function useTreeView(canvas: Ref<HTMLCanvasElement | undefined>, state: (
     scheme = schemeBehind(el)
     const tree = buildTree(plan.value, growth, todayMinutes, paletteFor(plan.value.species, scheme))
     to.load(tree.mesh)
+    options.onBuild?.(tree)
     isStale = false
     return tree.frame
   }
@@ -54,13 +65,27 @@ export function useTreeView(canvas: Ref<HTMLCanvasElement | undefined>, state: (
     if (!el || !renderer || !sizeToScreen(el)) return
     if (isStale || !frame) frame = build(el, renderer)
     const aspect = el.width / el.height, wanted = frameTree(frame, aspect)
+    // Asked every time: it can be turned on while the tree is on screen.
+    const isStill = reducedMotion()
+    if (isStill) view.spin = 0
     let moving = false
     if (!dragging && Math.abs(view.spin) > 1e-4) { view.yaw += view.spin; view.spin *= 0.92; moving = true }
     const from = framing ?? wanted, y = wanted.y - from.y, distance = wanted.distance - from.distance
-    if (reduce || Math.hypot(y, distance) < 1e-3) framing = wanted
+    if (isStill || Math.hypot(y, distance) < 1e-3) framing = wanted
     else { framing = { y: from.y + y * EASE, distance: from.distance + distance * EASE }; moving = true }
-    renderer.draw(orbitCamera(framing, view.yaw, view.pitch, aspect), scheme)
-    if (moving) request()
+    camera = orbitCamera(framing, view.yaw, view.pitch, aspect)
+    renderer.draw(camera, scheme)
+    const wantsMore = options.onDraw?.(camera, framing, dragging ? dragged : view.spin) ?? false
+    dragged = 0
+    if (moving || wantsMore) request()
+  }
+
+  /** Whether one sees through the drawing at that point of the window. */
+  function isClearAt(x: number, y: number) {
+    const box = canvas.value?.getBoundingClientRect()
+    if (!renderer || !camera || !box) return true
+    renderer.draw(camera, scheme)
+    return renderer.isClear((x - box.left) / box.width, (y - box.top) / box.height)
   }
 
   // Drag to turn it (a little inertia); a vertical swipe on a phone still scrolls the page (`touch-action: pan-y`). It
@@ -82,16 +107,19 @@ export function useTreeView(canvas: Ref<HTMLCanvasElement | undefined>, state: (
     const dx = e.clientX - lastX, dy = e.clientY - lastY
     lastX = e.clientX; lastY = e.clientY
     view.yaw -= dx * 0.012
-    view.spin = reduce ? 0 : -dx * 0.012
+    dragged -= dx * 0.012
+    view.spin = reducedMotion() ? 0 : -dx * 0.012
     if (e.pointerType === 'mouse') view.pitch = clampPitch(view.pitch + dy * 0.006)
     request()
   }
   function up(e: PointerEvent) {
     const tap = press != null && e.pointerId === press.id && !dragging && e.type === 'pointerup'
     press = null; dragging = false; request()
-    if (tap) options.onTap?.()
+    if (tap) options.onTap?.(e)
   }
   function recentre() { Object.assign(view, START_VIEW, { spin: 0 }); request() }
+  /** Turns the tree until that point of it is in front. */
+  function face([x, , z]: Vec) { view.yaw = Math.atan2(x, z); view.spin = 0; request() }
   function key(e: KeyboardEvent) {
     const turn = ({ ArrowLeft: [-0.3, 0], ArrowRight: [0.3, 0], ArrowUp: [0, 0.08], ArrowDown: [0, -0.08] } as Record<string, [number, number]>)[e.key]
     if (e.key === 'Home') recentre()
@@ -123,5 +151,5 @@ export function useTreeView(canvas: Ref<HTMLCanvasElement | undefined>, state: (
   })
   onBeforeUnmount(() => { resize?.disconnect(); renderer?.dispose(); renderer = null })
 
-  return { down, move, up, recentre, key, supported }
+  return { down, move, up, recentre, face, key, request, isClearAt, supported }
 }

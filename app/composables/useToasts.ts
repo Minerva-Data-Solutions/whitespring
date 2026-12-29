@@ -34,6 +34,7 @@ export function useToasts() {
     warning: (text: string, opts?: ToastOptions) => push('warning', text, opts),
     error: (e: unknown) => {
       push('error', typeof e === 'string' ? e : message(e))
+      forgetIfSignedOut(e)
       // Session expired or access revoked (e.g. a client whose access was withdrawn): back to sign-in.
       if (typeof e !== 'string' && errorCode(e) === 'unauthenticated') {
         useMe().value = null

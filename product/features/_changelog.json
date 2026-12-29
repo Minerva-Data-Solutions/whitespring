@@ -1,4 +1,12 @@
 {
+  "v0.49.0": {
+    "status": "unreleased",
+    "date": null,
+    "theme": "Coses ben fetes",
+    "features": [
+      "well-done"
+    ]
+  },
   "v0.48.0": {
     "status": "released",
     "date": "2026-12-24",

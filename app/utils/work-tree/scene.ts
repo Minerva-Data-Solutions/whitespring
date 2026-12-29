@@ -9,7 +9,7 @@ import { add, clamp01, easeOut, heading, mix, mixVec, normalize, pointOn, scale,
 
 /** What the camera has to fit: the tree's height, its base (half width and how deep it goes) and the widest half. */
 export type Frame = { height: number, base: number, depth: number, halfWidth: number }
-export type Tree = { mesh: Mesh, frame: Frame }
+export type Tree = { mesh: Mesh, frame: Frame, crown: Crown, base: Base }
 
 /** One fresh leaf per this many minutes registered today. */
 export const MINUTES_PER_LEAF = 15
@@ -43,7 +43,7 @@ const thickness = (growth: number, birth: number, from: number) => mix(from, 1, 
 
 // ── The base ──
 type Profile = [radius: number, height: number][]
-type Base = { radius: number, depth: number, profile: Profile }
+export type Base = { radius: number, depth: number, profile: Profile }
 /** Where the wood enters the grass. */
 const GROUND = 0.085
 const MEADOW: Profile = [[0, 0.1], [0.12, 0.099], [0.3, 0.09], [0.5, 0.072], [0.7, 0.045], [0.85, 0.018], [0.94, -0.012], [0.985, -0.045], [1, -0.08], [0.985, -0.115], [0.93, -0.145], [0.8, -0.165], [0, -0.17]]
@@ -152,7 +152,7 @@ function addFlower(mesh: MeshBuilder, { at, normal }: SurfacePoint, size: number
   addBall(mesh, add(at, scale(normal, 0.008)), [size * 0.3, size * 0.3, size * 0.3], palette.pollen, light, 4)
 }
 /** A place in the grass, `away` (0…1) from the trunk. */
-const inGrass = (base: Base, turn: number, away: number): SurfacePoint => {
+export const inGrass = (base: Base, turn: number, away: number): SurfacePoint => {
   const [x, , z] = scale(heading(turn), base.radius * away)
   return { at: [x, grassAt(base, x, z) + 0.012, z], normal: [0, 1, 0] }
 }
@@ -226,7 +226,7 @@ export function buildTree(plan: TreePlan, growthNow: number, todayMinutes: numbe
   addToday(mesh, stage, todayMinutes)
   addStones(mesh, stage)
   const { radius: base, depth } = stage.base
-  return { mesh: mesh.finish(), frame: { height: Math.max(0.2, stage.tip[1], stage.crown.top), base, depth, halfWidth: Math.max(base + (traits.base === 'pot' ? POT_RIM : 0), traits.mature.halfWidth * size) } }
+  return { mesh: mesh.finish(), crown: stage.crown, base: stage.base, frame: { height: Math.max(0.2, stage.tip[1], stage.crown.top), base, depth, halfWidth: Math.max(base + (traits.base === 'pot' ? POT_RIM : 0), traits.mature.halfWidth * size) } }
 }
 
 /**

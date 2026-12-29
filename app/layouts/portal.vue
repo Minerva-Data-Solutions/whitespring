@@ -27,14 +27,7 @@ const tabs = computed(() => {
 })
 const account = computed(() => [{ key: 'preferences', label: t('portal.nav.preferences') }, { key: 'out', label: t('nav.signOut') }])
 const pick = (key: string) => (key === 'out' ? signOut() : navigateTo('/portal/notifications'))
-async function signOut() {
-  try { await $fetch('/api/auth/sign-out', { method: 'POST', body: {} }) }
-  catch (e) { console.error('[auth] sign-out failed', e) }
-  me.value = null
-  await navigateTo('/login')
-  forgetAllReads()
-  clearNuxtState('review-drafts')
-}
+const signOut = useSignOut()
 </script>
 
 <template>

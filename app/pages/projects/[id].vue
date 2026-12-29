@@ -61,13 +61,14 @@ useHead({ title: () => project.value?.name ?? t('projects.title') })
 // Automations (v0.9.0) and health acknowledgements (v0.30.0): the project's owner or an admin, people only (the server checks it again).
 const canAutomate = computed(() => me.value?.kind === 'person' && (me.value?.role === 'admin' || project.value?.ownerId === me.value?.id))
 
-// ---- navigation: up to six sections, two of them with views inside (ui-review projectes ronda 1). The address names the
+// ---- navigation: up to seven sections, two of them with views inside (ui-review projectes ronda 1). The address names the
 // view (`?tab=<view>`), so it can be linked to and «back»/«forward» return to it; without one, the view used last.
-type Group = 'work' | 'milestones' | 'portal' | 'tracking' | 'automations' | 'settings'
+type Group = 'work' | 'milestones' | 'wellDone' | 'portal' | 'tracking' | 'automations' | 'settings'
 const groups = computed<{ key: Group, leaves: ProjectTab[] }[]>(() => [
   { key: 'work', leaves: ['tasks', 'board'] },
   // v0.37.0: a project from a service also has its chain (dependencies, «per programar», payments).
   { key: 'milestones', leaves: ['milestones', ...(project.value?.templateId ? ['chain' as const] : [])] },
+  { key: 'wellDone', leaves: ['wellDone'] },
   { key: 'portal', leaves: ['portal'] },
   { key: 'tracking', leaves: ['tracking'] },
   ...(canAutomate.value ? [{ key: 'automations' as const, leaves: ['automations' as const] }] : []),
@@ -515,6 +516,8 @@ const financeLinks = computed(() => ({
 
         <ProjectMilestones v-else-if="tab === 'milestones'" :project-id="id" :milestones="project.milestones" :can-publish="!!me?.canPublish" @changed="refresh()" />
         <ProjectChain v-else-if="tab === 'chain'" :project-id="id" @changed="reloadAll" />
+
+        <ProjectWellDone v-else-if="tab === 'wellDone'" :project="{ id, name: project.name }" />
 
         <ProjectPortal
           v-else-if="tab === 'portal'" :project-id="id" :can-publish="!!me?.canPublish" :client-id="project.client?.id"

@@ -2,6 +2,21 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.49.0 — coses ben fetes (pendent de publicar)
+
+| Àmbit | Verificació | Resultat |
+|---|---|---|
+| Cartes, permisos, notes privades, carta del dia i avisos | `tests/well-done*.test.ts`, `tests/private-notes*.test.ts` i contractes, dins la bateria | En verd |
+| Bateria i build | `d2111f7`: `bun run test` (1.798 proves, 2 omeses), `bun run typecheck`, `bun run build`, `bun run check:docs` | En verd |
+| e2e completa | `03600aa`, totes les pantalles en clar i fosc, escriptori i mòbil: 1.631 en verd, 51 omeses i 1 error (`keyboard-goals`), explicat a la fila següent. Amb `d2111f7`, que només canvia la llista ràpida, s'han repetit les proves que passen per Avui i la llista (291 en verd, 8 omeses) i l'accessibilitat d'aquestes pantalles i de «Coses ben fetes» (69 en verd, 10 omeses; `planning-quick` va fallar sobre les dades que havien deixat les altres proves i passa amb la base de dades acabada de crear). La completa no s'ha tornat a passar sencera | En verd |
+| Focus en moure un element a un dia plegat | Error que ja hi havia a la v0.48.0: amb el teclat, de vegades el focus es perdia (14 de 40 repeticions a `edfcc0c`). Es posava al cap de dos fotogrames, i de vegades el dia encara no s'havia dibuixat. Ara s'hi torna fins que l'agafa: 40 de 40 | Corregit |
+| Notes privades al navegador | `e2e/well-done.spec.ts`, escriptori i 360 px: cap petició porta el text ni el codi, tancar la sessió esborra la clau i una contrasenya nova demana el codi | En verd |
+| Tires a l'arbre | Captures de les cinc espècies, dels primers nivells a l'últim, també a 360 px | Comprovat |
+| Seguretat, codi i interfície | Quatre rondes de revisió independent ([1](../product/v0.49.0/judge/01-security-code-ui/astra.md), [2](../product/v0.49.0/judge/02-security-code-ui/astra.md), [3](../product/v0.49.0/judge/03-security-code-ui/astra.md), [4](../product/v0.49.0/judge/04-security-performance-code-ui/astra.md)). Corregit tot el de la tercera i la quarta menys una cosa de cada una, amb el perquè a les respostes ([3](../product/v0.49.0/judge/03-security-code-ui/response.md), [4](../product/v0.49.0/judge/04-security-performance-code-ui/response.md)). Cap ronda ha tornat a mirar les correccions de la quarta | Corregit |
+| Velocitat | Amb 26.000 cartes (1.916 d'una persona) i 1.000 notes, mediana: `GET /today` 34 ms, 22 amb l'apartat amagat; l'arbre d'un company 13 ms; 1.000 notes privades, 366 KB i 18 ms. L'arbre no es dibuixa quan no passa res | Mesurat en local |
+
+**Queda per provar:** un iPhone real amb Safari i les migracions 0073–0075 sobre una còpia de les dades de producció.
+
 ## v0.48.0 — el portal de client, refet (publicada 2026-12-24)
 
 | Àmbit | Verificació | Resultat |

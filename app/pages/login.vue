@@ -8,13 +8,17 @@ const password = ref('')
 const error = ref('')
 const busy = ref(false)
 const me = useMe()
+const privateNotes = usePrivateNotes()
 
 async function submit() {
   busy.value = true
   error.value = ''
   try {
-    await $fetch('/api/auth/sign-in/email', { method: 'POST', body: { email: email.value, password: password.value } })
+    const signedIn = await $fetch<{ user: { id: string, role: string } }>('/api/auth/sign-in/email' as string, { method: 'POST', body: { email: email.value, password: password.value } })
+    tellSessionChanged()
     me.value = null
+    // Behind the page: nobody waits for it. A client has none, but may sign in where someone of the team did.
+    void (signedIn.user.role === 'client' ? privateNotes.forget() : privateNotes.openAfterSignIn(signedIn.user.id, password.value))
     // Only a local path: never an open redirect.
     const next = typeof route.query.next === 'string' && /^\/(?![/\\])/.test(route.query.next) ? route.query.next : '/today'
     await navigateTo(next)

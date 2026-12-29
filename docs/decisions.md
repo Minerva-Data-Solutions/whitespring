@@ -91,6 +91,15 @@ Decisions d'implementació de la v0.6.0 (INICIAL, preses en construir-la; ajusta
 | Pujada del client | `requestId` com a paràmetre de consulta perquè tot es comprovi abans de llegir el cos |
 | Avisos del client | Mateixa taula `notifications`, tipus separats per públic; la resposta de l'equip avisa l'autor i els clients que hi han escrit |
 
+## Coses ben fetes (mapa [well-done](../product/plans/well-done/map.md), v0.49.0)
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| [Privacitat, propostes i reforç](../product/plans/well-done/decisions/01-privacitat-propostes-i-reforc.md) | CONFIRMAT | notes xifrades al navegador amb la contrasenya d'entrar, i la clau recordada fins a tancar la sessió; qui rep decideix; una carta al dia i repàs del divendres, sense correus ni ratxes |
+| [Disseny de la carta](../product/plans/well-done/decisions/02-disseny-de-la-carta.md) | CONFIRMAT | Tira de desig; la privada, lligada amb un nus |
+| [Qui veu els comentaris de projecte](../product/plans/well-done/decisions/03-qui-veu-els-comentaris-de-projecte.md) | CONFIRMAT | qui de l'equip veu el projecte; els clients, mai |
+| Dues excepcions a les regles generals | CONFIRMAT (surten de la 01) | les notes privades no es poden fer servir per API ni per agents, i la seva clau es desa al navegador |
+
 ## Portal de client, refet (mapa [client-portal](../product/plans/client-portal/map.md), v0.48.0)
 
 | Decisió | Estat | Gist |

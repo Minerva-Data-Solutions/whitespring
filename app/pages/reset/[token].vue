@@ -4,11 +4,12 @@ definePageMeta({ layout: 'auth' })
 const { t } = useI18n()
 useHead({ title: t('reset.title') })
 const token = String(useRoute().params.token)
-const { data: link, error: invalid } = await useFetch<{ email: string }>('/api/v1/password-resets/peek', { method: 'POST', body: { token } })
+const { data: link, error: invalid } = await useFetch<{ email: string, isTeam: boolean }>('/api/v1/password-resets/peek', { method: 'POST', body: { token } })
 const password = ref('')
 const repeat = ref('')
 const busy = ref(false)
 const message = useErrorMessage()
+const privateNotes = usePrivateNotes()
 const error = ref('')
 async function submit() {
   if (password.value !== repeat.value) { error.value = t('reset.mismatch'); return }
@@ -16,6 +17,9 @@ async function submit() {
   error.value = ''
   try {
     const res = await $fetch<{ email: string }>('/api/v1/password-resets/complete', { method: 'POST', body: { token, password: password.value } })
+    // Every session of that person ended: their notes close in this browser, and its other tabs load again.
+    await privateNotes.forget()
+    tellSessionChanged()
     await navigateTo({ path: '/login', query: { email: res.email } })
   }
   catch (e) { error.value = message(e) }
@@ -36,6 +40,7 @@ async function submit() {
       <span>{{ t('reset.repeat') }}</span>
       <input v-model="repeat" type="password" autocomplete="new-password" minlength="10" maxlength="128" required class="input w-full" :placeholder="t('reset.repeat')">
     </label>
+    <p v-if="link.isTeam" class="text-sm">{{ t('reset.privateNotes') }}</p>
     <p v-if="error" class="text-error text-sm" role="alert">{{ error }}</p>
     <button class="btn btn-primary" :disabled="busy">{{ t('reset.save') }}</button>
   </form>

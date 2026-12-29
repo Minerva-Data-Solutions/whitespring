@@ -104,7 +104,7 @@ test('the section tabs keep focus and selection together when the arrows are pre
   const tabs = page.getByRole('tablist', { name: 'Seccions del projecte' })
   await tabs.getByRole('tab', { selected: true }).focus()
   await page.keyboard.press('Home')
-  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight') // no waiting between them
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight') // no waiting between them
   await expect(page).toHaveURL(/[?&]tab=automations(&|$)/)
   await expect(tabs.getByRole('tab', { name: 'Automatitzacions' })).toBeFocused()
   await expect(tabs.getByRole('tab', { name: 'Automatitzacions' })).toHaveAttribute('aria-selected', 'true')

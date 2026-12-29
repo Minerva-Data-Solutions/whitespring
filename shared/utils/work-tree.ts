@@ -10,6 +10,8 @@ export interface WorkTree { species: TreeSpecies, totalMinutes: number, todayMin
 
 /** What the team sees of a person's tree: its level, never the hours or the exact growth behind it. */
 export interface SharedTree { species: TreeSpecies, level: number, seed: number }
+/** Someone and the tree they share. */
+export type TreeOwner = { person: { id: string, name: string }, tree: SharedTree }
 
 /** Where each level starts, in hours of registered work (CONFIRMAT 2026-12-16). A full-time year is about 1.700 h. */
 export const TREE_LEVEL_HOURS = [0, 5, 25, 75, 200, 500, 1000, 2000, 4000, 8000] as const

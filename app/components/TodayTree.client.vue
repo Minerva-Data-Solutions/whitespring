@@ -3,12 +3,17 @@
 // one fresh leaf per 15 minutes of today. The server says the totals (`day.tree`); while my timer runs on work that
 // counts, the minutes since the server's answer are added here, so the tree grows as I work. Loaded apart
 // (`LazyTodayTree`), client only; drawn only when something changes (a drag, a new minute, a level), never in a loop.
-// v0.43.0: the card shows only the tree. A tap on it, or «Detall», opens its numbers and my hours of today.
+// v0.43.0: the card shows only the tree. A tap on it, or «Detall», opens its numbers and my hours of today; on a strip
+// that hangs from it (v0.49.0), the card it holds.
 import type { TodayDay } from '~/utils/today'
+import { MAX_HANGS } from '~/utils/work-tree/hangs'
+import { cardKeepsake, newestFirst, noteKeepsake, type DailyKeepsake, type Keepsake, type WellDoneCard } from '~/utils/well-done'
 import { TREE_LEVEL_HOURS, treeLevel, type WorkTree } from '#shared/utils/work-tree'
 
-const props = defineProps<{ tree: WorkTree, nowMs: number, serverNow: string, hours: TodayDay['hours'], registered: number }>()
+const props = defineProps<{ tree: WorkTree, /** The card of the day; of a private note, only which one. */ daily?: DailyKeepsake | null, nowMs: number, serverNow: string, hours: TodayDay['hours'], registered: number }>()
+const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
+const stripsOf = useStripLabels()
 const wholeHours = (m: number) => new Intl.NumberFormat('ca').format(Math.floor(m / 60))
 const mins = (m: number) => shortDuration(Math.max(0, Math.round(m)))
 
@@ -44,25 +49,35 @@ function openDetail() {
 }
 function closed() { opener.value?.focus?.() }
 
-// ── Drawing ── (shared with the landing's hero)
-const canvas = ref<HTMLCanvasElement>()
-const { down, move, up, key } = useTreeView(canvas, () => ({ species: props.tree.species, seed: props.tree.seed, growth: lv.value.growth, todayMinutes: today.value }), { onTap: openDetail })
+// ── What hangs from it (well-done, v0.49.0) ── the card of the day first, then the newest ones I have.
+const { data: cards } = useRead<WellDoneCard[]>('/api/v1/well-done', { query: { box: 'collection', limit: MAX_HANGS }, key: 'today-strips', lazy: true, default: () => [] })
+const { notes, load: loadNotes } = usePrivateNotes()
+onMounted(() => loadNotes(props.daily?.noteId))
+const keepsakes = computed(() => {
+  const newest = [...cards.value.map(cardKeepsake), ...notes.value.map(noteKeepsake)].sort(newestFirst).slice(0, MAX_HANGS)
+  const chosen = props.daily && (props.daily.card ? cardKeepsake(props.daily.card) : notes.value.filter(note => note.id === props.daily!.noteId).map(noteKeepsake)[0])
+  return chosen ? [chosen, ...newest.filter(({ id }) => id !== chosen.id)].slice(0, MAX_HANGS) : newest
+})
+/** The same ones until they change: this component draws itself again every second, and the tree only then. */
+const strips = computed(() => stripsOf(keepsakes.value))
+const opened = ref<{ open: (keepsake: Keepsake) => void } | null>(null)
+const openStrip = (id: string) => opened.value?.open(keepsakes.value.find(keepsake => keepsake.id === id)!)
 </script>
 
 <template>
   <div class="today-tree flex flex-col" role="group" :aria-label="t('today.tree.title')">
     <div class="relative min-h-[220px] sm:min-h-[260px] flex-1">
-      <canvas
-        ref="canvas" class="tree-canvas absolute inset-0 size-full" tabindex="0" role="img" :aria-label="label" aria-describedby="tree-help"
-        @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @keydown="key"
+      <HungTree
+        class="absolute! inset-0" :species="tree.species" :seed="tree.seed" :growth="lv.growth" :today-minutes="today" :strips="strips"
+        :label="label" :help="t('today.tree.keys')" @tap="openDetail" @open="openStrip"
       />
-      <p id="tree-help" class="sr-only">{{ t('today.tree.keys') }}</p>
       <button type="button" class="tree-more btn btn-ghost btn-sm absolute bottom-0 right-0" aria-haspopup="dialog" :aria-label="t('today.tree.detailLabel')" @click="openDetail">
         {{ t('today.tree.detail') }}
       </button>
       <p class="tree-up pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" :class="{ on: levelUp }" role="status">{{ levelUp }}</p>
     </div>
 
+    <OpenedKeepsake ref="opened" @changed="emit('changed')" />
     <dialog ref="dialog" class="modal modal-bottom sm:modal-middle" aria-labelledby="tree-detail-title" @close="closed">
       <div class="modal-box max-w-md flex flex-col gap-4">
         <div class="flex items-start justify-between gap-3">
@@ -99,9 +114,6 @@ const { down, move, up, key } = useTreeView(canvas, () => ({ species: props.tree
 </template>
 
 <style scoped>
-.tree-canvas { cursor: pointer; touch-action: pan-y; border-radius: 10px; outline: none; }
-.tree-canvas:active { cursor: grabbing; }
-.tree-canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--color-base-content); }
 .tree-more { min-height: 44px; }
 .tree-leaf { width: 10px; height: 10px; border-radius: 3px; background: #c0d684; border: 1.5px solid var(--color-base-content); }
 .tree-fill { background: #8fb878; }

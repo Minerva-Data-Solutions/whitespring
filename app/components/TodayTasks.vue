@@ -103,7 +103,7 @@ const ahead = computed(() => {
     <TodayAhead :days="ahead" :today="day.today" noun="tasks" :all-to="{ path: '/tasks', query: { mine: '1' } }" :unloaded="Math.max(0, day.summary.upcomingTotal - day.upcoming.length)">
       <template #item="{ item: x }">
         <div class="py-1.5 border-b border-[var(--line)]">
-          <NuxtLink :to="sheetLink(x.id)" class="font-semibold link link-hover break-words">{{ x.title }}</NuxtLink>
+          <NuxtLink :to="sheetLink(x.id)" class="inline-block min-h-6 font-semibold link link-hover break-words">{{ x.title }}</NuxtLink>
           <p class="text-xs muted flex flex-wrap items-center gap-x-1.5">
             <span v-if="x.status !== 'pending'" class="font-semibold text-base-content">{{ t(`tasks.status.${x.status}`) }}</span>
             <NuxtLink :to="`/projects/${x.projectId}`" class="link link-hover inline-flex items-center min-h-6">{{ x.projectName }}</NuxtLink>

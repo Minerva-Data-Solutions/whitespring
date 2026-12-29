@@ -1,7 +1,8 @@
 // L'arbre de la feina (work-tree, v0.42.0; five species, v0.44.0): the drawing's rules, without WebGL.
 import { describe, expect, it } from 'vitest'
 import { TREE_SPECIES } from '../shared/utils/work-tree'
-import { frameTree } from '../app/utils/work-tree/gl'
+import { frameTree, orbitCamera, START_VIEW, toScreen } from '../app/utils/work-tree/gl'
+import { hangPlaces, MAX_HANGS, swing } from '../app/utils/work-tree/hangs'
 import { VERTEX_SIZE, type Mesh } from '../app/utils/work-tree/mesh'
 import { paletteFor, type Palette } from '../app/utils/work-tree/palette'
 import { buildTree, frameAmongOthers, todayLeaves } from '../app/utils/work-tree/scene'
@@ -88,5 +89,43 @@ describe('work tree scene', () => {
       expect(young.height).toBeGreaterThanOrEqual(TRAITS[species].mature.height)
       expect(Math.abs(old.height - TRAITS[species].mature.height)).toBeLessThan(0.35)
     }
+  })
+})
+
+// «Coses ben fetes» hang from it (well-done, v0.49.0).
+describe('the strips that hang from a tree', () => {
+  it('have a place of their own on every tree, always the same, on sticks while the crown is too small', () => {
+    for (const species of TREE_SPECIES) for (const seed of [3, 42]) for (let level = 1; level <= 10; level++) {
+      const plan = planTree(species, seed), tree = buildTree(plan, levelStart(level), 0, paletteFor(species, 'light'))
+      const hangs = hangPlaces(tree), { height, halfWidth } = tree.frame
+      expect(hangs).toHaveLength(MAX_HANGS)
+      expect(hangPlaces(buildTree(plan, levelStart(level), 60, paletteFor(species, 'dark')))).toEqual(hangs)
+      if (level <= 3) expect(hangs.every(({ onStick }) => onStick)).toBe(true)
+      if (level >= 5) expect(hangs.some(({ onStick }) => onStick)).toBe(false)
+      for (const [i, { at }] of hangs.entries()) {
+        expect(at.every(Number.isFinite)).toBe(true)
+        expect(Math.hypot(at[0], at[2])).toBeLessThanOrEqual(halfWidth * 1.35)
+        expect(at[1]).toBeLessThanOrEqual(height * 1.05)
+        for (const other of hangs.slice(i + 1)) expect(Math.hypot(...at.map((v, k) => v - other.at[k]!))).toBeGreaterThan(0.12)
+      }
+    }
+  })
+
+  it('the first ones are in the picture as it opens', () => {
+    const tree = grow(42, 1), aspect = 320 / 260
+    const camera = orbitCamera(frameTree(tree.frame, aspect), START_VIEW.yaw, START_VIEW.pitch, aspect)
+    for (const { at } of hangPlaces(tree).slice(0, 4)) {
+      const { x, y } = toScreen(camera, at, 320, 260)
+      expect(x).toBeGreaterThan(0); expect(x).toBeLessThan(320)
+      expect(y).toBeGreaterThan(0); expect(y).toBeLessThan(260)
+    }
+  })
+
+  it('swing a little when pushed and then stop for good', () => {
+    let sway = swing({ tilt: 0, speed: 0 }, 0.05), most = 0, pictures = 0
+    while (sway.tilt || sway.speed) { sway = swing(sway); most = Math.max(most, Math.abs(sway.tilt)); pictures++ }
+    expect(most).toBeLessThan(0.6)
+    expect(pictures).toBeLessThan(400)
+    expect(swing(sway)).toEqual({ tilt: 0, speed: 0 })
   })
 })

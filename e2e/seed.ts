@@ -567,6 +567,27 @@ const launchMilestone = await saveMilestone(adm, launchBeta.id, { title: 'Dissen
 await createTask(adm, launchBeta.id, { title: 'Revisar els esbossos', milestoneId: launchMilestone.id, estimateMinutes: 120 })
 await (await import('../server/services/health/check')).runHealthCheck()
 
+// v0.49.0 well-done: what the admin has had for a month (the card of the day is one of these) and one waiting; the
+// notices about them go, so the bell's own tests keep their counts.
+{
+  const { createCard, placeCard } = await import('../server/services/well-done/cards')
+  const { getDb } = await import('../server/database')
+  const { eq } = await import('drizzle-orm')
+  const { notifications, wellDoneCards, wellDoneHangs } = await import('../server/database/schema')
+  const aMonthAgo = new Date(Date.now() - 30 * 86_400_000)
+  for (const card of [
+    { body: 'Vas explicar al client per què no calia fer-ho tot de cop, i ho va entendre a la primera.', recipientId: adm.userId, projectId: web.id },
+    { body: 'La migració va acabar sense que ningú se n\'adonés.', projectId: support.id },
+  ]) {
+    const { id } = await createCard(mia, card)
+    await placeCard(adm, id, { place: 'tree', placedAt: null, version: 1 })
+    await getDb().update(wellDoneCards).set({ createdAt: aMonthAgo }).where(eq(wellDoneCards.id, id))
+    await getDb().update(wellDoneHangs).set({ createdAt: aMonthAgo }).where(eq(wellDoneHangs.cardId, id))
+  }
+  await createCard(mia, { body: 'Gràcies per quedar-te a repassar els textos amb mi.', recipientId: adm.userId })
+  await getDb().delete(notifications).where(eq(notifications.kind, 'well_done_received'))
+}
+
 await updateSettings(adm, { primaryColor: '#e16c50', supportEmail: 'ajuda@example.com', legalText: '## Qui som\n\nText fictici per a les proves.\n\n## Dades\n\n- Nom i correu' })
 
 await mkdir('e2e/.state', { recursive: true })

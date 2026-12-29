@@ -15,6 +15,7 @@ import { HealthThresholdsSchema as HealthThresholds } from '../services/health/t
 import { Action as AutomationActionSchema, Condition as AutomationConditionSchema, DueParams, LevelParams, ScheduleParams, ThresholdParams, Trigger as AutomationTriggerSchema } from '../services/automations/schemas'
 
 import { PAYMENT_MOMENTS, PHASE_TONES, UNSCHEDULED_REASONS } from '../../shared/utils/offer'
+import { CARD_PLACES, KEY_ITERATIONS } from '../../shared/utils/well-done'
 const dt = z.iso.datetime()
 const date = z.iso.date()
 const money = z.string().regex(/^-?\d+\.\d{2}$/)
@@ -1089,9 +1090,33 @@ export const WorkTree = z.object({
   seed: treeSeed,
 }).meta({ id: 'WorkTree', description: 'L\'arbre de la feina: my registered hours at the company as a tree that grows in ten levels. Only mine' })
 
+const CardPerson = z.object({ id: uid, name: z.string() })
+export const WellDoneCard = z.object({
+  id, body: z.string().meta({ description: 'Plain text' }), version: z.number().int(), createdAt: dt,
+  author: CardPerson,
+  recipient: n(CardPerson).meta({ description: 'Who it is for; null = about the project in general' }),
+  project: n(z.object({ id, name: z.string() })).meta({ description: 'Null when it has none, or when I do not see that project any more' }),
+  place: n(z.enum(['pending', ...CARD_PLACES])).meta({ description: 'What I did with it. pending: for me, not decided · tree: hung for others to see · mine: kept only for me · none: not taken, or discarded · null: it is for someone else' }),
+  placedAt: n(dt).meta({ description: 'When I put it there; null = I do not have it' }),
+  delivery: n(z.enum(['delivered', 'hung'])).meta({ description: 'Only for its author, when it is for someone: whether that person hung it' }),
+  canEdit: z.boolean(), canWithdraw: z.boolean(),
+}).meta({ id: 'WellDoneCard', description: 'A «cosa ben feta»: a short recognition for a person, about a project, or both' })
+
+const base64 = (max: number) => z.base64().min(16).max(max)
+export const LockedKey = z.object({
+  salt: base64(64), iterations: z.number().int().min(KEY_ITERATIONS).max(10_000_000), key: base64(128),
+}).meta({ id: 'LockedKey', description: 'A key encrypted in the browser with one derived from a secret (PBKDF2-SHA-256, AES-256-GCM)' })
+export const PrivateVault = z.object({ id, byPassword: LockedKey, byRecovery: LockedKey, version: z.number().int(), changedAt: dt.meta({ description: 'The last change of it or of any of its notes' }) }).meta({ id: 'PrivateVault' })
+export const Ciphertext = base64(2000).meta({ description: 'Encrypted in the browser (AES-256-GCM), in base64: the server cannot read it' })
+export const PrivateNote = z.object({ id, ciphertext: Ciphertext, version: z.number().int(), createdAt: dt }).meta({ id: 'PrivateNote' })
+
 export const Today = z.object({
   ...dayFields,
   tree: n(WorkTree).meta({ description: 'My work tree (v0.42.0); null for agents' }),
+  wellDone: n(z.object({
+    daily: n(z.object({ card: n(WellDoneCard), noteId: n(id) })).meta({ description: 'The card of the day: one of mine from over a week ago, the same until tomorrow. Of a private note, only `noteId`: the server cannot read it' }),
+    week: n(z.object({ cards: z.array(WellDoneCard) })).meta({ description: 'Only on Fridays, until I close it: what I was sent this week' }),
+  })).meta({ description: '«Coses ben fetes» (v0.49.0); null for agents and for whoever hid it' }),
   today: date, timezone: z.string(), blocks: z.array(PlannedBlock), due: z.array(TaskListItem),
   blocked: z.array(z.object({ id, title: z.string(), projectId: id, projectName: z.string(), assigneeId: n(uid) })), timer: Timer,
   nextSteps: z.array(NextStep).meta({ description: 'My open next steps with clients: overdue, today and the next 7 days' }),

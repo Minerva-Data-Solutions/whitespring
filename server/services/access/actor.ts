@@ -154,6 +154,12 @@ export function requireInternal(actor: Actor) {
   if (actor.role === 'client') fail(403, 'forbidden')
 }
 
+/** What people of the team do between themselves: neither clients nor company agents. */
+export function requireTeamPerson(actor: Actor) {
+  requireInternal(actor)
+  requirePerson(actor)
+}
+
 /** SQL: the active people of the team (admins and members, not agents, not deactivated). */
 export const activePeople = () => and(inArray(user.role, ['admin', 'member']), eq(user.kind, 'person'), sql`coalesce(${user.banned}, false) = false`)
 

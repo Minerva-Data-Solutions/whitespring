@@ -4,7 +4,7 @@
 // registered, the clock span of pending blocks). The clock and the timer are drawn from the server's time.
 import type { TodayDay, TodayTask } from '~/utils/today'
 const props = defineProps<{ day: TodayDay, nowMs: number }>()
-const emit = defineEmits<{ changed: [], switchTask: [] }>()
+const emit = defineEmits<{ changed: [], cardChanged: [], switchTask: [] }>()
 const { t } = useI18n()
 const tz = useTz()
 const toasts = useToasts()
@@ -119,7 +119,7 @@ const tree = computed(() => (me.value?.showWorkTree === false ? null : props.day
 
     <!-- With the tree on, the hours live in its detail; only a warning about the workday stays on the card. -->
     <template v-if="tree">
-      <LazyTodayTree v-if="painted" class="flex-1" :tree="tree" :now-ms="nowMs" :server-now="day.serverNow" :hours="h" :registered="registered" />
+      <LazyTodayTree v-if="painted" class="flex-1" :tree="tree" :daily="day.wellDone?.daily" :now-ms="nowMs" :server-now="day.serverNow" :hours="h" :registered="registered" @changed="emit('cardChanged')" />
       <div v-else class="flex-1 min-h-[220px] sm:min-h-[260px]" />
       <p v-if="h.workdayMinutes == null" class="text-xs">{{ t('today.hours.unknown') }} <NuxtLink :to="{ path: '/settings', query: { tab: 'time' } }" class="link">{{ t('today.hours.setIt') }}</NuxtLink></p>
       <p v-else-if="over" class="text-xs font-semibold"><span aria-hidden="true">⚠</span> {{ t('today.hours.over', { d: mins(h.plannedMinutes - h.workdayMinutes) }) }}</p>

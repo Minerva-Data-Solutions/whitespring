@@ -602,6 +602,11 @@ kbd, .kbd { border: 1.5px solid var(--color-base-300); border-bottom-width: 2.5p
 .tone-3 { --tone-fill: var(--tone-sand); }
 .tone-4 { --tone-fill: var(--tone-lilac); }
 .tone-5 { --tone-fill: var(--tone-teal); }
+/* «Coses ben fetes» (well-done, v0.49.0): paper is paper, so it and its ink look the same in every theme. */
+.wish-strips { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr)); gap: 2rem 1.5rem; }
+.paper-received { --paper: #f9c0c4; --paper-band: #e79ba2; --paper-light: #fde0e1; --paper-ink: #342f2b; }
+.paper-project { --paper: #c9d4e6; --paper-band: #a3b4cf; --paper-light: #e4eaf4; --paper-ink: #342f2b; }
+.paper-private { --paper: #d9c2fb; --paper-band: #b592ec; --paper-light: #ece0fe; --paper-ink: #342f2b; }
 /* Task status as a tone: used by the status pill and select so a list reads at a glance (the text still says it). */
 .status-pending { --tone-fill: var(--color-base-100); }
 .status-ready { --tone-fill: var(--tone-sky); }

@@ -69,7 +69,7 @@ export const useRead = ((request: unknown, arg1?: unknown, arg2?: string) => {
   const nuxtFetch = useFetch as unknown as (r: unknown, o: unknown, k?: string) => unknown
   // Only plain reads of the app's own API; anything with its own ways keeps them.
   if (import.meta.server || opts?.method || opts?.body || opts?.headers || opts?.getCachedData || opts?.$fetch || !String(toValue(request)).startsWith('/api/v1/')) return nuxtFetch(request, opts, autoKey)
-  const load = (spec: ReadSpec, signal?: AbortSignal) => $fetch<unknown>(spec.url as string, { query: spec.query, signal })
+  const load = (spec: ReadSpec, signal?: AbortSignal) => $fetch<unknown>(spec.url as string, { query: spec.query, signal }).catch((error: unknown) => { forgetIfSignedOut(error); throw error })
   const { getCachedData, read } = useReadMemory(load, opts?.transform ? undefined : () => ({ url: String(toValue(request)), query: plain(opts?.query) }))
   return nuxtFetch(request, {
     ...opts,

@@ -30,6 +30,8 @@ export interface TodayDay {
   hours: { workdayMinutes: number | null, plannedMinutes: number, pendingSpanMinutes: number, registeredMinutes: number }
   /** L'arbre de la feina (v0.42.0); null for agents. */
   tree?: import('#shared/utils/work-tree').WorkTree | null
+  /** «Coses ben fetes» (v0.49.0): null for agents and for whoever hid it; `week` only on Fridays, until it is closed. */
+  wellDone?: { daily: import('./well-done').DailyKeepsake | null, week: { cards: import('./well-done').WellDoneCard[] } | null } | null
   attention: TodayAttention[], attentionTotal: number
   timeline: { from: string, to: string, blocks: TodayBlock[], sessions: TodaySession[], busy: TodayBusy[] }
   conflicts: TodayConflict[], tasks: TodayTask[], toSchedule: string[]

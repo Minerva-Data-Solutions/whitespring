@@ -231,6 +231,17 @@ and API answers since v0.46.0 (brotli or gzip by `Accept-Encoding`, from 1 kB). 
 middleware at the reverse proxy is not needed; one already there leaves encoded answers alone. Requests a page of another
 site makes are answered uncompressed, so the size of an answer tells that site nothing.
 
+## Upgrading to v0.49.0 (things done well)
+
+Nothing manual: `migrate` applies migrations 0073–0075 before `app` starts. They only add tables and two columns
+with defaults. No new environment variable, dependency or image change.
+
+- **HTTPS is needed for private notes.** Browsers only encrypt on `https` (or `localhost`); elsewhere the app says so and
+  saves none.
+- **Resetting someone's password does not open their private notes.** They need their recovery code or their old
+  password. Nobody, the operator included, can recover notes without one of them.
+- **Backups** hold the notes encrypted, and the cards people send each other as ordinary text.
+
 ## Upgrading to v0.48.0 (client portal)
 
 Nothing manual: `migrate` applies migrations 0064–0072 before `app` starts. They only add: new tables and nullable

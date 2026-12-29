@@ -61,7 +61,7 @@ export async function createResetLink(actor: Actor, userId: string) {
 }
 
 async function liveReset(token: string) {
-  const [r] = await getDb().select({ id: passwordResets.id, userId: passwordResets.userId, email: user.email }).from(passwordResets)
+  const [r] = await getDb().select({ id: passwordResets.id, userId: passwordResets.userId, email: user.email, role: user.role }).from(passwordResets)
     .innerJoin(user, eq(user.id, passwordResets.userId))
     .where(and(eq(passwordResets.tokenHash, hashToken(token)), isNull(passwordResets.usedAt), gt(passwordResets.expiresAt, new Date())))
   return r
@@ -70,7 +70,7 @@ async function liveReset(token: string) {
 export async function peekPasswordReset(token: string) {
   const r = await liveReset(token)
   if (!r) fail(400, 'reset_invalid')
-  return { email: r!.email }
+  return { email: r!.email, isTeam: r!.role !== 'client' }
 }
 
 /** Single use: the link is claimed atomically before the password changes; sessions are closed. */
