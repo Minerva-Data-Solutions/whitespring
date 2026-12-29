@@ -27,7 +27,10 @@ async function remove() {
     toasts.success(t('wellDone.note.deleted'))
     emit('left', asked.id)
   }
-  catch (error) { toasts.error(error) }
+  catch (error) {
+    console.error('[well-done] deleting a note failed', errorCode(error))
+    toasts.error(error)
+  }
 }
 </script>
 

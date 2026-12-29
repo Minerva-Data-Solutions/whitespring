@@ -31,6 +31,7 @@ export function useOlderCards(first: Ref<WellDoneCard[]>, refreshFirst: () => Pr
       hasMore.value = page.length === CARDS_PER_PAGE
     }
     catch (error) {
+      console.error('[well-done] reading older cards failed', errorCode(error))
       if (asked !== list) return
       if (errorCode(error) !== 'invalid_cursor') { toasts.error(error); return }
       // The last card on screen is gone, and with it the place to go on from.

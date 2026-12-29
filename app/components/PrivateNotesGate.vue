@@ -36,6 +36,7 @@ async function attempt(work: () => Promise<boolean>, wrongText: string) {
     else wrong.value = wrongText
   }
   catch (error) {
+    console.error('[well-done] private notes gate failed', errorCode(error))
     if (errorCode(error) === 'wrong_password') wrong.value = t('errors.wrong_password')
     else toasts.error(error)
   }
@@ -54,7 +55,10 @@ async function startAgain() {
 }
 async function copyCode() {
   try { await navigator.clipboard.writeText(unsavedCode.value); toasts.success(t('common.copied')) }
-  catch (error) { toasts.error(error) }
+  catch (error) {
+    console.error('[well-done] could not copy the recovery code', errorCode(error))
+    toasts.error(error)
+  }
 }
 function switchTo(recovering: boolean) {
   isRecovering.value = recovering

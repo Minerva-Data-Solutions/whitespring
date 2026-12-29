@@ -389,6 +389,13 @@ test('a session ended from another browser leaves nothing readable on a screen l
 
 test('a slow answer never closes the next text, nor shows a code nobody waits for any more', async ({ page, browser }) => {
   const { page: ana } = await newcomer(page, browser, 'Irene E2E')
+  // How many times the password has been tried against the locked key: what the cancelled code was waiting for.
+  await ana.addInitScript(() => {
+    const counted = window as unknown as { opened: number }, decrypt = crypto.subtle.decrypt.bind(crypto.subtle)
+    counted.opened = 0
+    crypto.subtle.decrypt = async (...args) => { const clear = await decrypt(...args); counted.opened++; return clear }
+  })
+  const opened = () => ana.evaluate(() => (window as unknown as { opened: number }).opened)
   await firstNote(ana, 'La primera')
   let answer = () => {}
   const isAnswered = new Promise<void>((resolve) => { answer = resolve })
@@ -411,8 +418,10 @@ test('a slow answer never closes the next text, nor shows a code nobody waits fo
   await ana.getByRole('button', { name: 'Codi de recuperació nou' }).click()
   const renewing = ana.getByRole('dialog', { name: 'Codi de recuperació nou' })
   await renewing.getByLabel('La teva contrasenya').fill(PASSWORD)
+  const before = await opened()
   await renewing.getByRole('button', { name: 'Crea un codi nou' }).evaluate((button: HTMLButtonElement) => { button.click(); button.closest('dialog')!.close() })
-  await ana.waitForTimeout(1500) // deriving the key takes a moment
+  await expect.poll(opened).toBeGreaterThan(before)
+  await ana.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))) // whatever it shows is on the page by now
   await expect(ana.locator('[data-recovery-code]')).toHaveCount(0)
   await ana.context().close()
 })

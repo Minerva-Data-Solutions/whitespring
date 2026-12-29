@@ -99,7 +99,10 @@ async function save() {
     // Closed meanwhile and opened again: that is another text, still being written.
     if (asked === key) dialog.value?.close()
   }
-  catch (error) { toasts.error(error) }
+  catch (error) {
+    console.error('[well-done] saving failed', errorCode(error))
+    toasts.error(error)
+  }
   finally { if (asked === key) saving.value = false }
 }
 </script>

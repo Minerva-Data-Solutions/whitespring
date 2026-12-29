@@ -39,6 +39,7 @@ async function run(work: () => Promise<void>) {
   busy.value = true
   try { await work() }
   catch (error) {
+    console.error('[well-done] card action failed', errorCode(error))
     toasts.error(error)
     // Decided or rewritten somewhere else: what is on screen is read again.
     if (['stale', 'card_closed', 'not_found'].includes(errorCode(error))) emit('changed', props.card)

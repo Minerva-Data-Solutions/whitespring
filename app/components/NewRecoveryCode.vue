@@ -30,6 +30,7 @@ async function create() {
     else wrong.value = t('wellDone.vault.notPassword')
   }
   catch (error) {
+    console.error('[well-done] new recovery code failed', errorCode(error))
     if (errorCode(error) === 'wrong_password') wrong.value = t('errors.wrong_password')
     else toasts.error(error)
   }

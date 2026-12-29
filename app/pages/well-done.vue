@@ -59,7 +59,10 @@ async function showCard(id: string) {
     return
   }
   try { opened.value?.open(cardKeepsake(await $fetch<WellDoneCard>(`/api/v1/well-done/${id}` as string))) }
-  catch (error) { toasts.error(errorCode(error) === 'not_found' ? t('wellDone.gone') : error) }
+  catch (error) {
+    console.error('[well-done] opening a card failed', errorCode(error))
+    toasts.error(errorCode(error) === 'not_found' ? t('wellDone.gone') : error)
+  }
 }
 onMounted(() => watch(() => route.query.card, (id) => { if (typeof id === 'string') void showCard(id) }, { immediate: true }))
 </script>

@@ -31,7 +31,10 @@ async function closeWeek() {
     await $fetch<unknown>('/api/v1/well-done/week/close' as string, { method: 'POST' })
     emit('closed')
   }
-  catch (error) { toasts.error(error) }
+  catch (error) {
+    console.error('[well-done] closing the week failed', errorCode(error))
+    toasts.error(error)
+  }
   finally { closing.value = false }
 }
 </script>

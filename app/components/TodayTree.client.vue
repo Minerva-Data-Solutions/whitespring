@@ -51,10 +51,8 @@ function closed() { opener.value?.focus?.() }
 
 // ── What hangs from it (well-done, v0.49.0) ── the card of the day first, then the newest ones I have.
 const { data: cards } = useRead<WellDoneCard[]>('/api/v1/well-done', { query: { box: 'collection', limit: MAX_HANGS }, key: 'today-strips', lazy: true, default: () => [] })
-const { notes, state: notesState, load: loadNotes } = usePrivateNotes()
+const { notes, load: loadNotes } = usePrivateNotes()
 onMounted(() => loadNotes(props.daily?.noteId))
-// Today was read again: a page left open for hours does not show a note deleted from another browser.
-watch(() => props.serverNow, () => { if (notesState.value === 'open') void loadNotes(props.daily?.noteId) })
 const keepsakes = computed(() => {
   const newest = [...cards.value.map(cardKeepsake), ...notes.value.map(noteKeepsake)].sort(newestFirst).slice(0, MAX_HANGS)
   const chosen = props.daily && (props.daily.card ? cardKeepsake(props.daily.card) : notes.value.filter(note => note.id === props.daily!.noteId).map(noteKeepsake)[0])

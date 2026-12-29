@@ -102,6 +102,7 @@ async function open(findKey: (found: PrivateVault) => Promise<CryptoKey | null>,
   if (unlocked) {
     try { return await enter(unlocked, found) }
     catch (error) {
+      console.error('[private-notes] could not enter the vault', errorCode(error))
       if (errorCode(error) !== 'vault_changed') throw error
       // Started again somewhere else since it was found: the new one, if any, has another key.
       if (here !== visit.value) return
@@ -158,6 +159,7 @@ const OUTDATED = ['vault_exists', 'vault_changed', 'stale', 'not_found']
 async function orReadAgain<T>(work: Promise<T>) {
   try { return await work }
   catch (error) {
+    console.error('[private-notes] the server refused', errorCode(error))
     if (OUTDATED.includes(errorCode(error))) { withdrawCode(); void readAgain() }
     throw error
   }

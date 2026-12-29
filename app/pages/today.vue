@@ -129,6 +129,10 @@ async function changed(message?: string) {
   await reload()
   if (message) say(message)
 }
+// Read again, with the tree on the page or without it: left open for hours, it does not show a note as it was before
+// another browser changed it.
+const { state: notesState, load: loadNotes } = usePrivateNotes()
+watch(() => data.value?.serverNow, () => { if (notesState.value === 'open') void loadNotes(data.value?.wellDone?.daily?.noteId) })
 /** What hangs from my tree: read again only when I did something with a card, here or perhaps in another tab. */
 const refreshStrips = () => refreshNuxtData('today-strips')
 /** Something done with a card may take the button that had the focus away. */
