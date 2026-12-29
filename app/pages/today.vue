@@ -129,6 +129,12 @@ async function changed(message?: string) {
   await reload()
   if (message) say(message)
 }
+/** Friday's recap is gone, and its button with the focus. */
+async function weekClosed() {
+  await reload()
+  await nextTick()
+  focusVisible('#h-daily', '#h-day')
+}
 /** Tasks changed with the letters, ⌘K or the sheet: their new versions at once, then Today again (order, due, what is
  *  still mine and open). */
 function tasksUpdated(changed: readonly TaskRef[]) {
@@ -179,6 +185,7 @@ const stepDays = computed(() => (data.value?.stepDays ?? []) as unknown as impor
 
       <TodayTimeline :day="data" :now-ms="nowMs" :moves="moves" @open="openMove" @done="done" @say="say" />
 
+      <TodayWellDone v-if="data.wellDone" :daily="data.wellDone.daily" :week="data.wellDone.week" @changed="changed()" @closed="weekClosed" />
       <SummaryCard />
 
       <!-- Tasks | next steps, the same height (at most 600 px, the coming days scroll inside each); goals across; then

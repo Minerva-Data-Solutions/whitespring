@@ -1112,6 +1112,10 @@ export const PrivateNote = z.object({ id, ciphertext: Ciphertext, version: z.num
 export const Today = z.object({
   ...dayFields,
   tree: n(WorkTree).meta({ description: 'My work tree (v0.42.0); null for agents' }),
+  wellDone: n(z.object({
+    daily: n(z.object({ card: n(WellDoneCard), noteId: n(id) })).meta({ description: 'The card of the day: one of mine from over a week ago, the same until tomorrow. Of a private note, only `noteId`: the server cannot read it' }),
+    week: n(z.object({ cards: z.array(WellDoneCard) })).meta({ description: 'Only on Fridays, until I close it: what I was sent this week' }),
+  })).meta({ description: '«Coses ben fetes» (v0.49.0); null for agents and for whoever hid it' }),
   today: date, timezone: z.string(), blocks: z.array(PlannedBlock), due: z.array(TaskListItem),
   blocked: z.array(z.object({ id, title: z.string(), projectId: id, projectName: z.string(), assigneeId: n(uid) })), timer: Timer,
   nextSteps: z.array(NextStep).meta({ description: 'My open next steps with clients: overdue, today and the next 7 days' }),

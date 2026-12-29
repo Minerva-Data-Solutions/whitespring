@@ -5,9 +5,9 @@ import { resolve } from 'node:path'
 import { defineConfig, devices } from '@playwright/test'
 import { generateVapidKeys } from './server/services/push/vapid'
 
-// E2E_PORT / E2E_DB_NAME: run a second checkout's suite alongside (same names in e2e/seed.ts).
+// E2E_PORT / E2E_DB_NAME / E2E_DATABASE_URL: run a second checkout's suite alongside (same names in e2e/seed.ts).
 const PORT = Number(process.env.E2E_PORT ?? 38400)
-const DB = `postgres://whitespring:whitespring@127.0.0.1:54329/${process.env.E2E_DB_NAME ?? 'whitespring_e2e'}`
+const DB = process.env.E2E_DATABASE_URL ?? `postgres://whitespring:whitespring@127.0.0.1:54329/${process.env.E2E_DB_NAME ?? 'whitespring_e2e'}`
 // E2E_FAKE_MODEL_PORT: the local model of a second checkout's run.
 const FAKE = Number(process.env.E2E_FAKE_MODEL_PORT ?? 38499)
 // A second copy of the same build with PWA_WORKER=all (installable-app OR-4): only the `offline` projects use it, so
@@ -157,6 +157,10 @@ export default defineConfig({
     // The team's trees (v0.44.0): species and visibility in Settings, «Equip» and the forest; also on a 320 px phone.
     { name: 'work-tree', testMatch: /work-tree\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.110' } } },
     { name: 'work-tree-mobile', testMatch: /work-tree\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 320, height: 720 }, hasTouch: true, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.111' } } },
+    // «Coses ben fetes» (v0.49.0): cards between two people, a project's, the strips on the trees, private notes with their
+    // key and recovery, and Friday's recap. People of its own, so no other project loses its session.
+    { name: 'well-done', testMatch: /well-done\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.114' } } },
+    { name: 'well-done-mobile', testMatch: /well-done\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 360, height: 740 }, hasTouch: true, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.115' } } },
     // The v0.38.0 views (visual-redesign): «Seguiment», the projects timeline, the tasks' team view and Avui in two columns.
     { name: 'visual-redesign', testMatch: /visual-redesign\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.98' } } },
     { name: 'visual-redesign-mobile', testMatch: /visual-redesign\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.99' } } },

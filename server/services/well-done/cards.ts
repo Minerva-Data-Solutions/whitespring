@@ -1,6 +1,6 @@
 // The cards of «Coses ben fetes» (well-done 01, 03). A card for someone is between its author and that person until
 // they hang it; a card about a project, whoever sees the project now. Nobody else learns that one exists, admin included.
-import { and, desc, eq, inArray, isNotNull, isNull, lt, or, sql, type SQL } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import type { CardBox, CardPlace } from '../../../shared/utils/well-done'
 import { getDb, type DbOrTx, type Tx } from '../../database'
@@ -39,7 +39,7 @@ const selectCards = (db: DbOrTx, actor: Actor) => db.select({
   // The project's name only while the reader sees it: who received a card keeps it when they leave the project.
   projectId: sql<string | null>`case when ${projectVisible(actor)} then ${projects.id} end`,
   projectName: sql<string | null>`case when ${projectVisible(actor)} then ${projects.name} end`,
-  isTaken, isHung: sql<boolean>`${isHung}`, ownShared: own.shared,
+  isTaken, isHung: sql<boolean>`${isHung}`, ownShared: own.shared, ownSince: own.createdAt, ownShownOn: own.shownOn,
 }).from(cards)
   .innerJoin(author, eq(author.id, cards.authorId))
   .leftJoin(recipient, eq(recipient.id, cards.recipientId))
@@ -87,6 +87,17 @@ export async function listMyCards(actor: Actor, { box, ...page }: CardFilter) {
   }
   return listCards(actor, boxes[box], page)
 }
+
+/** Sent to me since then, whatever I did with them but discarding them. */
+export const listReceivedSince = (actor: Actor, since: Date) => listCards(actor, and(eq(cards.recipientId, actor.userId), isNull(cards.discardedAt), gte(cards.createdAt, since)))
+
+/** Of the cards I have had since before `keptBefore`, today's if it was already chosen, or the one that has waited longest. */
+export async function nextCardToShow(actor: Actor, today: string, keptBefore: Date) {
+  const [row] = await selectCards(getDb(), actor).where(and(isVisibleTo(actor), lt(own.createdAt, keptBefore)))
+    .orderBy(sql`${own.shownOn} is not distinct from ${today}::date desc`, sql`${own.shownOn} nulls first`, own.createdAt, own.cardId).limit(1)
+  return row ? { card: viewCard(actor, row), shownOn: row.ownShownOn, since: row.ownSince! } : null
+}
+export const markCardShown = (actor: Actor, id: string, today: string) => getDb().update(hangs).set({ shownOn: today }).where(and(eq(hangs.cardId, id), eq(hangs.userId, actor.userId)))
 
 /** What a project's page shows: the cards about it that are open to whoever sees it. */
 export async function listProjectCards(actor: Actor, projectId: string, page: Pick<CardFilter, 'before' | 'limit'> = {}) {

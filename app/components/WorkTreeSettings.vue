@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Configuració › Temps, «L'arbre de la feina» (work-tree, v0.42.0): whether I see it on Today and, since v0.44.0, which
-// species it is and whether the team sees it. Each choice is saved at once.
+// species it is and whether the team sees it; and, since v0.49.0, whether «Coses ben fetes» show on Today too. Each
+// choice is saved at once.
 import { TREE_SPECIES, type TreeSpecies } from '#shared/utils/work-tree'
 
 const { t } = useI18n()
@@ -11,8 +12,9 @@ const { data: tree } = useRead('/api/v1/me/tree', { lazy: true })
 const { ask, shown, busy } = useAsked()
 const isShown = computed(() => shown('show', me.value?.showWorkTree !== false))
 const isShared = computed(() => shown('share', me.value?.shareWorkTree !== false))
+const showsWellDone = computed(() => shown('wellDone', me.value?.showWellDone !== false))
 
-async function save(change: Partial<Pick<Me, 'showWorkTree' | 'shareWorkTree' | 'treeSpecies'>>, done: string) {
+async function save(change: Partial<Pick<Me, 'showWorkTree' | 'shareWorkTree' | 'treeSpecies' | 'showWellDone'>>, done: string) {
   try {
     me.value = await $fetch<Me>('/api/v1/me/preferences' as string, { method: 'PATCH', body: change })
     toasts.success(done)
@@ -25,6 +27,7 @@ async function save(change: Partial<Pick<Me, 'showWorkTree' | 'shareWorkTree' | 
 }
 const saveShown = (event: Event) => ask<boolean>(event, 'show', on => save({ showWorkTree: on }, t(on ? 'settings.workTreeOn' : 'settings.workTreeOff')))
 const saveShared = (event: Event) => ask<boolean>(event, 'share', on => save({ shareWorkTree: on }, t(on ? 'settings.workTreeShareOn' : 'settings.workTreeShareOff')))
+const saveWellDone = (event: Event) => ask<boolean>(event, 'wellDone', on => save({ showWellDone: on }, t(on ? 'settings.wellDoneOn' : 'settings.wellDoneOff')))
 
 // The arrows move and choose, so several may come in a row: they are saved in order, only the last one asked for.
 const species = ref<TreeSpecies>(me.value?.treeSpecies ?? 'oak')
@@ -56,6 +59,13 @@ function saveSpecies() {
           <span>{{ t('settings.workTreeShare') }}</span>
         </label>
         <p id="work-tree-share-help" class="text-sm muted">{{ t(isShared ? 'settings.workTreeShared' : 'settings.workTreeUnshared') }}</p>
+      </div>
+      <div class="flex flex-col gap-1">
+        <label class="label cursor-pointer justify-start gap-3 min-h-6 w-fit">
+          <input type="checkbox" role="switch" class="toggle toggle-sm" :checked="showsWellDone" :aria-busy="busy('wellDone')" aria-describedby="well-done-show-help" @change="saveWellDone">
+          <span>{{ t('settings.wellDoneShow') }}</span>
+        </label>
+        <p id="well-done-show-help" class="text-sm muted">{{ t('settings.wellDoneHelp') }}</p>
       </div>
       <fieldset aria-describedby="work-tree-species-help">
         <legend class="font-semibold">{{ t('settings.workTreeSpecies') }}</legend>

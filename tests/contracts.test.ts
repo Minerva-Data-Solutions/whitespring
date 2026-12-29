@@ -71,6 +71,7 @@ import { approveProposal, createProposal, editProposal, getProposal, listProposa
 import { attention } from '../server/services/attention'
 import { createCard, listMyCards, listProjectCards, listTreeCards, placeCard, updateCard } from '../server/services/well-done/cards'
 import { createNote, getVault, listNotes, saveVault, updateNote } from '../server/services/well-done/private-notes'
+import { closeWeek } from '../server/services/well-done/today'
 import { getWorkTree, listTeamTrees } from '../server/services/work-tree'
 import { addParticipant, archiveThread, createThread, getThread, inbox, listMessages, listThreads, markThreadRead, postMessage } from '../server/services/agent-threads'
 import { taskBoard } from '../server/services/task-board'
@@ -830,6 +831,7 @@ beforeAll(async () => {
   const wd = r('createWellDone', await createCard(admin, { body: 'Entrega rodona', recipientId: ona.userId, projectId: project.id })) as { id: string }
   r('updateWellDone', await updateCard(admin, wd.id, { body: 'Una entrega rodona', version: 1 }))
   r('placeWellDone', await placeCard(ona, wd.id, { place: 'tree', version: 2 }))
+  r('closeWellDoneWeek', await closeWeek(admin))
   r('listWellDone', await listMyCards(admin, { box: 'written' }))
   r('listProjectWellDone', await listProjectCards(admin, project.id))
   r('listUserWellDone', await listTreeCards(admin, ona.userId))

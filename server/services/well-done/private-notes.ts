@@ -1,6 +1,6 @@
 // Private notes (well-done 01, v0.49.0). They arrive encrypted and leave encrypted: the browser holds the key, and the
 // server only keeps it locked. Nothing here may log, audit or export a note.
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm'
 import type { LockedKey } from '../../../shared/utils/well-done'
 import { getDb } from '../../database'
 import { account, privateNotes as notes, privateVaults as vaults } from '../../database/schema'
@@ -78,3 +78,12 @@ export async function deleteNote(actor: Actor, id: string) {
   if (!deleted) notFound()
   return { ok: true as const }
 }
+
+/** As `nextCardToShow`: which one, because what it says only its person's browser knows. */
+export async function nextNoteToShow(actor: Actor, today: string, keptBefore: Date) {
+  const [note] = await getDb().select({ id: notes.id, shownOn: notes.shownOn, since: notes.createdAt }).from(notes)
+    .where(and(inArray(notes.vaultId, ownVault(actor)), lt(notes.createdAt, keptBefore)))
+    .orderBy(sql`${notes.shownOn} is not distinct from ${today}::date desc`, sql`${notes.shownOn} nulls first`, notes.createdAt, notes.id).limit(1)
+  return note ?? null
+}
+export const markNoteShown = (actor: Actor, id: string, today: string) => getDb().update(notes).set({ shownOn: today }).where(ownNote(actor, id))

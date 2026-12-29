@@ -129,6 +129,11 @@ const VIEWS: View[] = [
   { name: 'finance', role: 'admin', path: '/finance' },
   // Settings sections are pages of their own (`?tab=`), reached from the section list (or the menu on a phone).
   ...['general', 'areas', 'people', 'entities', 'rates', 'notifications', 'time', 'appearance', 'keyboard', 'import', 'api', 'agents', 'integrations'].map(tab => ({ name: `settings-${tab}`, role: 'admin' as Role, path: `/settings?tab=${tab}` })),
+  // v0.49.0 well-done: the section (one waiting, some hung), writing one, a project's own and someone's tree.
+  { name: 'well-done', role: 'admin', path: '/well-done' },
+  { name: 'well-done-write', role: 'admin', path: '/well-done', open: 'Escriu-ne una', act: async (page) => { await page.getByRole('radio', { name: 'Per a mi' }).check(); await page.getByText('Prepara les notes privades').waitFor() } },
+  { name: 'project-well-done', role: 'admin', path: `${P}?tab=wellDone` },
+  { name: 'well-done-strip', role: 'admin', path: '/today', act: async (page) => { await page.locator('.hung').first().click(); await page.getByRole('dialog', { name: 'Coses ben fetes' }).waitFor() } },
   { name: 'today-member', role: 'member', path: '/today' },
   { name: 'palette', role: 'member', path: '/today', open: 'keyboard:ControlOrMeta+k' },
   { name: 'shortcuts-help', role: 'member', path: '/today', open: 'keyboard:Shift+?' },
