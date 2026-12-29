@@ -17,5 +17,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **pendent de pub
 
 ### Changed
 
+- **Tancar la sessió o entrar** en una pestanya torna a carregar les altres, a tota l'app.
 - **Restablir la contrasenya** avisa que les notes privades demanaran el codi de recuperació.
 - **API:** `POST /password-resets/peek` diu també si el compte és de l'equip (`isTeam`).

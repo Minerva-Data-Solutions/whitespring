@@ -190,6 +190,7 @@ test('a private note never travels in clear, opens by itself with the password a
   await open(ana, '/well-done')
   await expect(ana.getByText('Les teves notes privades estan tancades')).toBeVisible()
   await ana.getByRole('button', { name: 'He canviat la contrasenya' }).click()
+  await expect(ana.getByLabel('Codi de recuperació o contrasenya antiga')).toHaveAttribute('type', 'password')
   await ana.getByLabel('Codi de recuperació o contrasenya antiga').fill('AAAA-BBBB')
   await ana.getByLabel('Contrasenya d\'ara').fill(NEW)
   await ana.getByRole('button', { name: 'Obre-les i actualitza-les' }).click()
@@ -211,7 +212,8 @@ test('signing out in one tab closes the notes in the others, and who signs in ne
   await expect(other.getByText(text)).toBeVisible()
   await signOut(ana)
   await expect(other.getByText(text)).toHaveCount(0)
-  await expect(other.getByText(/^(Les teves notes privades estan tancades|No s'han pogut llegir les notes privades)$/)).toBeVisible()
+  // Not only the notes: the whole page goes, with whatever else of theirs it showed.
+  await expect(other).toHaveURL(/\/login/)
   expect(await isKeyKept(ana)).toBe(false)
 
   const guest = await newcomer(page, browser, 'Biel E2E')
@@ -224,9 +226,23 @@ test('signing out in one tab closes the notes in the others, and who signs in ne
   await ana.context().close()
 })
 
-test('starting again in one tab leaves the other one unable to touch the new notes', async ({ page, browser }) => {
+test('a confirmation left open in one tab never acts on what changed in another', async ({ page, browser }) => {
   const { page: ana, email, id } = await newcomer(page, browser, 'Carme E2E')
-  await firstNote(ana, 'La primera')
+  const code = await firstNote(ana, 'Primera versió')
+  const saved = async () => (await (await ana.request.get('/api/v1/me/private-notes')).json()) as { version: number }[]
+  const other = await ana.context().newPage()
+  await open(other, '/well-done')
+  await other.getByRole('button', { name: 'Elimina' }).click()
+  await ana.getByRole('button', { name: 'Deslliga-la' }).click()
+  await ana.getByRole('button', { name: 'Edita' }).click()
+  await ana.getByLabel('Què ha anat bé?').fill('Segona versió')
+  await ana.getByRole('dialog', { name: 'Edita la nota' }).getByRole('button', { name: 'Desa' }).click()
+  await expect(ana.getByText('Segona versió')).toBeVisible()
+  await other.getByRole('dialog', { name: 'Vols esborrar aquesta nota?' }).getByRole('button', { name: 'Elimina' }).click()
+  await expect(other.getByText(/^Algú ho ha canviat mentrestant/)).toBeVisible()
+  expect(await saved()).toMatchObject([{ version: 2 }])
+
+  // A new password closes them in both. One tab is about to start again; the other one gets them back with the code.
   const { token } = await (await page.request.post(`/api/v1/users/${id}/password-reset-link`)).json() as { token: string }
   const NEW = 'una-altra-contrasenya'
   await open(ana, `/reset/${token}`)
@@ -235,8 +251,31 @@ test('starting again in one tab leaves the other one unable to touch the new not
   await ana.getByRole('button', { name: 'Desa i entra' }).click()
   await expect(ana).toHaveURL(/\/login/)
   await signIn(ana, email, NEW)
-  const before = await (await ana.request.get('/api/v1/me/private-vault')).json() as { id: string }
+  for (const tab of [ana, other]) {
+    await open(tab, '/well-done')
+    await tab.getByRole('button', { name: 'He canviat la contrasenya' }).click()
+    await tab.getByLabel('Contrasenya d\'ara').fill(NEW)
+  }
+  await other.getByRole('button', { name: 'No tinc cap de les dues coses' }).click()
+  const sure = other.getByRole('dialog', { name: 'Vols començar de nou?' }).getByRole('button', { name: 'Esborra-les i comença de nou' })
+  await expect(sure).toBeVisible()
+  await ana.getByLabel('Codi de recuperació o contrasenya antiga').fill(code)
+  await ana.getByRole('button', { name: 'Obre-les i actualitza-les' }).click()
+  await expect(ana.getByRole('button', { name: 'Deslliga-la' })).toBeVisible()
+  await sure.click()
+  await expect(other.getByText(/^Algú ho ha canviat mentrestant/)).toBeVisible()
+  expect(await saved()).toHaveLength(1)
+  await ana.context().close()
+})
 
+test('starting again deletes them once it is confirmed with the password', async ({ page, browser }) => {
+  const { page: ana, id, email } = await newcomer(page, browser, 'Clara E2E')
+  await firstNote(ana, 'La primera')
+  const { token } = await (await page.request.post(`/api/v1/users/${id}/password-reset-link`)).json() as { token: string }
+  const NEW = 'una-altra-contrasenya'
+  expect((await ana.request.post('/api/v1/password-resets/complete', { data: { token, password: NEW } })).ok()).toBe(true)
+  await ana.context().clearCookies()
+  await signIn(ana, email, NEW)
   await open(ana, '/well-done')
   await ana.getByRole('button', { name: 'He canviat la contrasenya' }).click()
   await ana.getByRole('button', { name: 'No tinc cap de les dues coses' }).click()
@@ -247,9 +286,15 @@ test('starting again in one tab leaves the other one unable to touch the new not
   await ana.getByRole('button', { name: 'Privades' }).click()
   await expect(ana.getByText('Prepara les notes privades')).toBeVisible()
   expect(await (await ana.request.get('/api/v1/me/private-notes')).json()).toEqual([])
-  // What a screen from before would send.
-  const late = await ana.request.post('/api/v1/me/private-vault/restart', { data: { password: NEW, vaultId: before.id } })
-  expect(late.status()).toBe(409)
+  await ana.context().close()
+})
+
+test('a browser that refuses to store anything still signs out', async ({ page, browser }) => {
+  const { page: ana } = await newcomer(page, browser, 'Diana E2E')
+  await ana.addInitScript(() => { Object.defineProperty(window, 'indexedDB', { get() { throw new DOMException('denied', 'SecurityError') } }) })
+  await open(ana, '/tasks')
+  await signOut(ana)
+  expect((await ana.request.get('/api/v1/me')).status()).toBe(401)
   await ana.context().close()
 })
 
@@ -281,7 +326,7 @@ test('a notice opens its card wherever it is, and says so when it is gone', asyn
   await bru.page.keyboard.press('Escape')
   await bru.page.getByRole('button', { name: 'Mostra\'n més' }).click()
   await expect(bru.page.getByRole('article').filter({ hasText: 'La més antiga' })).toBeVisible()
-  await page.request.post(`/api/v1/well-done/${oldest.id}/withdraw`, { data: {} })
+  await page.request.post(`/api/v1/well-done/${oldest.id}/withdraw`, { data: { version: 1 } })
   await open(bru.page, `/well-done?card=${oldest.id}`)
   await expect(bru.page.getByText('Aquesta carta ja no hi és')).toBeVisible()
   await bru.page.context().close()

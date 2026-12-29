@@ -80,7 +80,7 @@ describe('a card for someone', () => {
     await decideCard(bru, card.id, 'none')
     expect(await getCard(ana, card.id)).toEqual(kept)
     await expectFail(updateCard(ana, card.id, { body: 'Una altra cosa', version: 1 }), 409, 'card_closed')
-    await expectFail(withdrawCard(ana, card.id), 409, 'card_closed')
+    await expectFail(withdrawCard(ana, card.id, { version: 1 }), 409, 'card_closed')
   })
 
   it('only hangs the text that was read, and is its author\'s to change until it is taken', async () => {
@@ -91,10 +91,10 @@ describe('a card for someone', () => {
     await expectFail(decideCard(bru, card.id, 'tree'), 409, 'stale')
     await decideCard(bru, card.id, 'mine', 2)
     await expectFail(updateCard(ana, card.id, { body: 'Ja no', version: 2 }), 409, 'card_closed')
-    await expectFail(withdrawCard(ana, card.id), 409, 'card_closed')
+    await expectFail(withdrawCard(ana, card.id, { version: 2 }), 409, 'card_closed')
     const second = await createCard(ana, { body: 'Me n\'he penedit', recipientId: bru.userId })
-    await expectFail(withdrawCard(carla, second.id), 404)
-    await withdrawCard(ana, second.id)
+    await expectFail(withdrawCard(carla, second.id, { version: 1 }), 404)
+    await withdrawCard(ana, second.id, { version: 1 })
     await expectFail(getCard(bru, second.id), 404)
     await expectFail(getCard(ana, second.id), 404)
     expect(await getDb().select().from(notifications).where(eq(notifications.resourceId, second.id))).toEqual([])
@@ -103,10 +103,27 @@ describe('a card for someone', () => {
   it('is not moved by a screen that did not see where it is now', async () => {
     const { ana, bru, carla } = await team()
     const card = await createCard(ana, { body: 'Bona feina', recipientId: bru.userId })
-    await placeCard(bru, card.id, { from: 'pending', place: 'none', version: 1 })
+    await placeCard(bru, card.id, { from: 'pending', place: 'mine', version: 1 })
     await expectFail(placeCard(bru, card.id, { from: 'pending', place: 'tree', version: 1 }), 409, 'stale')
     await expectFail(getCard(carla, card.id), 404)
-    expect(await placeCard(bru, card.id, { from: 'pending', place: 'none', version: 1 }), 'sent again').toMatchObject({ place: 'none' })
+    expect(await placeCard(bru, card.id, { from: 'pending', place: 'mine', version: 1 }), 'sent again').toMatchObject({ place: 'mine' })
+  })
+
+  it('is gone for good once discarded, and so is its notice', async () => {
+    const { ana, bru } = await team()
+    const card = await createCard(ana, { body: 'Bona feina', recipientId: bru.userId })
+    expect(await decideCard(bru, card.id, 'none')).toMatchObject({ place: 'none' })
+    await expectFail(getCard(bru, card.id), 404)
+    await expectFail(placeCard(bru, card.id, { from: 'none', place: 'tree', version: 1 }), 404)
+    expect(await getDb().select().from(notifications).where(eq(notifications.resourceId, card.id))).toEqual([])
+  })
+
+  it('is withdrawn only with the text its author was looking at', async () => {
+    const { ana, bru } = await team()
+    const card = await createCard(ana, { body: 'Bona feina', recipientId: bru.userId })
+    await updateCard(ana, card.id, { body: 'Molt bona feina', version: 1 })
+    await expectFail(withdrawCard(ana, card.id, { version: 1 }), 409, 'stale')
+    await withdrawCard(ana, card.id, { version: 2 })
   })
 
   it('needs an active teammate other than oneself who sees the project, and is written once per key', async () => {
@@ -163,7 +180,7 @@ describe('a card about a project', () => {
     await moveProject(ana, project.id, { areaId: personal.id, version: project.version })
     await expectFail(getCard(bru, general.id), 404)
     await expectFail(updateCard(bru, general.id, { body: 'Encara hi soc', version: 1 }), 404)
-    await expectFail(withdrawCard(bru, general.id), 404)
+    await expectFail(withdrawCard(bru, general.id, { version: 1 }), 404)
     expect(await listMyCards(bru, { box: 'written' })).toMatchObject([{ id: forAna.id, project: null }])
   })
 
@@ -174,8 +191,8 @@ describe('a card about a project', () => {
     expect(card).toMatchObject({ recipient: null, place: 'none', delivery: null })
     expect(await decideCard(bru, card.id, 'tree')).toMatchObject({ place: 'tree' })
     expect(await decideCard(ana, card.id, 'mine')).toMatchObject({ place: 'mine' })
-    await expectFail(withdrawCard(bru, card.id), 403, 'forbidden')
-    await withdrawCard(ana, card.id)
+    await expectFail(withdrawCard(bru, card.id, { version: 1 }), 403, 'forbidden')
+    await withdrawCard(ana, card.id, { version: 1 })
     expect(await listMyCards(bru, { box: 'collection' })).toEqual([])
   })
 })
@@ -221,6 +238,9 @@ describe('a long list', () => {
     await getDb().insert(wellDoneCards).values(Array.from({ length: 5 }, (_, i) => ({ authorId: ana.userId, recipientId: bru.userId, body: `carta ${i}`, createdAt: new Date('2026-12-01T10:00:00Z') })))
     const read: string[] = []
     for (let page = await listMyCards(bru, { box: 'pending', limit: 2 }); page.length; page = await listMyCards(bru, { box: 'pending', limit: 2, after: page.at(-1)!.id })) read.push(...bodies(page))
+    // Where a card is that one cannot read says nothing, whether it exists or not.
+    const { id: hidden } = await createCard(bru, { body: 'd\'algú altre', recipientId: ana.userId }), carla = await makeUser('member', 'Carla')
+    for (const after of [hidden, crypto.randomUUID()]) await expectFail(listMyCards(carla, { box: 'pending', after }), 400, 'invalid_cursor')
     expect(read.toSorted()).toEqual(['carta 0', 'carta 1', 'carta 2', 'carta 3', 'carta 4'])
   })
 })

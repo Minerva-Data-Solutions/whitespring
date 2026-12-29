@@ -2,7 +2,7 @@
 // Another recovery code for the private notes: asks for the password, and `PrivateNotesGate` then shows the code.
 const { t } = useI18n()
 const toasts = useToasts()
-const { renewCode } = usePrivateNotes()
+const { renewCode, visit } = usePrivateNotes()
 const dialog = ref<HTMLDialogElement>()
 const password = ref('')
 const wrong = ref('')
@@ -13,6 +13,8 @@ function open() {
   dialog.value?.showModal()
 }
 defineExpose({ open })
+// Signed out in another tab.
+watch(visit, () => dialog.value?.close())
 async function create() {
   if (busy.value) return
   busy.value = true

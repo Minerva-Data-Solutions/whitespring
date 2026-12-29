@@ -30,11 +30,13 @@ async function requirePassword(actor: Actor, password: string) {
 
 /** What a browser says of the vault it has open: another tab may have started again, and a new vault counts from 1 too. */
 type KnownVault = { id: string, version: number }
-type VaultInput = { password: string, byPassword: LockedKey, byRecovery: LockedKey, known?: KnownVault }
+type VaultInput = { userId: string, password: string, byPassword: LockedKey, byRecovery: LockedKey, known?: KnownVault }
 
 /** Without `known`, a new one. */
-export async function saveVault(actor: Actor, { password, byPassword, byRecovery, known }: VaultInput) {
+export async function saveVault(actor: Actor, { userId, password, byPassword, byRecovery, known }: VaultInput) {
   requireTeamPerson(actor)
+  // A page from before someone else signed in: what it locked would never open for this person.
+  if (userId !== actor.userId) fail(403, 'forbidden')
   await requirePassword(actor, password)
   const db = getDb()
   if (!known) {
@@ -42,16 +44,19 @@ export async function saveVault(actor: Actor, { password, byPassword, byRecovery
     return created ?? fail(409, 'vault_exists')
   }
   const [saved] = await db.update(vaults).set({ byPassword, byRecovery, version: known.version + 1, updatedAt: new Date() })
-    .where(and(eq(vaults.userId, actor.userId), eq(vaults.id, known.id), eq(vaults.version, known.version))).returning(vaultFields)
-  return saved ?? fail(409, (await getVault(actor))?.id === known.id ? 'stale' : 'vault_changed')
+    .where(currentVault(actor, known)).returning(vaultFields)
+  return saved ?? outdated(actor, known)
 }
 
+const currentVault = (actor: Actor, { id, version }: KnownVault) => and(eq(vaults.userId, actor.userId), eq(vaults.id, id), eq(vaults.version, version))
+const outdated = async (actor: Actor, { id }: KnownVault) => fail(409, (await getVault(actor))?.id === id ? 'stale' : 'vault_changed')
+
 /** Every note goes with it, for good: a browser left open is not enough, and only the vault that person was looking at. */
-export async function restartVault(actor: Actor, { password, vaultId }: { password: string, vaultId: string }) {
+export async function restartVault(actor: Actor, { password, known }: { password: string, known: KnownVault }) {
   requireTeamPerson(actor)
   await requirePassword(actor, password)
-  const [deleted] = await getDb().delete(vaults).where(and(eq(vaults.userId, actor.userId), eq(vaults.id, vaultId))).returning({ id: vaults.id })
-  if (!deleted) fail(409, 'vault_changed')
+  const [deleted] = await getDb().delete(vaults).where(currentVault(actor, known)).returning({ id: vaults.id })
+  if (!deleted) await outdated(actor, known)
   return { ok: true as const }
 }
 

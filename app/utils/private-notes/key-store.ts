@@ -41,6 +41,8 @@ export async function forgetKey(vaultId?: string) {
     })
   }
   catch {
-    await settled(indexedDB.deleteDatabase(DATABASE)).catch(() => console.error('[private-notes] the key could not be removed from this browser'))
+    // Never in the way of signing out: a browser that refuses the storage kept nothing.
+    try { await settled(indexedDB.deleteDatabase(DATABASE)) }
+    catch { console.error('[private-notes] the key could not be removed from this browser') }
   }
 }

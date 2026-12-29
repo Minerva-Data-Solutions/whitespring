@@ -7,7 +7,7 @@ import { cardKeepsake, type Keepsake, type WellDoneCard } from '~/utils/well-don
 const { t } = useI18n()
 const stripOf = useStripLabel()
 const dialog = ref<HTMLDialogElement>()
-const titleId = useId()
+const titleId = useId(), helpId = useId()
 const shared = shallowRef<TreeOwner | null>(null)
 const cards = ref<WellDoneCard[]>([])
 const state = ref<'loading' | 'ready' | 'failed'>('loading')
@@ -53,8 +53,9 @@ defineExpose({ open })
       </div>
       <LazyHungTree
         class="h-80" :species="shared.tree.species" :seed="shared.tree.seed" :growth="levelGrowth(shared.tree.level)" :today-minutes="0" :strips="keepsakes.map(stripOf)"
-        :label="t('wellDone.treeAlt', { level: t(`today.tree.levels.${shared.tree.level}`) })" @open="openStrip"
+        :label="t(`today.tree.levels.${shared.tree.level}`)" :describedby="helpId" @open="openStrip"
       />
+      <p :id="helpId" class="sr-only">{{ t('wellDone.treeKeys') }}</p>
       <LoadError v-if="state === 'failed'" compact @retry="read()" />
       <p v-else-if="state === 'ready' && !cards.length" class="text-sm muted">{{ t('wellDone.treeEmpty') }}</p>
     </div>

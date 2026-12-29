@@ -36,12 +36,12 @@ const isOpenTo = (actor: Actor) => and(
 /** One about a project alone belongs to the project: its author stops reading it too when they stop seeing the project. */
 const isVisibleTo = (actor: Actor) => and(isNull(cards.withdrawnAt), or(
   and(eq(cards.authorId, actor.userId), isNotNull(cards.recipientId)),
-  eq(cards.recipientId, actor.userId),
+  and(eq(cards.recipientId, actor.userId), isNull(cards.discardedAt)),
   isOpenTo(actor),
 ))!
 
 const selectCards = (db: DbOrTx, actor: Actor) => db.select({
-  id: cards.id, body: cards.body, version: cards.version, createdAt: cards.createdAt, takenAt: cards.takenAt, discardedAt: cards.discardedAt,
+  id: cards.id, body: cards.body, version: cards.version, createdAt: cards.createdAt, takenAt: cards.takenAt,
   authorId: author.id, authorName: author.name, recipientId: recipient.id, recipientName: recipient.name,
   // The project's name only while the reader sees it: who received a card keeps it when they leave the project.
   projectId: sql<string | null>`case when ${projectVisible(actor)} then ${projects.id} end`,
@@ -69,7 +69,7 @@ function viewCard(actor: Actor, row: Row) {
     author: { id: row.authorId, name: row.authorName },
     recipient: row.recipientId ? { id: row.recipientId, name: row.recipientName! } : null,
     project: row.projectId ? { id: row.projectId, name: row.projectName! } : null,
-    place: row.recipientId && !isRecipient ? null : placeOf(row.ownShared, isRecipient && !row.discardedAt),
+    place: row.recipientId && !isRecipient ? null : placeOf(row.ownShared, isRecipient),
     // The author learns that it was hung, never that it was put away or discarded.
     delivery: isAuthor && row.recipientId ? (row.isHung ? 'hung' as const : 'delivered' as const) : null,
     canEdit: isAuthor && !row.takenAt,
@@ -78,8 +78,12 @@ function viewCard(actor: Actor, row: Row) {
 }
 export type Card = ReturnType<typeof viewCard>
 
+const readCard = async (db: DbOrTx, actor: Actor, id: string) => (await selectCards(db, actor).where(and(eq(cards.id, id), isVisibleTo(actor))))[0]
+
 const newest = [desc(cards.createdAt), desc(cards.id)]
 async function listCards(actor: Actor, where: SQL | undefined, { after, limit = PAGE }: CardPage = {}) {
+  // Whoever cannot read the last card learns nothing from where it was.
+  if (after && !await readCard(getDb(), actor, after)) fail(400, 'invalid_cursor')
   const last = alias(cards, 'last_read')
   const isNext = after && sql`(${cards.createdAt}, ${cards.id}) < (select ${last.createdAt}, ${last.id} from ${cards} ${sql.identifier('last_read')} where ${last.id} = ${after})`
   const rows = await selectCards(getDb(), actor).where(and(isVisibleTo(actor), where, isNext || undefined)).orderBy(...newest).limit(limit)
@@ -90,7 +94,7 @@ async function listCards(actor: Actor, where: SQL | undefined, { after, limit = 
 export async function listMyCards(actor: Actor, { box, ...page }: CardFilter) {
   requireTeamPerson(actor)
   const boxes: Record<CardBox, SQL | undefined> = {
-    pending: and(eq(cards.recipientId, actor.userId), isNull(cards.discardedAt), isNull(own.cardId)),
+    pending: and(eq(cards.recipientId, actor.userId), isNull(own.cardId)),
     collection: isNotNull(own.cardId),
     written: eq(cards.authorId, actor.userId),
   }
@@ -100,7 +104,7 @@ export async function listMyCards(actor: Actor, { box, ...page }: CardFilter) {
 /** Sent to me since then, all of them, whatever I did with them but discarding them. */
 export async function listReceivedSince(actor: Actor, since: Date) {
   const rows = await selectCards(getDb(), actor)
-    .where(and(isVisibleTo(actor), eq(cards.recipientId, actor.userId), isNull(cards.discardedAt), gte(cards.createdAt, since))).orderBy(...newest)
+    .where(and(isVisibleTo(actor), eq(cards.recipientId, actor.userId), gte(cards.createdAt, since))).orderBy(...newest)
   return rows.map(row => viewCard(actor, row))
 }
 
@@ -132,7 +136,7 @@ export async function listTreeCards(actor: Actor, userId: string, page: CardPage
 
 export async function getCard(actor: Actor, id: string, db: DbOrTx = getDb()) {
   requireTeamPerson(actor)
-  const [row] = await selectCards(db, actor).where(and(eq(cards.id, id), isVisibleTo(actor)))
+  const row = await readCard(db, actor, id)
   return row ? viewCard(actor, row) : notFound()
 }
 
@@ -165,11 +169,10 @@ export async function createCard(actor: Actor, input: CardInput, key?: string) {
   return getCard(actor, id)
 }
 
-/** The row, locked; a card the actor cannot see answers like one that does not exist. */
+/** The row, locked, and then what this person sees of it: while it waited, they may have stopped seeing the project. */
 async function lockCard(tx: Tx, actor: Actor, id: string) {
-  await getCard(actor, id, tx)
-  const [row] = await tx.select().from(cards).where(and(eq(cards.id, id), isNull(cards.withdrawnAt))).for('update')
-  return row ?? notFound()
+  const [row] = await tx.select().from(cards).where(eq(cards.id, id)).for('update')
+  return { ...row!, seen: await getCard(actor, id, tx) }
 }
 
 export async function updateCard(actor: Actor, id: string, input: { body: string, version: number }) {
@@ -183,17 +186,18 @@ export async function updateCard(actor: Actor, id: string, input: { body: string
   return getCard(actor, id)
 }
 
+const dropNotice = (tx: Tx, id: string) => tx.delete(notifications).where(and(eq(notifications.kind, 'well_done_received'), eq(notifications.resourceId, id)))
+
 /** Only the recipient decides about a card for someone; one about a project, anyone who sees it takes for themselves. */
 export async function placeCard(actor: Actor, id: string, input: { from: CardPlace | 'pending', place: CardPlace, version: number }) {
-  await getDb().transaction(async (tx) => {
+  const discarded = await getDb().transaction(async (tx) => {
     const card = await lockCard(tx, actor, id)
     if (card.recipientId && card.recipientId !== actor.userId) fail(403, 'forbidden')
     // Nobody shows the team a text that changed after they read it.
     if (card.version !== input.version) fail(409, 'stale')
     const mine = and(eq(hangs.cardId, id), eq(hangs.userId, actor.userId))
-    const [before] = await tx.select({ shared: hangs.shared }).from(hangs).where(mine)
-    const current = placeOf(before?.shared ?? null, card.recipientId === actor.userId && !card.discardedAt)
-    if (current === input.place) return
+    const current = card.seen.place
+    if (current === input.place) return null
     // Decided somewhere else meanwhile: an old screen does not show the team what was just put away.
     if (current !== input.from) fail(409, 'stale')
     const shared = input.place === 'tree', isLetGo = input.place === 'none', now = new Date()
@@ -201,18 +205,25 @@ export async function placeCard(actor: Actor, id: string, input: { from: CardPla
     else await tx.insert(hangs).values({ cardId: id, userId: actor.userId, shared }).onConflictDoUpdate({ target: [hangs.cardId, hangs.userId], set: { shared, updatedAt: now } })
     await tx.update(cards).set({ takenAt: card.takenAt ?? (isLetGo ? null : now), discardedAt: card.recipientId && isLetGo ? now : null }).where(eq(cards.id, id))
     // Only what the team sees is traced: putting a card away or discarding it stays between the person and the app.
-    if (shared !== (before?.shared ?? false)) await audit(tx, actor, shared ? 'well_done.hang' : 'well_done.take_down', 'well_done_card', id)
+    if (shared !== (current === 'tree')) await audit(tx, actor, shared ? 'well_done.hang' : 'well_done.take_down', 'well_done_card', id)
+    if (!card.recipientId || !isLetGo) return null
+    // For good, as the screen says: neither they nor its notice find it any more.
+    await dropNotice(tx, id)
+    return { ...card.seen, place: 'none' as const }
   })
-  return getCard(actor, id)
+  return discarded ?? getCard(actor, id)
 }
 
-export async function withdrawCard(actor: Actor, id: string) {
+
+/** Only the text its author was looking at. */
+export async function withdrawCard(actor: Actor, id: string, input: { version: number }) {
   await getDb().transaction(async (tx) => {
     const card = await lockCard(tx, actor, id)
     if (card.authorId !== actor.userId) fail(403, 'forbidden')
     if (card.recipientId && card.takenAt) fail(409, 'card_closed')
+    if (card.version !== input.version) fail(409, 'stale')
     await tx.update(cards).set({ withdrawnAt: new Date(), updatedAt: new Date() }).where(eq(cards.id, id))
-    await tx.delete(notifications).where(and(eq(notifications.kind, 'well_done_received'), eq(notifications.resourceId, id)))
+    await dropNotice(tx, id)
     await audit(tx, actor, 'well_done.withdraw', 'well_done_card', id)
   })
   return { ok: true as const }

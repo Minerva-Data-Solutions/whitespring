@@ -35,7 +35,7 @@ de dir: «Guardada per a mi» no és el mateix que «Privada».
   codi de recuperació i no crea res fins que la persona confirma que l'ha desat (si recarrega la pàgina, torna a començar). El codi no es torna a ensenyar; se'n pot
   crear un de nou, que anul·la l'anterior quan es confirma.
 - **Clau recordada:** es desa a IndexedDB com a `CryptoKey` no exportable, lligada a l'id de la persona. En entrar, el
-  formulari ja té la contrasenya i la torna a obrir sola. S'esborra en tancar la sessió i si entra una altra persona, i les altres pestanyes també tanquen les notes.
+  formulari ja té la contrasenya i la torna a obrir sola. S'esborra en tancar la sessió i si entra una altra persona, i les altres pestanyes es tornen a carregar: no hi queda res de ningú.
   Si no hi és, l'apartat demana la contrasenya.
 - **Contrasenya nova:** avui només es canvia amb un enllaç de restabliment, on l'antiga no hi és. Les notes queden
   tancades i s'obren amb el codi de recuperació, que torna a embolcallar la clau amb la contrasenya nova. Sense el codi,
@@ -102,7 +102,7 @@ Etiqueta «Well done»; `auth: 'any'`, `personOnly` no (els assistents hi arribe
 - `GET /api/v1/well-done?box=pending|collection|written` (`after` = l'última llegida) · `GET /api/v1/well-done/{id}` · `POST /api/v1/well-done` (`Idempotency-Key`; `{ body, recipientId?, projectId? }`)
 - `PATCH /api/v1/well-done/{id}` (`version`) · `PUT /api/v1/well-done/{id}/place` (`{ place: 'tree' | 'mine' | 'none', from, version }`: ningú penja un
   text que ha canviat després de llegir-lo, ni mou una carta que ja és en un altre lloc; `none` porta `confirm: 'destructive'`)
-- `POST /api/v1/well-done/{id}/withdraw` (`confirm: 'destructive'`)
+- `POST /api/v1/well-done/{id}/withdraw` (`version`, `confirm: 'destructive'`)
 - `GET /api/v1/projects/{id}/well-done` · `GET /api/v1/users/{id}/well-done` (només les que qui pregunta pot veure)
 - `GET /api/v1/today` hi afegeix `wellDone`: carta del dia i, el divendres, el repàs. D'una nota privada, només l'id.
 
@@ -110,8 +110,9 @@ Notes privades, `auth: 'session'` i `personOnly`, perquè només el navegador le
 
 - `GET|POST /api/v1/me/private-notes` · `PUT|DELETE /api/v1/me/private-notes/{id}` (text xifrat i `version`)
 - `GET|PUT /api/v1/me/private-vault` (claus embolcallades) i `POST …/restart` («Comença de nou»). Crear-lo, canviar-lo o
-  esborrar-lo demana la contrasenya; canviar-lo o esborrar-lo diu també quina caixa (`id`): dues caixes seguides comencen
-  per la versió 1, i una pestanya vella no ha de tocar la nova.
+  esborrar-lo demana la contrasenya; canviar-lo o esborrar-lo diu també quina caixa hi havia
+  a la pantalla (`known`: `id` i `version`). Desar-lo diu de qui és (`userId`), perquè una pàgina d'abans no en creï un per
+  a qui hagi entrat després.
 
 Errors nous: `invalid_recipient`, `card_closed`, `vault_changed`, `vault_exists`, `wrong_password`; `stale` ja hi és. Un projecte
 que no es veu respon 404, com arreu.

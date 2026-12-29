@@ -20,11 +20,12 @@ async function show(opens: boolean) {
 }
 
 async function remove() {
+  const asked = props.note // what they saw when they were asked, whatever arrives meanwhile
   if (!await confirm({ title: t('wellDone.note.deleteTitle'), text: t('wellDone.note.deleteText'), confirmLabel: t('common.delete'), danger: true })) return
   try {
-    await removeNote(props.note)
+    await removeNote(asked)
     toasts.success(t('wellDone.note.deleted'))
-    emit('left', props.note.id)
+    emit('left', asked.id)
   }
   catch (error) { toasts.error(error) }
 }

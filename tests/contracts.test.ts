@@ -838,7 +838,7 @@ beforeAll(async () => {
   r('listUserWellDone', await listTreeCards(admin, ona.userId))
   const sealed = { salt: 'c2FsdHNhbHRzYWx0c2FsdA==', iterations: 600_000, key: 'bG9ja2VkIGluIHRoZSBicm93c2Vy' }
   await givePassword(admin, 'contrasenya-llarga-1')
-  const vault = r('savePrivateVault', await saveVault(admin, { password: 'contrasenya-llarga-1', byPassword: sealed, byRecovery: sealed })) as { id: string }
+  const vault = r('savePrivateVault', await saveVault(admin, { userId: admin.userId, password: 'contrasenya-llarga-1', byPassword: sealed, byRecovery: sealed })) as { id: string }
   r('myPrivateVault', await getVault(admin))
   const secret = r('createPrivateNote', await createNote(admin, { id: crypto.randomUUID(), vaultId: vault.id, ciphertext: sealed.key })) as { id: string }
   r('updatePrivateNote', await updateNote(admin, secret.id, { ciphertext: sealed.key, version: 1 }))

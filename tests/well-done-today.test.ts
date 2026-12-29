@@ -65,10 +65,8 @@ describe('the card of the day', () => {
     expect(new Set(seen).size).toBe(1)
     const shownOn = async () => (await getDb().select({ day: wellDoneHangs.shownOn }).from(wellDoneHangs)).map(({ day }) => day).filter(Boolean).sort()
     expect(await shownOn()).toEqual(['2026-12-01'])
-    for (const date of ['2026-12-02', '2026-12-03']) await dailyOf(bru, date)
-    await getDb().update(wellDoneHangs).set({ shownOn: '2026-12-05' })
-    await dailyOf(bru, '2026-12-04')
-    expect(await shownOn()).toEqual(['2026-12-05', '2026-12-05', '2026-12-05'])
+    await dailyOf(bru, '2026-11-30')
+    expect(await shownOn(), 'nor does it use up one that has not come out yet').toEqual(['2026-12-01'])
   })
 
   it('needs a week of age, and is never one that is waiting, taken back or let go', async () => {
@@ -93,7 +91,7 @@ describe('the recap of the week', () => {
     const waiting = await createCard(ana, { body: 'per llegir', recipientId: bru.userId })
     const takenBack = await createCard(ana, { body: 'retirada', recipientId: bru.userId })
     for (const { id } of [waiting, takenBack]) await getDb().update(wellDoneCards).set({ createdAt: at('2026-12-02') }).where(eq(wellDoneCards.id, id))
-    await withdrawCard(ana, takenBack.id)
+    await withdrawCard(ana, takenBack.id, { version: 1 })
 
     expect((await todayOf(bru, '2026-12-03'))!.week).toBeNull()
     // 23:30 UTC on Thursday is already Friday there.

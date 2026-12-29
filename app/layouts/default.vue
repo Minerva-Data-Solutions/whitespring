@@ -153,6 +153,7 @@ async function signOut() {
   await push.forget()
   try { await $fetch<unknown>('/api/auth/sign-out' as string, { method: 'POST', body: {} }) }
   catch (e) { console.error('[auth] sign-out failed', e) }
+  tellSessionChanged()
   me.value = null
   await navigateTo('/login')
   forgetAllReads()

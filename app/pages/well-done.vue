@@ -13,7 +13,7 @@ const { notes, state: notesState, unsavedCode, load: loadNotes } = usePrivateNot
 const filter = usePersistedRef<Filter>('well-done.filter', 'all')
 const box = computed(() => (filter.value === 'written' ? 'written' : 'collection'))
 
-const [{ data: waiting, refresh: refreshWaiting }, { data: cards, refresh, error }] = await Promise.all([
+const [{ data: waiting, refresh: refreshWaiting, error: waitingError }, { data: cards, refresh, error }] = await Promise.all([
   useRead<WellDoneCard[]>('/api/v1/well-done', { query: { box: 'pending', limit: CARDS_PER_PAGE }, default: () => [] }),
   useRead<WellDoneCard[]>('/api/v1/well-done', { query: computed(() => ({ box: box.value, limit: CARDS_PER_PAGE })), default: () => [] }),
 ])
@@ -67,7 +67,8 @@ onMounted(() => watch(() => route.query.card, (id) => { if (typeof id === 'strin
     </PageHeader>
     <div v-if="error" class="card bg-base-100"><LoadError @retry="reload()" /></div>
     <template v-else>
-      <section v-if="pending.length" class="flex flex-col gap-3" aria-labelledby="well-done-pending">
+      <LoadError v-if="waitingError" compact :text="t('wellDone.pendingFailed')" @retry="refreshWaiting()" />
+      <section v-else-if="pending.length" class="flex flex-col gap-3" aria-labelledby="well-done-pending">
         <div>
           <h2 id="well-done-pending" ref="pendingTitle" tabindex="-1" class="section-title">{{ t('wellDone.pending') }}</h2>
           <p class="text-sm muted">{{ t('wellDone.pendingHelp') }}</p>
@@ -91,7 +92,7 @@ onMounted(() => watch(() => route.query.card, (id) => { if (typeof id === 'strin
             <PrivateNoteItem v-else-if="note" :note="note" @edit="n => form?.open({ note: n })" @left="collectionTitle?.focus()" />
           </li>
         </ul>
-        <EmptyState v-else-if="filter !== 'private' || notesState === 'open'" icon="heart" :title="t(filter === 'written' ? 'wellDone.emptyWritten' : 'wellDone.empty')" :text="t(filter === 'written' ? 'wellDone.emptyWrittenText' : 'wellDone.emptyText')">
+        <EmptyState v-else-if="filter === 'private' ? notesState === 'open' : !hasMore" icon="heart" :title="t(filter === 'written' ? 'wellDone.emptyWritten' : 'wellDone.empty')" :text="t(filter === 'written' ? 'wellDone.emptyWrittenText' : 'wellDone.emptyText')">
           <button type="button" class="btn btn-sm" @click="form?.open()">{{ t('wellDone.write') }}</button>
         </EmptyState>
         <button v-if="hasMore && filter !== 'private'" type="button" class="btn btn-sm w-fit self-center" :disabled="isLoading" @click="loadMore">{{ t('wellDone.more') }}</button>

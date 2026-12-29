@@ -6,12 +6,14 @@ const { t } = useI18n()
 const toasts = useToasts()
 const { confirm } = useConfirm()
 const privateNotes = usePrivateNotes()
-const { state, unsavedCode } = privateNotes
+const { state, unsavedCode, vault, visit } = privateNotes
 onMounted(privateNotes.load)
 
 const password = ref('')
 const recoveryOrOld = ref('')
 const isRecovering = ref(false)
+/** The code is long to copy blind, but what goes there may be a password: seen only if asked. */
+const isShown = ref(false)
 const wrong = ref('')
 const busy = ref(false)
 const hasSavedCode = ref(false)
@@ -43,9 +45,10 @@ const saveCode = () => attempt(async () => { await privateNotes.saveCode(passwor
 const unlock = () => attempt(() => privateNotes.unlock(password.value), t('wellDone.vault.wrong'))
 const recover = () => attempt(() => privateNotes.recover(recoveryOrOld.value, password.value), t('wellDone.vault.wrongCode'))
 async function startAgain() {
+  const asked = vault.value!
   if (!password.value) { wrong.value = t('wellDone.vault.startAgainNeeds'); return }
   if (!await confirm({ title: t('wellDone.vault.startAgainTitle'), text: t('wellDone.vault.startAgainText'), confirmLabel: t('wellDone.vault.startAgainConfirm'), danger: true })) return
-  await attempt(async () => { await privateNotes.startAgain(password.value); isRecovering.value = false; return true }, '')
+  await attempt(async () => { await privateNotes.startAgain(password.value, asked); isRecovering.value = false; return true }, '')
 }
 async function copyCode() {
   try { await navigator.clipboard.writeText(unsavedCode.value); toasts.success(t('common.copied')) }
@@ -53,8 +56,11 @@ async function copyCode() {
 }
 function switchTo(recovering: boolean) {
   isRecovering.value = recovering
+  isShown.value = false
   wrong.value = password.value = recoveryOrOld.value = ''
 }
+// Signed out in another tab: nothing typed stays.
+watch(visit, () => switchTo(false))
 </script>
 
 <template>
@@ -102,8 +108,9 @@ function switchTo(recovering: boolean) {
     <h3 class="font-bold">{{ t('wellDone.vault.recoverTitle') }}</h3>
     <p class="text-sm">{{ t('wellDone.vault.recoverHelp') }}</p>
     <label class="form-control"><span class="label">{{ t('wellDone.vault.code') }}</span>
-      <input v-model="recoveryOrOld" required autocomplete="off" autocapitalize="off" spellcheck="false" class="input input-sm w-full font-mono">
+      <input v-model="recoveryOrOld" :type="isShown ? 'text' : 'password'" required autocomplete="off" autocapitalize="off" spellcheck="false" class="input input-sm w-full font-mono">
     </label>
+    <label class="label cursor-pointer justify-start gap-3 min-h-6 w-fit"><input v-model="isShown" type="checkbox" class="checkbox checkbox-sm"><span>{{ t('wellDone.vault.show') }}</span></label>
     <PasswordField v-model="password" :label="t('wellDone.vault.current')" :error="wrong" />
     <div class="flex flex-wrap gap-2">
       <button class="btn btn-primary btn-sm" :disabled="busy">{{ t('wellDone.vault.recover') }}</button>

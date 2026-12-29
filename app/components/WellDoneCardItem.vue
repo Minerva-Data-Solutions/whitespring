@@ -41,28 +41,30 @@ async function run(work: () => Promise<void>) {
   catch (error) {
     toasts.error(error)
     // Decided or rewritten somewhere else: what is on screen is read again.
-    if (['stale', 'card_closed'].includes(errorCode(error))) emit('changed', props.card)
+    if (['stale', 'card_closed', 'not_found'].includes(errorCode(error))) emit('changed', props.card)
   }
   finally { busy.value = false }
 }
 async function put(place: CardPlace) {
+  const asked = props.card // what they saw when they were asked, whatever arrives meanwhile
   if (place === 'none') {
-    const word = props.card.place === 'pending' ? 'discard' : 'letGo'
-    if (!await confirm({ title: t(`wellDone.${word}Title`), text: t(`wellDone.${word}Text`), confirmLabel: t(`wellDone.actions.${props.card.place === 'pending' ? 'none' : 'letGo'}`) })) return
+    const word = asked.place === 'pending' ? 'discard' : 'letGo'
+    if (!await confirm({ title: t(`wellDone.${word}Title`), text: t(`wellDone.${word}Text`), confirmLabel: t(`wellDone.actions.${asked.place === 'pending' ? 'none' : 'letGo'}`) })) return
   }
   await run(async () => {
-    const saved = await $fetch<WellDoneCard>(`/api/v1/well-done/${props.card.id}/place` as string, { method: 'PUT', body: { place, from: props.card.place, version: props.card.version } })
+    const saved = await $fetch<WellDoneCard>(`/api/v1/well-done/${asked.id}/place` as string, { method: 'PUT', body: { place, from: asked.place, version: asked.version } })
     toasts.success(t(`wellDone.done.${place}`))
     if (place === 'none') emit('left', saved.id)
     else emit('changed', saved)
   })
 }
 async function withdraw() {
+  const { id, version } = props.card
   if (!await confirm({ title: t('wellDone.withdrawTitle'), text: t('wellDone.withdrawText'), confirmLabel: t('wellDone.actions.withdraw'), danger: true })) return
   await run(async () => {
-    await $fetch<unknown>(`/api/v1/well-done/${props.card.id}/withdraw` as string, { method: 'POST', body: {} })
+    await $fetch<unknown>(`/api/v1/well-done/${id}/withdraw` as string, { method: 'POST', body: { version } })
     toasts.success(t('wellDone.withdrawn'))
-    emit('left', props.card.id)
+    emit('left', id)
   })
 }
 </script>

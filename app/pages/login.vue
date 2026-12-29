@@ -15,6 +15,7 @@ async function submit() {
   error.value = ''
   try {
     const signedIn = await $fetch<{ user: { id: string, role: string } }>('/api/auth/sign-in/email' as string, { method: 'POST', body: { email: email.value, password: password.value } })
+    tellSessionChanged()
     me.value = null
     // Behind the page: nobody waits for it. A client has none, but may sign in where someone of the team did.
     void (signedIn.user.role === 'client' ? privateNotes.forget() : privateNotes.openAfterSignIn(signedIn.user.id, password.value))
