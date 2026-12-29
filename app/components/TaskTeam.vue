@@ -2,7 +2,8 @@
 // Tasques › «Equip» (visual-redesign 01, OR-7): what each person has to act on — a row per person (me first, «Sense
 // responsable» last), «Per fer» and «En marxa». A task in review is on its reviewer's row, marked «Per revisar». Three
 // per cell and «Mostra'n N més»; «Només incidències» keeps the overdue and blocked ones. All of it from GET /tasks/team.
-// Each person comes with the work tree they share (v0.44.0); «El bosc de l'equip» shows them all side by side.
+// Each person comes with the work tree they share (v0.44.0); «El bosc de l'equip» shows them all side by side,
+// and each one opens larger with what hangs from it (well-done, v0.49.0).
 import type { SharedTree } from '#shared/utils/work-tree'
 
 interface TeamTask {
@@ -22,6 +23,7 @@ const key = (r: TeamRow, col: 'todo' | 'doing') => `${r.person?.id ?? 'none'}:${
 const shown = (r: TeamRow, col: 'todo' | 'doing') => (expanded.value[key(r, col)] ? r[col] : r[col].slice(0, SHOWN))
 const totals = computed(() => ({ todo: data.value?.rows.reduce((n, r) => n + r.todo.length, 0) ?? 0, doing: data.value?.rows.reduce((n, r) => n + r.doing.length, 0) ?? 0 }))
 const forest = ref<{ open: () => void }>()
+const personTree = ref<{ open: (shared: { person: { id: string, name: string }, tree: SharedTree }) => void }>()
 defineExpose({ refresh })
 </script>
 
@@ -51,7 +53,7 @@ defineExpose({ refresh })
             <p v-if="r.tree" class="text-meta">{{ t('today.tree.level', { n: r.tree.level, name: t(`today.tree.levels.${r.tree.level}`) }) }}</p>
             <p v-if="r.doneThisWeek" class="text-meta muted"><AppIcon name="check" :size="12" class="inline-block align-[-1px] mr-1" />{{ t('team.doneThisWeek', { n: r.doneThisWeek }, r.doneThisWeek) }}</p>
           </div>
-          <LazyTreePicture v-if="r.tree" :tree="r.tree" :same-scale="0.5" class="w-16 h-18 shrink-0" />
+          <button v-if="r.tree && r.person" type="button" class="shrink-0 cursor-pointer rounded-field" :aria-label="t('wellDone.openTree', { name: r.person.name })" @click="personTree?.open({ person: r.person, tree: r.tree })"><LazyTreePicture :tree="r.tree" :same-scale="0.5" class="w-16 h-18" /></button>
         </div>
         <div v-for="col in (['todo', 'doing'] as const)" :key="col" class="px-3 py-2 md:border-l border-[var(--line)] min-w-0">
           <h3 class="md:hidden text-meta font-semibold muted mb-1">{{ t(`team.${col}`) }} · {{ r[col].length }}</h3>
@@ -82,6 +84,7 @@ defineExpose({ refresh })
       </section>
     </div>
     <TeamForest ref="forest" />
+    <PersonTree ref="personTree" />
   </div>
 </template>
 

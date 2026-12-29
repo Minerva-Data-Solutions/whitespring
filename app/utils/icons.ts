@@ -43,6 +43,7 @@ export const ICONS = {
   building: '<path d="M5 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16M15 10h3a1 1 0 0 1 1 1v10M3 21h18M9 8h2M9 12h2M9 16h2"/>',
   robot: '<rect x="5" y="9" width="14" height="10" rx="2"/><path d="M12 9V5M12 5h.01M9 14h.01M15 14h.01M2.5 13v3M21.5 13v3"/>',
   link: '<path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7L12 7.2M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7l1.3-1.3"/>',
+  heart: '<path d="M12 20C3.5 14.5 3 9.5 5 7c1.9-2.3 5.3-1.7 7 1.3 1.7-3 5.1-3.6 7-1.3 2 2.5 1.5 7.5-7 13Z"/>',
   flag: '<path d="M6 21V4M6 5h11l-2 4 2 4H6"/>',
   mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/>',
   upload: '<path d="M12 16V5M7 9l5-5 5 5M5 20h14"/>',

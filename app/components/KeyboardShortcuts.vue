@@ -24,7 +24,7 @@ useShortcutDispatcher()
 
 const GO: [string, string, string][] = [
   ['a', '/today', 'nav.today'], ['o', '/goals', 'nav.goals'], ['p', '/projects', 'nav.projects'], ['t', '/tasks', 'nav.tasks'],
-  ['l', '/planning', 'nav.planning'], ['h', '/time', 'nav.time'], ['c', '/clients', 'nav.clients'], ['e', '/finance', 'nav.finance'], ['s', '/settings', 'nav.settings'],
+  ['l', '/planning', 'nav.planning'], ['h', '/time', 'nav.time'], ['c', '/clients', 'nav.clients'], ['b', '/well-done', 'nav.wellDone'], ['e', '/finance', 'nav.finance'], ['s', '/settings', 'nav.settings'],
 ]
 const week = (e: KeyboardEvent) => weekNav.value?.(e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0)
 /** A help-only row: keys some component handles itself (and, for a picker, what is typed in it: `typed`, words joined by « · »). */

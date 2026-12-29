@@ -41,6 +41,16 @@ export function orbitCamera({ y, distance }: Framing, yaw: number, pitch: number
   return { eye, viewProjection: multiply(perspective(aspect, 0.1, 60), lookAt(eye, [0, y, 0])) }
 }
 
+/** Where a point of the tree falls on a canvas of that size, and how far it is from the camera. */
+export function toScreen({ viewProjection: m }: Camera, [x, y, z]: Vec, width: number, height: number) {
+  const distance = m[3]! * x + m[7]! * y + m[11]! * z + m[15]!
+  return {
+    x: ((m[0]! * x + m[4]! * y + m[8]! * z + m[12]!) / distance * 0.5 + 0.5) * width,
+    y: (0.5 - (m[1]! * x + m[5]! * y + m[9]! * z + m[13]!) / distance * 0.5) * height,
+    distance,
+  }
+}
+
 const VERTEX = `attribute vec3 aAt, aNormal, aColour, aLight; uniform mat4 uView; varying vec3 vAt, vNormal, vColour, vLight;
 void main(){ vAt = aAt; vNormal = aNormal; vColour = aColour; vLight = aLight; gl_Position = uView * vec4(aAt, 1.); }`
 // vLight: how open the sky is, how much sun arrives, and softness (light through a leaf). The last line is a faint rim.

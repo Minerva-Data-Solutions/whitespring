@@ -3,11 +3,19 @@
 // back, and a tap is the caller's (`onTap`); a little inertia, none with reduced motion. Drawn only when something changes, never in a loop.
 // Call it from a component's setup: it creates the renderer once the canvas is there and lets it go on unmount.
 import type { TreeSpecies } from '#shared/utils/work-tree'
-import { createRenderer, frameTree, orbitCamera, sizeToScreen, START_VIEW, type Framing, type Renderer } from '~/utils/work-tree/gl'
+import { createRenderer, frameTree, orbitCamera, sizeToScreen, START_VIEW, type Camera, type Framing, type Renderer } from '~/utils/work-tree/gl'
 import { paletteFor, schemeBehind, type Scheme } from '~/utils/work-tree/palette'
-import { buildTree, type Frame } from '~/utils/work-tree/scene'
+import { buildTree, type Frame, type Tree } from '~/utils/work-tree/scene'
 import { planTree } from '~/utils/work-tree/species'
+import type { Vec } from '~/utils/work-tree/vector'
 
+type TreeViewOptions = {
+  onTap?: (e: PointerEvent) => void
+  /** The tree was built again: what hangs from it finds its places. */
+  onBuild?: (tree: Tree) => void
+  /** Right after each picture, with the turn it is still making (`spin`); answers whether it wants another one. */
+  onDraw?: (camera: Camera, framing: Framing, spin: number) => boolean
+}
 export type TreeViewState = { species: TreeSpecies, seed: number, growth: number, todayMinutes: number }
 
 /** How far one can look from above or from the ground. */
@@ -15,7 +23,7 @@ const clampPitch = (pitch: number) => Math.min(0.75, Math.max(0.12, pitch))
 /** The part of the way left that the camera covers in one picture. */
 const EASE = 0.12
 
-export function useTreeView(canvas: Ref<HTMLCanvasElement | undefined>, state: () => TreeViewState, options: { onTap?: () => void } = {}) {
+export function useTreeView(canvas: Ref<HTMLCanvasElement | undefined>, state: () => TreeViewState, options: TreeViewOptions = {}) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
   const view = { ...START_VIEW, spin: 0 }
   let renderer: Renderer | null = null
@@ -40,6 +48,7 @@ export function useTreeView(canvas: Ref<HTMLCanvasElement | undefined>, state: (
     scheme = schemeBehind(el)
     const tree = buildTree(plan.value, growth, todayMinutes, paletteFor(plan.value.species, scheme))
     to.load(tree.mesh)
+    options.onBuild?.(tree)
     isStale = false
     return tree.frame
   }
@@ -59,8 +68,10 @@ export function useTreeView(canvas: Ref<HTMLCanvasElement | undefined>, state: (
     const from = framing ?? wanted, y = wanted.y - from.y, distance = wanted.distance - from.distance
     if (reduce || Math.hypot(y, distance) < 1e-3) framing = wanted
     else { framing = { y: from.y + y * EASE, distance: from.distance + distance * EASE }; moving = true }
-    renderer.draw(orbitCamera(framing, view.yaw, view.pitch, aspect), scheme)
-    if (moving) request()
+    const camera = orbitCamera(framing, view.yaw, view.pitch, aspect)
+    renderer.draw(camera, scheme)
+    const wantsMore = options.onDraw?.(camera, framing, view.spin) ?? false
+    if (moving || wantsMore) request()
   }
 
   // Drag to turn it (a little inertia); a vertical swipe on a phone still scrolls the page (`touch-action: pan-y`). It
@@ -89,9 +100,11 @@ export function useTreeView(canvas: Ref<HTMLCanvasElement | undefined>, state: (
   function up(e: PointerEvent) {
     const tap = press != null && e.pointerId === press.id && !dragging && e.type === 'pointerup'
     press = null; dragging = false; request()
-    if (tap) options.onTap?.()
+    if (tap) options.onTap?.(e)
   }
   function recentre() { Object.assign(view, START_VIEW, { spin: 0 }); request() }
+  /** Turns the tree until that point of it is in front. */
+  function face([x, , z]: Vec) { view.yaw = Math.atan2(x, z); view.spin = 0; request() }
   function key(e: KeyboardEvent) {
     const turn = ({ ArrowLeft: [-0.3, 0], ArrowRight: [0.3, 0], ArrowUp: [0, 0.08], ArrowDown: [0, -0.08] } as Record<string, [number, number]>)[e.key]
     if (e.key === 'Home') recentre()
@@ -123,5 +136,5 @@ export function useTreeView(canvas: Ref<HTMLCanvasElement | undefined>, state: (
   })
   onBeforeUnmount(() => { resize?.disconnect(); renderer?.dispose(); renderer = null })
 
-  return { down, move, up, recentre, key, supported }
+  return { down, move, up, recentre, face, key, request, supported }
 }

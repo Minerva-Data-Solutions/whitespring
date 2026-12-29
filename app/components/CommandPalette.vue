@@ -183,6 +183,7 @@ const pages = computed<Item[]>(() => [
   { id: 'p-goals', label: t('nav.goals'), keys: 'g o', group: t('palette.goTo'), run: go('/goals') },
   { id: 'p-time', label: t('nav.time'), keys: 'g h', group: t('palette.goTo'), run: go('/time') },
   { id: 'p-clients', label: t('nav.clients'), keys: 'g c', group: t('palette.goTo'), run: go('/clients') },
+  { id: 'p-well-done', label: t('nav.wellDone'), keys: 'g b', group: t('palette.goTo'), run: go('/well-done') },
   ...(me.value?.canViewFinance ? [{ id: 'p-finance', label: t('nav.finance'), keys: 'g e', group: t('palette.goTo'), run: go('/finance') }] : []),
   // Comptabilitat's entries (accounting-treasury OR-1; «Personal i socis» since v0.41.0), each found by «comptabilitat» or by its own name.
   ...(me.value?.canManageAccounting

@@ -96,6 +96,7 @@ const nav = computed<{ label: string, items: Item[] }[]>(() => [
     { to: '/tasks', label: t('nav.tasks'), icon: 'tasks', keys: 'g t' },
     { to: '/planning', label: t('nav.planning'), icon: 'week', keys: 'g l' },
     { to: '/time', label: t('nav.time'), icon: 'time', keys: 'g h' },
+    { to: '/well-done', label: t('nav.wellDone'), icon: 'heart', keys: 'g b' },
   ] },
   { label: t('nav.groupWork'), items: [
     { to: '/clients', label: t('nav.clients'), icon: 'clients', keys: 'g c' },
@@ -117,8 +118,8 @@ const nav = computed<{ label: string, items: Item[] }[]>(() => [
   ] },
 ])
 // Mobile: the four daily destinations at hand, the rest behind «Més» (the drawer).
-// The phone tab bar keeps the four daily places plus «More»; Goals lives in the drawer there.
-const tabs = computed(() => nav.value[0]!.items.filter(i => i.to !== '/goals'))
+// The phone tab bar keeps the four daily places plus «More»; Goals and «Coses ben fetes» live in the drawer there.
+const tabs = computed(() => nav.value[0]!.items.filter(i => i.to !== '/goals' && i.to !== '/well-done'))
 const under = (path: string, to: string) => path === to || path.startsWith(`${to}/`)
 const isCurrent = (item: Item) => (item.exact ? route.path === item.to : under(route.path, item.to)) || !!item.also?.some(p => under(route.path, p))
 const shown = (n?: number) => (!n ? '' : n > 99 ? '99+' : String(n))
@@ -138,6 +139,7 @@ async function showNotices() {
 // Opening the app found that this device is no longer in the person's list (removed from another browser, or its
 // session ended): it stopped receiving, said once; the settings card offers to turn push on again.
 const push = usePush()
+const privateNotes = usePrivateNotes()
 const toasts = useToasts()
 watch(push.stopped, (stopped) => {
   if (!stopped) return
@@ -148,6 +150,7 @@ watch(push.stopped, (stopped) => {
 async function signOut() {
   // This browser stops receiving push for the person who leaves (the server's device goes with the session).
   await push.forget()
+  await privateNotes.forget()
   try { await $fetch<unknown>('/api/auth/sign-out' as string, { method: 'POST', body: {} }) }
   catch (e) { console.error('[auth] sign-out failed', e) }
   me.value = null

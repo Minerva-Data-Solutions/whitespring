@@ -1,0 +1,109 @@
+<script setup lang="ts">
+// What stands between a person and their private notes (well-done 01): preparing them the first time, opening them in a
+// browser that does not have the key, or after a new password. Its slot shows once they are open.
+const { t } = useI18n()
+const toasts = useToasts()
+const { confirm } = useConfirm()
+const privateNotes = usePrivateNotes()
+const { state, unsavedCode } = privateNotes
+onMounted(privateNotes.load)
+
+const password = ref('')
+const recoveryOrOld = ref('')
+const isRecovering = ref(false)
+const wrong = ref('')
+const busy = ref(false)
+const hasSavedCode = ref(false)
+const codeTitle = ref<HTMLElement>()
+watch(unsavedCode, (code) => {
+  hasSavedCode.value = false
+  if (code) void nextTick(() => codeTitle.value?.focus())
+})
+
+/** `work` answers whether it opened them. */
+async function attempt(work: () => Promise<boolean>, wrongText: string) {
+  if (busy.value) return
+  busy.value = true
+  wrong.value = ''
+  try {
+    if (await work()) password.value = recoveryOrOld.value = ''
+    else wrong.value = wrongText
+  }
+  catch (error) {
+    if (errorCode(error) === 'wrong_password') wrong.value = t('errors.wrong_password')
+    else toasts.error(error)
+  }
+  finally { busy.value = false }
+}
+const setUp = () => attempt(async () => { await privateNotes.create(password.value); return true }, '')
+const unlock = () => attempt(() => privateNotes.unlock(password.value), t('wellDone.vault.wrong'))
+const recover = () => attempt(() => privateNotes.recover(recoveryOrOld.value, password.value), t('wellDone.vault.wrongCode'))
+async function startAgain() {
+  if (!await confirm({ title: t('wellDone.vault.startAgainTitle'), text: t('wellDone.vault.startAgainText'), confirmLabel: t('wellDone.vault.startAgainConfirm'), danger: true })) return
+  await attempt(async () => { await privateNotes.startAgain(); isRecovering.value = false; return true }, '')
+}
+async function copyCode() {
+  try { await navigator.clipboard.writeText(unsavedCode.value); toasts.success(t('common.copied')) }
+  catch (error) { toasts.error(error) }
+}
+function switchTo(recovering: boolean) {
+  isRecovering.value = recovering
+  wrong.value = password.value = recoveryOrOld.value = ''
+}
+</script>
+
+<template>
+  <div v-if="unsavedCode" class="gate">
+    <h3 ref="codeTitle" tabindex="-1" class="font-bold">{{ t('wellDone.vault.codeTitle') }}</h3>
+    <p class="text-sm">{{ t('wellDone.vault.codeHelp') }}</p>
+    <div class="flex flex-wrap items-center gap-2">
+      <code class="rounded-field border border-(--edge) bg-base-200 px-3 py-2 font-mono text-sm" data-recovery-code>{{ unsavedCode }}</code>
+      <button type="button" class="btn btn-sm" @click="copyCode">{{ t('common.copy') }}</button>
+    </div>
+    <label class="label cursor-pointer justify-start gap-3 min-h-6 w-fit"><input v-model="hasSavedCode" type="checkbox" class="checkbox checkbox-sm"><span>{{ t('wellDone.vault.codeSaved') }}</span></label>
+    <button type="button" class="btn btn-primary btn-sm w-fit" :disabled="!hasSavedCode" @click="unsavedCode = ''">{{ t('wellDone.vault.continue') }}</button>
+  </div>
+  <slot v-else-if="state === 'open'" />
+  <div v-else-if="state === 'loading'" class="skeleton h-24 w-full" />
+  <LoadError v-else-if="state === 'failed'" compact :text="t('wellDone.vault.failed')" @retry="privateNotes.load()" />
+  <div v-else-if="state === 'insecure'" class="gate">
+    <h3 class="font-bold">{{ t('wellDone.vault.insecure') }}</h3>
+    <p class="text-sm">{{ t('wellDone.vault.insecureHelp') }}</p>
+  </div>
+
+  <form v-else-if="state === 'new'" class="gate" @submit.prevent="setUp">
+    <h3 class="font-bold">{{ t('wellDone.vault.setupTitle') }}</h3>
+    <p class="text-sm">{{ t('wellDone.vault.setupHelp') }}</p>
+    <PasswordField v-model="password" :label="t('wellDone.vault.password')" :error="wrong" />
+    <button class="btn btn-primary btn-sm w-fit" :disabled="busy">{{ t('wellDone.vault.setup') }}</button>
+    <p class="text-meta muted">{{ t('wellDone.vault.limit') }}</p>
+  </form>
+
+  <form v-else-if="!isRecovering" class="gate" @submit.prevent="unlock">
+    <h3 class="font-bold flex items-center gap-2"><AppIcon name="lock" :size="16" />{{ t('wellDone.vault.locked') }}</h3>
+    <p class="text-sm">{{ t('wellDone.vault.lockedHelp') }}</p>
+    <PasswordField v-model="password" :label="t('wellDone.vault.password')" :error="wrong" />
+    <div class="flex flex-wrap gap-2">
+      <button class="btn btn-primary btn-sm" :disabled="busy">{{ t('wellDone.vault.open') }}</button>
+      <button type="button" class="btn btn-ghost btn-sm" @click="switchTo(true)">{{ t('wellDone.vault.changed') }}</button>
+    </div>
+  </form>
+
+  <form v-else class="gate" @submit.prevent="recover">
+    <h3 class="font-bold">{{ t('wellDone.vault.recoverTitle') }}</h3>
+    <p class="text-sm">{{ t('wellDone.vault.recoverHelp') }}</p>
+    <label class="form-control"><span class="label">{{ t('wellDone.vault.code') }}</span>
+      <input v-model="recoveryOrOld" required autocomplete="off" autocapitalize="off" spellcheck="false" class="input input-sm w-full font-mono">
+    </label>
+    <PasswordField v-model="password" :label="t('wellDone.vault.current')" :error="wrong" />
+    <div class="flex flex-wrap gap-2">
+      <button class="btn btn-primary btn-sm" :disabled="busy">{{ t('wellDone.vault.recover') }}</button>
+      <button type="button" class="btn btn-ghost btn-sm" @click="switchTo(false)">{{ t('wellDone.vault.back') }}</button>
+    </div>
+    <button type="button" class="link text-sm w-fit min-h-6" :disabled="busy" @click="startAgain">{{ t('wellDone.vault.startAgain') }}</button>
+  </form>
+</template>
+
+<style scoped>
+.gate { display: flex; flex-direction: column; gap: .75rem; width: 100%; max-width: 32rem; }
+</style>

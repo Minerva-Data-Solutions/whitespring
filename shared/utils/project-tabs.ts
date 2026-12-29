@@ -1,6 +1,6 @@
 // The views of the project page, as named in its address (`?tab=`). Older names stay valid: links in notices, mails
 // and bookmarks were sent with them.
-export const PROJECT_TABS = ['tasks', 'board', 'milestones', 'chain', 'portal', 'tracking', 'automations', 'settings'] as const
+export const PROJECT_TABS = ['tasks', 'board', 'milestones', 'chain', 'wellDone', 'portal', 'tracking', 'automations', 'settings'] as const
 export type ProjectTab = typeof PROJECT_TABS[number]
 
 const OLD_NAMES: Record<string, ProjectTab> = {

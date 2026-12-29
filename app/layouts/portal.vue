@@ -27,7 +27,9 @@ const tabs = computed(() => {
 })
 const account = computed(() => [{ key: 'preferences', label: t('portal.nav.preferences') }, { key: 'out', label: t('nav.signOut') }])
 const pick = (key: string) => (key === 'out' ? signOut() : navigateTo('/portal/notifications'))
+const privateNotes = usePrivateNotes()
 async function signOut() {
+  await privateNotes.forget()
   try { await $fetch('/api/auth/sign-out', { method: 'POST', body: {} }) }
   catch (e) { console.error('[auth] sign-out failed', e) }
   me.value = null
