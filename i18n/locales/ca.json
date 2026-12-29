@@ -240,7 +240,7 @@
     "emptyWrittenText": "Unes paraules concretes sobre una feina ben feta es recorden molt de temps.",
     "place": {
       "tree": "Penjada a l'arbre",
-      "mine": "Guardada per a tu"
+      "mine": "Guardada, fora de l'arbre"
     },
     "delivery": {
       "delivered": "Lliurada",
@@ -256,7 +256,7 @@
     },
     "done": {
       "tree": "Ja penja de l'arbre",
-      "mine": "Guardada: només la veus tu",
+      "mine": "Guardada, fora de l'arbre",
       "none": "Ja no la tens"
     },
     "discardTitle": "Vols descartar aquesta carta?",
@@ -274,7 +274,7 @@
       "private": "Per a mi",
       "privateHelp": "Nota privada: es xifra en aquest navegador i no la pot llegir ningú més.",
       "person": "Per a algú",
-      "personHelp": "La rep i decideix si la penja. Fins llavors només la llegiu vosaltres dos.",
+      "personHelp": "La rep i decideix si la penja. Fins llavors, a l'app només la llegiu vosaltres dos. No va xifrada, com sí que hi va una nota privada.",
       "project": "Per a un projecte",
       "projectHelp": "La veurà tothom de l'equip que veu el projecte. El client, mai.",
       "recipient": "Persona",

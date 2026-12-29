@@ -118,7 +118,8 @@ que no es veu respon 404, com arreu.
 Migració nova, no destructiva:
 
 - `well_done_cards`: `id`, `author_id`, `recipient_id?`, `project_id?`, `body`, `discarded_at?`, `withdrawn_at?`,
-  `version`, dates. Check: destinatari o projecte, i autor diferent del destinatari.
+  `taken_at?` (el primer cop que algú se la queda: ja no es pot editar mai més, i així l'autor no nota que s'ha deixat
+  anar), `version`, dates. Check: destinatari o projecte, i autor diferent del destinatari.
 - `well_done_hangs`: `card_id`, `user_id` (clau primària conjunta), `shared`, `shown_on?` (l'últim dia que va ser la carta
   del dia), dates. Amb fila i `shared`, és a l'arbre a
   la vista; sense `shared`, guardada. Pendent: té destinatari, cap fila i no descartada.

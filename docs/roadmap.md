@@ -28,6 +28,7 @@ Què s'ha publicat, què ve ara i què queda per més endavant. El comportament 
 | v0.17.0 | 2026-11-23 | Tancament del mes a Economia: què s'ha de facturar per client, tancar-ho perquè no canviï, marcar-ho enviat i exportar-ho en CSV, sense emetre factures |
 | v0.18.0 | 2026-11-23 | Bosses d'hores: hores mensuals per una quota, sobrants un mes, hores de més al preu per hora, avisos al 80 i al 100 %, i tot sol al tancament del mes |
 | v0.19.0 | 2026-11-24 | Previsió de capacitat: jornada, festius i absències, i una vista «Capacitat» a Planificació amb les hores disponibles contra les compromeses per persona i setmana |
+| v0.49.0 | pendent de publicar | [Coses ben fetes](../product/v0.49.0/changelog.md): cartes entre persones i de projecte que pengen de l'arbre, notes privades xifrades al navegador, i una carta al dia a Avui |
 | v0.48.0 | 2026-12-24 | [El portal de client, refet](../product/v0.48.0/changelog.md): el client veu què li toca i com va; l'equip ho prepara i ho publica des d'una sola pestanya |
 | v0.39.0 | 2026-12-13 | [Factures recurrents](../product/v0.39.0/changelog.md) per contracte, extres revisables, autorització de l’emissió i el correu, avisos a persones i agents |
 | v0.38.0 | 2026-12-12 | Redisseny visual: preus per hora heretats, risc i «Seguiment» al projecte, «Línia de temps» i «Equip», Avui en dues columnes, avisos amb ✓ i lliscant, i Clients amb Kanban, propers passos i fitxa |

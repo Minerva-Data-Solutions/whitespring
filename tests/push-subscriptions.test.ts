@@ -312,7 +312,8 @@ describe('OR-6 what is pushed', () => {
     expect(prefs.map(p => p.kind)).toEqual([...TEAM_NOTIFICATION_KINDS])
     expect(prefs.filter(p => p.push).map(p => p.kind).sort()).toEqual([...PUSH_DEFAULT_KINDS].sort())
     expect(PUSH_DEFAULT_KINDS).toHaveLength(14) // + project_health (v0.30.0), client_ask_answered (v0.48.0)
-    expect(prefs.every(p => p.email && p.inApp)).toBe(true)
+    expect(prefs.every(p => p.inApp)).toBe(true)
+    expect(prefs.filter(p => !p.email).map(p => p.kind)).toEqual(['well_done_received']) // well-done (v0.49.0): a kindness is not mailed
   })
 
   it('an assigned task reaches every device of the assignee with the bell\'s headline; turning the kind off stops it, the bell goes on', async () => {

@@ -20,7 +20,7 @@ Esquema vigent de PostgreSQL (migracions 0000–0072). La font és el codi: `ser
 
 | Taula | Què guarda | Regles |
 |---|---|---|
-| `user` | Persones, usuaris de client i agents | `kind` `person` \| `agent`; un agent sempre és `role = 'member'` (check) i només entra amb token; `agent_owner_id` = qui rep els avisos de les seves propostes (null = admins); `workday_start` (`HH:MM`, check; null = el de la instal·lació, v0.14.0); `single_key_shortcuts` (boolean, per defecte `true`, v0.33.0, migració 0052): la preferència «Dreceres d'una tecla»; `theme` (text nul, v0.34.0, migració 0054): el tema triat, un id predeterminat o l'uuid d'un tema com a text (nul = el de la instal·lació); `show_work_tree` (boolean, per defecte `true`, v0.42.0, migració 0061): si «L'arbre de la feina» surt a Avui; `tree_species` (text, per defecte `oak`, check amb les cinc espècies) i `share_work_tree` (boolean, per defecte `true`), v0.44.0, migració 0062: quin arbre és i si l'equip el veu |
+| `user` | Persones, usuaris de client i agents | `kind` `person` \| `agent`; un agent sempre és `role = 'member'` (check) i només entra amb token; `agent_owner_id` = qui rep els avisos de les seves propostes (null = admins); `workday_start` (`HH:MM`, check; null = el de la instal·lació, v0.14.0); `single_key_shortcuts` (boolean, per defecte `true`, v0.33.0, migració 0052): la preferència «Dreceres d'una tecla»; `theme` (text nul, v0.34.0, migració 0054): el tema triat, un id predeterminat o l'uuid d'un tema com a text (nul = el de la instal·lació); `show_work_tree` (boolean, per defecte `true`, v0.42.0, migració 0061): si «L'arbre de la feina» surt a Avui; `tree_species` (text, per defecte `oak`, check amb les cinc espècies) i `share_work_tree` (boolean, per defecte `true`), v0.44.0, migració 0062: quin arbre és i si l'equip el veu; `show_well_done` (boolean, per defecte `true`) i `well_done_week_closed` (data), v0.49.0, migració 0074: si «Coses ben fetes» surt a Avui i el dilluns de l'últim repàs tancat |
 | `session`, `account`, `verification`, `rate_limit` | Taules de Better Auth (sense plugins) | contrasenyes a `account.password` (hash de Better Auth) |
 
 ### Instal·lació, àrees i accés (`core.ts`)
@@ -300,6 +300,17 @@ pagat de totes dues com a moviment del compte (`payroll`, `distribution`).
 
 La migració 0060 és additiva (taules noves i dues columnes amb valor per defecte). Els dos moviments reals que ara són
 una despesa («Sous i salaris») i un ajust de tresoreria no es migren: ho fa una persona a mà.
+
+### Coses ben fetes (`well-done.ts`)
+
+| Taula | Què guarda | Regles |
+|---|---|---|
+| `well_done_cards` | v0.49.0: una carta, per a una persona, sobre un projecte o totes dues coses | destinatari o projecte (check), i autor diferent del destinatari (check); `taken_at` = la primera vegada que algú se la va quedar: des de llavors el text ja no canvia; es retira (`withdrawn_at`) o es descarta (`discarded_at`), mai s'esborra |
+| `well_done_hangs` | Qui té una carta: amb `shared`, penjada a la vista; sense, guardada | una fila per carta i persona; sense fila i amb destinatari, és pendent; `shown_on` = l'últim dia que va ser la carta del dia |
+| `private_vaults` | La clau de les notes d'una persona, tancada amb la contrasenya (`by_password`) i amb el codi (`by_recovery`) | una per persona; `version` contra canvis alhora; esborrar-la s'endú les notes |
+| `private_notes` | El text xifrat (AES-256-GCM) d'una nota | l'`id` el tria el navegador i va dins les dades autenticades: un text copiat a una altra fila no s'obre. `vault_id` impedeix desar-hi res amb una clau vella |
+
+Les migracions 0073, 0074 i 0075 només hi afegeixen coses.
 
 ### Portal de client (`portal.ts`)
 

@@ -74,7 +74,7 @@ async function withdraw() {
         <time class="wish-when" :datetime="card.createdAt">{{ day(card.createdAt) }}</time>
       </p>
     </WishStrip>
-    <p v-if="status" class="text-meta muted flex items-center gap-1"><AppIcon v-if="card.place === 'mine'" name="lock" :size="14" />{{ status }}</p>
+    <p v-if="status" class="text-meta muted">{{ status }}</p>
     <div v-if="choices.length || card.canEdit || card.canWithdraw" class="flex flex-wrap gap-1.5">
       <button v-for="({ place, label }, i) in choices" :key="place" type="button" class="btn btn-sm" :class="card.place === 'pending' && i === 0 ? 'btn-primary' : ''" :disabled="busy" @click="put(place)">{{ label }}</button>
       <button v-if="card.canEdit" type="button" class="btn btn-ghost btn-sm" @click="emit('edit', card)">{{ t('common.edit') }}</button>

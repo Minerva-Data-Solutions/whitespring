@@ -71,6 +71,18 @@ describe('a card for someone', () => {
     expect(trail).toEqual([{ action: 'well_done.create', changes: { projectId: null } }])
   })
 
+  it('stays closed to its author once taken, so letting it go later cannot be told from having kept it', async () => {
+    const { ana, bru } = await team()
+    const card = await createCard(ana, { body: 'Bona feina', recipientId: bru.userId })
+    await placeCard(bru, card.id, { place: 'mine', version: 1 })
+    const kept = await getCard(ana, card.id)
+    expect(kept).toMatchObject({ delivery: 'delivered', canEdit: false, canWithdraw: false })
+    await placeCard(bru, card.id, { place: 'none', version: 1 })
+    expect(await getCard(ana, card.id)).toEqual(kept)
+    await expectFail(updateCard(ana, card.id, { body: 'Una altra cosa', version: 1 }), 409, 'card_closed')
+    await expectFail(withdrawCard(ana, card.id), 409, 'card_closed')
+  })
+
   it('only hangs the text that was read, and is its author\'s to change until it is taken', async () => {
     const { ana, bru, carla } = await team()
     const card = await createCard(ana, { body: 'Bona feina', recipientId: bru.userId })

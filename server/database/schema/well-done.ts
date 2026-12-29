@@ -14,6 +14,8 @@ export const wellDoneCards = pgTable('well_done_cards', {
   recipientId: text('recipient_id').references(() => user.id, { onDelete: 'cascade' }),
   projectId: uuid('project_id').references(() => projects.id),
   body: text('body').notNull(),
+  /** The first time anyone took it. From then on its text is fixed, also if they let it go: its author cannot tell. */
+  takenAt: ts('taken_at'),
   /** The recipient does not want it. The author is never told. */
   discardedAt: ts('discarded_at'),
   withdrawnAt: ts('withdrawn_at'),

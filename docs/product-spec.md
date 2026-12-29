@@ -387,6 +387,8 @@ Cada projecte obert diu si **va bé**, està **en risc**, està **fora de pla** 
     només les veu ella; l'equip, l'espècie i el nivell (vegeu Tasques › Equip). El calcula el servidor (`GET /api/v1/me/tree`, i `tree` a `GET /today`); el
     dibuix és un WebGL propi que es carrega a part i només dibuixa quan canvia alguna cosa. Spec:
     [work-tree](../product/specs/work-tree.md).
+  - **Coses ben fetes a Avui (v0.49.0):** cada dia, una de les que la persona té des de fa més d'una setmana; i el
+    divendres, les que li han enviat des de dilluns. Vegeu [Coses ben fetes](#coses-ben-fetes-v0490).
   - **Necessita atenció** (v0.33.1, un botó a la capçalera; al mòbil, una fila sencera): el comptador diu quantes coses esperen (to de sorra si n'hi ha una per respondre; el nom del botó ho diu en paraules: «6 coses esperen la teva resposta: 1 sol·licitud, 4 propostes, 1 bloquejada»). Obre un panell sota el botó amb els meus projectes fora de pla (primer) o en risc (v0.30.0: segons la lectura d'equip desada, com a molt d'una hora, amb el motiu més greu; fins a 5 i «Veure'ls tots a la cartera», `/projects?tab=portfolio&owner=me`; el comptador pren el to rosa si n'hi ha un fora de pla), les propostes per aprovar, les sol·licituds noves i les tasques bloquejades, cadascuna amb la seva acció; el focus va a la primera acció, ↑↓ Inici Fi es mouen entre accions, Esc o «Tanca» el tanquen i tornen el focus al botó, i un clic fora o sortir-ne amb Tab també el tanquen. El panell queda dins la columna del contingut i sobre la barra del mòbil; amb poc espai (un mòbil de costat) ocupa tot l'espai entre les barres. Les vençudes són a Tasques, no aquí.
   - **El dia:** una línia del temps (8:00–19:00, eixamplada si cal) amb els blocs en carrils, el que s'ha fet, l'ocupació del calendari, «ara» i els conflictes (bloc amb ocupat i bloc amb bloc) en bandes i en un desplegable que els diu amb les hores; o la mateixa jornada com a **Llista** (la que llegeixen els lectors de pantalla i la que surt al mòbil, amb el que ha passat plegat). Els blocs **es replanifiquen** des d'aquí: arrossegant (amb l'interval i «✓» o «⚠ N» en viu), la vora dreta per a la durada, el teclat (← → 15 min, Maj+← → durada, Retorn) o el diàleg **Mou** (dia —avui i els sis laborables següents—, inici i durada, amb els conflictes dits abans de desar). Un bloc començat només mou o treu **el que queda** (el passat es queda); un de passat es **reprograma**; un de tasca feta no es mou. **Per programar** (tasques d'avui sense bloc) s'arrossega a la línia o es programa al primer forat d'1 h amb un clic; **→ Demà** passa un bloc al pròxim dia laborable a la mateixa hora o al primer forat. Cada canvi es pot **desfer** (botó o ⌘Z/Ctrl+Z) mentre dura la visita; si algú l'ha canviat mentrestant, es diu i no es desfà. Replanificar mai toca el temps registrat ni el temporitzador.
   - **Tasques d'avui:** les meves obertes que vencen avui o abans o tenen bloc avui, per urgència (vençuda → venç avui → hora del bloc → sense bloc; després prioritat), amb estat (canviable a la fila), prioritat, el seu bloc i «Programa» o «Reprograma».
@@ -432,6 +434,34 @@ Cada projecte obert diu si **va bé**, està **en risc**, està **fora de pla** 
     quan una setmana seva es sobrecarrega. No és control de presència. Spec: [capacity](../product/specs/capacity.md).
 - Exportacions CSV (projectes, tasques, sessions), descàrrega ICS de blocs i de sessions, feed ICS de blocs amb token revocable.
 - Specs: [nucli-intern](../product/specs/nucli-intern.md), [us-diari](../product/specs/us-diari.md).
+
+### Coses ben fetes (v0.49.0)
+
+Un apartat propi (`/well-done`, `g b`) amb el que ha anat bé, en tires de paper que pengen de l'arbre. Sense punts,
+ratxes, recomptes ni correus.
+
+- **Tres menes**, que es distingeixen per la icona i la forma, no només pel color:
+  - **Rebuda:** la que una persona de l'equip escriu a una altra, amb un projecte o sense. Qui la rep la penja a l'arbre,
+    se la guarda o la descarta; qui l'ha escrita només sap si és «Lliurada» o «Penjada al seu arbre», mai si s'ha
+    descartat. Es pot editar o retirar fins que l'agafen.
+  - **De projecte:** surt a la pestanya «Coses ben fetes» del projecte. La llegeix qui de l'equip veu el projecte, i
+    qualsevol se la pot penjar al seu arbre. El client, mai.
+  - **Privada:** una nota per a un mateix, xifrada al navegador. Es veu lligada amb un nus fins que es toca.
+- **Notes privades:** es xifren amb una clau que només existeix al navegador, tancada amb la contrasenya d'entrar i amb
+  un codi de recuperació que s'ensenya un sol cop. El navegador recorda la clau fins que es tanca la sessió, i entrar amb
+  la contrasenya les obre sense preguntar res més. Amb una contrasenya nova, cal el codi o la contrasenya antiga; sense
+  cap de les dues, «Comença de nou» les esborra. Sense `https` no se'n poden escriure. Què protegeix i què no:
+  [permisos](permissions.md#coses-ben-fetes-v0490).
+- **A l'arbre:** fins a sis tires (quatre si el dibuix és baix), que giren amb ell i s'obren amb un toc o amb el teclat.
+  Mentre l'arbre no té prou copa, van en bastonets clavats a l'herba. L'arbre d'un company s'obre des de Tasques › Equip
+  o des del bosc, amb les que hi té penjades i es poden veure.
+- **A Avui:** la mateixa carta tot el dia, i abans de repetir-ne una passen totes. D'una nota privada, el servidor només
+  diu quina toca. El repàs del divendres es tanca fins al següent. Un interruptor a Configuració › Temps amaga totes
+  dues coses.
+- **Avís:** «{nom} t'ha enviat una cosa ben feta», a l'app i sense el text. Per correu i per push, només si es demana.
+- **API:** `/well-done`, `/projects/{id}/well-done`, `/users/{id}/well-done` i `wellDone` a `GET /today`. Les notes
+  privades (`/me/private-notes`, `/me/private-vault`) només amb sessió de navegador. Spec:
+  [well-done](../product/specs/well-done.md).
 
 ### Calendari real (opcional)
 - Cada persona connecta Google Calendar o iCloud/CalDAV a Configuració → Calendari. Whitespring en llegeix només l'**ocupació** (intervals, sense text), hi publica els seus blocs a un calendari propi «Whitespring» i segueix els moviments i esborrats fets allà (guanya el canvi més recent).

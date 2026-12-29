@@ -8,17 +8,11 @@ import { requireTeamPerson, type Actor } from '../access/actor'
 import { getSettings } from '../settings'
 import { listReceivedSince, markCardShown, nextCardToShow } from './cards'
 import { markNoteShown, nextNoteToShow } from './private-notes'
+import { comesFirst } from './turn'
 
 /** What was kept a moment ago needs no reminder. */
 const OLD_ENOUGH_DAYS = 7
 const FRIDAY = 4
-
-type Turn = { shownOn: string | null, since: Date }
-/** Whose turn comes first: today's own, then the one never shown or shown longest ago. */
-const comesFirst = (a: Turn, b: Turn, today: string) => {
-  const order = ({ shownOn, since }: Turn) => `${shownOn === today ? 0 : 1} ${shownOn ?? '0000-00-00'} ${since.toISOString()}`
-  return order(a) <= order(b)
-}
 
 /** The same one all day; all of them have their turn before one comes back. */
 async function chooseDaily(actor: Actor, today: string, now: Date) {
