@@ -1,23 +1,16 @@
 <script setup lang="ts">
-// A strip taken from the tree: its card or note opened in a dialog, with what can be done with it. The focus goes back
-// to the strip.
+// A strip taken from the tree: its card or note opened in a dialog, with what can be done with it.
 import type { Keepsake } from '~/utils/well-done'
 const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
 const dialog = ref<HTMLDialogElement>()
 const keepsake = shallowRef<Keepsake | null>(null)
-let opener: HTMLElement | null = null
 
 function open(asked: Keepsake) {
-  opener = document.activeElement as HTMLElement | null
   keepsake.value = asked
   dialog.value?.showModal()
 }
 defineExpose({ open })
-function closed() {
-  keepsake.value = null
-  if (opener?.isConnected) opener.focus({ preventScroll: true })
-}
 function done() {
   dialog.value?.close()
   emit('changed')
@@ -25,7 +18,7 @@ function done() {
 </script>
 
 <template>
-  <dialog ref="dialog" class="modal" aria-labelledby="keepsake-title" @close="closed">
+  <dialog ref="dialog" class="modal" aria-labelledby="keepsake-title" @close="keepsake = null">
     <div v-if="keepsake" class="modal-box w-fit max-w-[min(20rem,calc(100vw-2rem))] flex flex-col gap-3">
       <div class="flex items-center justify-between gap-6">
         <h2 id="keepsake-title" class="font-bold">{{ t('wellDone.title') }}</h2>

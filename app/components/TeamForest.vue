@@ -2,12 +2,12 @@
 // «El bosc de l'equip» (work-tree, v0.44.0): the trees people share, side by side at the same scale, from more to fewer
 // registered hours. The server only says species and level (GET /team/trees), so nobody's hours can be read here. Each
 // one opens larger, with the «coses ben fetes» that hang from it (well-done, v0.49.0).
-import type { SharedTree } from '#shared/utils/work-tree'
+import type { TreeOwner } from '#shared/utils/work-tree'
 
 const { t } = useI18n()
-const { data: trees, error, refresh, status } = useRead<{ person: { id: string, name: string }, me: boolean, tree: SharedTree }[]>('/api/v1/team/trees', { immediate: false })
+const { data: trees, error, refresh, status } = useRead<(TreeOwner & { me: boolean })[]>('/api/v1/team/trees', { immediate: false })
 const dialog = ref<HTMLDialogElement>()
-const personTree = ref<{ open: (shared: { person: { id: string, name: string }, tree: SharedTree }) => void } | null>(null)
+const personTree = ref<{ open: (owner: TreeOwner) => void } | null>(null)
 const isOpen = ref(false)
 let opener: HTMLElement | null = null
 

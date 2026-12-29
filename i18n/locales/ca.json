@@ -298,7 +298,6 @@
     "note": {
       "untie": "Deslliga-la",
       "tie": "Torna-la a lligar",
-      "tied": "Nota privada, lligada",
       "unreadable": "No es pot obrir: es va escriure amb una altra clau.",
       "deleteTitle": "Vols esborrar aquesta nota?",
       "deleteText": "S'esborra per sempre: ningú més en té cap còpia que es pugui llegir.",

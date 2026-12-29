@@ -1,17 +1,15 @@
 <script setup lang="ts">
 // Someone's tree opened from «Equip» or the forest (well-done, v0.49.0): it can be turned, and the «coses ben fetes»
 // they hung on it can be read, those this reader may see.
-import { levelGrowth, type SharedTree } from '#shared/utils/work-tree'
+import { levelGrowth, type TreeOwner } from '#shared/utils/work-tree'
 import { MAX_HANGS } from '~/utils/work-tree/hangs'
 import { cardKeepsake, type Keepsake, type WellDoneCard } from '~/utils/well-done'
-type Shared = { person: { id: string, name: string }, tree: SharedTree }
 const { t } = useI18n()
 const stripOf = useStripLabel()
 const dialog = ref<HTMLDialogElement>()
-const shared = shallowRef<Shared | null>(null)
+const shared = shallowRef<TreeOwner | null>(null)
 const cards = ref<WellDoneCard[]>([])
 const state = ref<'loading' | 'ready' | 'failed'>('loading')
-let opener: HTMLElement | null = null
 
 const keepsakes = computed(() => cards.value.map(cardKeepsake))
 const opened = ref<{ open: (keepsake: Keepsake) => void } | null>(null)
@@ -31,22 +29,17 @@ async function read() {
     state.value = 'failed'
   }
 }
-function open(asked: Shared) {
-  opener = document.activeElement as HTMLElement | null
+function open(asked: TreeOwner) {
   shared.value = asked
   cards.value = []
   dialog.value?.showModal()
   void read()
 }
-function closed() {
-  shared.value = null
-  opener?.focus()
-}
 defineExpose({ open })
 </script>
 
 <template>
-  <dialog ref="dialog" class="modal modal-bottom sm:modal-middle" aria-labelledby="person-tree-title" @close="closed">
+  <dialog ref="dialog" class="modal modal-bottom sm:modal-middle" aria-labelledby="person-tree-title" @close="shared = null">
     <div v-if="shared" class="modal-box max-w-xl flex flex-col gap-3">
       <div class="flex items-start justify-between gap-3">
         <div>

@@ -4,7 +4,7 @@
 // per cell and «Mostra'n N més»; «Només incidències» keeps the overdue and blocked ones. All of it from GET /tasks/team.
 // Each person comes with the work tree they share (v0.44.0); «El bosc de l'equip» shows them all side by side,
 // and each one opens larger with what hangs from it (well-done, v0.49.0).
-import type { SharedTree } from '#shared/utils/work-tree'
+import type { SharedTree, TreeOwner } from '#shared/utils/work-tree'
 
 interface TeamTask {
   id: string, title: string, status: string, dueDate: string | null, overdue: boolean, toReview: boolean
@@ -23,7 +23,7 @@ const key = (r: TeamRow, col: 'todo' | 'doing') => `${r.person?.id ?? 'none'}:${
 const shown = (r: TeamRow, col: 'todo' | 'doing') => (expanded.value[key(r, col)] ? r[col] : r[col].slice(0, SHOWN))
 const totals = computed(() => ({ todo: data.value?.rows.reduce((n, r) => n + r.todo.length, 0) ?? 0, doing: data.value?.rows.reduce((n, r) => n + r.doing.length, 0) ?? 0 }))
 const forest = ref<{ open: () => void }>()
-const personTree = ref<{ open: (shared: { person: { id: string, name: string }, tree: SharedTree }) => void }>()
+const personTree = ref<{ open: (owner: TreeOwner) => void }>()
 defineExpose({ refresh })
 </script>
 

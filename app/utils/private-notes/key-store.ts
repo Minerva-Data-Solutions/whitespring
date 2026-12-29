@@ -19,6 +19,6 @@ async function inStore<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore
 }
 
 // A browser may refuse the storage (some private windows): then the key lasts as long as the page.
-export const rememberKey = (remembered: RememberedKey) => inStore('readwrite', store => store.put(remembered, SLOT)).then(() => true, () => false)
+export const rememberKey = (remembered: RememberedKey) => inStore('readwrite', store => store.put(remembered, SLOT)).catch(() => undefined)
 export const recallKey = () => inStore<RememberedKey | undefined>('readonly', store => store.get(SLOT)).catch(() => undefined)
-export const forgetKey = () => inStore('readwrite', store => store.clear()).then(() => true, () => false)
+export const forgetKey = () => inStore('readwrite', store => store.clear()).catch(() => console.error('[private-notes] the key could not be removed from this browser'))
