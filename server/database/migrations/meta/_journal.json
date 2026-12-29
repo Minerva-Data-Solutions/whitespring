@@ -512,6 +512,13 @@
       "when": 1798137521075,
       "tag": "0072_invitation_mail",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1798538180212,
+      "tag": "0073_well_done",
+      "breakpoints": true
     }
   ]
 }

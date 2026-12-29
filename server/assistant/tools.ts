@@ -56,6 +56,7 @@ const SYNONYMS: Record<string, string[]> = {
   pressupost: ['budget', 'quote'], pressupostos: ['budget', 'quote'], despesa: ['expense', 'cost'], despeses: ['expense', 'cost'], tarifa: ['rate'], preu: ['rate', 'price'], hores: ['time', 'entry', 'hour'],
   temps: ['time', 'entry'], temporitzador: ['timer'], bloc: ['block'], blocs: ['block'], planificacio: ['planning', 'block'],
   capacitat: ['capacity'], objectiu: ['goal'], objectius: ['goal'], fita: ['milestone'], fites: ['milestone'], llista: ['quick'],
+  reconeixement: ['well', 'done'], reconeix: ['well', 'done'], felicita: ['well', 'done'], ben: ['well', 'done'],
   absencia: ['absence'], vacances: ['absence'], festiu: ['holiday'], jornada: ['schedule'], lliurable: ['deliverable'],
   versio: ['version'], sollicitud: ['request'], peticio: ['request'], conversa: ['thread'], portal: ['portal'],
   publica: ['publish'], actualitzacio: ['update'], tancament: ['close', 'month'], mes: ['month'],

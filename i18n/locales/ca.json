@@ -3062,6 +3062,8 @@
     }
   },
   "errors": {
+    "invalid_recipient": "Aquesta persona no la pot rebre. Tria algú de l'equip que vegi el projecte.",
+    "card_closed": "Ja no es pot canviar ni retirar: la persona que l'ha rebuda ja se l'ha quedada.",
     "recurring_state": "El contracte ja no admet aquesta acció. Recarrega’l per veure’n l’estat.",
     "recurring_not_due": "Encara no toca generar la quota següent.",
     "authorization_revoked": "L’autorització ha deixat de ser vàlida. Revisa l’automatització del contracte.",
@@ -6217,6 +6219,7 @@
       "portal_published": "Novetats publicades al portal",
       "portal_reminder": "Recordatoris del que et demanen",
       "client_ask_answered": "Respostes del client a les peticions",
+      "well_done_received": "Algú t'envia una cosa ben feta",
       "proposal_received": "Propostes d'agents per aprovar",
       "proposal_resolved": "Resultat de les propostes dels teus agents",
       "agent_message": "Respostes dels agents a les converses",
@@ -6242,6 +6245,7 @@
     "portal_published": "Novetats a «{title}»",
     "portal_reminder": "Tens una cosa pendent a «{title}»",
     "client_ask_answered": "El client ha respost «{title}»",
+    "well_done_received": "Tens una cosa ben feta per llegir",
     "proposal_received": "Proposta per aprovar: «{title}»",
     "proposal_resolved": "Ha acabat la proposta «{title}»",
     "agent_message": "Missatge nou: {title}",

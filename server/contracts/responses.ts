@@ -15,6 +15,7 @@ import { HealthThresholdsSchema as HealthThresholds } from '../services/health/t
 import { Action as AutomationActionSchema, Condition as AutomationConditionSchema, DueParams, LevelParams, ScheduleParams, ThresholdParams, Trigger as AutomationTriggerSchema } from '../services/automations/schemas'
 
 import { PAYMENT_MOMENTS, PHASE_TONES, UNSCHEDULED_REASONS } from '../../shared/utils/offer'
+import { CARD_PLACES } from '../../shared/utils/well-done'
 const dt = z.iso.datetime()
 const date = z.iso.date()
 const money = z.string().regex(/^-?\d+\.\d{2}$/)
@@ -1088,6 +1089,17 @@ export const WorkTree = z.object({
   growingNow: z.boolean().meta({ description: 'My timer is running on work that counts: the tree grows minute by minute' }),
   seed: treeSeed,
 }).meta({ id: 'WorkTree', description: 'L\'arbre de la feina: my registered hours at the company as a tree that grows in ten levels. Only mine' })
+
+const CardPerson = z.object({ id: uid, name: z.string() })
+export const WellDoneCard = z.object({
+  id, body: z.string().meta({ description: 'Plain text' }), version: z.number().int(), createdAt: dt,
+  author: CardPerson,
+  recipient: n(CardPerson).meta({ description: 'Who it is for; null = about the project in general' }),
+  project: n(z.object({ id, name: z.string() })).meta({ description: 'Null when it has none, or when I do not see that project any more' }),
+  place: n(z.enum(['pending', ...CARD_PLACES])).meta({ description: 'What I did with it. pending: for me, not decided · tree: hung for others to see · mine: kept only for me · none: not taken, or discarded · null: it is for someone else' }),
+  delivery: n(z.enum(['delivered', 'hung'])).meta({ description: 'Only for its author, when it is for someone: whether that person hung it' }),
+  canEdit: z.boolean(), canWithdraw: z.boolean(),
+}).meta({ id: 'WellDoneCard', description: 'A «cosa ben feta»: a short recognition for a person, about a project, or both' })
 
 export const Today = z.object({
   ...dayFields,

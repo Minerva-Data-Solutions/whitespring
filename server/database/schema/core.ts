@@ -219,7 +219,7 @@ export const passwordResets = pgTable('password_resets', {
 
 // Notifications (v0.5.0, us-diari ticket 02). The title is written for the recipient, only with what they can see.
 /** Kinds the team receives, and kinds client users receive in the portal (portal-client 05). */
-export const TEAM_NOTIFICATION_KINDS = ['task_assigned', 'client_comment', 'due_soon', 'long_session', 'version_approved', 'version_changes_requested', 'client_request', 'client_request_reply', 'client_files', 'proposal_received', 'proposal_resolved', 'agent_message', 'calendar_reauth', 'calendar_rejected_move', 'automation', 'automation_paused', 'webhook_disabled', 'next_step', 'next_step_overdue', 'goal_to_close', 'goal_closed', 'description_suggestion', 'project_moved', 'month_close_due', 'month_close_review', 'hour_bank_threshold', 'capacity_overload', 'invoice_overdue', 'invoice_recurring_due', 'invoice_recurring_created', 'invoice_recurring_failed', 'invoice_recurring_completed', 'expense_payable_overdue', 'expense_recurring_due', 'expense_to_confirm', 'expense_recurring_failed', 'project_health', 'payment_ready', 'client_ask_answered'] as const
+export const TEAM_NOTIFICATION_KINDS = ['task_assigned', 'client_comment', 'due_soon', 'long_session', 'version_approved', 'version_changes_requested', 'client_request', 'client_request_reply', 'client_files', 'proposal_received', 'proposal_resolved', 'agent_message', 'calendar_reauth', 'calendar_rejected_move', 'automation', 'automation_paused', 'webhook_disabled', 'next_step', 'next_step_overdue', 'goal_to_close', 'goal_closed', 'description_suggestion', 'project_moved', 'month_close_due', 'month_close_review', 'hour_bank_threshold', 'capacity_overload', 'invoice_overdue', 'invoice_recurring_due', 'invoice_recurring_created', 'invoice_recurring_failed', 'invoice_recurring_completed', 'expense_payable_overdue', 'expense_recurring_due', 'expense_to_confirm', 'expense_recurring_failed', 'project_health', 'payment_ready', 'client_ask_answered', 'well_done_received'] as const
 /** `update_published` and `version_published` are no longer created since v0.48.0 (one `portal_published` per publication). */
 export const CLIENT_NOTIFICATION_KINDS = ['portal_published', 'portal_reminder', 'update_published', 'version_published', 'request_reply'] as const
 export const NOTIFICATION_KINDS = [...TEAM_NOTIFICATION_KINDS, ...CLIENT_NOTIFICATION_KINDS] as const
@@ -245,7 +245,10 @@ export const notifications = pgTable('notifications', {
   uniqueIndex('notifications_dedupe').on(t.userId, t.kind, t.dedupeKey).where(sql`dedupe_key IS NOT NULL`),
 ])
 
-/** Per person and kind; absent row = defaults (in-app always, email on, push by kind). */
+/** Kinds not mailed unless the person turns them on: nothing in them waits for an answer. */
+export const EMAIL_OFF_KINDS = ['well_done_received'] as const satisfies readonly (typeof TEAM_NOTIFICATION_KINDS[number])[]
+
+/** Per person and kind; absent row = defaults (in-app always, email and push by kind). */
 export const notificationPreferences = pgTable('notification_preferences', {
   userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
   kind: text('kind', { enum: NOTIFICATION_KINDS }).notNull(),

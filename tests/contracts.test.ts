@@ -69,6 +69,7 @@ import { generateVapidKeys, publicPushConfig } from '../server/services/push/vap
 import { completePasswordReset, createResetLink, peekPasswordReset } from '../server/services/password-reset'
 import { approveProposal, createProposal, editProposal, getProposal, listProposals, rejectProposal } from '../server/services/proposals'
 import { attention } from '../server/services/attention'
+import { createCard, listMyCards, listProjectCards, listTreeCards, placeCard, updateCard } from '../server/services/well-done/cards'
 import { getWorkTree, listTeamTrees } from '../server/services/work-tree'
 import { addParticipant, archiveThread, createThread, getThread, inbox, listMessages, listThreads, markThreadRead, postMessage } from '../server/services/agent-threads'
 import { taskBoard } from '../server/services/task-board'
@@ -825,6 +826,12 @@ beforeAll(async () => {
   r('myAttention', await attention(admin))
   r('myWorkTree', await getWorkTree(admin))
   r('listTeamTrees', await listTeamTrees(admin))
+  const wd = r('createWellDone', await createCard(admin, { body: 'Entrega rodona', recipientId: ona.userId, projectId: project.id })) as { id: string }
+  r('updateWellDone', await updateCard(admin, wd.id, { body: 'Una entrega rodona', version: 1 }))
+  r('placeWellDone', await placeCard(ona, wd.id, { place: 'tree', version: 2 }))
+  r('listWellDone', await listMyCards(admin, { box: 'written' }))
+  r('listProjectWellDone', await listProjectCards(admin, project.id))
+  r('listUserWellDone', await listTreeCards(admin, ona.userId))
   // Descriptions with an agent (block-editor 04)
   r('requestDescription', await requestDescription(admin, { resource: { type: 'task', id: task.id }, agentId: bot.userId, instruction: 'Ordena-ho', quote: 'Build' }))
   const sug = r('suggestDescription', await suggestDescription(bot, { resource: { type: 'task', id: task.id }, body: '- [ ] Pas', baseVersion: (await getTask(admin, task.id)).version, note: 'Nota' })) as { id: string }

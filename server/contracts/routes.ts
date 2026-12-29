@@ -63,6 +63,7 @@ import {
   csvList, dateOnly, flag, id, instant, minutes, money, optText, text, version,
 } from '../utils/schemas'
 import { MAX_URL_LENGTH } from '../../shared/utils/web-url'
+import { CARD_BOXES, CARD_MAX_LENGTH, CARD_PLACES } from '../../shared/utils/well-done'
 
 const DescriptionResource = z.object({ type: z.enum(DESCRIPTION_RESOURCE_TYPES), id }).meta({ description: 'A task or a project' })
 /** One file of the app icon. The service checks it is a PNG of that side (`invalid_icon`) and the total weight (`icon_too_large`, 1 MB). */
@@ -243,6 +244,8 @@ const NoticeQuery = z.object({
   limit: z.coerce.number().int().min(1).max(200).optional(),
   order: z.enum(NOTICE_ORDERS).optional().meta({ description: 'recent (default): newest first · unread_first: the unread ones first, then the read ones, each group newest first' }),
 })
+const cardBody = text(CARD_MAX_LENGTH).meta({ description: 'Plain text' })
+const CardPage = z.object({ before: instant.optional().meta({ description: 'Only older than this instant (`createdAt` of the last one read)' }), limit: z.coerce.number().int().min(1).max(100).optional() })
 const activeFilter = flag.meta({ description: 'true: only active; false: only archived; omitted: both' })
 
 const Scope = z.enum(['read', 'write'])
@@ -508,6 +511,13 @@ export const routes = {
   }).partial(), response: Me, errors: ['theme_not_found'] }),
   myWorkTree: op({ method: 'get', path: '/me/tree', tag: 'Access', auth: 'any', summary: 'L\'arbre de la feina: my registered hours at the company (not my personal area) as a tree in ten levels, with today\'s minutes and how far the next level is. Only the person and assistants acting as them; company agents get 403', response: R.WorkTree }),
   listTeamTrees: op({ method: 'get', path: '/team/trees', tag: 'Access', auth: 'any', summary: 'The work trees people share with the team, from more to fewer registered hours: species and level only, never the hours. Only people and assistants acting as them; company agents get 403', response: z.array(R.TeamTree) }),
+  listWellDone: op({ method: 'get', path: '/well-done', tag: 'Well done', auth: 'any', summary: 'My «coses ben fetes», newest first: the ones waiting for me to read (`pending`), the ones I hung or kept (`collection`) or the ones I wrote (`written`). Only people and assistants acting as them; company agents get 403', query: CardPage.extend({ box: z.enum(CARD_BOXES).default('collection') }), response: z.array(R.WellDoneCard) }),
+  createWellDone: op({ method: 'post', path: '/well-done', tag: 'Well done', auth: 'any', idempotencyKey: true, summary: 'Write a «cosa ben feta» (a short recognition) for a teammate, about a project I see, or both. For someone: only they read it until they hang it on their tree. Only about a project: whoever sees the project reads it. Clients never do', body: z.object({ body: cardBody, recipientId: z.string().min(1).nullish(), projectId: id.nullish() }).refine(b => b.recipientId || b.projectId, { message: 'recipientId or projectId' }), response: R.WellDoneCard, errors: ['invalid_recipient'] }),
+  updateWellDone: op({ method: 'patch', path: '/well-done/{id}', tag: 'Well done', auth: 'any', summary: 'Edit one I wrote, while nobody has taken it (`version`)', params: P.id, body: z.object({ body: cardBody }).extend(version.shape), response: R.WellDoneCard, errors: ['card_closed', 'stale'] }),
+  placeWellDone: op({ method: 'put', path: '/well-done/{id}/place', tag: 'Well done', auth: 'any', summary: 'Decide what to do with one for me, or take one about a project: `tree` hangs it for others to see, `mine` keeps it only for me, `none` discards it or takes it down. `version` is the text I read. Its author never learns that it was discarded', params: P.id, body: z.object({ place: z.enum(CARD_PLACES) }).extend(version.shape), response: R.WellDoneCard, errors: ['stale'] }),
+  withdrawWellDone: op({ confirm: 'destructive', method: 'post', path: '/well-done/{id}/withdraw', tag: 'Well done', auth: 'any', summary: 'Withdraw one I wrote: nobody sees it any more. Not once the person it is for has taken it', params: P.id, response: Ok, errors: ['card_closed'] }),
+  listProjectWellDone: op({ method: 'get', path: '/projects/{id}/well-done', tag: 'Well done', auth: 'any', summary: 'The «coses ben fetes» about a project that whoever sees it can read, newest first', params: P.id, query: CardPage, response: z.array(R.WellDoneCard) }),
+  listUserWellDone: op({ method: 'get', path: '/users/{id}/well-done', tag: 'Well done', auth: 'any', summary: 'What hangs from someone\'s tree that I can see, newest first; empty when they do not share their tree', params: P.userId, query: CardPage, response: z.array(R.WellDoneCard) }),
   myAttention: op({ method: 'get', path: '/me/attention', tag: 'Access', auth: 'any', summary: 'What waits for me, as counts: new client requests I can see, proposals waiting for a decision, conversations with unread messages (each count stops at 200)', response: R.Attention }),
   listOwnTokens: op({ method: 'get', path: '/me/tokens', tag: 'Access', auth: 'session', summary: 'My API tokens (never the secret)', response: z.array(ApiToken) }),
   createOwnToken: op({ method: 'post', path: '/me/tokens', tag: 'Access', auth: 'session', summary: 'Create a personal API token (1–365 days)', body: TokenInput, response: NewApiToken, errors: ['expiry_required', 'agent_not_allowed'] }),

@@ -4,7 +4,7 @@
 import { and, count, countDistinct, desc, eq, exists, inArray, isNull, lt, ne, notInArray, or, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
 import {
-  CLIENT_NOTIFICATION_KINDS, clientAsks, clientRequests, comments, deliverableVersions, deliverables, internalMemberships, NOTIFICATION_KINDS, PUSH_DEFAULT_KINDS, TEAM_NOTIFICATION_KINDS, notificationPreferences, notifications, projects, tasks, timeEntries, user,
+  CLIENT_NOTIFICATION_KINDS, clientAsks, clientRequests, comments, deliverableVersions, deliverables, EMAIL_OFF_KINDS, internalMemberships, NOTIFICATION_KINDS, PUSH_DEFAULT_KINDS, TEAM_NOTIFICATION_KINDS, notificationPreferences, notifications, projects, tasks, timeEntries, user,
 } from '../database/schema'
 import ca from '../../i18n/locales/ca.json'
 import { addDays, toZoned } from '../../shared/utils/tz'
@@ -59,10 +59,11 @@ export async function notify(db: DbOrTx, n: NotifyInput) {
   const [pref] = await db.select({ email: notificationPreferences.email, push: notificationPreferences.push }).from(notificationPreferences)
     .where(and(eq(notificationPreferences.userId, n.userId), eq(notificationPreferences.kind, n.kind)))
   const [u] = await db.select({ email: user.email, kind: user.kind }).from(user).where(eq(user.id, n.userId))
-  if ((pref?.email ?? true) && n.clientMail) {
+  const byEmail = emailOn(n.kind, pref?.email)
+  if (byEmail && n.clientMail) {
     await enqueueMail(db, n.clientMail.template, u!.email, n.clientMail.vars, { readerId: n.userId, projectId: n.projectId! })
   }
-  else if ((pref?.email ?? true) && u?.kind === 'person' && !isClientKind(n.kind)) {
+  else if (byEmail && u?.kind === 'person' && !isClientKind(n.kind)) {
     await enqueueMail(db, 'notification', u.email, { headline: notificationHeadline(n.kind, n.title), link: `${appUrl()}${n.path}` })
   }
   // Push (installable-app 06): the team's people only, for the kinds each person keeps on, to each of their devices.
@@ -329,6 +330,9 @@ export async function markRead(actor: Actor, input: { ids?: string[], all?: bool
  */
 export const pushOn = (kind: string, chosen: boolean | null | undefined) => chosen ?? (PUSH_DEFAULT_KINDS as readonly string[]).includes(kind)
 
+/** The same for email: on, but for the kinds that nothing waits for. */
+export const emailOn = (kind: string, chosen: boolean | undefined) => chosen ?? !(EMAIL_OFF_KINDS as readonly string[]).includes(kind)
+
 /** No longer created since v0.48.0; still accepted by the preferences so existing callers of the API keep working. */
 const RETIRED_KINDS: NotificationKind[] = ['update_published', 'version_published']
 
@@ -340,7 +344,7 @@ export async function getNotificationPreferences(actor: Actor) {
   const rows = await getDb().select().from(notificationPreferences).where(eq(notificationPreferences.userId, actor.userId))
   return kindsFor(actor).filter(kind => !RETIRED_KINDS.includes(kind)).map((kind) => {
     const row = rows.find(r => r.kind === kind)
-    return { kind, inApp: true as const, email: row?.email ?? true, ...(actor.role === 'client' ? {} : { push: pushOn(kind, row?.push) }) }
+    return { kind, inApp: true as const, email: emailOn(kind, row?.email), ...(actor.role === 'client' ? {} : { push: pushOn(kind, row?.push) }) }
   })
 }
 
@@ -348,7 +352,7 @@ export async function getNotificationPreferences(actor: Actor) {
 export async function setNotificationPreference(actor: Actor, kind: NotificationKind, input: { email?: boolean, push?: boolean | null }) {
   if (!kindsFor(actor).includes(kind)) fail(400, 'invalid_kind')
   const set = { ...(input.email === undefined ? {} : { email: input.email }), ...(input.push === undefined || actor.role === 'client' ? {} : { push: input.push }) }
-  await getDb().insert(notificationPreferences).values({ userId: actor.userId, kind, email: true, ...set })
+  await getDb().insert(notificationPreferences).values({ userId: actor.userId, kind, email: emailOn(kind, undefined), ...set })
     .onConflictDoUpdate({ target: [notificationPreferences.userId, notificationPreferences.kind], set: { ...set, updatedAt: new Date() } })
   return getNotificationPreferences(actor)
 }
