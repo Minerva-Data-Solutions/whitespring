@@ -3,13 +3,14 @@
 // was sent this week with room to write another. Nothing at all when there is neither.
 import { kindOfCard, STRIP_ICONS, type DailyKeepsake, type WellDoneCard } from '~/utils/well-done'
 const props = defineProps<{ daily: DailyKeepsake | null, week: { cards: WellDoneCard[] } | null }>()
-const emit = defineEmits<{ changed: [], closed: [] }>()
+/** `changed`: the card something was done with; none when one was written. */
+const emit = defineEmits<{ changed: [id?: string], closed: [] }>()
 const { t } = useI18n()
 const { day } = useFormat()
 const toasts = useToasts()
 
 const { notes, state, load } = usePrivateNotes()
-onMounted(load)
+onMounted(() => load(props.daily?.noteId))
 const note = computed(() => notes.value.find(({ id }) => id === props.daily?.noteId))
 const kind = computed(() => (props.daily?.card ? kindOfCard(props.daily.card) : 'private'))
 /** A private one stays tied until I ask, today's and tomorrow's. */
@@ -58,12 +59,12 @@ async function closeWeek() {
     <div class="card-body gap-4 py-4">
       <div class="flex items-start gap-2">
         <div class="mr-auto">
-          <h2 id="h-well-done-week" class="font-semibold">{{ t('wellDone.today.week') }}</h2>
+          <h2 id="h-well-done-week" tabindex="-1" class="font-semibold">{{ t('wellDone.today.week') }}</h2>
           <p class="text-sm muted">{{ t(week.cards.length ? 'wellDone.today.weekHelp' : 'wellDone.today.weekEmpty') }}</p>
         </div>
         <button type="button" class="btn btn-ghost btn-sm" :aria-label="t('wellDone.today.close')" :disabled="closing" @click="closeWeek"><AppIcon name="close" :size="16" /></button>
       </div>
-      <ul v-if="week.cards.length" class="wish-strips"><li v-for="card in week.cards" :key="card.id"><WellDoneCardItem :card="card" @changed="emit('changed')" @left="emit('changed')" /></li></ul>
+      <ul v-if="week.cards.length" class="wish-strips"><li v-for="card in week.cards" :key="card.id"><WellDoneCardItem :card="card" @changed="({ id }) => emit('changed', id)" @left="id => emit('changed', id)" /></li></ul>
       <div class="flex flex-wrap gap-2">
         <button type="button" class="btn btn-sm gap-2" @click="form?.open({ audience: 'private' })"><AppIcon name="lock" :size="16" />{{ t('wellDone.today.forMe') }}</button>
         <button type="button" class="btn btn-sm gap-2" @click="form?.open({ audience: 'person' })"><AppIcon name="heart" :size="16" />{{ t('wellDone.today.forSomeone') }}</button>

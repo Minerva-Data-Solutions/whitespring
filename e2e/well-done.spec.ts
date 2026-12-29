@@ -34,6 +34,13 @@ async function newcomer(admin: Page, browser: Browser, name: string) {
   const { id } = await (await page.request.get('/api/v1/me')).json() as { id: string }
   return { page, email, id }
 }
+/** The same person in another browser: it shares neither the session nor what the first one keeps. */
+async function anotherBrowser(browser: Browser, email: string) {
+  const { baseURL, viewport, locale, timezoneId } = test.info().project.use
+  const page = await (await browser.newContext({ baseURL, viewport, locale, timezoneId, extraHTTPHeaders: { 'x-forwarded-for': `10.${[1, 2, 3].map(() => randomInt(1, 255)).join('.')}` }, storageState: { cookies: [], origins: [] } })).newPage()
+  await signIn(page, email, PASSWORD)
+  return page
+}
 /** The first private note of someone, from the section: answers with its recovery code. */
 async function firstNote(page: Page, text: string) {
   await open(page, '/well-done')
@@ -347,17 +354,106 @@ test('a note edited in two tabs shows its last version, and one deleted leaves t
 })
 
 test('starting again in another browser while the notes are being read opens the new ones, never the old key with them', async ({ page, browser }) => {
-  const { page: ana } = await newcomer(page, browser, 'Fina E2E')
+  const { page: ana, email } = await newcomer(page, browser, 'Fina E2E'), elsewhere = await anotherBrowser(browser, email)
   await firstNote(ana, 'D\'abans')
   await ana.route(/\/me\/private-notes\?/, async (route) => {
     const known = await (await ana.request.get('/api/v1/me/private-vault')).json()
     expect((await ana.request.post('/api/v1/me/private-vault/restart', { data: { password: PASSWORD, known: { id: known.id, changedAt: known.changedAt } } })).ok()).toBe(true)
+    await firstNote(elsewhere, 'De després')
     await route.continue()
   }, { times: 1 })
   await open(ana, '/well-done')
-  await ana.getByRole('button', { name: 'Privades' }).click()
-  await expect(ana.getByText('Prepara les notes privades')).toBeVisible()
+  await expect(ana.getByText('Les teves notes privades estan tancades')).toBeVisible({ timeout: 20_000 })
+  await ana.getByLabel('La teva contrasenya').first().fill(PASSWORD)
+  await ana.getByRole('button', { name: 'Obre-les' }).click()
+  await ana.getByRole('button', { name: 'Deslliga-la' }).click()
+  await expect(ana.getByText('De després')).toBeVisible()
+  await elsewhere.context().close()
   await ana.context().close()
+})
+
+test('a session ended from another browser leaves nothing readable on a screen left open', async ({ page, browser }) => {
+  const text = `Només meva ${randomUUID().slice(0, 4)}`
+  const { page: ana, id } = await newcomer(page, browser, 'Gal·la E2E')
+  await firstNote(ana, text)
+  await ana.getByRole('button', { name: 'Deslliga-la' }).click()
+  await expect(ana.getByText(text)).toBeVisible()
+  const { token } = await (await page.request.post(`/api/v1/users/${id}/password-reset-link`)).json() as { token: string }
+  expect((await page.request.post('/api/v1/password-resets/complete', { data: { token, password: 'una-altra-contrasenya' } })).ok()).toBe(true)
+  // Whatever the page asks next: here, the cards it has written.
+  await ana.getByRole('button', { name: 'Escrites per tu' }).click()
+  await expect(ana.getByText(text)).toHaveCount(0)
+  expect(await isKeyKept(ana)).toBe(false)
+  await ana.context().close()
+})
+
+test('a slow answer never closes the next text, nor shows a code nobody waits for any more', async ({ page, browser }) => {
+  const { page: ana } = await newcomer(page, browser, 'Irene E2E')
+  await firstNote(ana, 'La primera')
+  let answer = () => {}
+  const isAnswered = new Promise<void>((resolve) => { answer = resolve })
+  await ana.route('**/api/v1/me/private-notes', async (route) => { const response = await route.fetch(); await isAnswered; await route.fulfill({ response }) }, { times: 1 })
+  const write = ana.getByRole('button', { name: 'Escriu-ne una' }).first(), form = ana.getByRole('dialog', { name: 'Una cosa ben feta' }), text = form.getByLabel('Què ha anat bé?')
+  await write.click()
+  await form.getByRole('radio', { name: 'Per a mi' }).check()
+  await text.fill('La segona')
+  await form.getByRole('button', { name: 'Desa la nota' }).click()
+  await ana.keyboard.press('Escape')
+  await expect(form).toBeHidden()
+  await write.click()
+  await text.fill('Una altra de nova')
+  answer()
+  await expect(ana.getByText('Nota desada, xifrada').first()).toBeVisible()
+  await expect(text).toHaveValue('Una altra de nova')
+  await ana.keyboard.press('Escape')
+
+  await ana.getByRole('button', { name: 'Privades' }).click()
+  await ana.getByRole('button', { name: 'Codi de recuperació nou' }).click()
+  const renewing = ana.getByRole('dialog', { name: 'Codi de recuperació nou' })
+  await renewing.getByLabel('La teva contrasenya').fill(PASSWORD)
+  await renewing.getByRole('button', { name: 'Crea un codi nou' }).evaluate((button: HTMLButtonElement) => { button.click(); button.closest('dialog')!.close() })
+  await ana.waitForTimeout(1500) // deriving the key takes a moment
+  await expect(ana.locator('[data-recovery-code]')).toHaveCount(0)
+  await ana.context().close()
+})
+
+test('with the keyboard, what is done with a card leaves the focus on it, or on the next one', async ({ page, browser }) => {
+  const bru = await newcomer(page, browser, 'Jan E2E')
+  for (const body of ['Primera', 'Segona', 'Tercera']) {
+    const { id } = await (await page.request.post('/api/v1/well-done', { data: { body, recipientId: bru.id } })).json() as { id: string }
+    expect((await bru.page.request.put(`/api/v1/well-done/${id}/place`, { data: { place: 'mine', placedAt: null, version: 1 } })).ok()).toBe(true)
+  }
+  await open(bru.page, '/well-done')
+  const card = (text: string) => bru.page.getByRole('article').filter({ hasText: text })
+  await card('Segona').getByRole('button', { name: 'Penja-la a l\'arbre' }).press('Enter')
+  await expect(card('Segona')).toBeFocused()
+  await card('Segona').getByRole('button', { name: 'Treu-la' }).press('Enter')
+  await bru.page.getByRole('dialog').getByRole('button', { name: 'Treu-la' }).press('Enter')
+  await expect(card('Segona')).toHaveCount(0)
+  await expect(card('Primera')).toBeFocused()
+  await bru.page.context().close()
+})
+
+test('the tree is drawn when something changes, not while nothing does', async ({ page }) => {
+  await page.addInitScript(() => {
+    const counted = window as unknown as { pictures: number }
+    counted.pictures = 0
+    const { drawElements, drawArrays } = WebGLRenderingContext.prototype
+    WebGLRenderingContext.prototype.drawElements = function (...args) { counted.pictures++; return drawElements.apply(this, args) }
+    WebGLRenderingContext.prototype.drawArrays = function (...args) { counted.pictures++; return drawArrays.apply(this, args) }
+  })
+  const pictures = () => page.evaluate(() => (window as unknown as { pictures: number }).pictures)
+  await open(page, '/today')
+  await expect.poll(pictures).toBeGreaterThan(0)
+  const isStill = async () => { const before = await pictures(); await page.waitForTimeout(2500); return await pictures() - before }
+  await expect.poll(isStill, { timeout: 20_000 }).toBe(0)
+  // Held still in the middle of a turn, too.
+  const box = (await page.locator('.hung-tree canvas').boundingBox())!, x = box.x + box.width / 2, y = box.y + box.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 60, y, { steps: 6 })
+  await expect.poll(isStill, { timeout: 20_000 }).toBe(0)
+  await page.mouse.up()
 })
 
 test('leaving before saving the recovery code leaves neither the code nor the password behind', async ({ page, browser }) => {

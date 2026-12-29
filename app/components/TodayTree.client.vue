@@ -50,16 +50,18 @@ function openDetail() {
 function closed() { opener.value?.focus?.() }
 
 // ── What hangs from it (well-done, v0.49.0) ── the card of the day first, then the newest ones I have.
-const { data: cards, refresh } = useRead<WellDoneCard[]>('/api/v1/well-done', { query: { box: 'collection', limit: MAX_HANGS }, lazy: true, default: () => [] })
-const { notes, load: loadNotes } = usePrivateNotes()
-onMounted(loadNotes)
-// Today was read again: what I did with a card may have been done anywhere on the page.
-watch(() => props.serverNow, () => refresh())
+const { data: cards } = useRead<WellDoneCard[]>('/api/v1/well-done', { query: { box: 'collection', limit: MAX_HANGS }, key: 'today-strips', lazy: true, default: () => [] })
+const { notes, state: notesState, load: loadNotes } = usePrivateNotes()
+onMounted(() => loadNotes(props.daily?.noteId))
+// Today was read again: a page left open for hours does not show a note deleted from another browser.
+watch(() => props.serverNow, () => { if (notesState.value === 'open') void loadNotes(props.daily?.noteId) })
 const keepsakes = computed(() => {
   const newest = [...cards.value.map(cardKeepsake), ...notes.value.map(noteKeepsake)].sort(newestFirst).slice(0, MAX_HANGS)
   const chosen = props.daily && (props.daily.card ? cardKeepsake(props.daily.card) : notes.value.filter(note => note.id === props.daily!.noteId).map(noteKeepsake)[0])
-  return chosen ? [chosen, ...newest.filter(({ id }) => id !== chosen.id)] : newest
+  return chosen ? [chosen, ...newest.filter(({ id }) => id !== chosen.id)].slice(0, MAX_HANGS) : newest
 })
+/** The same ones until they change: this component draws itself again every second, and the tree only then. */
+const strips = computed(() => stripsOf(keepsakes.value))
 const opened = ref<{ open: (keepsake: Keepsake) => void } | null>(null)
 const openStrip = (id: string) => opened.value?.open(keepsakes.value.find(keepsake => keepsake.id === id)!)
 </script>
@@ -68,7 +70,7 @@ const openStrip = (id: string) => opened.value?.open(keepsakes.value.find(keepsa
   <div class="today-tree flex flex-col" role="group" :aria-label="t('today.tree.title')">
     <div class="relative min-h-[220px] sm:min-h-[260px] flex-1">
       <HungTree
-        class="absolute! inset-0" :species="tree.species" :seed="tree.seed" :growth="lv.growth" :today-minutes="today" :strips="stripsOf(keepsakes)"
+        class="absolute! inset-0" :species="tree.species" :seed="tree.seed" :growth="lv.growth" :today-minutes="today" :strips="strips"
         :label="label" :help="t('today.tree.keys')" @tap="openDetail" @open="openStrip"
       />
       <button type="button" class="tree-more btn btn-ghost btn-sm absolute bottom-0 right-0" aria-haspopup="dialog" :aria-label="t('today.tree.detailLabel')" @click="openDetail">

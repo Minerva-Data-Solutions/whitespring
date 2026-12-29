@@ -2,7 +2,7 @@
 // Another recovery code for the private notes: asks for the password, and `PrivateNotesGate` then shows the code.
 const { t } = useI18n()
 const toasts = useToasts()
-const { renewCode, visit } = usePrivateNotes()
+const { renewCode, withdrawCode, visit } = usePrivateNotes()
 const dialog = ref<HTMLDialogElement>()
 const password = ref('')
 const wrong = ref('')
@@ -13,6 +13,12 @@ function open() {
   dialog.value?.showModal()
 }
 defineExpose({ open })
+/** Left while the code was being made: nobody will see it. */
+function closed() {
+  password.value = ''
+  if (busy.value) withdrawCode()
+}
+onBeforeUnmount(withdrawCode)
 // Signed out in another tab.
 watch(visit, () => dialog.value?.close())
 async function create() {
@@ -32,7 +38,7 @@ async function create() {
 </script>
 
 <template>
-  <dialog ref="dialog" class="modal" aria-labelledby="new-code-title" @close="password = ''">
+  <dialog ref="dialog" class="modal" aria-labelledby="new-code-title" @close="closed">
     <form class="modal-box max-w-md flex flex-col gap-4" @submit.prevent="create">
       <h2 id="new-code-title" class="text-lg font-bold">{{ t('wellDone.vault.newCode') }}</h2>
       <p class="text-sm">{{ t('wellDone.vault.newCodeHelp') }}</p>

@@ -85,43 +85,47 @@ export async function listNotes(actor: Actor, vaultId: string) {
   return found
 }
 
-/** Before any change of a note, so that nobody starts again without having seen it. */
-const touchVault = (tx: Tx, actor: Actor) => tx.update(vaults).set({ updatedAt: new Date() }).where(eq(vaults.userId, actor.userId)).returning({ id: vaults.id })
+/**
+ * Before any change of a note, so that nobody starts again without having seen it. With another vault than the one the
+ * browser has the key of, nothing changes: a text it encrypted would never open.
+ */
+async function touchVault(tx: Tx, actor: Actor, id: string) {
+  const [vault] = await tx.update(vaults).set({ updatedAt: new Date() }).where(and(eq(vaults.userId, actor.userId), eq(vaults.id, id))).returning({ id: vaults.id })
+  if (!vault) fail(409, 'vault_changed')
+}
 
 export async function createNote(actor: Actor, { id, vaultId, ciphertext }: { id: string, vaultId: string, ciphertext: string }) {
   requireTeamPerson(actor)
   return getDb().transaction(async (tx) => {
-    const [vault] = await touchVault(tx, actor)
-    // Another tab may have started again with another key: this text would never open.
-    if (vault?.id !== vaultId) fail(409, 'vault_changed')
+    await touchVault(tx, actor, vaultId)
     await tx.insert(notes).values({ id, vaultId, ciphertext }).onConflictDoNothing({ target: notes.id })
     const [note] = await tx.select(noteFields).from(notes).where(and(eq(notes.id, id), eq(notes.vaultId, vaultId)))
     return note ?? notFound()
   })
 }
 
-export async function updateNote(actor: Actor, id: string, { ciphertext, version }: { ciphertext: string, version: number }) {
+export async function updateNote(actor: Actor, id: string, { vaultId, ciphertext, version }: { vaultId: string, ciphertext: string, version: number }) {
   requireTeamPerson(actor)
   return getDb().transaction(async (tx) => {
-    await touchVault(tx, actor)
-    const [saved] = await tx.update(notes).set({ ciphertext, version: version + 1, updatedAt: new Date() }).where(and(ownNote(actor, id), eq(notes.version, version))).returning(noteFields)
-    return saved ?? changedOrGone(tx, actor, id)
+    await touchVault(tx, actor, vaultId)
+    const [saved] = await tx.update(notes).set({ ciphertext, version: version + 1, updatedAt: new Date() }).where(and(eq(notes.id, id), eq(notes.vaultId, vaultId), eq(notes.version, version))).returning(noteFields)
+    return saved ?? changedOrGone(tx, vaultId, id)
   })
 }
 
 /** For good, so only the text its person was looking at. */
-export async function deleteNote(actor: Actor, id: string, { version }: { version: number }) {
+export async function deleteNote(actor: Actor, id: string, { vaultId, version }: { vaultId: string, version: number }) {
   requireTeamPerson(actor)
   await getDb().transaction(async (tx) => {
-    await touchVault(tx, actor)
-    const [deleted] = await tx.delete(notes).where(and(ownNote(actor, id), eq(notes.version, version))).returning({ id: notes.id })
-    if (!deleted) await changedOrGone(tx, actor, id)
+    await touchVault(tx, actor, vaultId)
+    const [deleted] = await tx.delete(notes).where(and(eq(notes.id, id), eq(notes.vaultId, vaultId), eq(notes.version, version))).returning({ id: notes.id })
+    if (!deleted) await changedOrGone(tx, vaultId, id)
   })
   return { ok: true as const }
 }
 
-async function changedOrGone(tx: Tx, actor: Actor, id: string) {
-  const [exists] = await tx.select({ id: notes.id }).from(notes).where(ownNote(actor, id))
+async function changedOrGone(tx: Tx, vaultId: string, id: string) {
+  const [exists] = await tx.select({ id: notes.id }).from(notes).where(and(eq(notes.id, id), eq(notes.vaultId, vaultId)))
   return exists ? fail(409, 'stale') : notFound()
 }
 

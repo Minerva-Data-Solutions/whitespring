@@ -13,6 +13,7 @@ const cards = ref<WellDoneCard[]>([])
 const state = ref<'loading' | 'ready' | 'failed'>('loading')
 
 const keepsakes = computed(() => cards.value.map(cardKeepsake))
+const strips = computed(() => stripsOf(keepsakes.value))
 const opened = ref<{ open: (keepsake: Keepsake) => void } | null>(null)
 const openStrip = (id: string) => opened.value?.open(keepsakes.value.find(keepsake => keepsake.id === id)!)
 
@@ -52,7 +53,7 @@ defineExpose({ open })
         <form method="dialog"><button class="btn btn-ghost btn-sm btn-square" :aria-label="t('common.close')"><AppIcon name="close" :size="18" /></button></form>
       </div>
       <LazyHungTree
-        class="h-80" :species="shared.tree.species" :seed="shared.tree.seed" :growth="levelGrowth(shared.tree.level)" :today-minutes="0" :strips="stripsOf(keepsakes)"
+        class="h-80" :species="shared.tree.species" :seed="shared.tree.seed" :growth="levelGrowth(shared.tree.level)" :today-minutes="0" :strips="strips"
         :label="t(`today.tree.levels.${shared.tree.level}`)" :help="t('wellDone.treeKeys')" @open="openStrip"
       />
       <LoadError v-if="state === 'failed'" compact @retry="read()" />

@@ -60,7 +60,7 @@ async function reload() {
   // Focus stays on the same thing (by identity), wherever it now is.
   if (sel) { await nextTick(); if (!document.activeElement || document.activeElement === document.body) focusVisible(sel) }
 }
-function onVisible() { if (document.visibilityState === 'visible' && !busyUi()) reload() }
+function onVisible() { if (document.visibilityState === 'visible' && !busyUi()) void Promise.all([reload(), refreshStrips()]) }
 watch(() => timer.state.value?.current?.id, (a, b) => { if (a !== b) refresh() })
 
 // ---- what was done, said once (polite), and where the focus goes after acting
@@ -129,6 +129,14 @@ async function changed(message?: string) {
   await reload()
   if (message) say(message)
 }
+/** What hangs from my tree: read again only when I did something with a card, here or perhaps in another tab. */
+const refreshStrips = () => refreshNuxtData('today-strips')
+/** Something done with a card may take the button that had the focus away. */
+async function cardChanged(id?: string) {
+  await Promise.all([reload(), refreshStrips()])
+  await nextTick()
+  if (document.activeElement === document.body) focusVisible(...(id ? [`[data-card="${id}"]`, '#h-well-done-week'] : []), '.hung-tree canvas', '#h-day')
+}
 /** Friday's recap is gone, and its button with the focus. */
 async function weekClosed() {
   await reload()
@@ -175,7 +183,7 @@ const stepDays = computed(() => (data.value?.stepDays ?? []) as unknown as impor
       </nav>
 
       <div class="today-top">
-        <TodayNow :day="data" :now-ms="nowMs" @changed="changed()" @switch-task="switchDlg?.open()" />
+        <TodayNow :day="data" :now-ms="nowMs" @changed="changed()" @card-changed="cardChanged()" @switch-task="switchDlg?.open()" />
         <!-- Beside «Ara», my quick list, which scrolls inside a height that fits the screen; «Necessita atenció» is a button
              in the header (owner, 2026-12-07) -->
         <div class="today-side">
@@ -185,7 +193,7 @@ const stepDays = computed(() => (data.value?.stepDays ?? []) as unknown as impor
 
       <TodayTimeline :day="data" :now-ms="nowMs" :moves="moves" @open="openMove" @done="done" @say="say" />
 
-      <TodayWellDone v-if="data.wellDone" :daily="data.wellDone.daily" :week="data.wellDone.week" @changed="changed()" @closed="weekClosed" />
+      <TodayWellDone v-if="data.wellDone" :daily="data.wellDone.daily" :week="data.wellDone.week" @changed="cardChanged" @closed="weekClosed" />
       <SummaryCard />
 
       <!-- Tasks | next steps, the same height (at most 600 px, the coming days scroll inside each); goals across; then

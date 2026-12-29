@@ -72,8 +72,8 @@ describe('a page from before', () => {
     const ana = await person('Ana'), { id: vaultId } = await save(ana, vault), id = crypto.randomUUID()
     const changes = [
       () => createNote(ana, { id, vaultId, ciphertext: cipher('a') }),
-      () => updateNote(ana, id, { ciphertext: cipher('b'), version: 1 }),
-      () => deleteNote(ana, id, { version: 2 }),
+      () => updateNote(ana, id, { vaultId, ciphertext: cipher('b'), version: 1 }),
+      () => deleteNote(ana, id, { vaultId, version: 2 }),
     ]
     for (const change of changes) {
       const seen = (await getVault(ana))!
@@ -93,6 +93,10 @@ describe('a page from before', () => {
     await createNote(ana, { id: crypto.randomUUID(), vaultId: current.id, ciphertext: cipher('new') })
     await expectFail(listNotes(ana, old.id), 409, 'vault_changed')
     expect(await listNotes(ana, current.id)).toHaveLength(1)
+    const [note] = await listNotes(ana, current.id)
+    await expectFail(updateNote(ana, note!.id, { vaultId: old.id, ciphertext: cipher('old key'), version: 1 }), 409, 'vault_changed')
+    await expectFail(deleteNote(ana, note!.id, { vaultId: old.id, version: 1 }), 409, 'vault_changed')
+    expect(await listNotes(ana, current.id)).toEqual([note])
   })
 
   it('does nothing with a password changed while it was being checked', async () => {
@@ -120,16 +124,17 @@ describe('the notes', () => {
     await expectFail(createNote(admin, { ...sent, id: crypto.randomUUID() }), 409, 'vault_changed')
     expect(await listNotes(admin, theirs.id)).toEqual([])
     await expectFail(listNotes(admin, vaultId), 409, 'vault_changed')
-    await expectFail(updateNote(admin, id, { ciphertext: cipher('x'), version: 1 }), 404)
-    await expectFail(deleteNote(admin, id, { version: 1 }), 404)
+    await expectFail(updateNote(admin, id, { vaultId: theirs.id, ciphertext: cipher('x'), version: 1 }), 404)
+    await expectFail(updateNote(admin, id, { vaultId, ciphertext: cipher('x'), version: 1 }), 409, 'vault_changed')
+    await expectFail(deleteNote(admin, id, { vaultId: theirs.id, version: 1 }), 404)
 
-    expect(await updateNote(ana, id, { ciphertext: cipher('b'), version: 1 })).toMatchObject({ ciphertext: cipher('b'), version: 2 })
-    await expectFail(updateNote(ana, id, { ciphertext: cipher('c'), version: 1 }), 409, 'stale')
+    expect(await updateNote(ana, id, { vaultId, ciphertext: cipher('b'), version: 1 })).toMatchObject({ ciphertext: cipher('b'), version: 2 })
+    await expectFail(updateNote(ana, id, { vaultId, ciphertext: cipher('c'), version: 1 }), 409, 'stale')
     expect(await listNotes(ana, vaultId)).toMatchObject([{ id, ciphertext: cipher('b') }])
-    await expectFail(deleteNote(ana, id, { version: 1 }), 409, 'stale')
-    await deleteNote(ana, id, { version: 2 })
+    await expectFail(deleteNote(ana, id, { vaultId, version: 1 }), 409, 'stale')
+    await deleteNote(ana, id, { vaultId, version: 2 })
     expect(await listNotes(ana, vaultId)).toEqual([])
-    await expectFail(deleteNote(ana, id, { version: 2 }), 404)
+    await expectFail(deleteNote(ana, id, { vaultId, version: 2 }), 404)
   })
 
   it('leave no trace in the audit nor in the export, and agents have none', async () => {

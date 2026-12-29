@@ -21,6 +21,8 @@ const notes = shallowRef<PrivateNote[]>([])
 const unsavedCode = ref('')
 /** What that code will lock once it is saved. Until then nothing changes: the code from before, if any, still works. */
 let offered: { key: CryptoKey, password: string, vault: PrivateVault | null } | null = null
+/** Goes up when a code is given up, also one still being made: that one is never shown nor kept. */
+let givenUp = 0
 let owner = ''
 /** The key is always the one that opens this vault, or null. */
 const vault = shallowRef<PrivateVault | null>(null)
@@ -28,7 +30,7 @@ let key: CryptoKey | null = null
 /** What is being opened now, so that whoever asks meanwhile waits for the same. */
 let opening: Promise<void> | null = null
 let readAt = 0
-/** Goes up with every change of the notes, here or in another tab: a list asked for before it is already old. */
+/** Goes up with every change of the notes on screen or in another tab: what was asked for before it is already old. */
 let changes = 0
 /** Changes when someone leaves: an answer on its way then belongs to nobody. */
 const visit = ref(0)
@@ -44,6 +46,7 @@ const canEncrypt = () => !!globalThis.crypto?.subtle
 const reveal = async ({ id, ciphertext, version, createdAt }: SealedNote, by: CryptoKey): Promise<PrivateNote> => ({ id, version, createdAt, text: await decryptNote(by, ciphertext, owner, id) })
 
 function withdrawCode() {
+  givenUp++
   offered = null
   unsavedCode.value = ''
 }
@@ -62,6 +65,12 @@ async function forget() {
   // Only now: a tab told before could still find the key and open them again.
   tell('left')
 }
+/** The session ended somewhere else: nothing readable stays on a screen left open. What was being written does. */
+export function forgetIfSignedOut(error: unknown) {
+  if (errorCode(error) !== 'unauthenticated') return
+  const forgotten = forget(), here = visit.value
+  void forgotten.then(() => { if (here === visit.value) state.value = 'failed' })
+}
 
 async function readWith(readable: CryptoKey, of: PrivateVault) {
   const here = visit.value, asked = changes, sealed = await $fetch<SealedNote[]>('/api/v1/me/private-notes' as string, { query: { vaultId: of.id } })
@@ -70,6 +79,7 @@ async function readWith(readable: CryptoKey, of: PrivateVault) {
   if (asked !== changes) return readWith(readable, of)
   vault.value = of
   key = readable
+  changes++
   notes.value = read
   readAt = Date.now()
   state.value = 'open'
@@ -108,10 +118,13 @@ function keepOpening(work: Promise<void>) {
   const running = work.catch((error: unknown) => {
     console.error('[private-notes] could not open', errorCode(error))
     if (here === visit.value) state.value = 'failed'
+    forgetIfSignedOut(error)
   }).finally(() => { if (opening === running) opening = null })
   opening = running
   return running
 }
+/** Nothing changed since they were read: neither asked for nor decrypted again. */
+const isCurrent = (found: PrivateVault) => state.value === 'open' && vault.value?.id === found.id && vault.value.changedAt === found.changedAt
 /** With the key at hand or the one this browser remembers; whoever asks while it happens shares it. */
 function read() {
   if (opening) return opening
@@ -120,7 +133,10 @@ function read() {
     if (key && vault.value?.id === found.id) return key
     const remembered = await recallKey()
     return remembered?.userId === owner && remembered.vaultId === found.id ? remembered.key : null
-  }, readWith))
+  }, async (unlocked, found) => {
+    if (!isCurrent(found)) return readWith(unlocked, found)
+    readAt = Date.now()
+  }))
 }
 
 /** After the read on its way, if any: that one may have found what there was before. */
@@ -153,10 +169,11 @@ const saveVault = (body: { userId: string, password: string, byPassword: LockedK
 export function usePrivateNotes() {
   const me = useMe()
 
-  /** Reads them unless this tab already did a moment ago. */
-  async function load() {
+  /** Reads them unless this tab already did a moment ago, and has the one that is `needed`. */
+  async function load(needed?: string | null) {
     if (!me.value) return
-    if (state.value === 'open' && owner === me.value.id && Date.now() - readAt < FRESH_MS) return
+    const isKnown = !needed || notes.value.some(({ id }) => id === needed)
+    if (isKnown && state.value === 'open' && owner === me.value.id && Date.now() - readAt < FRESH_MS) return
     owner = me.value.id
     await read()
   }
@@ -174,14 +191,14 @@ export function usePrivateNotes() {
   }
   /** The first note: a new key. It exists once its recovery code, only ever shown now, is saved. */
   async function create(password: string) {
-    const here = visit.value, created = await createNotesKey()
-    if (here === visit.value) offerCode({ key: created, password, vault: null })
+    const asked = givenUp, created = await createNotesKey()
+    if (asked === givenUp) offerCode({ key: created, password, vault: null })
   }
   /** Another recovery code; the one from before works until this one is saved. False when the password does not open them. */
   async function renewCode(password: string) {
-    const here = visit.value, current = vault.value!
+    const asked = givenUp, current = vault.value!
     const unlocked = await unlockKey(current.byPassword, password, owner, 'password')
-    if (unlocked && here === visit.value) offerCode({ key: unlocked, password, vault: current })
+    if (unlocked && asked === givenUp) offerCode({ key: unlocked, password, vault: current })
     return !!unlocked
   }
   /** The person has the code: now it locks the key. `password`: when the one given before was not the right one. */
@@ -246,11 +263,11 @@ export function usePrivateNotes() {
     await show($fetch<SealedNote>('/api/v1/me/private-notes' as string, { method: 'POST', body: { id, vaultId, ciphertext } }), by, note => [note, ...notes.value])
   }
   async function rewrite({ id, version }: PrivateNote, text: string) {
-    const by = key!, ciphertext = await encryptNote(by, text, owner, id)
-    await show($fetch<SealedNote>(`/api/v1/me/private-notes/${id}` as string, { method: 'PUT', body: { version, ciphertext } }), by, note => notes.value.map(other => (other.id === id ? note : other)))
+    const by = key!, vaultId = vault.value!.id, ciphertext = await encryptNote(by, text, owner, id)
+    await show($fetch<SealedNote>(`/api/v1/me/private-notes/${id}` as string, { method: 'PUT', body: { vaultId, version, ciphertext } }), by, note => notes.value.map(other => (other.id === id ? note : other)))
   }
   async function remove({ id, version }: PrivateNote) {
-    await orReadAgain($fetch<unknown>(`/api/v1/me/private-notes/${id}` as string, { method: 'DELETE', query: { version } }))
+    await orReadAgain($fetch<unknown>(`/api/v1/me/private-notes/${id}` as string, { method: 'DELETE', query: { vaultId: vault.value!.id, version } }))
     changes++
     notes.value = notes.value.filter(other => other.id !== id)
     tell('changed')

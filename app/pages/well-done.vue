@@ -21,7 +21,7 @@ const readAfter = (box: string, after: string) => $fetch<WellDoneCard[]>('/api/v
 const { cards: pending, hasMore: hasMoreWaiting, isLoading: isLoadingWaiting, loadMore: loadMoreWaiting } = useOlderCards(waiting, refreshWaiting, after => readAfter('pending', after))
 const { cards: loaded, hasMore, isLoading, loadMore } = useOlderCards(cards, refresh, after => readAfter(box.value, after))
 
-onMounted(loadNotes)
+onMounted(() => loadNotes())
 /** In «Totes», only when they are there and closed: preparing them can wait until the first one. */
 const showsGate = computed(() => !!unsavedCode.value || (filter.value === 'private' ? notesState.value !== 'open' : filter.value === 'all' && ['locked', 'failed'].includes(notesState.value)))
 const entries = computed(() => {
@@ -32,18 +32,22 @@ const entries = computed(() => {
   return [...shownCards, ...shownNotes.map(noteKeepsake)].sort(newestFirst)
 })
 
+/** Not all of them at once: notes come all together, and there may be hundreds. */
+const room = ref(CARDS_PER_PAGE)
+watch(filter, () => { room.value = CARDS_PER_PAGE })
+const shown = computed(() => entries.value.slice(0, room.value))
+const hasMoreToShow = computed(() => entries.value.length > room.value || (filter.value !== 'private' && hasMore.value))
+async function showMore() {
+  room.value += CARDS_PER_PAGE
+  if (entries.value.length < room.value && filter.value !== 'private' && hasMore.value) await loadMore()
+}
+
 const form = ref<{ open: (options?: { card?: WellDoneCard, note?: PrivateNote }) => void } | null>(null)
 const newCode = ref<{ open: () => void } | null>(null)
 const reload = () => Promise.all([refreshWaiting(), refresh()])
 
-const pendingTitle = ref<HTMLElement>()
 const collectionTitle = ref<HTMLElement>()
-/** A card that goes away leaves the focus in its list, never lost. */
-async function decided() {
-  await reload()
-  await nextTick()
-  if (document.activeElement === document.body) (pending.value.length ? pendingTitle : collectionTitle).value?.focus()
-}
+const decided = (id?: string) => keepCardFocus(id, reload, () => collectionTitle.value)
 const opened = ref<{ open: (keepsake: Keepsake) => void } | null>(null)
 /** Where it is on the page, or apart when it is further down than what was read. */
 async function showCard(id: string) {
@@ -70,10 +74,10 @@ onMounted(() => watch(() => route.query.card, (id) => { if (typeof id === 'strin
       <LoadError v-if="waitingError" compact :text="t('wellDone.pendingFailed')" @retry="refreshWaiting()" />
       <section v-else-if="pending.length" class="flex flex-col gap-3" aria-labelledby="well-done-pending">
         <div>
-          <h2 id="well-done-pending" ref="pendingTitle" tabindex="-1" class="section-title">{{ t('wellDone.pending') }}</h2>
+          <h2 id="well-done-pending" class="section-title">{{ t('wellDone.pending') }}</h2>
           <p class="text-sm muted">{{ t('wellDone.pendingHelp') }}</p>
         </div>
-        <ul class="wish-strips"><li v-for="card in pending" :key="card.id"><WellDoneCardItem :card="card" @changed="decided" @left="decided" /></li></ul>
+        <ul class="wish-strips"><li v-for="card in pending" :key="card.id"><WellDoneCardItem :card="card" @changed="c => decided(c.id)" @left="decided" /></li></ul>
         <button v-if="hasMoreWaiting" type="button" class="btn btn-sm w-fit self-center" :disabled="isLoadingWaiting" @click="loadMoreWaiting">{{ t('wellDone.more') }}</button>
       </section>
 
@@ -87,19 +91,19 @@ onMounted(() => watch(() => route.query.card, (id) => { if (typeof id === 'strin
         </div>
         <div v-if="showsGate" class="card bg-base-100"><div class="card-body"><PrivateNotesGate /></div></div>
         <ul v-if="entries.length" class="wish-strips">
-          <li v-for="{ id, card, note } in entries" :key="id">
-            <WellDoneCardItem v-if="card" :card="card" @changed="reload" @left="decided" @edit="c => form?.open({ card: c })" />
+          <li v-for="{ id, card, note } in shown" :key="id">
+            <WellDoneCardItem v-if="card" :card="card" @changed="c => decided(c.id)" @left="decided" @edit="c => form?.open({ card: c })" />
             <PrivateNoteItem v-else-if="note" :note="note" @edit="n => form?.open({ note: n })" @left="collectionTitle?.focus()" />
           </li>
         </ul>
         <EmptyState v-else-if="filter === 'private' ? notesState === 'open' : !hasMore" icon="heart" :title="t(filter === 'written' ? 'wellDone.emptyWritten' : 'wellDone.empty')" :text="t(filter === 'written' ? 'wellDone.emptyWrittenText' : 'wellDone.emptyText')">
           <button type="button" class="btn btn-sm" @click="form?.open()">{{ t('wellDone.write') }}</button>
         </EmptyState>
-        <button v-if="hasMore && filter !== 'private'" type="button" class="btn btn-sm w-fit self-center" :disabled="isLoading" @click="loadMore">{{ t('wellDone.more') }}</button>
+        <button v-if="hasMoreToShow" type="button" class="btn btn-sm w-fit self-center" :disabled="isLoading" @click="showMore">{{ t('wellDone.more') }}</button>
       </section>
     </template>
     <WellDoneForm ref="form" @saved="reload" />
-    <OpenedKeepsake ref="opened" @changed="decided" @edit="card => form?.open({ card })" />
+    <OpenedKeepsake ref="opened" @changed="decided()" @edit="card => form?.open({ card })" />
     <NewRecoveryCode ref="newCode" />
   </div>
 </template>

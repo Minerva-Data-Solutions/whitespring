@@ -111,7 +111,8 @@ Etiqueta «Well done»; `auth: 'any'`, `personOnly` no (els assistents hi arribe
 Notes privades, `auth: 'session'` i `personOnly`, perquè només el navegador les pot obrir (excepció a «tot operable per API»):
 
 - `GET /api/v1/me/private-notes?vaultId=` (només les de la caixa de qui es té la clau; si no, `409 vault_changed`) ·
-  `POST /api/v1/me/private-notes` · `PUT|DELETE /api/v1/me/private-notes/{id}` (text xifrat i `version`)
+  `POST /api/v1/me/private-notes` · `PUT|DELETE /api/v1/me/private-notes/{id}` (`vaultId`, `version` i,
+  en desar, el text xifrat)
 - `GET|PUT /api/v1/me/private-vault` (claus embolcallades) i `POST …/restart` («Comença de nou»). Crear-lo, canviar-lo o
   esborrar-lo demana la contrasenya, que ha de ser encara la d'ara quan es fa. Canviar-lo diu quina caixa hi havia a la
   pantalla (`known`: `id` i `version`); esborrar-lo, també de quan és (`changedAt`, que canvia amb cada nota): una nota

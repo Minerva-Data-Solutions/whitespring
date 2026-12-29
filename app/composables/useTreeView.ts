@@ -13,7 +13,7 @@ type TreeViewOptions = {
   onTap?: (e: PointerEvent) => void
   /** The tree was built again: what hangs from it finds its places. */
   onBuild?: (tree: Tree) => void
-  /** Right after each picture, with the turn it is still making (`spin`); answers whether it wants another one. */
+  /** Right after each picture, with how much it has turned since the one before (`spin`); answers whether it wants another one. */
   onDraw?: (camera: Camera, framing: Framing, spin: number) => boolean
 }
 export type TreeViewState = { species: TreeSpecies, seed: number, growth: number, todayMinutes: number }
@@ -34,6 +34,8 @@ export function useTreeView(canvas: Ref<HTMLCanvasElement | undefined>, state: (
   let isStale = true
   let queued = false
   let dragging = false
+  /** How much the pointer has turned it since the last picture. */
+  let dragged = 0
   const plan = computed(() => planTree(state().species, state().seed))
   /** Whether this browser can draw it (WebGL); false lets the caller show something else. */
   const supported = ref(true)
@@ -73,7 +75,8 @@ export function useTreeView(canvas: Ref<HTMLCanvasElement | undefined>, state: (
     else { framing = { y: from.y + y * EASE, distance: from.distance + distance * EASE }; moving = true }
     camera = orbitCamera(framing, view.yaw, view.pitch, aspect)
     renderer.draw(camera, scheme)
-    const wantsMore = options.onDraw?.(camera, framing, view.spin) ?? false
+    const wantsMore = options.onDraw?.(camera, framing, dragging ? dragged : view.spin) ?? false
+    dragged = 0
     if (moving || wantsMore) request()
   }
 
@@ -104,6 +107,7 @@ export function useTreeView(canvas: Ref<HTMLCanvasElement | undefined>, state: (
     const dx = e.clientX - lastX, dy = e.clientY - lastY
     lastX = e.clientX; lastY = e.clientY
     view.yaw -= dx * 0.012
+    dragged -= dx * 0.012
     view.spin = reducedMotion() ? 0 : -dx * 0.012
     if (e.pointerType === 'mouse') view.pitch = clampPitch(view.pitch + dy * 0.006)
     request()

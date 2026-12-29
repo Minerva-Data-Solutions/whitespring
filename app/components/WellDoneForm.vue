@@ -33,6 +33,7 @@ const text = computed({ get: () => drafts[draft.value], set: (written) => { draf
 watch(draft, (now) => { if (now === 'private') drafts.private ||= drafts.shared })
 const errors = reactive({ recipient: false, project: false, text: false })
 const saving = ref(false)
+/** Of what is being written: the same one if it is sent twice, another one each time the dialog opens. */
 let key = ''
 
 function open(options: { audience?: Audience, card?: WellDoneCard, note?: PrivateNote } = {}) {
@@ -44,6 +45,7 @@ function open(options: { audience?: Audience, card?: WellDoneCard, note?: Privat
   projectId.value = props.project?.id ?? ''
   Object.assign(errors, { recipient: false, project: false, text: false })
   key = newKey()
+  saving.value = false
   dialog.value?.showModal()
 }
 defineExpose({ open })
@@ -89,14 +91,16 @@ async function send(): Promise<{ card: WellDoneCard | null, said: string }> {
 async function save() {
   if (saving.value || !isValid()) return
   saving.value = true
+  const asked = key
   try {
     const { card, said } = await send()
     toasts.success(said)
     emit('saved', card)
-    dialog.value?.close()
+    // Closed meanwhile and opened again: that is another text, still being written.
+    if (asked === key) dialog.value?.close()
   }
   catch (error) { toasts.error(error) }
-  finally { saving.value = false }
+  finally { if (asked === key) saving.value = false }
 }
 </script>
 
@@ -132,7 +136,7 @@ async function save() {
             <span v-if="errors.project" id="well-done-project-error" class="text-sm text-error">{{ t('wellDone.form.needProject') }}</span>
           </label>
           <label class="form-control"><span class="label">{{ t('wellDone.form.text') }}</span>
-            <textarea id="well-done-text" v-model="text" rows="4" :maxlength="CARD_MAX_LENGTH" class="textarea w-full" :placeholder="t('wellDone.form.placeholder')" :aria-invalid="errors.text" aria-describedby="well-done-text-help" />
+            <textarea id="well-done-text" v-model="text" rows="4" :maxlength="CARD_MAX_LENGTH" :readonly="saving" class="textarea w-full" :placeholder="t('wellDone.form.placeholder')" :aria-invalid="errors.text" aria-describedby="well-done-text-help" />
             <span id="well-done-text-help" class="text-sm" :class="errors.text ? 'text-error' : 'muted'">{{ errors.text ? t('wellDone.form.needText') : t('wellDone.form.left', { n: CARD_MAX_LENGTH - text.length }) }}</span>
           </label>
           <div class="modal-action mt-0">
