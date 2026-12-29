@@ -2,6 +2,20 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.49.0 — coses ben fetes (pendent de publicar)
+
+| Àmbit | Verificació | Resultat |
+|---|---|---|
+| Cartes, permisos, notes privades, carta del dia i avisos | `tests/well-done*.test.ts`, `tests/private-notes*.test.ts` i contractes, dins la bateria | En verd |
+| Bateria i build | `d101946`: `bun run test` (1.794 proves, 2 omeses), `bun run typecheck`, `bun run build`, `bun run check:docs` | En verd |
+| e2e completa | `d101946`, totes les pantalles en clar i fosc, escriptori i mòbil: 1.613 en verd, 51 omeses i 1 error. L'error era de la prova: amb la pestanya nova, «Automatitzacions» és una fletxa més enllà. Prova corregida i `project-move` repetida: 8 en verd, 1 omesa. La resta no s'ha tornat a passar | Corregit |
+| Notes privades al navegador | `e2e/well-done.spec.ts`, escriptori i 360 px: cap petició porta el text ni el codi, tancar la sessió esborra la clau i una contrasenya nova demana el codi | En verd |
+| Tires a l'arbre | Captures de les cinc espècies, dels primers nivells a l'últim, també a 360 px | Comprovat |
+| Seguretat, codi i interfície | Tres rondes de revisió independent ([1](../product/v0.49.0/judge/01-security-code-ui/astra.md), [2](../product/v0.49.0/judge/02-security-code-ui/astra.md), [3](../product/v0.49.0/judge/03-security-code-ui/astra.md)). La tercera encara diu que no es publiqui: 15 troballes de codi, comprovades llegint-lo i **sense corregir** ([resposta](../product/v0.49.0/judge/03-security-code-ui/response.md)) | **Pendent del propietari** |
+
+**Queda per fer o provar:** decidir les troballes de la tercera ronda, un iPhone real amb Safari i les migracions 0073–0075
+sobre una còpia de les dades de producció.
+
 ## v0.48.0 — el portal de client, refet (publicada 2026-12-24)
 
 | Àmbit | Verificació | Resultat |
